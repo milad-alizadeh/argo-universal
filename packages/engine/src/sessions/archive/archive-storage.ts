@@ -1,4 +1,4 @@
-import type { SessionRecord } from '@repo/contracts';
+import type { SessionRecord, SessionUnarchiveOutput } from '@repo/contracts';
 import { session, sessionSchedule, turn } from '@repo/db/schema';
 import { and, eq, inArray } from 'drizzle-orm';
 import { settleArchivedChild } from '../../feed';
@@ -11,6 +11,10 @@ import type { AnnouncedJob, WriterChange } from '../writer-changes';
 export class SessionArchiveJob
   implements WriterJob, QueuedSessionChange, AnnouncedJob
 {
+  public pausedSchedules: NonNullable<
+    SessionUnarchiveOutput['resumableSchedules']
+  > = [];
+
   public constructor(
     private readonly ids: string[],
     private readonly archivedAt: number | null,
@@ -31,11 +35,20 @@ export class SessionArchiveJob
     if (this.archivedAt !== null) {
       revokeDelegations(transaction, this.ids);
       // An archived Session's Schedules pause; unarchiving leaves resuming to the person (ADR-0067).
-      transaction
+      this.pausedSchedules = transaction
         .update(sessionSchedule)
         .set({ paused: true })
-        .where(inArray(sessionSchedule.sessionId, this.ids))
-        .run();
+        .where(
+          and(
+            inArray(sessionSchedule.sessionId, this.ids),
+            eq(sessionSchedule.paused, false),
+          ),
+        )
+        .returning({
+          sessionId: sessionSchedule.sessionId,
+          id: sessionSchedule.id,
+        })
+        .all();
       this.cancelChildTurns(transaction);
     }
   }

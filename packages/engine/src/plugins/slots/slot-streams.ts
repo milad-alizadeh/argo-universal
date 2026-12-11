@@ -13,12 +13,13 @@ import { watchSlotItems, type Contributors } from './slot-items';
 type Failed = Contributors['failed'];
 
 // A contribution left out is reported like any other Plugin failure, once per Plugin, Slot and reason.
-const failedOf =
+export const failedOf =
   ({ pluginRuntime }: PluginServiceDeps): Failed =>
   (pluginId, slotId, reason) =>
     pluginRuntime.contributionFailed({ pluginId, slotId, reason });
 
-async function fillingPlugins(
+// The Plugins that fill the Slot, started in Slot order if they were not running.
+export async function fillingPlugins(
   deps: PluginServiceDeps,
   slot: { slotId: AddOnlySlotId },
 ): Promise<string[]> {

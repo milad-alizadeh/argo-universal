@@ -2,10 +2,7 @@ import type { Preview } from '@storybook/react-native-web-vite';
 import { withAppPreview } from './with-theme';
 
 // The macOS Storybook window passes the desktop preload's SF Symbol renderer through this.
-export {
-  type RenderSymbolImage,
-  SymbolImagesProvider,
-} from '@repo/kit/symbols/symbol-images';
+export { SymbolImagesProvider } from '@repo/kit/symbols/symbol-images';
 
 // Stories render views from props (ADR-0021); no decorator serves data.
 export const previewDecorators = [withAppPreview];

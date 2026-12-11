@@ -1,9 +1,10 @@
 import type { SessionConfigOption } from '@repo/contracts';
 import type { SessionContext } from '../session-context';
-import { requireOfferedChoice } from './offered';
+import { configurationFallbackNotice } from './fallback';
+import { requireOfferedChoice, resolveConfigChoice } from './offered';
 import { toConfigValues } from './option-values';
 import {
-  applyChoices,
+  restoreChoices,
   sendConfigChoice,
   type ConfigurationTarget,
 } from './send-choice';
@@ -29,7 +30,10 @@ export const sendChoice = (
   if (!choice) throw new Error('No Session configuration choice');
   requireOfferedChoice(context.configOptions, choice);
 
-  return sendConfigChoice(sessionTarget(context), choice);
+  return sendConfigChoice(
+    sessionTarget(context),
+    resolveConfigChoice(context.configOptions, choice),
+  );
 };
 
 const restoredChoices = (
@@ -46,14 +50,20 @@ export async function restoreConfiguration(
 ): Promise<ConfigurationStep> {
   const { configOptions, configValues } = restoredChoices(context);
 
-  const options = await applyChoices(
+  const { options, replacements } = await restoreChoices(
     sessionTarget(context),
-    { options: configOptions, choices: configValues, required: true },
+    { options: configOptions, choices: configValues },
     signal,
   );
 
   return {
     change: { configOptions: options, configValues: toConfigValues(options) },
     writes: [agentOptionsWrite(context, options)],
+    ...(replacements.length > 0 && {
+      notice: configurationFallbackNotice(
+        context.input.createId(),
+        replacements,
+      ),
+    }),
   };
 }

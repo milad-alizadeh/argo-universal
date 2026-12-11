@@ -1,5 +1,6 @@
 export {
   isFolder,
+  readProjectCheckoutChoice,
   readProjectPath,
   readProjectPaths,
   readProjects,

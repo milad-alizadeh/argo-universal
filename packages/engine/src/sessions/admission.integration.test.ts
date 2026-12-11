@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { session } from '@repo/db/schema';
 import { fixtureAgents } from '@repo/mocks/agent/app-fixtures';
 import { eq } from 'drizzle-orm';

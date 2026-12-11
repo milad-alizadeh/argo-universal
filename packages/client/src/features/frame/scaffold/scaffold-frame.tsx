@@ -2,19 +2,17 @@ import { InspectorControlsContext } from '@repo/kit/primitives/scaffolds/inspect
 import type * as React from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, View, type ViewProps, type ViewStyle } from 'react-native';
-import {
-  FramePane,
-  type FramePaneProps,
-} from '../components/frame-pane/frame-pane';
+import { FrameBackdrop } from '../../../lib/product/frame-backdrop';
+import type { FramePaneProps } from '../components/frame-pane/frame-pane';
 import { shownInspectorState } from './inspector-column';
 import { isFramed } from './is-framed';
 import { ScaffoldBand } from './scaffold-band';
+import { InspectorTitleBar } from './scaffold-band-controls';
 import { PaneBanner, type PaneBannerProps } from './scaffold-chrome';
 import type { ScaffoldProps } from './scaffold-props';
 import { ScaffoldResizeHandles } from './scaffold-resize-handles';
-import { ScaffoldWorkbench } from './scaffold-workbench';
+import { ScaffoldTrailingPanels } from './scaffold-trailing-panels';
 import {
-  type PartReads,
   type ScaffoldPartProps,
   useScaffoldLayout,
 } from './use-scaffold-layout';
@@ -42,36 +40,14 @@ export function useScaffoldParts(props: ScaffoldProps): ScaffoldParts {
 
 export type PanePlacement = Omit<FramePaneProps, 'testID' | 'children'>;
 
-type InspectorReads = PartReads<
-  'inspector',
-  'inspector' | 'motion' | 'measures'
->;
-
-const inspectorPlacement = ({ layout }: InspectorReads): PanePlacement => ({
-  offset: layout.inspector.offset,
-  width: layout.inspector.width,
-  hidden: !layout.inspector.open,
-  ...layout.motion,
-});
-
-function FramedInspector(parts: InspectorReads): React.JSX.Element {
-  return (
-    <View className="absolute top-0 flex-row" style={inspectorPosition(parts)}>
-      <FramePane
-        testID="desktop-inspector"
-        surface="glass"
-        {...inspectorPlacement(parts)}
-      >
-        <InspectorControlsContext value={true}>
-          {parts.scaffold.inspector(parts.layout.inspector.expanded)}
-        </InspectorControlsContext>
-      </FramePane>
-    </View>
-  );
-}
+type InspectorReads = ScaffoldPartProps;
 
 function inspectorPosition({ layout }: InspectorReads): ViewStyle {
-  return { left: layout.inspector.offset, bottom: layout.measures.inset };
+  return {
+    left: layout.inspector.offset,
+    top: -layout.measures.titleBarHeight,
+    bottom: layout.measures.inset,
+  };
 }
 
 type BannerPlacement = Pick<PaneBannerProps, 'left' | 'width'>;
@@ -90,17 +66,40 @@ function bannerPlacement({
 }
 
 // A press anywhere outside the Workbench opened over the content closes it, as Codex's popover does.
+interface DismissProps extends Pick<ScaffoldParts, 'layout'> {
+  testID: string;
+  // Where the press lands: the whole window under the Workbench, or the Inspector over it.
+  style?: ViewStyle;
+}
+
 function WorkbenchDismiss({
   layout,
-}: Pick<ScaffoldParts, 'layout'>): React.JSX.Element | null {
+  testID,
+  style,
+}: DismissProps): React.JSX.Element | null {
   if (layout.workbench.state !== 'overlay') return null;
 
   return (
     <Pressable
-      testID="workbench-dismiss"
+      testID={testID}
       accessibilityLabel="Close Workbench"
-      className="absolute inset-0"
+      className={style ? 'absolute' : 'absolute inset-0'}
+      style={style}
       onPress={() => layout.setWorkbenchPopover(false)}
+    />
+  );
+}
+
+// The Inspector covers the Workbench, so a press on the Inspector closes the popover from above it.
+function InspectorDismiss(parts: InspectorReads): React.JSX.Element | null {
+  return (
+    <WorkbenchDismiss
+      layout={parts.layout}
+      testID="workbench-dismiss-inspector"
+      style={{
+        ...inspectorPosition(parts),
+        width: parts.layout.inspector.width,
+      }}
     />
   );
 }
@@ -108,9 +107,16 @@ function WorkbenchDismiss({
 function OverlayContents(parts: ScaffoldParts): React.JSX.Element {
   return (
     <>
-      <FramedInspector {...parts} />
-      <WorkbenchDismiss layout={parts.layout} />
-      <ScaffoldWorkbench {...parts} />
+      <WorkbenchDismiss layout={parts.layout} testID="workbench-dismiss" />
+      <ScaffoldTrailingPanels {...parts}>
+        <InspectorTitleBar {...parts} />
+        <View className="min-h-0 flex-1">
+          <InspectorControlsContext value={true}>
+            {parts.scaffold.inspector(parts.layout.inspector.expanded)}
+          </InspectorControlsContext>
+        </View>
+      </ScaffoldTrailingPanels>
+      <InspectorDismiss {...parts} />
       <ScaffoldResizeHandles {...parts} />
       <PaneBanner {...bannerPlacement(parts)}>
         {parts.scaffold.banner}
@@ -119,7 +125,7 @@ function OverlayContents(parts: ScaffoldParts): React.JSX.Element {
   );
 }
 
-// The Inspector, Workbench and handles share the panes' origin below the band.
+// The Inspector, Workbench and handles share the panes' origin below the band. The panels are placed together above the page.
 function Overlays(parts: ScaffoldParts): React.JSX.Element {
   return (
     <View
@@ -148,18 +154,11 @@ const frameEdges = (parts: ScaffoldParts): FrameEdges =>
 
 export type ScaffoldFrameProps = PropsWithChildren<{ parts: ScaffoldParts }>;
 
-// A framed tablet's panes start under the status bar; the window surface still runs behind it. The phone shell's pages keep their own header insets, and a desktop window has none.
-function frameTop(parts: ScaffoldParts): ViewStyle {
-  return {
-    paddingTop: parts.framed ? parts.layout.safeTop + parts.layout.panesTop : 0,
-  };
-}
-
+// The sidebar's panel runs up beside the title bar, so the page and the sidebar each set their own top.
 const frameViewProps = (parts: ScaffoldParts): ViewProps => ({
   // Named for the Size class it lays out, such as `wide-frame`.
   testID: `${parts.scaffold.sizeClass}-frame`,
   className: 'flex-1 flex-row overflow-hidden bg-content',
-  style: frameTop(parts),
   onLayout: parts.layout.onLayout,
 });
 
@@ -177,9 +176,11 @@ export function ScaffoldFrame({
 
   return (
     <View {...frameViewProps(parts)}>
-      {before}
-      <View className="min-w-0 flex-1">{children}</View>
-      {after}
+      <FrameBackdrop>
+        {before}
+        <View className="min-w-0 flex-1">{children}</View>
+        {after}
+      </FrameBackdrop>
     </View>
   );
 }

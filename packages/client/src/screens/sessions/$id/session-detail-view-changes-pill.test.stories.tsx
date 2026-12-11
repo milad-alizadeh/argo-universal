@@ -42,9 +42,9 @@ export const OpensTheInspectorChangesTabWide: Story = {
     await expect(
       await canvas.findByRole('tab', { name: 'Changes' }),
     ).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      canvas.getByRole('tabpanel', { name: 'Changes' }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('tabpanel', { name: 'Changes' })).toBeVisible(),
+    );
   },
 };
 

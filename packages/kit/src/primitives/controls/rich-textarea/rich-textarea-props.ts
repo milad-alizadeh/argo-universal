@@ -16,6 +16,7 @@ export type { ReferenceOption } from './rich-textarea-references';
 
 // What a parent can ask of the field, on every platform.
 export interface RichTextareaHandle {
+  focus: () => void;
   // Focuses the field and puts the word at the caret, a space before it when the text there is not whitespace.
   insertWord: (word: string) => void;
 }
@@ -29,6 +30,8 @@ export interface RichTextareaProps {
   // Web: Cmd+Return (Ctrl+Return on other keyboards), separate from ordinary submission.
   onModifiedSubmit?: () => void;
   placeholder?: string;
+  // Hide native text ink while the parent is still drawing its empty state.
+  hideNativeText?: boolean;
   inlineSuggestion?: {
     text: string;
     onAccept: () => void;
@@ -47,6 +50,8 @@ export interface RichTextareaProps {
   onResourcesChange?: (resources: readonly SuggestionResource[]) => void;
   // Padding for the field itself, so a press anywhere in its padded area focuses the editor.
   fieldClassName?: string;
+  // How many lines the field shows before it scrolls: six on a phone and ten on the web unless set. One keeps the placeholder on one line too.
+  maxLines?: number;
   // Let the parent scroll the field together with adjacent content.
   scrollWithParent?: boolean;
   // Focus the field when it mounts; the web editor only, as a phone keyboard should not open unasked.

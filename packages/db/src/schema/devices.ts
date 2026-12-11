@@ -28,3 +28,15 @@ export const device = snakeCase.table(
       .where(sql`${table.serverDevice} = 1`),
   ],
 );
+
+// Provider credentials are private to the delivery worker and leave with the pairing.
+export const devicePushRegistration = snakeCase.table(
+  'device_push_registration',
+  {
+    deviceId: text()
+      .primaryKey()
+      .references(() => device.id, { onDelete: 'cascade' }),
+    token: text().notNull(),
+    badgeEnabled: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+);

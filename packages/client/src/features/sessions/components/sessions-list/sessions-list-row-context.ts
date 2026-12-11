@@ -1,7 +1,7 @@
 import type { AgentServer } from '@repo/contracts';
+import { millisecondsPerMinute } from '@repo/kit/format-elapsed';
 import { useClock } from '@repo/kit/use-clock';
 import { useMemo } from 'react';
-import type { SessionsLayout } from '../../stores/sessions-view';
 import type { SessionsListEntry } from '../sessions-list-entries';
 import { sessionAge } from './session-age';
 import type {
@@ -12,8 +12,8 @@ import type { SessionListRowProps } from './sessions-list-rows';
 
 export interface SessionRowContext {
   agentLogos: Map<string, string>;
-  layout: SessionsLayout;
   selectedSessionId?: string;
+  logoMotion?: SessionsListProps['logoMotion'];
   // The time each row's age counts to.
   ageFrom: number;
   // Rows that mount while the list reorders fade in.
@@ -24,6 +24,7 @@ export interface SessionRowContext {
   onSelect: (id: string) => void;
   onRename?: (id: string) => void;
   onArchive?: (id: string) => void;
+  onUnarchive?: (id: string) => void;
 }
 
 function useAgentLogos(agents: AgentServer[]): Map<string, string> {
@@ -37,57 +38,58 @@ type RowInputs = Omit<SessionRowContext, 'animating' | 'closing'>;
 
 type RowActions = Pick<
   SessionRowContext,
-  'onSelect' | 'onRename' | 'onArchive'
+  'onSelect' | 'onRename' | 'onArchive' | 'onUnarchive'
 >;
 
 const rowActions = ({
   onSelect,
   onRename,
   onArchive,
+  onUnarchive,
 }: RowActions): RowActions => ({
   onSelect,
   onRename,
   onArchive,
+  onUnarchive,
 });
 
 function useRowActions(props: SessionsListProps): RowActions {
-  const { onSelect, onRename, onArchive } = props;
+  const { onSelect, onRename, onArchive, onUnarchive } = props;
 
   return useMemo(
-    () => rowActions({ onSelect, onRename, onArchive }),
-    [onSelect, onRename, onArchive],
+    () => rowActions({ onSelect, onRename, onArchive, onUnarchive }),
+    [onSelect, onRename, onArchive, onUnarchive],
   );
 }
 
-// The time each row's age counts to; the clock ticks so ages stay current, and memoised rows redraw only when their text changes.
+// The time each row's age counts to; ages display whole minutes (`now`, `1m`, `1h`), so ticking once a minute avoids 60x idle re-renders.
 function useRowAge(): Pick<SessionRowContext, 'ageFrom'> {
-  const ageFrom = useClock(true);
+  const ageFrom = useClock(true, undefined, millisecondsPerMinute);
 
   return useMemo(() => ({ ageFrom }), [ageFrom]);
 }
 
-// What every row draws from the list's props: the Agents, the layout, the open Session and the Plugins' content.
+// What every row draws from the list's props: the Agents, the open Session and the Plugins' content.
 export interface ListRowData {
   agents: AgentServer[];
-  layout: SessionsLayout;
   selectedSessionId?: string;
+  logoMotion?: SessionsListProps['logoMotion'];
   plugins?: SessionsListPlugins;
 }
 
 // One memo for the list's redraws and the rows' context, so a change to any of these redraws the rows once.
 export function useListRowData(props: SessionsListProps): ListRowData {
-  const { agents, selectedSessionId, plugins } = props;
-  const { layout } = props.view;
+  const { agents, selectedSessionId, plugins, logoMotion } = props;
 
   return useMemo(
-    () => ({ agents, layout, selectedSessionId, plugins }),
-    [agents, layout, selectedSessionId, plugins],
+    () => ({ agents, selectedSessionId, plugins, logoMotion }),
+    [agents, selectedSessionId, plugins, logoMotion],
   );
 }
 
 type RowData = Pick<
   RowInputs,
-  'agentLogos' | 'layout' | 'selectedSessionId' | 'plugins'
+  'agentLogos' | 'selectedSessionId' | 'plugins' | 'logoMotion'
 >;
 
 const rowData = (
@@ -158,7 +160,7 @@ export function sessionRowProps(
     logo: context.agentLogos.get(item.session.agent) ?? '',
     selected: context.selectedSessionId === item.id,
     age: sessionAge(item.session, context.ageFrom),
-    layout: context.layout,
+    logoMotion: context.logoMotion,
     ...rowPlugins(item.session.sessionId, context.plugins),
     ...rowMotion(item.session.projectId, context),
     ...rowActions(context),

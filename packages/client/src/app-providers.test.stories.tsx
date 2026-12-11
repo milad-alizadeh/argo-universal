@@ -1,7 +1,40 @@
+import { renderCounter } from '@repo/kit/mocks/render-counts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect } from 'storybook/test';
-import { ConnectionMock } from './app-providers.mocks';
-import { mockWebSocket } from './websocket-report.mocks';
+import { Profiler, type ReactElement } from 'react';
+import { Text } from 'react-native';
+import { expect, waitFor, within } from 'storybook/test';
+import { z } from 'zod';
+import { SessionBadge, useAttentionCounts } from '#features/notifications';
+import { ownServerId } from '#lib/product/server-scope';
+import { AppProviders } from './app-providers';
+import {
+  guideHref,
+  linkPreviewReads,
+  LinkPreviewProvidersMock,
+  mockLinkPreviewRequests,
+  videoTitle,
+} from './app-providers-link-previews.mocks';
+import {
+  clearLocalRowItems,
+  mockSessionRowRequests,
+  SessionRowProvidersMock,
+} from './app-providers-row-items.mocks';
+import {
+  ConnectionMock,
+  FollowUpDismissalMock,
+  NoServerMock,
+  openOverMockSocket,
+} from './app-providers.mocks';
+import { RetainedSessionPanelsMock } from './frame-session-panels.mocks';
+import {
+  conversationSubscriptions,
+  mockWebSocket,
+  mockWebSocketRequests,
+  ownComputerName,
+  pairedComputerName,
+  pairedIp,
+  pairedPort,
+} from './websocket-report.mocks';
 
 const oneOpenConnection = 'Open Connections: 1';
 
@@ -31,20 +64,118 @@ export const ClosesItsConnectionOnUnmount: Story = {
 
 const keptServersKey = 'known-servers';
 
+const lookedAtServerKey = 'looking-at-server';
+
 // A Server this Device has paired with, as Pairing kept it; the App only reads the list.
-const keepPairedServer = (): (() => void) => {
+const keepPairedServerAt = (host: string, name: string): (() => void) => {
+  window.localStorage.removeItem(lookedAtServerKey);
   window.localStorage.setItem(
     keptServersKey,
     JSON.stringify([
       {
-        name: 'Studio',
+        name,
         key: 'studio-key',
-        address: { host: 'studio.local', port: 7339 },
+        address: { host, port: pairedPort },
       },
     ]),
   );
 
-  return () => window.localStorage.removeItem(keptServersKey);
+  return () => {
+    window.localStorage.removeItem(keptServersKey);
+    window.localStorage.removeItem(lookedAtServerKey);
+  };
+};
+
+const keepPairedServer = (): (() => void) =>
+  keepPairedServerAt('studio.local', 'Studio');
+
+const CountsRequest = z.object({
+  id: z.number(),
+  method: z.literal('subscription'),
+  params: z.object({ path: z.literal('session.counts') }),
+});
+
+function mockServerCounts(): () => void {
+  return mockWebSocketRequests((address, message, reply) => {
+    const request = CountsRequest.safeParse(message).data;
+
+    if (!request) return;
+
+    reply(
+      JSON.stringify({
+        id: request.id,
+        result: {
+          type: 'data',
+          data: {
+            attention: address.port === String(pairedPort) ? 2 : 1,
+            scheduledAttention: 0,
+          },
+        },
+      }),
+    );
+  });
+}
+
+function SessionBadgeProbe(): ReactElement {
+  const { attention } = useAttentionCounts();
+
+  return (
+    <>
+      <SessionBadge />
+      <Text>{`Sessions rail count: ${attention}`}</Text>
+    </>
+  );
+}
+
+export const PublishesTheSameTotalAsTheSessionsRail: Story = {
+  beforeEach: [keepPairedServer, mockServerCounts],
+  play: async ({ mount, canvas }) => {
+    const original = window.argo;
+    const totals: number[] = [];
+    Reflect.set(window, 'argo', {
+      setSessionBadge: (count: number): void => {
+        totals.push(count);
+      },
+    });
+
+    try {
+      await mount(
+        <AppProviders
+          serverUrl="ws://127.0.0.1:7337"
+          openServer={openOverMockSocket}
+        >
+          <SessionBadgeProbe />
+        </AppProviders>,
+      );
+      await expect(
+        await canvas.findByText('Sessions rail count: 3'),
+      ).toBeVisible();
+      await waitFor(() => expect(totals.at(-1)).toBe(3));
+    } finally {
+      Reflect.set(window, 'argo', original);
+    }
+  },
+};
+
+export const ReplacesAStoredAddressWithTheServerName: Story = {
+  beforeEach: () => keepPairedServerAt(pairedIp, pairedIp),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
+    await expect(
+      await canvas.findByRole('button', {
+        name: `Look at ${pairedComputerName}`,
+      }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(window.localStorage.getItem(keptServersKey)).toContain(
+        `"name":"${pairedComputerName}"`,
+      ),
+    );
+    await expect(window.localStorage.getItem(keptServersKey)).toContain(
+      `"host":"${pairedIp}"`,
+    );
+    await expect(canvas.getByText(noClosedConnections)).toBeVisible();
+  },
 };
 
 /*
@@ -60,24 +191,39 @@ export const HoldsAConnectionToEachServer: Story = {
   },
 };
 
-/*
- * Looking at another Server gives its screens a cache of their own, so no answer from one Server is ever shown for
- * another, and the Connections to both stay open while it happens (ADR-0022).
- */
-export const GivesEachServerItsOwnCache: Story = {
+const renders = renderCounter();
+
+export const SharesOneCacheAndKeepsServerAnswersApart: Story = {
+  args: { readServerAnswer: true },
   beforeEach: keepPairedServer,
-  play: async ({ canvas, userEvent }) => {
+  render: (args) => (
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <ConnectionMock {...args} />
+    </Profiler>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
     await expect(
-      await canvas.findByText('Caches the screens saw: 1'),
+      await canvas.findByText(`Answer: ${ownComputerName}`),
     ).toBeVisible();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Look at Studio' }),
-    );
+    const counts = await renders.during(canvasElement, async () => {
+      await userEvent.click(
+        await canvas.findByRole('button', {
+          name: `Look at ${pairedComputerName}`,
+        }),
+      );
+      await expect(
+        await canvas.findByText(`Answer: ${pairedComputerName}`),
+      ).toBeVisible();
+    });
 
+    await expect(counts.ScreenAnswerMock?.mounts).toBe(0);
+    await expect(canvas.getByText('Caches the screens saw: 1')).toBeVisible();
     await expect(
-      await canvas.findByText('Caches the screens saw: 2'),
+      await canvas.findByText(
+        `Answers the screens saw: ${ownServerId}=${ownComputerName}, studio-key=${pairedComputerName}`,
+      ),
     ).toBeVisible();
     await expect(canvas.getByText('Open Connections: 2')).toBeVisible();
     await expect(canvas.getByText(noClosedConnections)).toBeVisible();
@@ -120,5 +266,220 @@ export const ReconnectsAfterServerChanges: Story = {
         'Connection states the screens saw: connecting, pending',
       ),
     ).toBeVisible();
+  },
+};
+
+export const DrawsItsScreensWhenNoServerIsPaired: Story = {
+  render: () => <NoServerMock />,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('Pairing')).toBeVisible();
+  },
+};
+
+export const KeepsSessionRowAnswersWithTheirServer: Story = {
+  beforeEach: [keepPairedServer, mockSessionRowRequests],
+  render: () => <SessionRowProvidersMock />,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('Laptop issue')).toBeVisible();
+    await expect(await canvas.findByText('Studio issue')).toBeVisible();
+
+    clearLocalRowItems();
+
+    await expect(await canvas.findByText('No local issue')).toBeVisible();
+    await expect(canvas.queryByText('Laptop issue')).not.toBeInTheDocument();
+    await expect(canvas.getByText('Studio issue')).toBeVisible();
+  },
+};
+
+export const FeedAndHoverShareTheVideoPreview: Story = {
+  beforeEach: () => mockLinkPreviewRequests('video'),
+  render: () => <LinkPreviewProvidersMock withVideo />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByRole('button', { name: 'Play video, ' + videoTitle }),
+    ).toBeVisible();
+    await expect(linkPreviewReads()).toBe(1);
+
+    await userEvent.hover(canvas.getByRole('link', { name: 'the video' }));
+
+    const preview = await within(document.body).findByRole('dialog', {
+      name: 'Link preview',
+    });
+
+    await expect(preview).toHaveTextContent(videoTitle);
+    await expect(linkPreviewReads()).toBe(1);
+  },
+};
+
+function unavailablePreview(kind: 'null' | 'error'): Story {
+  return {
+    beforeEach: () => mockLinkPreviewRequests(kind),
+    render: () => <LinkPreviewProvidersMock />,
+    play: async ({ canvas, userEvent }) => {
+      await userEvent.hover(canvas.getByRole('link', { name: 'the guide' }));
+      await waitFor(() => expect(linkPreviewReads()).toBe(1));
+      await expect(
+        await canvas.findByText(
+          kind === 'null' ? 'Guide reply: empty' : 'Guide reply: error',
+        ),
+      ).toBeVisible();
+
+      const page = within(document.body);
+
+      await expect(await page.findByRole('tooltip')).toHaveTextContent(
+        guideHref,
+      );
+      await expect(
+        page.queryByRole('dialog', { name: 'Link preview' }),
+      ).not.toBeInTheDocument();
+    },
+  };
+}
+
+export const NullPreviewKeepsTheUrl = unavailablePreview('null');
+
+export const FailedPreviewKeepsTheUrl = unavailablePreview('error');
+
+const localServerScope = 'Looking at: server-device';
+
+const dismissSuggestion = 'Dismiss the suggestion';
+
+export const DismissalBelongsToItsServer: Story = {
+  beforeEach: keepPairedServer,
+  render: () => <FollowUpDismissalMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: dismissSuggestion }),
+    );
+    await expect(canvas.getByText('Dismissed')).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('button', { name: switchToStudio }));
+    await expect(await canvas.findByText(studioServerScope)).toBeVisible();
+    await expect(canvas.getByText('Offered')).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('button', { name: switchToLocal }));
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await expect(canvas.getByText('Dismissed')).toBeVisible();
+  },
+};
+
+export const ForgetsTheOldestDismissal: Story = {
+  render: () => <FollowUpDismissalMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+
+    const dismiss = canvas.getByRole('button', {
+      name: dismissSuggestion,
+    });
+
+    const next = canvas.getByRole('button', { name: 'Visit next Session' });
+
+    await userEvent.click(dismiss);
+
+    for (let index = 0; index < 20; index += 1) {
+      await userEvent.click(next);
+      await expect(canvas.getByText('Offered')).toBeVisible();
+      await userEvent.click(dismiss);
+    }
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Return to first Session' }),
+    );
+    await expect(canvas.getByText('Offered')).toBeVisible();
+  },
+};
+
+const dismissalRenders = renderCounter('follow-up dismissal');
+
+export const DismissalDoesNotRedrawAnotherSession: Story = {
+  render: () => (
+    <Profiler id={dismissalRenders.id} onRender={dismissalRenders.onRender}>
+      <FollowUpDismissalMock observeOther />
+    </Profiler>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(
+      await canvas.findByText('Other Session offers its suggestion'),
+    ).toBeVisible();
+
+    const counts = await dismissalRenders.during(canvasElement, async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: dismissSuggestion }),
+      );
+      await expect(canvas.getByText('Dismissed')).toBeVisible();
+    });
+
+    await expect(counts.OtherSessionDismissal).toBeUndefined();
+  },
+};
+
+const switchToStudio = 'Switch to studio-key';
+
+const switchToLocal = 'Switch to server-device';
+
+const studioServerScope = 'Looking at: studio-key';
+
+const pluginTabOpen = 'Plugin tab is open';
+
+const pluginTabClosed = 'Plugin tab is closed';
+
+export const SessionPanelsBelongToTheirServer: Story = {
+  beforeEach: keepPairedServer,
+  render: () => <RetainedSessionPanelsMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open Plugin tab' }),
+    );
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Visit another Session' }),
+    );
+    await expect(canvas.getByText(pluginTabClosed)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Revisit first Session' }),
+    );
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('button', { name: switchToStudio }));
+    await expect(await canvas.findByText(studioServerScope)).toBeVisible();
+    await expect(canvas.getByText(pluginTabClosed)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: switchToLocal }));
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
+  },
+};
+
+export const KeepsTheConversationOnItsServerWhenTheFrameSwitches: Story = {
+  args: { carryConversation: true, readServerAnswer: true },
+  beforeEach: () => {
+    const forgetPaired = keepPairedServer();
+    const key = 'looking-at-server';
+    window.localStorage.setItem(key, ownServerId);
+
+    return () => {
+      forgetPaired();
+      window.localStorage.removeItem(key);
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Place Conversation' }),
+    );
+
+    await waitFor(() => expect(conversationSubscriptions).toEqual(['7337']));
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: `Look at ${pairedComputerName}`,
+      }),
+    );
+
+    await expect(
+      await canvas.findByText(`Answer: ${pairedComputerName}`),
+    ).toBeVisible();
+    await expect(conversationSubscriptions).toEqual(['7337']);
   },
 };

@@ -2,11 +2,12 @@ import type { OperationExecution } from '@repo/contracts/operations';
 import type { OperationInputRow } from '@repo/contracts/operations/control';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { z } from 'zod';
-import type { OperationResult } from './implementations';
+import type { OperationParams, OperationTokenResult } from './implementations';
 
 // What an Operation answers or records: its own result, the Operations it listed, or the work it started.
 type OperationOutput =
-  | OperationResult
+  | OperationParams
+  | OperationTokenResult
   | OperationInputRow[]
   | OperationExecution;
 

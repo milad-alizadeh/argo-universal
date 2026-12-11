@@ -71,6 +71,19 @@ describe('blob upload', (): void => {
     },
   );
 
+  it('returns the stored BlobRef when the same video was uploaded with a generic MIME type', async () => {
+    const bytes = readFileSync(
+      new URL('../../../../mocks/media/clip.mp4', import.meta.url),
+    );
+
+    const original = await upload(new Blob([bytes]));
+    const video = new FormData();
+    video.set('file', new Blob([bytes], { type: 'video/mp4' }), 'clip.mp4');
+
+    expect(original.mime).toBe('application/octet-stream');
+    expect(await uploadFile(video)).toEqual(original);
+  });
+
   it('refuses a file over 20 MB and stores nothing', async (): Promise<void> => {
     await expect(
       upload(new Blob([new Uint8Array(maxBlobUploadBytes + 1)])),

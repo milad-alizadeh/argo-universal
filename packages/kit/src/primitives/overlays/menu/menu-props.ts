@@ -3,6 +3,7 @@ import type { ActionShortcut } from '#primitives/content/kbd';
 import type { IconName } from '../../../symbols/icon-names';
 import type { IconSymbol } from '../../../symbols/icon-symbol';
 import type { SizeClassValue } from '../../../use-size-class/size-class-value';
+import type { KitDrawingWrapper } from '../../../wrapped-component';
 import type { KitProps } from '../../kit-props';
 
 type DerivedMenu<Value extends string = string> = KitProps<'Menu', Value>;
@@ -13,7 +14,12 @@ type Actions = Extract<DerivedMenu, { actions: readonly unknown[] }>;
 export type MenuAction = Actions['actions'][number] & {
   id?: string;
   content?: ReactNode;
+  wrap?: KitDrawingWrapper;
   section?: { title?: string };
+  // Web drawing: the row's icon stands in the check's place, so a choice menu of devices leads with each device's glyph. The row keeps its checked state for assistive tech.
+  iconInCheckPlace?: boolean;
+  // Web drawing: a small status dot on the icon's corner, solid or a ring. System menus draw the icon alone.
+  iconBadge?: 'solid' | 'ring';
   shortcut?: ActionShortcut;
   tone?: 'danger';
   // A line under the label, such as why the action is disabled.
@@ -25,6 +31,7 @@ export type MenuAction = Actions['actions'][number] & {
 
 // Kit-only: a row that opens a nested menu of its own rows, as a submenu Action does in a header's overflow menu.
 export interface MenuSubmenu {
+  wrap?: KitDrawingWrapper;
   id?: string;
   label: string;
   // The row's spoken name when it says more than the label, such as the count.
@@ -52,7 +59,7 @@ export function isMenuSubmenu(entry: MenuEntry): entry is MenuSubmenu {
 export type MenuOption<Value extends string> = Extract<
   DerivedMenu<Value>,
   { options: readonly unknown[] }
->['options'][number];
+>['options'][number] & { detail?: string };
 
 /*
  * The labelled trigger a Menu, Picker or Composer overlay opens from: a leading icon, the label and a down chevron.
@@ -71,6 +78,8 @@ export interface MenuTriggerProps {
   tone?: 'muted' | 'danger';
   // A narrow row, such as the phone Composer's: the label is hidden and read out as the trigger's name, and the chevron goes.
   iconOnly?: boolean;
+  // Drawn without the pill's surface, as a plain row of icon, label and chevron, as it already looks wide.
+  bare?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
@@ -85,16 +94,20 @@ type MenuTrigger = {
 
 export const menuLoadingLabel = 'Loading options…';
 
-export type ChoiceMenuProps<Value extends string> = Extract<
-  DerivedMenu<Value>,
-  { options: readonly unknown[] }
+export type ChoiceMenuProps<Value extends string> = Omit<
+  Extract<DerivedMenu<Value>, { options: readonly unknown[] }>,
+  'options'
 > &
-  MenuTrigger;
+  MenuTrigger & { options: readonly MenuOption<Value>[] };
 
-export type MenuChoiceGroup = Extract<
+type DerivedGroup = Extract<
   DerivedMenu,
   { groups: readonly unknown[] }
 >['groups'][number];
+
+export type MenuChoiceGroup = Omit<DerivedGroup, 'options'> & {
+  options: readonly MenuOption<string>[];
+};
 
 export type GroupedChoiceMenuProps = Extract<
   DerivedMenu,

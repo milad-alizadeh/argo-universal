@@ -52,11 +52,12 @@ export const layoutComponents = {
     },
   ),
   GradientTile: defineKitComponent(
-    'A pressable tile with a gradient fill and an optional selected marker.',
+    'A pressable tile with a gradient fill, an optional selected marker, and a pending spinner in the marker’s place while what it started waits to be confirmed.',
     z.object({
       title: z.string(),
       fill: colourStops.optional(),
       selected: z.boolean().optional(),
+      pending: z.boolean().optional(),
       onPress: handler('onPress'),
     }),
     { group: 'layout', events: { onPress: z.undefined() } },

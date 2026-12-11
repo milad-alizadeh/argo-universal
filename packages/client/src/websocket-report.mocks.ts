@@ -1,4 +1,30 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+
+export const pairedIp = '127.0.0.1';
+
+export const pairedPort = 7339;
+
+export const ownComputerName = 'This Mac';
+
+export const pairedComputerName = "Milad's Mac mini";
+
+const ClientRequest = z.looseObject({ method: z.string() });
+
+type ClientRequest = z.infer<typeof ClientRequest>;
+
+const SystemInfoRequest = z.object({
+  id: z.number(),
+  method: z.literal('query'),
+  params: z.object({ path: z.literal('system.info') }),
+});
+
+const ConversationUpdatesRequest = z.object({
+  method: z.literal('subscription'),
+  params: z.object({ path: z.literal('conversation.updates') }),
+});
+
+export const conversationSubscriptions: string[] = [];
 
 export interface ConnectionReport {
   serverUrl: string;
@@ -6,13 +32,21 @@ export interface ConnectionReport {
   closed: number;
   screenSubscriptions: number;
   statesScreensSaw: string[];
-  // How many caches the screens have been given: one per Server the App has looked at.
+  answersScreensSaw: string[];
   cachesScreensSaw: number;
 }
+
+type Send = (data: string) => void;
+
+type OnRequest = (url: URL, request: ClientRequest, reply: Send) => void;
+
+let onRequest: OnRequest | undefined;
 
 const sockets: WebSocketMock[] = [];
 
 const statesScreensSaw = new Set<string>();
+
+const answersScreensSaw = new Set<string>();
 
 const cachesScreensSaw = new Set<QueryClient>();
 
@@ -34,7 +68,11 @@ export function recordScreenState(state: string): void {
   changed();
 }
 
-// The cache a screen reads through, so a Server switch is seen to give the screens a cache of its own.
+export function recordScreenAnswer(serverId: string, name: string): void {
+  answersScreensSaw.add(`${serverId}=${name}`);
+  changed();
+}
+
 export function recordScreenCache(cache: QueryClient): void {
   cachesScreensSaw.add(cache);
   changed();
@@ -51,6 +89,7 @@ function buildReport(): ConnectionReport {
     closed,
     screenSubscriptions,
     statesScreensSaw: [...statesScreensSaw],
+    answersScreensSaw: [...answersScreensSaw],
     cachesScreensSaw: cachesScreensSaw.size,
   };
 }
@@ -67,7 +106,7 @@ export function subscribe(listener: () => void) {
   return (): boolean => listeners.delete(listener);
 }
 
-// Stands in for the Server's end of each WebSocket: it opens at once, answers PING, and never answers a request.
+// Stands in for the Server's end of each WebSocket: it opens at once, answers PING and hands requests to the scenario.
 class WebSocketMock extends EventTarget implements WebSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -129,10 +168,60 @@ class WebSocketMock extends EventTarget implements WebSocket {
   }
 
   send(data: Parameters<WebSocket['send']>[0]): void {
-    if (data !== 'PING') return;
+    if (data !== 'PING') {
+      if (typeof data !== 'string') return;
+
+      if (data.startsWith('{') || data.startsWith('['))
+        this.dispatchRequests(data);
+
+      return;
+    }
+
     setTimeout(() => {
-      if (this.readyState !== WebSocketMock.OPEN) return;
-      this.dispatchEvent(new MessageEvent('message', { data: 'PONG' }));
+      this.receive('PONG');
+    });
+  }
+
+  private receive(data: string): void {
+    if (this.readyState !== WebSocketMock.OPEN) return;
+
+    this.dispatchEvent(new MessageEvent('message', { data }));
+  }
+
+  private dispatchRequests(data: string): void {
+    const address = new URL(this.url);
+    const decoded: unknown = JSON.parse(data);
+    const requests = Array.isArray(decoded) ? decoded : [decoded];
+
+    for (const input of requests) {
+      const request = ClientRequest.safeParse(input).data;
+
+      if (!request) continue;
+
+      if (address.port === String(pairedPort))
+        this.respondToSystemInfo(request);
+
+      if (ConversationUpdatesRequest.safeParse(request).success)
+        conversationSubscriptions.push(address.port);
+
+      onRequest?.(address, request, (reply) =>
+        queueMicrotask(() => this.receive(reply)),
+      );
+    }
+  }
+
+  private respondToSystemInfo(message: ClientRequest): void {
+    const request = SystemInfoRequest.safeParse(message);
+
+    if (!request.success) return;
+
+    const response = {
+      id: request.data.id,
+      result: { data: { name: pairedComputerName } },
+    };
+
+    queueMicrotask(() => {
+      this.receive(JSON.stringify(response));
     });
   }
 
@@ -157,17 +246,30 @@ class WebSocketMock extends EventTarget implements WebSocket {
   }
 }
 
-// Swaps the browser's WebSocket for WebSocketMock; the returned function swaps it back.
-export function mockWebSocket(): () => void {
-  const browserWebSocket = globalThis.WebSocket;
+function resetReport(): void {
   sockets.splice(0);
+  conversationSubscriptions.splice(0);
   screenSubscriptions = 0;
   statesScreensSaw.clear();
   cachesScreensSaw.clear();
+  answersScreensSaw.clear();
   changed();
+}
+
+// Swaps the browser's WebSocket for WebSocketMock; the returned function swaps it back.
+export function mockWebSocket(): () => void {
+  return mockWebSocketRequests();
+}
+
+export function mockWebSocketRequests(respond?: OnRequest): () => void {
+  const browserWebSocket = globalThis.WebSocket;
+
+  onRequest = respond;
+  resetReport();
   globalThis.WebSocket = WebSocketMock;
 
   return (): void => {
+    onRequest = undefined;
     globalThis.WebSocket = browserWebSocket;
   };
 }

@@ -9,7 +9,7 @@ import { Text } from '#primitives/content/text';
 import { Sheet } from './sheet';
 import { ScrollingList } from './sheet-fixtures';
 import { useSheet } from './sheet-screens';
-import { PagedSheet } from './sheet.stories';
+import { FittedDetails, PagedSheet } from './sheet.stories';
 
 const meta = {
   title: 'Tests/Design System/Primitives/Overlays/Sheet/Height',
@@ -172,5 +172,31 @@ export const FooterStaysPinnedWhileTheBodyScrolls: Story = {
       await expect(edge).toBeLessThan(primary.getBoundingClientRect().top);
     });
     await expect(footerPosition()).toEqual(initialPosition);
+  },
+};
+
+export const FittedSheetGrowsAndKeepsItsFooter: Story = {
+  ...FittedDetails,
+  beforeEach: (): Promise<void> => settleLayout('phone'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Details' }));
+    const dialog = await body.findByRole('dialog', { name: 'Details' });
+    await settleOverlays(dialog);
+    const sheet = within(dialog);
+    const shortHeight = heightOf(dialog);
+    const scroll = sheet.getByRole('region', { name: 'Details' });
+    const done = sheet.getByRole('button', { name: 'Done' });
+
+    await userEvent.click(sheet.getByRole('button', { name: 'Show details' }));
+    await waitFor(() => expect(heightOf(dialog)).toBeGreaterThan(shortHeight));
+    await expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
+    await expect(done.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+
+    const footerTop = done.getBoundingClientRect().top;
+    scroll.scrollTop = scroll.scrollHeight;
+    await waitFor(() => expect(scroll.scrollTop).toBeGreaterThan(0));
+    await expect(done.getBoundingClientRect().top).toBe(footerTop);
   },
 };

@@ -22,8 +22,12 @@ export type {
 export function useServerConnections(
   servers: readonly AppServer[],
   open: OpenServerConnection = openConnection,
+  keepServer?: (serverId: string) => () => void,
 ): ServerConnections {
-  const store = useMemo(() => new ServerConnectionsStore(open), [open]);
+  const store = useMemo(
+    () => new ServerConnectionsStore(open, keepServer),
+    [open, keepServer],
+  );
 
   const connections = useSyncExternalStore(
     store.subscribe,

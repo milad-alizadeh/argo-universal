@@ -1,10 +1,14 @@
 import type * as React from 'react';
 import {
   type InstalledAgents,
+  useAgentAccount,
   useAgentEnvironmentChange,
   useInstalledAgents,
 } from '#features/agents';
+import { useSessionAuth } from '#features/sessions';
 import { useNavigate } from '#lib/product/navigation/navigation';
+import { useServerScope } from '#lib/product/server-scope';
+import type { AgentAccountPanel } from './agent-account-sections';
 import {
   type AgentDetailViewProps,
   type AgentLoad,
@@ -28,14 +32,47 @@ function toAgentLoad(installed: InstalledAgents, agentId: string): Found {
     : { load: { status: 'missing' } };
 }
 
+// A signed-out Agent offers its sign-in here, with no Session or Project: an empty `projectId`.
+function useAccountPanel(
+  agentId: string | undefined,
+  agentName: string,
+): AgentAccountPanel | undefined {
+  const { account, reread, signOut } = useAgentAccount(agentId);
+  const { name: serverName } = useServerScope();
+  const signedOut = account?.state === 'unauthenticated';
+
+  const auth = useSessionAuth({
+    subject: agentId ? { agent: agentId, projectId: '', agentName } : undefined,
+    active: signedOut,
+    onSignedIn: reread,
+  });
+
+  return (
+    account && {
+      account,
+      serverName,
+      signIn: signedOut ? auth.callout : undefined,
+      signInTerminal: signedOut ? auth.terminal : undefined,
+      onSignOut: signOut,
+      onAskSignOut: reread,
+    }
+  );
+}
+
 function useAgentDetail(agentId: string): AgentDetailViewProps {
   const navigate = useNavigate();
   const { load, name } = toAgentLoad(useInstalledAgents(), agentId);
   const change = useAgentEnvironmentChange();
 
+  const account = useAccountPanel(
+    load.status === 'loaded' ? agentId : undefined,
+    name ?? agentId,
+  );
+
   return {
     title: name ?? agentId,
     agent: load,
+    account,
     onEnvironmentChange: (env) => change(agentId, env),
     onBack: () => navigate('/settings/agents'),
   };

@@ -1,9 +1,9 @@
 import type {
-  SessionNewInput,
   SessionNewOutput,
   SessionNewParams,
   SessionPromptInput,
   SessionPromptOutput,
+  SessionStartParams,
 } from '@repo/contracts';
 import type {
   readerOperations,
@@ -53,7 +53,7 @@ const named = (input: SessionNewParams): Parameters<Sessions['create']>[0] => ({
 
 async function startCreation(
   sessions: Sessions,
-  input: SessionNewInput & Pick<SessionNewParams, 'followThrough'>,
+  input: SessionStartParams,
   request: NativeStartRequest,
 ): Promise<StartedWork<SessionNewOutput>> {
   const creation = await sessions.create(input, request);

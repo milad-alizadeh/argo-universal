@@ -1,7 +1,9 @@
 import { withVoiceInstruction } from '../feed';
 import { AgentWords } from './agent-words';
 import type { RelayCall, VoiceSay } from './conversation-types';
+import { HeldSpeech } from './held-speech';
 import { PersonTurns, type PersonWords } from './person-turns';
+import type { ConversationProviderEvent } from './provider';
 import { relayWords } from './relay-words';
 import { SentPrompts, type SentPrompt } from './sent-prompts';
 import type {
@@ -11,7 +13,9 @@ import type {
 } from './session-link';
 import { SpokenConsent } from './spoken-consent';
 import { isStopRequest, stopWork } from './spoken-stop';
-import { isTold, speechOf } from './started-speech';
+import { StartedAskRelay } from './started-ask-relay';
+import { StartedAsks } from './started-asks';
+import { isTold, isUrgentNews, speechOf } from './started-speech';
 import {
   isPermissionHappening,
   WaitingPermission,
@@ -66,8 +70,11 @@ export interface RelayReports {
 export class AgentRelay {
   private readonly prompts = new SentPrompts();
   private readonly permission = new WaitingPermission();
+  private readonly asks = new StartedAsks();
   private readonly words: AgentWords;
+  private readonly held: HeldSpeech;
   private readonly spoken: SpokenConsent;
+  private readonly started: StartedAskRelay;
   private readonly turns = new PersonTurns();
   private closed = false;
   private workOrder: Promise<unknown> = Promise.resolve();
@@ -78,13 +85,30 @@ export class AgentRelay {
     private readonly call: RelayCall,
     private readonly reports: RelayReports,
   ) {
-    this.words = new AgentWords(reports.speak);
+    this.held = new HeldSpeech(reports.speak);
+    this.words = new AgentWords((say, handedOver) =>
+      this.held.say(say, handedOver),
+    );
     this.spoken = new SpokenConsent({
       sessions,
       sessionId: call.sessionId,
       permission: this.permission,
+      started: this.asks,
       turns: this.turns,
     });
+    this.started = new StartedAskRelay({
+      asks: this.asks,
+      tell: (text): void => this.words.tell(text, 'speak', 'urgent'),
+      opened: (): void => this.openedAsk(),
+      holding: (): boolean => this.permission.holding,
+    });
+  }
+
+  // A Started Session request became the spoken target: the previous five seconds of naming end.
+  private openedAsk(): void {
+    this.permission.releaseSettled();
+    this.words.takeQuestion();
+    this.spoken.announced();
   }
 
   /*
@@ -117,7 +141,10 @@ export class AgentRelay {
 
     const outcome = isStopRequest(fullText)
       ? await stopWork(this.sessions, this.call.sessionId)
-      : this.permission.answering(await this.work(fullText));
+      : this.permission.answering(
+          this.asks.covering(await this.work(fullText), fullText),
+          fullText,
+        );
 
     this.reply(requestId, outcome);
   }
@@ -151,6 +178,14 @@ export class AgentRelay {
     return ordered;
   }
 
+  public hearSpeech(event: ConversationProviderEvent): void {
+    this.held.heard(event);
+  }
+
+  public say(say: VoiceSay): void {
+    this.held.say(say);
+  }
+
   public personSaid(words: PersonWords): void {
     this.turns.heard(words);
   }
@@ -173,8 +208,14 @@ export class AgentRelay {
 
     const asked = this.words.takeQuestion();
 
-    // Permission answers still need a provider hand-over and the spoken consent checks.
-    if (!asked || this.permission.announced || !shortAnswer.test(text)) return;
+    // Spoken answers still need a provider hand-over and the spoken consent checks.
+    if (
+      !asked ||
+      this.permission.announced ||
+      this.asks.announced ||
+      !shortAnswer.test(text)
+    )
+      return;
 
     this.handOvers.set(id, 'recovered');
 
@@ -183,13 +224,14 @@ export class AgentRelay {
     const sent =
       outcome === relayWords.started || outcome === relayWords.steered;
 
-    this.words.tell(outcome, sent ? 'background' : 'speak');
+    this.words.tell(outcome, sent ? 'background' : 'speak', 'urgent');
   }
 
   // The call ended: nothing the person said applies any more.
   public close(): void {
     this.closed = true;
     this.spoken.close();
+    this.held.close();
   }
 
   // Sends the Agent a Prompt and answers with what the voice is told of where it landed.
@@ -217,12 +259,20 @@ export class AgentRelay {
   public happened(happening: SessionHappening): void {
     if (happening.type === 'turn.ended') {
       this.permission.turnEnded();
+      this.started.promote();
 
       return this.words.turnEnded(happening);
     }
 
     if (isPermissionHappening(happening))
       return this.permissionHeard(happening);
+
+    if (happening.type === 'started.waiting')
+      return this.started.arrive(happening);
+
+    if (happening.type === 'started.settled')
+      return this.started.settled(happening);
+
     this.wordsHeard(happening);
   }
 
@@ -230,20 +280,30 @@ export class AgentRelay {
   private wordsHeard(
     happening: Exclude<
       SessionHappening,
-      { type: 'turn.ended' } | PermissionHappening
+      | { type: 'turn.ended' }
+      | PermissionHappening
+      | { type: 'started.waiting' | 'started.settled' }
     >,
   ): void {
+    if (happening.type === 'elicitation.settled') return;
+
     if (happening.type === 'elicitation.waiting') this.words.takeQuestion();
 
-    if (isTold(happening)) this.words.tell(speechOf(happening), 'speak');
+    if (isTold(happening))
+      this.words.tell(
+        speechOf(happening),
+        'speak',
+        isUrgentNews(happening) ? 'urgent' : 'tell',
+      );
     else this.words.said(happening);
   }
 
   private permissionHeard(happening: PermissionHappening): void {
     const announcement = this.permission.heard(happening);
 
-    if (announcement === null) return;
+    if (announcement === null) return this.started.promote();
 
+    this.started.suspend();
     this.words.takeQuestion();
     this.spoken.announced();
     this.words.tell(announcement, 'speak', 'permission');

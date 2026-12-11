@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { type App, expect } from '../fixtures';
+import { releaseAgent } from './agent-requests';
 import { Given, When, Then } from './fixtures';
 import { openWidePage, phone, wide } from './frame';
-import { expectRunningCommand, restartEngine } from './live-feed';
 import {
   attentionLabel,
   liveTitle,
@@ -10,22 +10,18 @@ import {
   startSession,
 } from './live-session';
 
-/*
- * A Session is Unread only when nobody saw the end of its Feed, so the reader
- * leaves before the Turn ends; the Turn ends by the Engine restarting, which
- * stops it with a Notice the reader has not seen.
- */
+// The Agent waits until the reader leaves before replying and ending the Turn.
 async function leaveTurnToEnd(
-  app: Pick<App, 'restartEngine'>,
+  app: Pick<App, 'requestLogPath'>,
   page: Page,
   title: string,
 ): Promise<void> {
   await page.setViewportSize(wide);
   await startSession(page, title);
-  await expectRunningCommand(page);
+  await expect(sessionWithStatus(page, title, 'Running')).toBeVisible();
   await page.getByRole('button', { name: 'New Session', exact: true }).click();
   await expect(page).toHaveURL(/\/sessions\/new$/);
-  await restartEngine(app, page);
+  releaseAgent(app.requestLogPath);
   await expect(sessionWithStatus(page, title, 'Unread')).toBeVisible({
     timeout: 30_000,
   });

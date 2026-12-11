@@ -1,27 +1,32 @@
 import type { ConversationStatus } from '@repo/contracts';
 import { useClock } from '@repo/kit/use-clock';
 import { useMutation } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import { useTRPC } from '#features/connection';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
-import { withEdge } from '../components/conversation-band/conversation-band-slot';
+import { useServerScope } from '#lib/product/server-scope';
 import { useConversationConnection } from '../stores/conversation-connection-context';
-import { placedConversation } from '../stores/placed-conversation';
+import { playConversationHaptic } from '../stores/conversation-haptics';
+import {
+  placedConversation,
+  placingConversationId,
+  usePlacedSession,
+  withPlacedConversation,
+} from '../stores/placed-conversation';
 import type { ConversationConnection } from '../types/conversation-connection';
 import {
   sessionConversation,
   type SessionConversationActions,
   type SessionConversationInput,
 } from '../utils/session-conversation';
-import {
-  sessionPageConversation,
-  type SessionPageConversation,
-} from '../utils/session-conversation-page';
+import type { SessionPageConversation } from '../utils/session-conversation-page';
 import { useSessionTitle, useStartCall } from './use-conversation-reads';
-import { useConversationStatus } from './use-conversation-status';
+import { useServerConversationStatus } from './use-conversation-status';
 import { useHeldPartials } from './use-held-partials';
 import { type SessionMutes, useSessionMutes } from './use-session-mutes';
-import { useSpectrum } from './use-spectrum';
+import { useSessionPageConversation } from './use-session-page-conversation';
 
 // The Session page a call is seen from, and how it opens its live Feed again after a start.
 export interface ConversationPage {
@@ -36,17 +41,12 @@ function useStartHere(
 ): () => void {
   const start = useStartCall(connection, resumeFeed);
 
-  return () => start(sessionId);
+  return () => void start(sessionId);
 }
 
-// Ending lets go of a call still being placed here, and ends the Server's call if it has one.
-function endHere(
-  sessionId: string,
-  end: (input: { sessionId: string }) => void,
-): void {
-  placedConversation.release(sessionId);
-  end({ sessionId });
-}
+const noAnswer = (): undefined => undefined;
+
+const noSubscription = (): (() => void) => () => {};
 
 function useActions(
   page: ConversationPage,
@@ -55,13 +55,27 @@ function useActions(
 ): SessionConversationActions {
   const end = useMutation(useTRPC().conversation.end.mutationOptions());
   const navigate = useNavigateFromShown();
+  const { id: serverId } = useServerScope();
 
   return {
     start: useStartHere(page, connection),
-    end: () => endHere(page.sessionId, end.mutate),
+    end: (conversationId) => {
+      if (conversationId === placingConversationId) {
+        if (!placedConversation.holds(serverId, page.sessionId)) return;
+        placedConversation.release(serverId, page.sessionId);
+        connection?.close();
+
+        return;
+      }
+
+      if (connection?.conversationId() !== conversationId) return;
+      placedConversation.release(serverId, page.sessionId);
+      connection.close();
+      end.mutate({ sessionId: page.sessionId, conversationId });
+    },
     setMicrophoneMuted: mutes.setMicrophoneMuted,
     setSpeakerMuted: mutes.setSpeakerMuted,
-    open: (target) => navigate(sessionHref(target)),
+    open: (target) => navigate(sessionHref(target, serverId)),
   };
 }
 
@@ -85,47 +99,70 @@ function useTitleOf(
   return (id) => (id === callSession ? title : undefined);
 }
 
-// What changes while the call runs: the timer's clock.
-function useLive(
-  status: ConversationStatus,
-  sessionId: string,
-  connection: ConversationConnection | null,
-): Pick<SessionConversationInput, 'now' | 'spectrum'> {
-  return {
-    now: useClock(callSessionOf(status) === sessionId),
-    spectrum: useSpectrum(connection),
-  };
-}
-
 function useInput(
   { sessionId, resumeFeed }: ConversationPage,
   connection: ConversationConnection | null,
-  status: ConversationStatus,
+  serverStatus: ConversationStatus,
 ): SessionConversationInput {
   const mutes = useSessionMutes(connection);
 
+  const answeredConversationId = useSyncExternalStore(
+    connection?.subscribe ?? noSubscription,
+    connection?.conversationId ?? noAnswer,
+    noAnswer,
+  );
+
+  const placing = usePlacedSession(useServerScope().id);
+  const serverCall = serverStatus.conversation;
+
+  const awaitingAnswer =
+    serverCall &&
+    serverCall.sessionId === placing &&
+    serverCall.conversationId !== answeredConversationId;
+
+  const status = withPlacedConversation(
+    awaitingAnswer ? { ...serverStatus, conversation: null } : serverStatus,
+    placing,
+  );
+
+  const conversationId = status.conversation?.conversationId;
+
+  const carriedConversationId =
+    conversationId === placingConversationId
+      ? placingConversationId
+      : answeredConversationId;
+
   return {
     status,
+    carriedConversationId,
     sessionId,
-    ...useLive(status, sessionId, connection),
+    now: useClock(
+      Platform.OS === 'web' &&
+        carriedConversationId === conversationId &&
+        callSessionOf(status) === sessionId,
+    ),
     mutes: mutes.mutes,
     titleOf: useTitleOf(status, sessionId),
+    haptic: playConversationHaptic,
     actions: useActions({ sessionId, resumeFeed }, connection, mutes),
   };
 }
 
 /*
  * A Session page's view of the Conversation: the one place that follows the Server's status and the connection, read
- * through `sessionConversation`. The Composer, with the band along its edge, and the Feed's partial words all come from here,
+ * through `sessionConversation`. The Composer, with the status along its edge, and the Feed's partial words all come from here,
  * so none of them needs another to have subscribed first.
  */
 export function useSessionConversation(
   page: ConversationPage,
 ): SessionPageConversation {
   const connection = useConversationConnection();
-  const status = useConversationStatus();
+  const status = useServerConversationStatus();
   const view = sessionConversation(useInput(page, connection, status));
   const partials = useHeldPartials(view.partials);
 
-  return sessionPageConversation(connection, { ...view, partials }, withEdge);
+  return useSessionPageConversation(connection, {
+    ...view,
+    partials: status.conversation && !view.edge ? view.partials : partials,
+  });
 }

@@ -6,16 +6,12 @@ import {
 } from '@repo/kit/primitives/lists/list-item';
 import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import type * as React from 'react';
+import { serverStateLabel, serverStateTone } from '#features/servers';
 import {
   FieldList,
   type FieldListSection,
 } from '#lib/product/field-list/field-list';
-import {
-  type ServerRow,
-  serverListFooter,
-  serverStateLabel,
-  serverStateTone,
-} from './server-rows';
+import { type ServerRow, serverListFooter } from './server-rows';
 
 export interface ServerListViewProps {
   // The Server on this Device first, then the Servers it has paired with.

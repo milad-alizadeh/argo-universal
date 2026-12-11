@@ -1,4 +1,4 @@
-import type { TerminalExitStatus } from '@agentclientprotocol/sdk';
+import type { TerminalExitStatus } from '@agentclientprotocol/sdk/unstable';
 import { Shell } from '@repo/contracts';
 import { runningShellStep } from '@repo/mocks/agent/shell-scenarios';
 import { expect, it } from 'vitest';
@@ -12,11 +12,13 @@ const origin = {
   description: null,
 };
 
+const acpSession = 'acp-session';
+
 const terminal = { type: 'terminal', terminalId: 'terminal-1' } as const;
 
 const createShell = (): ReturnType<typeof shellFromTerminal> =>
   shellFromTerminal(
-    { ...runningShellStep.request, sessionId: 'acp-session' },
+    { ...runningShellStep.request, sessionId: acpSession },
     terminal,
     origin,
   );
@@ -24,7 +26,7 @@ const createShell = (): ReturnType<typeof shellFromTerminal> =>
 it('maps the ACP resource identity and launch data without interpreting the command', () => {
   const shell = shellFromTerminal(
     {
-      sessionId: 'acp-session',
+      sessionId: acpSession,
       command: 'echo',
       args: ["it's $HOME"],
       cwd: '/other',
@@ -43,6 +45,16 @@ it('maps the ACP resource identity and launch data without interpreting the comm
     exitCode: null,
     endedAt: null,
   });
+});
+
+it('shows a whole command line an Agent sends without argv as it was sent', () => {
+  const shell = shellFromTerminal(
+    { sessionId: acpSession, command: "/bin/bash -lc 'git log -1'" },
+    terminal,
+    origin,
+  );
+
+  expect(shell.command).toBe("/bin/bash -lc 'git log -1'");
 });
 
 it('keeps a Shell running until terminal exit and gates Stop on terminal ownership', () => {

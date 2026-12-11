@@ -1,14 +1,18 @@
 import {
   parseScreenLink,
   type ScreenDestination,
+  screenLinkPath,
   type ScreenLinkParse,
 } from '@repo/contracts/navigation';
 import { productName } from '@repo/contracts/product-identity';
 import type { Href } from 'expo-router';
+import { sessionHref } from '../../lib/product/navigation/session-href';
 
 export type OpenLinkOutcome =
   | { status: 'loading' }
   | { status: 'open'; href: Href }
+  // The link is for another Server the App holds: looking at it lets that Server's screens open the link at `href`.
+  | { status: 'look'; serverId: string; href: Href }
   | { status: 'refused'; message: string };
 
 export interface OpenLinkFacts {
@@ -16,22 +20,35 @@ export interface OpenLinkFacts {
   link: string;
   // The link carried a query the route has no use for.
   stray: boolean;
+  // The connected Server's handle in this App.
+  serverHandle: string;
   // The connected Server's id, once it has answered.
   serverId: string | undefined;
   // The connected Server's Projects, once they have arrived.
   projects: readonly { id: string; name: string }[] | undefined;
+  /*
+   * The other Servers the App holds, by the id each gives its links, naming each by the App's own id for it; undefined
+   * until each has answered or failed to.
+   */
+  otherServers: ReadonlyMap<string, string> | undefined;
 }
 
-const refused = (message: string): OpenLinkOutcome => ({
+type Refusal = Extract<OpenLinkOutcome, { status: 'refused' }>;
+
+const refused = (message: string): Refusal => ({
   status: 'refused',
   message,
 });
 
 const loading: OpenLinkOutcome = { status: 'loading' };
 
-const malformed = refused(`That link is not one ${productName} can open.`);
+export const malformed = refused(
+  `That link is not one ${productName} can open.`,
+);
 
 const open = (href: Href): OpenLinkOutcome => ({ status: 'open', href });
+
+export const anotherServer = refused('That link is for another Server.');
 
 type Destination<Screen extends ScreenDestination['screen']> = Extract<
   ScreenDestination,
@@ -47,13 +64,6 @@ const listHrefs = {
 const pluginHref = ({ pluginId, navId, page }: Destination<'plugin'>): Href =>
   `/plugins/${[pluginId, navId, ...page].map(encodeURIComponent).join('/')}`;
 
-const screenHref = (
-  destination: Exclude<ScreenDestination, Destination<'plugin' | 'project'>>,
-): Href =>
-  destination.screen === 'session'
-    ? { pathname: '/sessions/[id]', params: { id: destination.sessionId } }
-    : listHrefs[destination.screen];
-
 type Projects = NonNullable<OpenLinkFacts['projects']>;
 
 function foundProject(projectId: string, projects: Projects): OpenLinkOutcome {
@@ -67,37 +77,68 @@ function foundProject(projectId: string, projects: Projects): OpenLinkOutcome {
     : refused('That Project is not on this Server.');
 }
 
-const hrefOf = (
-  destination: Exclude<ScreenDestination, Destination<'project'>>,
-): Href =>
-  destination.screen === 'plugin'
-    ? pluginHref(destination)
-    : screenHref(destination);
-
 const projectOutcome = (
   projectId: string,
   projects: Projects | undefined,
 ): OpenLinkOutcome => (projects ? foundProject(projectId, projects) : loading);
 
-function destinationOutcome(
+export function destinationOutcome(
   destination: ScreenDestination,
-  projects: Projects | undefined,
+  { projects, serverHandle }: Pick<OpenLinkFacts, 'projects' | 'serverHandle'>,
 ): OpenLinkOutcome {
   if (destination.screen === 'project')
     return projectOutcome(destination.projectId, projects);
 
-  return open(hrefOf(destination));
+  if (destination.screen === 'plugin') return open(pluginHref(destination));
+
+  if (destination.screen === 'session')
+    return open(sessionHref(destination.sessionId, serverHandle));
+
+  return open(listHrefs[destination.screen]);
+}
+
+export type ServerFacts = Pick<
+  OpenLinkFacts,
+  'serverId' | 'serverHandle' | 'otherServers'
+>;
+
+/*
+ * What something on the Server with this id does: `then` says it for a Server the App holds, naming it by the App's
+ * handle and saying whether it is the one looked at. One on a Server the App does not hold is refused.
+ */
+export function onHeldServer(
+  serverId: string,
+  facts: ServerFacts,
+  then: (serverHandle: string, lookedAt: boolean) => OpenLinkOutcome,
+): OpenLinkOutcome {
+  if (facts.serverId === undefined) return loading;
+
+  if (serverId === facts.serverId) return then(facts.serverHandle, true);
+
+  if (facts.otherServers === undefined) return loading;
+
+  const other = facts.otherServers.get(serverId);
+
+  if (other === undefined) return anotherServer;
+
+  return then(other, false);
 }
 
 type ReadLink = Extract<ScreenLinkParse, { ok: true }>;
 
-function forThisServer(link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome {
-  if (facts.serverId === undefined) return loading;
+const forServer = (link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome =>
+  onHeldServer(link.serverId, facts, (serverHandle, lookedAt) => {
+    if (lookedAt) return destinationOutcome(link.destination, facts);
 
-  return link.serverId === facts.serverId
-    ? destinationOutcome(link.destination, facts.projects)
-    : refused('That link is for another Server.');
-}
+    if (link.destination.screen === 'session')
+      return open(sessionHref(link.destination.sessionId, serverHandle));
+
+    return {
+      status: 'look',
+      serverId: serverHandle,
+      href: screenLinkPath(link.serverId, link.destination),
+    };
+  });
 
 // The `/open` route's catch-all segments as the path they name.
 export const openRoutePath = (segments: readonly string[]): string =>
@@ -110,11 +151,12 @@ const linkOf = ({ link, stray }: OpenLinkFacts): ScreenLinkParse =>
 
 /*
  * What a Screen link does in this App: the Expo route it opens, or why it is refused. The one resolver every
- * platform's `argo://` link and the web `/open` entry go through. A link only navigates, and a link for
- * another Server is refused, never resolved against this one.
+ * platform's `argo://` link and the web `/open` entry go through. A link only navigates. A link for another Server
+ * the App holds moves the App to that Server (ADR-0022); one for a Server it does not hold is refused. Neither is
+ * ever resolved against this one.
  */
 export function openLinkOutcome(facts: OpenLinkFacts): OpenLinkOutcome {
   const link = linkOf(facts);
 
-  return link.ok ? forThisServer(link, facts) : malformed;
+  return link.ok ? forServer(link, facts) : malformed;
 }

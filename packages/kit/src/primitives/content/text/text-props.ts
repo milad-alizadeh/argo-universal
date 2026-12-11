@@ -15,6 +15,8 @@ export type TextProps = Omit<
   KitProps<'Text'> & {
     // De-emphasized supporting text, using the tertiary token.
     dimmed?: boolean;
+    // Keep the web text host when a stream updates only its contents.
+    keepLocaleOnAppend?: boolean;
     // What the text is to assistive technology, such as a heading or an alert.
     accessibilityRole?: React.ComponentProps<typeof RNText>['role'];
     'aria-level'?: number;

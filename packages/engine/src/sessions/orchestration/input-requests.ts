@@ -4,7 +4,6 @@ import { and, eq } from 'drizzle-orm';
 import { watchStartedSessions } from '../opened-sessions';
 import { pendingInputRequest } from '../pending-input';
 import type { HandlerSources } from '../session-sources';
-import { waitingSkills } from './skill';
 
 type AttentionSources = HandlerSources<
   'database' | 'findWriter',
@@ -52,7 +51,6 @@ function currentAttention(
 ): DelegatedAttention {
   return {
     requests: currentRequests(sources, sessionId),
-    skills: waitingSkills(sources, sessionId),
   };
 }
 

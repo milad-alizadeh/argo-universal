@@ -2,8 +2,9 @@ import { productName } from '@repo/contracts/product-identity';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import type * as React from 'react';
+import { serverStateTone } from '#features/servers';
 import { oneRow } from '../one-row';
-import { type ServerRow, serverStateTone } from './server-rows';
+import { type ServerRow } from './server-rows';
 import { serverUnpairCopy, useUnpairAsk } from './server-unpair-alert';
 
 export type ServerDetailLoad =

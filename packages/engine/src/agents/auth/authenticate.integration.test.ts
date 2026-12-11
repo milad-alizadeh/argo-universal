@@ -1,7 +1,7 @@
 import {
   RequestError,
   type AuthenticateRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { protocolSessionLogin } from '@repo/mocks/agent/protocol-login';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';

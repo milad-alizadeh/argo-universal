@@ -7,10 +7,12 @@ import {
   useState,
 } from 'react';
 import { View } from 'react-native';
+import { nativePhoneTouchTargetClass } from '#primitives/actions/pressable';
 import { Icon } from '#primitives/content/icon';
 import { Text, TextClassContext } from '#primitives/content/text';
 import { Chevron } from '#primitives/status/chevron';
-import { OpenContext } from './collapsible-context';
+import { cn } from '../../../utils';
+import { DisabledContext, OpenContext } from './collapsible-context';
 import type { CollapsibleHeaderProps } from './collapsible-props';
 
 const HoveredContext = createContext(false);
@@ -41,12 +43,17 @@ function HeaderLabel({ label }: { label: string }): ReactElement {
   );
 }
 
-function HeaderChevron({ hovered }: { hovered: boolean }): ReactElement {
+function HeaderChevron({ hovered }: { hovered: boolean }): ReactElement | null {
+  const open = useContext(OpenContext);
+  const disabled = useContext(DisabledContext);
+
+  if (disabled) return null;
+
   return (
     <LineSlot>
       <Chevron
         direction="right"
-        open={useContext(OpenContext)}
+        open={open}
         className={headerColour(hovered)}
       />
     </LineSlot>
@@ -113,7 +120,10 @@ function HeaderTrigger(props: HeaderTriggerProps): ReactElement {
       accessibilityLabel={props.label}
       onHoverIn={() => props.onHoveredChange(true)}
       onHoverOut={() => props.onHoveredChange(false)}
-      className="max-w-full self-start flex-row items-center gap-1.5"
+      className={cn(
+        'max-w-full self-start flex-row items-center gap-1.5',
+        nativePhoneTouchTargetClass(),
+      )}
     >
       <HeaderIcon {...props} />
       <HeaderTitle {...props} />

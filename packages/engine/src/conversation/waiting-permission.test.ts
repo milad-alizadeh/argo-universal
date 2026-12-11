@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { WaitingPermission } from './waiting-permission';
 
+const settled = {
+  type: 'permission.settled',
+  requestId: 'p1',
+} as const;
+
 const deploy = {
   type: 'permission.waiting',
   requestId: 'p1',
@@ -23,7 +28,7 @@ it('still names a request a moment after it settles, for an answer said as it wa
   const { permission, at } = waitingAt();
 
   permission.heard(deploy);
-  permission.heard({ type: 'permission.settled', requestId: 'p1' });
+  permission.heard(settled);
   at.now = 2000;
 
   expect(permission.announced?.requestId).toBe('p1');
@@ -33,10 +38,31 @@ it('forgets a settled request soon after, so a later "yes" is a request for work
   const { permission, at } = waitingAt();
 
   permission.heard(deploy);
-  permission.heard({ type: 'permission.settled', requestId: 'p1' });
+  permission.heard(settled);
   at.now = 6000;
 
   expect(permission.announced).toBeNull();
+});
+
+it('stops naming a settled request when another request is asked about', () => {
+  const { permission } = waitingAt();
+
+  permission.heard(deploy);
+  permission.heard(settled);
+  permission.releaseSettled();
+
+  expect(permission.announced).toBeNull();
+  expect(permission.holding).toBe(false);
+});
+
+it('keeps naming a request that is still waiting', () => {
+  const { permission } = waitingAt();
+
+  permission.heard(deploy);
+  permission.releaseSettled();
+
+  expect(permission.holding).toBe(true);
+  expect(permission.announced?.requestId).toBe('p1');
 });
 
 it('names a waiting request however long it waits', () => {

@@ -1,4 +1,5 @@
 import type { AppScreenshotResult } from '@repo/contracts/operations';
+import type { SpokenElicitationAnswer } from '../sessions';
 import type { SpokenRequest } from './relay-words';
 
 /*
@@ -10,13 +11,32 @@ import type { SpokenRequest } from './relay-words';
 // What happened in the Session that the voice is told about.
 export type SessionHappening =
   // An Agent message settled; its text is as stored, marks included. `turnless` is one said outside any Turn, which no Turn end follows.
-  | { type: 'agent.message'; id: string; text: string; turnless: boolean }
+  | {
+      type: 'agent.message';
+      turnId?: string;
+      id: string;
+      text: string;
+      turnless: boolean;
+      voicePrompted?: true;
+    }
   // The person typed a Prompt to the Session.
   | { type: 'person.typed'; text: string }
   // A Permission request is waiting for the person's answer, described in plain words: never the request itself.
   | ({ type: 'permission.waiting'; requestId: string } & SpokenRequest)
-  // An Elicitation is waiting for the person's answer; `message` is what it asks.
-  | { type: 'elicitation.waiting'; requestId: string; message: string }
+  /*
+   * An Elicitation is waiting for the person's answer. `message` is what it asks.
+   * `accepts` is true when a spoken allow can submit the form's defaults. `choices` are the titles of the options of a
+   * form whose one choice a spoken pick answers, in order; empty for any other form.
+   */
+  | {
+      type: 'elicitation.waiting';
+      requestId: string;
+      message: string;
+      accepts: boolean;
+      choices: string[];
+    }
+  // The waiting Elicitation no longer waits.
+  | { type: 'elicitation.settled'; requestId: string }
   // The waiting Permission request no longer waits: it was answered, or its Turn ended.
   | { type: 'permission.settled'; requestId: string }
   // A Turn ended; `error` is the message of a Turn that failed.
@@ -32,10 +52,16 @@ export type SessionHappening =
   // A Session the Conversation's Session started waits on the person; `what` is the Permission request's title or the question.
   | {
       type: 'started.waiting';
+      sessionId: string;
+      requestId: string;
       title: string;
       request: 'permission' | 'elicitation';
       what: string;
+      accepts: boolean;
+      choices: string[];
     }
+  // That Started Session's Input request no longer waits.
+  | { type: 'started.settled'; sessionId: string; requestId: string }
   // An Agent the Conversation's Session started finished.
   | { type: 'agent.ended'; title: string | null; stopReason: string | null };
 
@@ -63,7 +89,10 @@ export interface ConversationNotice {
 export type SpokenPermissionAnswer = 'allow_once' | 'reject_once';
 
 // How a spoken answer landed: applied, too late because the request no longer waits, or not an option the Agent offered.
-export type SpokenAnswerOutcome = 'answered' | 'settled' | 'not-offered';
+type SpokenAnswerOutcome = 'answered' | 'settled' | 'not-offered';
+
+// A spoken allow on an Elicitation whose form still needs an answer the person would give on screen.
+export type SpokenApplyOutcome = SpokenAnswerOutcome | 'needs-screen';
 
 export interface ConversationSessions {
   // Sends the Session a Prompt from the Conversation.
@@ -76,6 +105,12 @@ export interface ConversationSessions {
     requestId: string,
     answer: SpokenPermissionAnswer,
   ) => Promise<SpokenAnswerOutcome>;
+  // Answers the Session's waiting Elicitation as the person's click does: decline, accept with the form's defaults, or pick the option with that title.
+  answerElicitation: (
+    sessionId: string,
+    requestId: string,
+    answer: SpokenElicitationAnswer,
+  ) => Promise<SpokenApplyOutcome>;
   // Listens to the Session's Feed words and Turn ends; the returned function stops listening.
   watch: (
     sessionId: string,
@@ -94,6 +129,7 @@ export const detachedSessions: ConversationSessions = {
   prompt: () => Promise.reject(new Error(unreachable)),
   stop: () => Promise.reject(new Error(unreachable)),
   answer: () => Promise.reject(new Error(unreachable)),
+  answerElicitation: () => Promise.reject(new Error(unreachable)),
   watch: () => (): void => {},
   notice: () => {},
   capture: () => Promise.reject(new Error(unreachable)),

@@ -9,15 +9,21 @@ import {
   useEffect,
   useState,
 } from 'react';
-import type { LayoutChangeEvent, ViewInstance } from 'react-native';
+import {
+  type LayoutChangeEvent,
+  Platform,
+  type ViewInstance,
+} from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type ComposerFade, composerFade } from './composer-fade';
 import { useContentWide } from './content-layout';
+import { feedEndSpace } from './feed-end-space';
 
 // How far the Composer reaches up over the end of the Feed; the Feed's rows are hidden under it, so none shows through its glass.
 export const composerOverlap = 48;
 
-// Where the Composer's overlap is all the Feed has to fade into, it fades out in the space above the Composer: at its end only within the gap under the last row, so that row stays whole; scrolled back, deeper.
+// How deep the Feed fades where nothing else says: at its end, shallower, so the last row stays whole; scrolled back, deeper. On a phone a Session's own fade depth wins, and the band never rises above the Composer's top.
 const composerFadeDepth = {
   atEnd: '--spacing-6',
   away: '--spacing-12',
@@ -38,6 +44,13 @@ export const ComposerPillLift = createContext(0);
 // How far the Composer covers the Feed's end: its overlap, or under iOS 26's glass Composer, the whole Composer area.
 export const ComposerCover = createContext(composerOverlap);
 
+// Drawn in the glass card so trays and the Conversation caption do not affect its bounds.
+export const ComposerFeedBlur = createContext<ReactNode>(null);
+
+export const ComposerFeedFade = createContext<ComposerFade | undefined>(
+  undefined,
+);
+
 // Where the system draws Liquid Glass, the phone Composer is glass, laid over the Feed's end.
 export function useGlassComposer(): boolean {
   const contentWide = useContentWide();
@@ -50,6 +63,8 @@ export interface FeedEndClearance {
   endSpace: number;
   // How far above the Feed's bottom edge the Composer's top lies, with its pills and trays, which the Feed's fade ends at.
   composerTop: number;
+  // How far above the Feed's bottom edge the Composer card's own top lies, below its pills and trays, which the Feed's fade starts at.
+  cardTop: number;
   // The `bottom` of Jump to latest: one gap above the Composer's top and above the pill, when there is one.
   floatingBottom: number;
   // The `bottom` of a pill: one gap above the Composer's top, whatever lifts.
@@ -59,10 +74,25 @@ export interface FeedEndClearance {
 export function useFeedEndClearance(): FeedEndClearance {
   const cover = useContext(ComposerCover);
   const lift = useContext(ComposerPillLift);
+  const pills = useContext(ComposerPills);
+  const gap = useSpacing(feedEndGap);
+  const fade = useContext(ComposerFeedFade);
+
+  const gradualFadeEnd =
+    fade?.gradual && Platform.OS !== 'web'
+      ? fade.inset + fade.depth
+      : undefined;
 
   return {
-    endSpace: cover + useSpacing(feedEndGap) + lift,
+    // The measured cover already reaches the top of the phone tray; the pill's lift clears the pill above it.
+    endSpace:
+      feedEndSpace({
+        cover,
+        gap,
+        gradualFadeEnd,
+      }) + lift,
     composerTop: cover,
+    cardTop: Math.max(cover - (pills ?? 0), 0),
     floatingBottom: cover + lift + overlayGap,
     pillBottom: cover + overlayGap,
   };
@@ -73,13 +103,13 @@ function useComposerFadeDepth(atEnd: boolean): number {
   return useSpacing(atEnd ? composerFadeDepth.atEnd : composerFadeDepth.away);
 }
 
-// How tall the glass Composer's pill row is, with the gap under it: undefined where no glass Composer measures it.
+// Height of the phone Composer's pill row. Undefined outside a Session layout.
 const ComposerPills = createContext<number | undefined>(undefined);
 
 const ReportComposerPills = createContext<(height: number) => void>(() => {});
 
-// What the glass Composer lays over the Feed's end: how far it covers it, and the pill row's height, which the Feed fades out behind instead of above.
-export function GlassCoverProvider(props: {
+// Share the Composer's cover and the phone tray's measured presence with the Feed.
+export function ComposerCoverProvider(props: {
   cover: number;
   children: ReactNode;
 }): React.JSX.Element {
@@ -107,22 +137,20 @@ export function useReportComposerPills(): (event: LayoutChangeEvent) => void {
   );
 }
 
-export interface ComposerFade {
-  // How far above the Feed's bottom edge the fade ends.
-  inset: number;
-  depth: number;
-}
-
-// Where the Feed fades out above the Composer. Over a glass Composer it starts at the pills' top and ends at the card's top, so nothing above the pills fades; with no pills, only a short fade above the card, at the Feed's end and away from it alike.
+// Where the Feed fades out under the Composer; on a phone, behind the Composer only.
 export function useComposerFade(atEnd: boolean): ComposerFade {
-  const composerTop = useContext(ComposerCover);
-  const pills = useContext(ComposerPills);
+  const { composerTop, cardTop } = useFeedEndClearance();
+  const wide = useContentWide();
   const depth = useComposerFadeDepth(atEnd);
-  const shortDepth = useComposerFadeDepth(true);
+  const sessionFade = useContext(ComposerFeedFade);
 
-  if (pills === undefined) return { inset: composerTop, depth };
-
-  return { inset: composerTop - pills, depth: pills || shortDepth };
+  return composerFade({
+    phone: Platform.OS !== 'web' && !wide,
+    composerTop,
+    cardTop,
+    depth,
+    sessionFade,
+  });
 }
 
 /*

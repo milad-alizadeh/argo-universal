@@ -2,27 +2,27 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { Button } from '@repo/kit/primitives/actions/button';
 import type * as React from 'react';
 import { useState } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { useSessionMutes } from '#features/conversation';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import type { Story } from '../../../../../mocks/composer/composer-story-context.test.mocks';
 import { meta as composerTestMeta } from '../../../../../mocks/composer/composer-story-context.test.mocks';
 import { FakeConversationConnection } from '../../../../../mocks/conversation/fake-conversation-connection';
 import { Composer } from './composer';
-import { connectingRingId } from './composer-connecting-ring';
 import {
-  bandConnectingComposer,
-  bandMutedComposer,
-  bandReconnectingComposer,
-  bandTalkingComposer,
-} from './composer-conversation-band-fixtures';
+  edgeConnectedComposer,
+  edgeConnectingComposer,
+  edgeMutedComposer,
+  edgeReconnectingComposer,
+} from './composer-conversation-edge-fixtures';
 import { callPointerId } from './composer-conversation-pointer';
 import { microphoneButtonId, speakerButtonId } from './composer-mute-buttons';
 import { endButtonId, conversationButtonId } from './composer-primary-action';
+import { ConversationComposerPreview } from './composer-surface';
 import type { ComposerConversation } from './composer-types';
 
-// The edge band's test id, as `ConversationBand` sets it.
-const bandId = 'conversation-band';
+// The status edge's test id, as `ConversationEdge` sets it.
+const edgeId = 'conversation-edge';
 
 const meta = { ...composerTestMeta, title: 'Tests/Composer/Conversation' };
 
@@ -67,7 +67,7 @@ export const Idle: Story = {
   },
 };
 
-// The call is starting: End is already there with a ring turning inside it, and pressing it hangs up. Mute waits for the connection.
+// The call is starting: End is already there, busy until the call connects, and pressing it hangs up. Mute waits for the connection.
 export const Connecting: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
@@ -77,10 +77,13 @@ export const Connecting: Story = {
     await expect(
       canvas.queryByRole('button', { name: 'Send' }),
     ).not.toBeInTheDocument();
-    await expect(canvas.getByTestId(connectingRingId)).toBeInTheDocument();
     await expect(
       canvas.queryByTestId(microphoneButtonId),
     ).not.toBeInTheDocument();
+    await expect(canvas.getByTestId(endButtonId)).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
     await userEvent.click(canvas.getByTestId(endButtonId));
     await expect(endOf(args.conversation)).toHaveBeenCalledOnce();
   },
@@ -234,6 +237,61 @@ export const PointerToTheConversation: Story = {
   },
 };
 
+// On a phone the pointer takes the voice button's place in the field.
+const PointerInTheField: Story = {
+  ...PointerToTheConversation,
+  play: async (context) => {
+    await expect(
+      context.canvas.getByTestId('conversation-message-field'),
+    ).toContainElement(context.canvas.getByTestId(callPointerId));
+    await PointerToTheConversation.play?.(context);
+  },
+};
+
+const mobileComposer = (platform: 'ios' | 'android', story: Story): Story => ({
+  ...story,
+  render: (args) => (
+    <ConversationComposerPreview value={platform}>
+      <Composer {...composerProps({ ...args, sessionStarted: true })} />
+    </ConversationComposerPreview>
+  ),
+  play: async (context) => {
+    await settleLayout(390);
+    await expect(
+      await context.canvas.findByTestId('conversation-message-field'),
+    ).toBeVisible();
+    await story.play?.(context);
+  },
+});
+
+export const IosCallElsewhereUsesMobileComposer = mobileComposer(
+  'ios',
+  PointerInTheField,
+);
+
+export const AndroidCallElsewhereUsesMobileComposer = mobileComposer(
+  'android',
+  PointerInTheField,
+);
+
+const noCall: Story = {
+  args: { conversation: undefined },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Attach' })).toBeVisible();
+  },
+};
+
+export const IosUsesMobileComposerWithoutConversation = mobileComposer(
+  'ios',
+  noCall,
+);
+
+export const AndroidUsesMobileComposerWithoutConversation = mobileComposer(
+  'android',
+  noCall,
+);
+
 // Typing in another Session while a call runs elsewhere: Send works as in any Session, and the pointer steps aside.
 export const SendBesideAConversationElsewhere: Story = {
   render: (args) => (
@@ -250,31 +308,30 @@ export const SendBesideAConversationElsewhere: Story = {
   },
 };
 
-// The edge band sits inside the one card, above the text box, with the state and the timer at its right end.
-export const BandOnAConversation: Story = {
+// The toolbar caption shows the elapsed time.
+export const StatusOnAConversation: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: bandTalkingComposer,
+  args: edgeConnectedComposer,
   play: async ({ canvas }) => {
-    const band = canvas.getByTestId(bandId);
+    const edge = canvas.getByTestId(edgeId);
     const field = canvas.getByRole('textbox', { name: 'Message' });
 
-    await expect(band).toBeVisible();
-    await expect(canvas.getByText('Talking')).toBeVisible();
-    await expect(canvas.getByText('2:51')).toBeVisible();
-    await expect(band.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      field.getBoundingClientRect().top + 1,
+    await expect(edge).toBeVisible();
+    await expect(edge).toHaveAccessibleName('2:43');
+    await expect(edge.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      field.getBoundingClientRect().bottom,
     );
   },
 };
 
-// The text box under the band is today's: the person can type throughout the call.
-export const TypingUnderTheBand: Story = {
+// The person can type throughout the call.
+export const TypingUnderTheStatus: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: bandTalkingComposer,
+  args: edgeConnectedComposer,
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('textbox', { name: 'Message' }));
     await userEvent.keyboard('Also run the stories');
@@ -284,42 +341,41 @@ export const TypingUnderTheBand: Story = {
         attachments: [],
       }),
     );
-    await expect(canvas.getByTestId(bandId)).toBeVisible();
+    await expect(canvas.getByTestId(edgeId)).toBeVisible();
   },
 };
 
 // Connecting shows no timer; reconnecting keeps counting.
-export const EdgeBandLabels: Story = {
+export const ConnectingStatus: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: bandConnectingComposer,
+  args: edgeConnectingComposer,
   play: async ({ canvas }) => {
-    await expect(
-      within(canvas.getByTestId(bandId)).getByText('Connecting…'),
-    ).toBeVisible();
+    await expect(canvas.getByTestId(edgeId)).toHaveAccessibleName(
+      'Connecting…',
+    );
     await expect(canvas.queryByText(/^\d+:\d\d$/)).not.toBeInTheDocument();
   },
 };
 
-export const EdgeBandReconnecting: Story = {
+export const ReconnectingStatus: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: bandReconnectingComposer,
+  args: edgeReconnectingComposer,
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Reconnecting…')).toBeVisible();
-    await expect(canvas.getByText('3:14')).toBeVisible();
+    await expect(canvas.getByTestId(edgeId)).toHaveAccessibleName('3:14');
   },
 };
 
-export const EdgeBandMuted: Story = {
+export const MutedStatus: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: bandMutedComposer,
+  args: edgeMutedComposer,
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Mic off')).toBeVisible();
+    await expect(canvas.getByTestId(edgeId)).toHaveAccessibleName('3:10');
     await expect(canvas.queryByText('Listening')).not.toBeInTheDocument();
   },
 };

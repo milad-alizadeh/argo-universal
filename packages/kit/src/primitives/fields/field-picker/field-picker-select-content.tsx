@@ -44,7 +44,7 @@ const Rows = (props: {
 
 const contentClassName = cn(
   menuSurfaceClassName,
-  'relative z-50 min-w-32 shadow-raised web:shadow-card web:translate-y-1',
+  'relative z-50 min-w-32 web:translate-y-1',
   'web:animate-in web:fade-in-0 web:zoom-in-95 web:slide-in-from-top-2 web:origin-(--radix-select-content-transform-origin) web:max-h-52 web:overflow-y-auto web:overflow-x-hidden',
 );
 

@@ -1,4 +1,4 @@
-import type { AvailableCommand } from '@agentclientprotocol/sdk';
+import type { AvailableCommand } from '@agentclientprotocol/sdk/unstable';
 import type { SlashCommand } from '@repo/contracts';
 
 export const toSlashCommands = (

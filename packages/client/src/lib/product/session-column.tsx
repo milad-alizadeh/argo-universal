@@ -2,8 +2,17 @@ import { useWide } from '@repo/kit/use-wide/use-wide';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { createContext, useContext, type Ref } from 'react';
-import { type ViewProps, View, type ViewInstance } from 'react-native';
-import { useContentShift, useContentWide } from './content-layout';
+import {
+  Platform,
+  type ViewInstance,
+  type ViewProps,
+  View,
+} from 'react-native';
+import {
+  contentShiftVar,
+  useContentShift,
+  useContentWide,
+} from './content-layout';
 import { columnGutter } from './content-rule';
 import { filledClass } from './session-fill';
 import { useContentRule } from './use-content-rule';
@@ -32,6 +41,8 @@ type ColumnPaneProps = Pick<
   'fill' | 'shrink' | 'pointerEvents' | 'children'
 >;
 
+export const ComposerColumnGutter = createContext(0);
+
 export const WideColumnGutter = createContext<number | undefined>(undefined);
 
 const shrinkClass = 'min-h-0 shrink';
@@ -49,20 +60,45 @@ function useColumnGutter(): number {
     : columnGutter(rule, wide);
 }
 
-// The pane's side padding, the content rule's gutter at the window's Size class. Twice the shift on the trailing side moves the centred column that far towards the leading edge.
-function ColumnPane(props: ColumnPaneProps): React.JSX.Element {
-  const gutter = useColumnGutter();
+function NativeColumnPane(
+  props: ColumnPaneProps & { gutter: number },
+): React.JSX.Element {
   const shift = useContentShift();
 
   return (
     <View
       pointerEvents={props.pointerEvents}
       className={paneClassName(props)}
-      style={{ paddingLeft: gutter, paddingRight: gutter + shift * 2 }}
+      style={{
+        paddingLeft: props.gutter,
+        paddingRight: props.gutter + shift * 2,
+      }}
     >
       {props.children}
     </View>
   );
+}
+
+// The pane's side padding, the content rule's gutter at the window's Size class. Twice the shift on the trailing side moves the centred column that far towards the leading edge. On web, reading the content shift custom property from CSS avoids re-rendering every Feed row when the Workbench or Inspector toggles.
+function ColumnPane(props: ColumnPaneProps): React.JSX.Element {
+  const gutter = useColumnGutter();
+
+  if (Platform.OS === 'web') {
+    return (
+      <View
+        pointerEvents={props.pointerEvents}
+        className={paneClassName(props)}
+        style={{
+          paddingLeft: gutter,
+          paddingRight: `calc(${gutter}px + var(${contentShiftVar}, 0px) * 2)`,
+        }}
+      >
+        {props.children}
+      </View>
+    );
+  }
+
+  return <NativeColumnPane {...props} gutter={gutter} />;
 }
 
 function ColumnBody(props: ViewProps): React.JSX.Element {
@@ -103,12 +139,16 @@ export function ComposerColumn(
     fill?: boolean;
   },
 ): React.JSX.Element {
+  const gutter = useColumnGutter();
+
   return (
-    <SessionColumn
-      {...props}
-      shrink
-      testID="composer-column"
-      className={cn('items-center', shrinkClass, props.fill && filledClass)}
-    />
+    <ComposerColumnGutter.Provider value={gutter}>
+      <SessionColumn
+        {...props}
+        shrink
+        testID="composer-column"
+        className={cn('items-center', shrinkClass, props.fill && filledClass)}
+      />
+    </ComposerColumnGutter.Provider>
   );
 }

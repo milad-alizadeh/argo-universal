@@ -1,6 +1,9 @@
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect, fn, within } from 'storybook/test';
+import { useState, type ReactElement } from 'react';
+import { flushSync } from 'react-dom';
+import { expect, fireEvent, fn, within } from 'storybook/test';
+import { expect as check, vi } from 'vitest';
 import { ConversationDetailView } from './conversation-detail-view';
 import {
   idleMeters,
@@ -39,6 +42,8 @@ const opened = (canvasElement: HTMLElement): ReturnType<typeof within> =>
 const microphone = { name: /^Microphone/ };
 
 const speaker = { name: /^Speaker/ };
+
+const gainSlider = { name: 'Microphone gain' };
 
 const systemDefault = 'System default';
 
@@ -161,7 +166,7 @@ export const DesktopsShowTheMicrophoneAndSpeaker: Story = {
         'During a Conversation',
         'Microphone and speaker',
         'Microphone',
-        'Microphone gain',
+        gainSlider.name,
         'Speaker',
         'Volume',
         audioFooter,
@@ -184,7 +189,88 @@ export const PhonesShowNoMicrophoneAndSpeaker: Story = {
     await expect(canvas.queryByRole('button', microphone)).toBeNull();
     await expect(canvas.queryByRole('button', speaker)).toBeNull();
     await expect(canvas.queryByText('Volume')).toBeNull();
-    await expect(canvas.queryByText('Microphone gain')).toBeNull();
+    await expect(canvas.queryByText(gainSlider.name)).toBeNull();
     await expect(canvas.queryByTestId('field-picker-meter')).toBeNull();
+  },
+};
+
+export const SavesTheLastGainAfterTheDragRests: Story = {
+  args: { onConversationOptionsChange: fn() },
+  play: async ({ canvas, args }) => {
+    const slider = canvas.getByRole('slider', gainSlider);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      await fireEvent.change(slider, { target: { value: '120' } });
+      await fireEvent.change(slider, { target: { value: '130' } });
+      vi.advanceTimersByTime(200);
+      await fireEvent.change(slider, { target: { value: '140' } });
+      vi.advanceTimersByTime(249);
+
+      check(args.onConversationOptionsChange).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1);
+      check(args.onConversationOptionsChange).toHaveBeenCalledExactlyOnceWith({
+        microphoneGain: 140,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+};
+
+function ClosableConversation(
+  props: React.ComponentProps<typeof ConversationDetailView>,
+): ReactElement {
+  const [shown, setShown] = useState(true);
+
+  return (
+    <>
+      <button type="button" onClick={() => setShown(false)}>
+        Close Conversation settings
+      </button>
+      {shown && <ConversationDetailView {...props} />}
+    </>
+  );
+}
+
+export const SavesTheLastGainWhenTheScreenCloses: Story = {
+  args: { onConversationOptionsChange: fn() },
+  render: (args) => <ClosableConversation {...args} />,
+  play: async ({ canvas, args }) => {
+    const slider = canvas.getByRole('slider', gainSlider);
+
+    const close = canvas.getByRole('button', {
+      name: 'Close Conversation settings',
+    });
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      await fireEvent.change(slider, { target: { value: '145' } });
+      check(args.onConversationOptionsChange).not.toHaveBeenCalled();
+
+      flushSync(() => close.click());
+      check(args.onConversationOptionsChange).toHaveBeenCalledExactlyOnceWith({
+        microphoneGain: 145,
+      });
+
+      vi.advanceTimersByTime(500);
+      check(args.onConversationOptionsChange).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+};
+
+export const ClosingWithoutEditingSavesNothing: Story = {
+  args: { onConversationOptionsChange: fn() },
+  render: (args) => <ClosableConversation {...args} />,
+  play: async ({ canvas, args, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Close Conversation settings' }),
+    );
+    await expect(args.onConversationOptionsChange).not.toHaveBeenCalled();
   },
 };

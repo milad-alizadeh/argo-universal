@@ -5,7 +5,6 @@ import type { FeedView } from '../view/feed-view';
 export interface SessionFeed {
   loadingOlder: boolean;
   hasOlder: boolean;
-  historyCursor: number | null;
   loadOlder: () => Promise<void>;
   view: FeedView | null;
   // The newest Feed revision held, which the reader has seen when the Feed's end is on screen.
@@ -21,5 +20,7 @@ export interface SessionFeed {
   retry: () => void;
   openError: Error | ClientError | null;
   retryOpen: () => void;
+  // Opens the Feed again on its tail. Unarchive does this: the stored Feed had closed, and its Notice is in the tail.
+  reload: () => void;
   resumeAfterCommand: () => void;
 }

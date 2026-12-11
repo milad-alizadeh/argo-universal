@@ -1,0 +1,283 @@
+import type {
+  ForwardedOperation,
+  PairedServerAnswer,
+  PairedServerRequest,
+} from '@repo/contracts/operations/paired-servers';
+import type { Json } from '@repo/contracts/plugins/hook-protocol';
+import { useEffect, useEffectEvent } from 'react';
+import type { ConnectionState, OpenConnection } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
+import type { ServerConnections } from './server-connections';
+import type { AppServers } from './servers-context';
+
+const discoveryTimeoutMs = 3_000;
+
+// A busy Device can answer late; one retry gets this long.
+const retryTimeoutMs = 10_000;
+
+const forwardingTimeoutMs = 25_000;
+
+// What the relay needs of the App's Connection to one paired Server.
+export interface PairedPeer {
+  state: () => ConnectionState;
+  discover: (
+    timeoutMs: number,
+  ) => Promise<{ serverId: string; remoteStarter?: boolean }>;
+  forward: (operation: ForwardedOperation, timeoutMs: number) => Promise<Json>;
+}
+
+type Peers = ReadonlyMap<string, PairedPeer>;
+
+type Servers = AppServers['servers'];
+
+type RelayProps = { servers: Servers; connections: ServerConnections };
+
+type Held = Servers[number];
+
+type Destination = {
+  id: string;
+  name: string;
+  peer: PairedPeer;
+  remoteStarter?: boolean;
+};
+
+// A Server that missed the deadline is `slow`: a busy Device, not a refusal.
+type Probe = { destination: Destination } | { failure: string; slow?: boolean };
+
+const unavailable = (reason: string): PairedServerAnswer => ({
+  ok: false,
+  message: `Paired Server is unavailable: ${reason}`,
+});
+
+const peerOf = ({ client, connection }: OpenConnection): PairedPeer => ({
+  state: () => connection.state(),
+  discover: (timeoutMs) =>
+    client.navigation.server.query(undefined, {
+      signal: AbortSignal.timeout(timeoutMs),
+    }),
+  forward: (operation, timeoutMs) =>
+    client.operations.runForwarded.mutate(operation, {
+      signal: AbortSignal.timeout(timeoutMs),
+    }),
+});
+
+async function probe(
+  held: Held,
+  peer: PairedPeer,
+  timeoutMs: number,
+): Promise<Probe> {
+  try {
+    const { serverId, remoteStarter } = await peer.discover(timeoutMs);
+
+    return {
+      destination: { id: serverId, name: held.name, peer, remoteStarter },
+    };
+  } catch (cause) {
+    return {
+      failure: discoveryFailure(held, cause),
+      slow: cause instanceof DOMException && cause.name === 'TimeoutError',
+    };
+  }
+}
+
+// A deadline means a busy Device; anything else is the Server's own refusal, which says more than a guess.
+function discoveryFailure({ name }: Held, cause: unknown): string {
+  if (cause instanceof DOMException && cause.name === 'TimeoutError')
+    return `${name} did not answer the App in time; the App’s Device may be busy`;
+
+  return `${name} refused the App’s discovery: ${cause instanceof Error ? cause.message : 'no reason given'}`;
+}
+
+async function probeHeld(
+  held: Held,
+  peer: PairedPeer | undefined,
+  timeoutMs: number,
+): Promise<Probe> {
+  if (!peer) return { failure: `the App holds no Connection to ${held.name}` };
+  const state = peer.state();
+
+  return state === 'open'
+    ? probe(held, peer, timeoutMs)
+    : { failure: `the App’s Connection to ${held.name} is ${state}` };
+}
+
+// Each paired Server the App can reach, or why it cannot.
+async function discover(
+  servers: Servers,
+  peers: Peers,
+): Promise<Map<string, Probe>> {
+  const probes = new Map<string, Probe>();
+
+  await Promise.all(
+    servers
+      .filter((held) => !held.serverDevice)
+      .map(async (held) => {
+        probes.set(
+          held.id,
+          await probeHeld(held, peers.get(held.id), discoveryTimeoutMs),
+        );
+      }),
+  );
+
+  return probes;
+}
+
+const reachable = (probes: ReadonlyMap<string, Probe>): Destination[] =>
+  [...probes.values()].flatMap((entry) =>
+    'destination' in entry ? [entry.destination] : [],
+  );
+
+// A Server that is connected but slow is asked once more; nothing has run yet, so this is safe.
+async function retrySlow(
+  held: Held,
+  peer: PairedPeer | undefined,
+  first: Probe | undefined,
+): Promise<Probe | undefined> {
+  const slow = first && 'failure' in first && first.slow;
+
+  return peer && slow ? probe(held, peer, retryTimeoutMs) : first;
+}
+
+function unreachableReason(
+  held: Held | undefined,
+  probes: ReadonlyMap<string, Probe>,
+  target: string,
+): string {
+  if (!held) return `this App has no paired Server with the id ${target}`;
+  const entry = probes.get(held.id);
+
+  if (!entry)
+    return `${held.name} is this Device’s own Server, not a paired one`;
+
+  return 'failure' in entry
+    ? entry.failure
+    : `no Connection answers to ${target}`;
+}
+
+async function chooseDestination(
+  request: Extract<PairedServerRequest, { type: 'run' }>,
+  { servers, peers }: { servers: Servers; peers: Peers },
+): Promise<Destination | PairedServerAnswer> {
+  const probes = await discover(servers, peers);
+  const held = servers.find(({ id }) => id === request.server);
+
+  const retried =
+    held && (await retrySlow(held, peers.get(held.id), probes.get(held.id)));
+
+  if (held && retried) probes.set(held.id, retried);
+  const matches = reachable(probes).filter(({ id }) => id === request.server);
+  const [destination] = matches;
+
+  if (matches.length > 1)
+    return unavailable(
+      `${matches.length} Connections answer to the Server id ${request.server}`,
+    );
+
+  return (
+    destination ?? unavailable(unreachableReason(held, probes, request.server))
+  );
+}
+
+async function runOn(
+  request: Extract<PairedServerRequest, { type: 'run' }>,
+  props: { servers: Servers; peers: Peers },
+): Promise<PairedServerAnswer> {
+  const chosen = await chooseDestination(request, props);
+
+  if ('ok' in chosen) return chosen;
+  const operation = { ...request.operation };
+
+  // Older Servers validate the forwarded envelope strictly.
+  if (!chosen.remoteStarter) delete operation.starterSessionId;
+
+  return {
+    ok: true,
+    result: await chosen.peer.forward(operation, forwardingTimeoutMs),
+  };
+}
+
+export async function answerRequest(
+  request: PairedServerRequest,
+  props: { servers: Servers; peers: Peers },
+): Promise<PairedServerAnswer> {
+  try {
+    if (request.type === 'run') return await runOn(request, props);
+
+    const probes = await discover(props.servers, props.peers);
+
+    return {
+      ok: true,
+      result: reachable(probes).map(({ id, name }) => ({ id, name })),
+    };
+  } catch (cause) {
+    return {
+      ok: false,
+      message:
+        cause instanceof Error
+          ? cause.message
+          : 'Paired Server Operation failed',
+    };
+  }
+}
+
+// Listen on the App's own Server even when its Screens show a paired Server.
+export function PairedOperationRelay(props: RelayProps): null {
+  const local = props.connections.get(ownServerId);
+
+  const reply = useEffectEvent((request: PairedServerRequest) =>
+    answerRequest(request, {
+      servers: props.servers,
+      peers: new Map(
+        [...props.connections].map(([id, open]) => [id, peerOf(open)]),
+      ),
+    }),
+  );
+
+  useEffect(() => {
+    if (!local || typeof globalThis.window?.argo?.links?.onOpen !== 'function')
+      return;
+
+    let failed = false;
+
+    const ended = (): void => {
+      failed = true;
+    };
+
+    const listen = (): { unsubscribe: () => void } =>
+      local.client.operations.pairedRequests.subscribe(undefined, {
+        // A subscription that ends, stops or errors must be taken up again once the Connection is open.
+        onError: ended,
+        onComplete: ended,
+        onStopped: ended,
+        onData(event) {
+          if (event.type !== 'request') return;
+
+          void reply(event.request)
+            .then((answer) =>
+              local.client.operations.pairedReply.mutate({
+                requestId: event.requestId,
+                answer,
+              }),
+            )
+            .catch(() => {});
+        },
+      });
+
+    let subscription = listen();
+
+    const stopWatching = local.connection.subscribe(() => {
+      if (!failed || local.connection.state() !== 'open') return;
+
+      subscription.unsubscribe();
+      failed = false;
+      subscription = listen();
+    });
+
+    return (): void => {
+      stopWatching();
+      subscription.unsubscribe();
+    };
+  }, [local]);
+
+  return null;
+}

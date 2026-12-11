@@ -5,13 +5,17 @@ import { View } from 'react-native';
 import { kitArgTypes } from '#kit/kit-arg-types';
 import { Markdown } from './index';
 import {
+  arrivingListMarkdown,
   arrivingMarkdown,
   headingsMarkdown,
   listsMarkdown,
+  nestedListMarkdown,
+  numberedListMarkdown,
   inlineMarkdown,
   quoteAndBreakMarkdown,
   codeMarkdown,
   tableMarkdown,
+  proseTableMarkdown,
   longCellTableMarkdown,
   streamingMarkdown,
   startingParagraphMarkdown,
@@ -31,6 +35,10 @@ export const Headings: Story = { args: headingsMarkdown };
 
 export const Lists: Story = { args: listsMarkdown };
 
+export const NumberedList: Story = { args: numberedListMarkdown };
+
+export const NestedLists: Story = { args: nestedListMarkdown };
+
 export const Inline: Story = { args: inlineMarkdown };
 
 export const QuoteAndBreak: Story = { args: quoteAndBreakMarkdown };
@@ -38,6 +46,8 @@ export const QuoteAndBreak: Story = { args: quoteAndBreakMarkdown };
 export const Code: Story = { args: codeMarkdown };
 
 export const Table: Story = { args: tableMarkdown };
+
+export const ProseTable: Story = { args: proseTableMarkdown };
 
 export const TableLongCells: Story = { args: longCellTableMarkdown };
 
@@ -71,6 +81,12 @@ function Written({ text }: { text: string }): React.JSX.Element {
 
 export const Arriving: Story = {
   args: arrivingMarkdown,
+  parameters: { screenPreview: true },
+  render: ({ text }) => <Written text={text} />,
+};
+
+export const ArrivingList: Story = {
+  args: arrivingListMarkdown,
   parameters: { screenPreview: true },
   render: ({ text }) => <Written text={text} />,
 };

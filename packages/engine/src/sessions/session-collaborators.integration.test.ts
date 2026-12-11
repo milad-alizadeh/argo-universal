@@ -19,6 +19,8 @@ const data: SessionData = {
   agent: 'mock',
   vendorSessionId: null,
   checkout: { path: '/project', branch: null },
+  checkoutBase: null,
+  startedFrom: null,
   configValues: [],
   heldConfig: [],
   epoch: 0,

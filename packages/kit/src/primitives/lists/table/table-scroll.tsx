@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { ScrollFadeView } from '../../../scroll-fade/scroll-fade';
 import { trayClassName } from '../../../tray-surface';
-import { useSpacing } from '../../../use-spacing';
+import { wrapKitDrawing } from '../../../wrapped-component';
 import { CellContent, columnClass, scrolledColumnStyle } from './table-cell';
 import { HeaderCell } from './table-header';
 import type { TableColumn, TableProps } from './table-props';
@@ -18,7 +18,7 @@ const trayClass = `relative overflow-hidden ${trayClassName}`;
 
 /*
  * compactLayout "scroll", a Markdown pipe table's: the grid stays at compact widths, its first column pinned and the
- * rest scrolling sideways in the tray, fading at each edge with more to show. Separators run unbroken over the fades.
+ * rest scrolling sideways in the tray. Separators run unbroken across the scrolled columns.
  * Both sides expose their contents so links remain available to assistive technology.
  */
 export function TableScroll(props: ScrollProps): ReactElement {
@@ -92,20 +92,19 @@ function PinnedCell({ column, row }: CellRowProps): ReactElement {
       accessibilityLabel={row.accessibilityLabel}
       contentClassName="min-h-12 shrink-0 justify-center py-3 pl-3"
     >
-      <CellContent cell={cell} column={column} first />
+      {wrapKitDrawing(
+        cell.wrap,
+        <CellContent cell={cell} column={column} first />,
+      )}
     </MeasuredScrollRow>
   );
 }
 
 // Scrolled cells stay in the accessibility tree, including their links and controls.
 function ScrolledColumns(props: ScrollProps): ReactElement {
-  const fade = useSpacing('--spacing-8');
-
   return (
     <ScrollFadeView
       horizontal
-      surfaceClassName="bg-card"
-      depth={{ leading: fade, trailing: fade }}
       className="flex-1"
       contentContainerClassName="pl-4 pr-3"
     >
@@ -158,12 +157,17 @@ function ScrolledRow(props: {
 }
 
 function ScrolledCell({ column, row }: CellRowProps): ReactElement {
+  const cell = cellOf(row, column);
+
   return (
     <View
       className={columnClass(column, false)}
       style={scrolledColumnStyle(column)}
     >
-      <CellContent cell={cellOf(row, column)} column={column} first={false} />
+      {wrapKitDrawing(
+        cell.wrap,
+        <CellContent cell={cell} column={column} first={false} />,
+      )}
     </View>
   );
 }

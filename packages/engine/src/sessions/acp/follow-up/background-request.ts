@@ -1,4 +1,7 @@
-import type { PromptRequest, ContentBlock } from '@agentclientprotocol/sdk';
+import type {
+  PromptRequest,
+  ContentBlock,
+} from '@agentclientprotocol/sdk/unstable';
 import {
   type AcpSessionOpening,
   type AcpSessionDestination,

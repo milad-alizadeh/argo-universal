@@ -1,6 +1,7 @@
 import { productName } from '@repo/contracts/product-identity';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import type * as React from 'react';
+import { Platform } from 'react-native';
 
 export interface AddressFieldProps {
   value: string;
@@ -8,11 +9,13 @@ export interface AddressFieldProps {
   onChangeText: (value: string) => void;
 }
 
-const footer = `Optional. Only if ${productName} can’t find the computer by itself. The other computer shows its address next to the code, as address:port.`;
+const addressHelp = 'Enter a Server name, IP address, or host:port.';
 
-/*
- * The optional Server address of the approved Enter code design (#1490, option B), a FieldGroup row as in Settings (ADR-0042). With a port, it is the only place Argo knocks and nothing is listened for, so a computer the network never announces can still be reached; a bare name is tried before the addresses the network announced.
- */
+const footer =
+  Platform.OS === 'web'
+    ? addressHelp
+    : `${addressHelp} Leave it blank to let ${productName} find the Server.`;
+
 export function AddressField(props: AddressFieldProps): React.JSX.Element {
   return (
     <FieldGroup disabled={props.disabled}>

@@ -1,7 +1,7 @@
 import type {
   CancelNotification,
   NewSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { SessionNewInput } from '@repo/contracts';
 import { turn } from '@repo/db/schema';
 import { appFixtureAgentIds } from '@repo/mocks/agent/app-fixtures';
@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle, waitForAcpSnapshot } from '#mocks/acp-feed';
+import { sessionProcessesOf } from '#mocks/scripted-agent';
 
 describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
   const sessionInput = { ...emptySessionInput, agent: agentId };
@@ -103,6 +104,7 @@ describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
     const sessionId = await startTurn(host);
     await host.caller.session.cancel({ sessionId });
     await waitForAcpSessionIdle(host, sessionId);
+    await expect.poll(() => cancels).toHaveLength(1);
     const page = await host.caller.feed.page({ sessionId, direction: 'tail' });
     expect({
       cancels,
@@ -143,7 +145,7 @@ describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
     release('owned-2');
     await waitForAcpSessionIdle(host, runningSession);
     expect({
-      processes: host.agent.processes.length,
+      processes: sessionProcessesOf(host.agent.processes).length,
       distinctCheckouts: new Set(openings.map((opening) => opening.cwd)).size,
       cancels,
       stillRunning: stillRunning.state,

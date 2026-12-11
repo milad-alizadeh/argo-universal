@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import { waitFor } from 'xstate';
-import { startEngineTestHost } from '#mocks/engine';
-import { connectNotificationApp } from '#mocks/notification-app';
+import {
+  connectNotificationApp,
+  startNotificationEngine,
+} from '#mocks/notification-app';
 
 it('closing one window preserves another window’s attention on the same Server', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const first = connectNotificationApp(host.url, false);
   const second = connectNotificationApp(host.url, false);
   const receiving = connectNotificationApp(host.url);

@@ -43,12 +43,17 @@ export const SentPromptSender = z.union([
     scheduleId: z.string(),
     title: z.literal('Schedule'),
   }),
+  // A confirmed skill offer's Prompt; offers end with the proposed ADR-0012 change, and stored Prompts keep this sender.
   z.strictObject({
     type: z.literal('skill'),
     title: z.literal('Confirmed skill'),
     offerId: z.string(),
     sessionId: sessionColumns.shape.id,
     originTurnId: z.string(),
+  }),
+  z.strictObject({
+    type: z.literal('remote-agent'),
+    title: z.literal('Agent on a paired Server'),
   }),
   // The Conversation (ADR-0064): its Prompts are stored and never drawn.
   z.strictObject({ type: z.literal('conversation') }),

@@ -10,14 +10,16 @@ type Created = Awaited<ReturnType<typeof promptedArchiveSession>>;
 
 const continuePrompt = [{ type: 'text' as const, text: 'Continue after Undo' }];
 
-async function verifyRemoval(host: Host, created: Created): Promise<void> {
+async function verifyRemovedCheckoutUnarchives(
+  host: Host,
+  created: Created,
+): Promise<void> {
   expect(existsSync(created.path)).toBe(true);
   await expect
     .poll(() => existsSync(created.path), { timeout: 7000 })
     .toBe(false);
-  await expect(
-    host.caller.session.unarchive({ sessionId: created.sessionId }),
-  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await host.caller.session.unarchive({ sessionId: created.sessionId });
+  expect(existsSync(created.path)).toBe(true);
 }
 
 async function verifyUndo(host: Host, created: Created): Promise<void> {
@@ -37,7 +39,7 @@ it.each([
   {
     operation: 'archive' as const,
     predicate: 'IS NOT NULL' as const,
-    verify: verifyRemoval,
+    verify: verifyRemovedCheckoutUnarchives,
   },
   {
     operation: 'unarchive' as const,

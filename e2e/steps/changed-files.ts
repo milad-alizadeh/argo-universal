@@ -6,9 +6,17 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { releaseAgent } from './agent-requests';
 import { readAgent } from './agents';
+import { checkoutPath } from './archive';
+import {
+  giveGreetingAContinuation,
+  greetingDiffRelay,
+  releaseGreetingDiffs,
+} from './changed-diff-cursor';
 import { Given, When, Then } from './fixtures';
-import { onPhone } from './frame';
+import { onPhone, openPhoneWorkbench, wide } from './frame';
 import { submitButton } from './new-session';
+
+const greetingPath = 'greeting.txt';
 
 const updatedGreeting = 'Hello Argo';
 
@@ -33,8 +41,8 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 Given('the Project has a committed greeting', async ({ app }) => {
-  await writeFile(path.join(app.projectPath, 'greeting.txt'), 'Hello world\n');
-  await execute('git', ['add', 'greeting.txt'], { cwd: app.projectPath });
+  await writeFile(path.join(app.projectPath, greetingPath), 'Hello world\n');
+  await execute('git', ['add', greetingPath], { cwd: app.projectPath });
   await commitGreeting(app.projectPath);
 });
 
@@ -107,7 +115,7 @@ async function expectPhoneEntry(page: Page, count: number): Promise<void> {
 }
 
 async function phoneFilesEntry(page: Page, count: number): Promise<Locator> {
-  await page.getByRole('button', { name: 'Workbench', exact: true }).click();
+  await openPhoneWorkbench(page);
 
   return page.getByRole('dialog', { name: 'Workbench' }).getByRole('link', {
     name: count === 0 ? /^Changed files(?:, 0)?$/u : `Changed files, ${count}`,
@@ -130,12 +138,14 @@ async function openPhoneSheet(page: Page): Promise<void> {
   await (await phoneFilesEntry(page, 1)).click();
 }
 
-async function openInspector(page: Page): Promise<void> {
+export async function openInspector(page: Page, count = 1): Promise<void> {
   await page
     .getByTestId('session-workbench')
     .getByRole('button', { name: 'Open Changes overview' })
     .click();
-  await expect(page.getByText('0/1 viewed', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`0/${count} viewed`, { exact: true }),
+  ).toBeVisible();
 }
 
 export function greetingHeader(page: Page): Locator {
@@ -176,6 +186,101 @@ async function reopenDiff(page: Page): Promise<void> {
   );
 }
 
-function greetingDiff(page: Page): Locator {
+export function greetingDiff(page: Page): Locator {
   return page.getByRole('list', { name: 'Changed files', exact: true });
 }
+
+Given(
+  'the Server returns a shorter first diff page',
+  async ({ page, server }) => {
+    await giveGreetingAContinuation(page, server.httpUrl);
+  },
+);
+
+When(
+  'I scroll and resize while the next diff page is pending',
+  async ({ page }) => {
+    const relay = greetingDiffRelay(page);
+    await expect.poll(() => relay.held.length).toBe(1);
+
+    for (const height of [600, 700, wide.height]) {
+      await page.setViewportSize({ ...wide, height });
+      await greetingDiff(page).hover();
+      await page.mouse.wheel(0, 1000);
+      await expect(greetingDiff(page)).toBeVisible();
+    }
+
+    expect(relay.continuationReads).toBe(1);
+    releaseGreetingDiffs(relay);
+  },
+);
+
+async function expectGreetingPages(page: Page): Promise<void> {
+  const list = greetingDiff(page);
+  await expect(greetingHeader(page)).toBeVisible();
+  await expect(list.getByText(updatedGreeting, { exact: true })).toBeVisible();
+  await expect(
+    list.getByText('Second page of the greeting', { exact: true }),
+  ).toBeVisible();
+}
+
+Then('both greeting diff pages appear', async ({ page }) => {
+  await expectGreetingPages(page);
+  await capture(page, 'changed-files-continuation');
+});
+
+When(
+  'I close the Changes Inspector and hold fresh diff replies',
+  async ({ page }) => {
+    greetingDiffRelay(page).hold = 'refresh';
+    await page
+      .getByRole('button', { name: 'Close Changes', exact: true })
+      .click();
+    await expect(greetingDiff(page)).toBeHidden();
+  },
+);
+
+Then(
+  'both cached greeting diff pages appear before the refresh answers',
+  async ({ page }) => {
+    const relay = greetingDiffRelay(page);
+    await expect.poll(() => relay.held.length).toBeGreaterThan(0);
+    await expectGreetingPages(page);
+    await capture(page, 'changed-files-cached-continuation');
+    releaseGreetingDiffs(relay);
+  },
+);
+
+const externalGreeting = 'Hello from outside Argo';
+
+When(
+  'an external edit changes the greeting while the Server is down',
+  async ({ page, app }) => {
+    await app.restartEngine(async () => {
+      await expect(
+        page
+          .getByText('Reconnecting…', { exact: true })
+          .filter({ visible: true })
+          .first(),
+      ).toBeVisible();
+      await writeFile(
+        path.join(checkoutPath(app), greetingPath),
+        `${externalGreeting}\n`,
+      );
+    });
+  },
+);
+
+Then(
+  'the Inspector shows the external greeting after reconnection',
+  async ({ page }) => {
+    const diff = greetingDiff(page);
+    await expect(diff.getByText(externalGreeting, { exact: true })).toBeVisible(
+      {
+        timeout: 30_000,
+      },
+    );
+    await expect(diff.getByText(updatedGreeting, { exact: true })).toBeHidden();
+    await capture(page, 'changed-files-after-reconnect');
+  },
+);

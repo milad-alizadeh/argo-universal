@@ -3,6 +3,7 @@ import {
   startConversationWork,
   type ConversationWork,
 } from '#mocks/conversation-work';
+import { heldSpeechTiming } from './held-speech';
 import { relayWords } from './relay-words';
 
 const job = 'Run the tests';
@@ -40,7 +41,25 @@ const askAndWaitForEnd = async (work: ConversationWork): Promise<void> => {
   await expect.poll(work.turnEnds).toHaveLength(2);
 };
 
+// What the voice is told waits for the person's silence after they speak (#2811).
+const afterSilence = { timeout: heldSpeechTiming.silenceMs + 2000 };
+
 describe('what the Agent says goes back to the voice', () => {
+  it.each(['[COMPLETE] All green', 'All green'])(
+    'sends the answer to a voice Prompt while the voice turn is still open (%s)',
+    async (message) => {
+      const work = await startConversationWork([
+        { prompt: job, messages: [message] },
+      ]);
+
+      await work.start();
+      work.provider.call.emit({ type: 'speaking', speaking: true });
+      work.provider.call.requestWork('r1', job);
+
+      await expect.poll(() => spoken(work)).toContain('All green');
+    },
+  );
+
   it('advances an interview on transcribed short answers, even when the voice skips the hand-over', async () => {
     const work = await startConversationWork([
       {
@@ -60,7 +79,7 @@ describe('what the Agent says goes back to the voice', () => {
     call.personSays('Yes', 'yes');
     call.emit({ type: 'person.turn.completed', id: 'yes', text: 'Yes' });
     await expect
-      .poll(() => spoken(work))
+      .poll(() => spoken(work), afterSilence)
       .toContain('Should we test it on iPhone?');
 
     // A late hand-over for "Yes" must leave the new question open and send no duplicate Prompt.
@@ -68,7 +87,7 @@ describe('what the Agent says goes back to the voice', () => {
     call.personSays('Okay', 'okay');
     call.emit({ type: 'person.turn.completed', id: 'okay', text: 'Okay' });
     await expect
-      .poll(() => spoken(work))
+      .poll(() => spoken(work), afterSilence)
       .toContain('Should we include Android?');
     expect(work.prompts).toHaveLength(4);
   });
@@ -95,7 +114,7 @@ describe('what the Agent says goes back to the voice', () => {
     );
   });
 
-  it('sends a long message in pieces of at most 500 bytes, losing nothing', async () => {
+  it('sends the voice the first pieces of a long message, and says the rest is in the Feed', async () => {
     const words = Array.from({ length: 300 }, (_, index) => `word${index}`);
     const long = words.join(' ');
 
@@ -106,15 +125,16 @@ describe('what the Agent says goes back to the voice', () => {
     await askAndWaitForEnd(work);
 
     const pieces = spoken(work).filter((text) => text.startsWith('word'));
-    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces).toHaveLength(2);
 
     for (const piece of pieces)
       expect(Buffer.byteLength(piece)).toBeLessThanOrEqual(500);
 
-    expect(pieces.join(' ')).toBe(long);
+    expect(pieces.join(' ')).toContain('word0 word1');
+    expect(pieces.at(-1)).toMatch(/ The rest is in the Feed\.$/u);
   });
 
-  it('sends a long progress message in pieces of at most 500 bytes as background', async () => {
+  it('sends the voice the first pieces of a long progress message as background', async () => {
     const long = Array.from({ length: 300 }, (_, i) => `step${i}`).join(' ');
 
     const work = await startConversationWork([
@@ -124,12 +144,12 @@ describe('what the Agent says goes back to the voice', () => {
     await askAndWaitForEnd(work);
 
     const pieces = background(work).filter((text) => text.startsWith('step'));
-    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces).toHaveLength(2);
 
     for (const piece of pieces)
       expect(Buffer.byteLength(piece)).toBeLessThanOrEqual(500);
 
-    expect(pieces.join(' ')).toBe(long);
+    expect(pieces.at(-1)).toMatch(/ The rest is in the Feed\.$/u);
     expect(spoken(work).some((text) => text.startsWith('step'))).toBe(false);
   });
 

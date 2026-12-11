@@ -99,10 +99,16 @@ const parentFields = (
   input: SubagentRouting,
 ): Pick<
   typeof session.$inferInsert,
-  'agent' | 'projectId' | 'checkoutPath' | 'checkoutBranch'
+  | 'agent'
+  | 'projectId'
+  | 'checkoutPath'
+  | 'checkoutBranch'
+  | 'checkoutBaseBranch'
 > => ({
   agent: input.parent.agent,
   projectId: input.parent.projectId,
   checkoutPath: input.parent.checkout.path,
   checkoutBranch: input.parent.checkout.branch,
+  // A child works in its parent's Checkout, so its Changes compare against the same base.
+  checkoutBaseBranch: input.parent.checkoutBase,
 });

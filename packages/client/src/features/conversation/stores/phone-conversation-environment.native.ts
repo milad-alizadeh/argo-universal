@@ -1,81 +1,154 @@
+import {
+  NativeConversationDiagnostic,
+  type AppDiagnostic,
+} from '@repo/contracts';
+import { installOnUIRuntime, requireOptionalNativeModule } from 'expo';
 import { setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
+import { makeMutable } from 'react-native-reanimated';
 import {
   mediaDevices,
   RTCPeerConnection,
   RTCSessionDescription,
   type MediaStream as PhoneStream,
 } from 'react-native-webrtc';
+import { createSerializable, getUIRuntimeHolder } from 'react-native-worklets';
+import { z } from 'zod';
+import { conversationPartOff } from '../../../lib/conversation-isolate';
+import type { VoiceBands } from '../types/conversation-connection';
 import type {
   ConversationEnvironment,
   Microphone,
   VoicePeer,
   VoicePlayback,
 } from '../types/conversation-environment';
-import { peerStatsOf, type PeerStats } from '../utils/peer-stats';
 import {
   firstVoiceStream,
   microphoneReplacer,
   offerWithCandidates,
+  peerStateWatchers,
 } from './peer-media';
+import {
+  configureConversationAudio,
+  ConversationAudioHold,
+  deactivateConversationAudio,
+  openPhoneCapture,
+  recoverPhoneAudioAfterInterruption,
+} from './phone-conversation-audio';
+import { playPhoneCue, releasePhoneCues } from './phone-cue';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
+import { voicePlaybackGain } from './voice-loudness';
 
-/*
- * SPIKE (latency on a phone, docs/research/voice-mode.md): the least a phone needs to carry a real Conversation, so its
- * latency can be measured against the desktop App's. Left out on purpose: choosing a device,
- * microphone gain, voice previews, a real spectrum and recovery from a network change.
- */
-
-function configureConversationAudio(): void {
-  void setAudioModeAsync({
-    playsInSilentMode: true,
-    allowsRecording: true,
-    shouldRouteThroughEarpiece: false,
-    interruptionMode: 'doNotMix',
-    shouldPlayInBackground: true,
-    allowsBackgroundRecording: true,
-  }).catch((cause: unknown) => {
-    const message = cause instanceof Error ? cause.message : String(cause);
-
-    console.error('Could not configure iPhone Conversation audio', message);
-  });
+interface LevelsNative {
+  addListener: (
+    event: 'conversationDiagnostic',
+    listener: (event: z.input<typeof NativeConversationDiagnostic>) => void,
+  ) => { remove: () => void };
+  start: (peerConnectionId: number, microphoneMuted: boolean) => void;
+  startWithBands?: (
+    peerConnectionId: number,
+    microphoneMuted: boolean,
+    publish: typeof onLevels,
+  ) => void;
+  setMicrophoneMuted: (peerConnectionId: number, muted: boolean) => void;
+  // Missing from native builds made before it; their glow reads the voice after its volume.
+  setVoiceVolume?: (peerConnectionId: number, volume: number) => void;
+  stop: (peerConnectionId: number) => void;
+  supportsDiagnostics?: () => boolean;
+  // Missing from native builds made before it; their calls play no haptics while recording.
+  allowHapticsDuringRecording?: () => void;
+  // Missing from native builds made before it; reactivates AVAudioSession after an iOS interruption ends.
+  reactivateAudioSession?: () => void;
+  // Missing from native builds made before it; deactivates AVAudioSession and RTCAudioSession once a call ends.
+  deactivateAudioSession?: () => void;
+  // Configures WebRTC + platform audio session for loudspeaker routing (when no headphones are connected) and haptics.
+  configureConversationAudioSession?: () => void;
 }
 
-// The levels the peer's stats gave last. A phone has no AnalyserNode, so the band is moved by these.
-const levels = { input: 0, output: 0 };
+const levels = requireOptionalNativeModule<LevelsNative>(
+  'ArgoConversationLevels',
+);
 
-// A stats level is linear and speech sits low in it; the band expects speech to reach most of its height.
-const bandLevelGain = 1.5;
+const RtpReport = z.object({
+  type: z.enum(['outbound-rtp', 'inbound-rtp']),
+  kind: z.string().optional(),
+  mediaType: z.string().optional(),
+  packetsSent: z.number().int().nonnegative().optional(),
+  packetsReceived: z.number().int().nonnegative().optional(),
+});
 
-const bandLevelOf = (level: number): number =>
-  Math.min(1, Math.sqrt(level) * bandLevelGain);
+function recordNativeDiagnostic(
+  event: z.input<typeof NativeConversationDiagnostic>,
+  record: (event: AppDiagnostic, at: number) => void,
+): void {
+  const parsed = NativeConversationDiagnostic.safeParse(event);
+
+  if (!parsed.success) {
+    console.error('Ignored an invalid native Conversation diagnostic');
+
+    return;
+  }
+
+  const { kind, state, at } = parsed.data;
+  record({ kind, state }, at);
+}
+
+const configureNativeAudioSession = (): void => {
+  if (levels?.configureConversationAudioSession) {
+    levels.configureConversationAudioSession();
+
+    return;
+  }
+
+  levels?.allowHapticsDuringRecording?.();
+};
+
+const reactivateAudioSession = (): void => levels?.reactivateAudioSession?.();
+
+const deactivateAudioSession = (): void => levels?.deactivateAudioSession?.();
+
+const phoneAudioHold = new ConversationAudioHold((isCurrent) => {
+  releasePhoneCues();
+
+  if (Platform.OS === 'ios') {
+    void deactivateConversationAudio(
+      setAudioModeAsync,
+      deactivateAudioSession,
+      isCurrent,
+    );
+  }
+});
+
+const silentBands: VoiceBands = { user: [0], agent: [0] };
+
+const bands = makeMutable(silentBands);
+
+if (levels?.startWithBands) installOnUIRuntime(getUIRuntimeHolder());
+
+const onLevels = createSerializable((input: number, output: number): void => {
+  'worklet';
+
+  bands.set({ user: [input], agent: [output] });
+});
 
 class PhoneMicrophone implements Microphone {
-  private muted = false;
-
-  public constructor(public readonly stream: PhoneStream) {}
+  public constructor(
+    public readonly stream: PhoneStream,
+    private readonly releaseAudio: () => void,
+  ) {}
 
   public stop(): void {
     for (const track of this.stream.getTracks()) track.stop();
     this.stream.release();
+    this.releaseAudio();
   }
 
   public setMuted(muted: boolean): void {
-    this.muted = muted;
-
     for (const track of this.stream.getAudioTracks()) track.enabled = !muted;
   }
 
-  // Left out of the spike: the microphone is sent as the phone gives it.
+  // The microphone is sent as the phone gives it.
   public setGain(): void {}
-
-  public level(): number {
-    return this.muted ? 0 : bandLevelOf(levels.input);
-  }
-
-  public spectrum(into: Float32Array): void {
-    into.fill(this.level());
-  }
 }
 
 const streamOf = (microphone: Microphone): PhoneStream => {
@@ -87,6 +160,60 @@ const streamOf = (microphone: Microphone): PhoneStream => {
 
 class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly connection = new RTCPeerConnection();
+  private readonly releaseAudio = phoneAudioHold.acquire();
+  private closed = false;
+  private microphoneMuted = false;
+
+  public observeDiagnostics(
+    record: (event: AppDiagnostic, at?: number) => void,
+  ): () => void {
+    const { connection } = this;
+
+    const peer = (): void =>
+      record({ kind: 'peer', state: connection.connectionState });
+
+    const ice = (): void =>
+      record({ kind: 'ice', state: connection.iceConnectionState });
+
+    connection.addEventListener('connectionstatechange', peer);
+    connection.addEventListener('iceconnectionstatechange', ice);
+    peer();
+    ice();
+
+    const native = levels?.supportsDiagnostics?.()
+      ? levels.addListener('conversationDiagnostic', (event) => {
+          recordNativeDiagnostic(event, (diagnostic, at) => {
+            record(diagnostic, at);
+
+            if (
+              Platform.OS === 'ios' &&
+              diagnostic.kind === 'audio-interruption'
+            ) {
+              void recoverPhoneAudioAfterInterruption(
+                diagnostic.state,
+                setAudioModeAsync,
+                {
+                  reactivate: reactivateAudioSession,
+                  allowHaptics: configureNativeAudioSession,
+                },
+              );
+            }
+          });
+        })
+      : undefined;
+
+    return () => {
+      connection.removeEventListener('connectionstatechange', peer);
+      connection.removeEventListener('iceconnectionstatechange', ice);
+      native?.remove();
+    };
+  }
+
+  public async packetCounts(): Promise<
+    Extract<AppDiagnostic, { kind: 'rtp' }> | undefined
+  > {
+    return countAudioPackets((await this.connection.getStats()).values());
+  }
 
   public async offer(microphone: Microphone): Promise<string> {
     const stream = streamOf(microphone);
@@ -94,10 +221,35 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     for (const track of stream.getTracks())
       this.connection.addTrack(track, stream);
 
-    return offerWithCandidates(this.connection);
+    const offer = await offerWithCandidates(this.connection);
+
+    /*
+     * `_pcId` is the id react-native-webrtc keeps this connection under. A closed peer must not start a reading.
+     * Levels feed the glow and the row. With them isolated, nothing polls the peer connection.
+     */
+    if (!this.closed && !conversationPartOff('levels')) {
+      bands.set(silentBands);
+
+      if (levels?.startWithBands) {
+        levels.startWithBands(
+          this.connection._pcId,
+          this.microphoneMuted,
+          onLevels,
+        );
+      } else {
+        levels?.start(this.connection._pcId, this.microphoneMuted);
+      }
+    }
+
+    return offer;
   }
 
   public replaceMicrophone = microphoneReplacer(this.connection, streamOf);
+
+  public setMicrophoneMuted(muted: boolean): void {
+    this.microphoneMuted = muted;
+    levels?.setMicrophoneMuted(this.connection._pcId, muted);
+  }
 
   public async accept(answer: string): Promise<void> {
     await this.connection.setRemoteDescription(
@@ -105,23 +257,43 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     );
   }
 
+  private readonly watchers = peerStateWatchers(this.connection);
+  public onFailure = this.watchers.onFailure;
+  public onConnected = this.watchers.onConnected;
+
   public onVoice(listener: (stream: PhoneStream) => void): void {
     this.connection.addEventListener('track', firstVoiceStream(listener));
   }
 
-  public async stats(): Promise<PeerStats> {
-    const stats = peerStatsOf(await this.connection.getStats());
-    levels.input = stats.input;
-    levels.output = stats.output;
-
-    return stats;
-  }
-
   public close(): void {
+    this.closed = true;
+    levels?.stop(this.connection._pcId);
     this.connection.close();
-    levels.input = 0;
-    levels.output = 0;
+    this.releaseAudio();
   }
+}
+
+function countAudioPackets(
+  reports: Iterable<z.input<typeof RtpReport>>,
+): Extract<AppDiagnostic, { kind: 'rtp' }> | undefined {
+  const counts = { kind: 'rtp' as const, sent: 0, received: 0 };
+  let found = false;
+
+  for (const value of reports) {
+    const parsed = RtpReport.safeParse(value);
+
+    if (!parsed.success || !isAudioRtp(parsed.data)) continue;
+    const { type, packetsSent, packetsReceived } = parsed.data;
+    counts.sent += type === 'outbound-rtp' ? (packetsSent ?? 0) : 0;
+    counts.received += type === 'inbound-rtp' ? (packetsReceived ?? 0) : 0;
+    found ||= packetsSent !== undefined || packetsReceived !== undefined;
+  }
+
+  return found ? counts : undefined;
+}
+
+function isAudioRtp({ kind, mediaType }: z.infer<typeof RtpReport>): boolean {
+  return kind === 'audio' || mediaType === 'audio';
 }
 
 /*
@@ -129,52 +301,68 @@ class PhonePeer implements VoicePeer<PhoneStream> {
  * reapplying the audio session category during playback stalls jitter-buffer output.
  */
 class PhonePlayback implements VoicePlayback {
-  private readonly cancelSpeakerRoute =
-    Platform.OS === 'ios'
-      ? requestPhoneSpeakerRoute(configureConversationAudio)
-      : undefined;
+  private readonly cancelSpeakerRoute = requestPhoneSpeakerRoute(
+    () =>
+      void configureConversationAudio(
+        setAudioModeAsync,
+        configureNativeAudioSession,
+      ),
+  );
 
   public constructor(private readonly stream: PhoneStream) {}
 
+  // The levels undo this volume, so the glow follows the voice as it arrives.
   public setVolume(volume: number): void {
-    for (const track of this.stream.getAudioTracks()) track._setVolume(volume);
+    const applied = volume * voicePlaybackGain;
+
+    for (const track of this.stream.getAudioTracks()) {
+      track._setVolume(applied);
+      levels?.setVoiceVolume?.(track._peerConnectionId, applied);
+    }
   }
 
-  // Left out of the spike: the phone's own route decides.
+  // The phone's own route decides.
   public setSpeaker(): void {}
-
-  public level(): number {
-    return bandLevelOf(levels.output);
-  }
-
-  public spectrum(into: Float32Array): void {
-    into.fill(this.level());
-  }
 
   public stop(): void {
     this.cancelSpeakerRoute?.();
   }
 }
 
-// Voice previews are left out of the spike, so a stored greeting plays nothing.
+// The phone does not play stored greetings yet.
 const noPlayback: VoicePlayback = {
   stop: () => {},
   setVolume: () => {},
   setSpeaker: () => {},
-  level: () => 0,
-  spectrum: (into) => void into.fill(0),
 };
 
+const capturePhoneMicrophone = (): Promise<PhoneStream> =>
+  mediaDevices.getUserMedia({ audio: true });
+
 const environment: ConversationEnvironment<PhoneStream> = {
-  openMicrophone: async () =>
-    new PhoneMicrophone(await mediaDevices.getUserMedia({ audio: true })),
-  openSilence: () => {
-    throw new Error('A phone plays no voice preview yet.');
+  openMicrophone: async () => {
+    const releaseAudio = phoneAudioHold.acquire();
+
+    try {
+      const stream = await openPhoneCapture(
+        setAudioModeAsync,
+        capturePhoneMicrophone,
+        configureNativeAudioSession,
+      );
+
+      return new PhoneMicrophone(stream, releaseAudio);
+    } catch (cause) {
+      releaseAudio();
+
+      throw cause;
+    }
   },
   createPeer: () => new PhonePeer(),
   playVoice: (stream) => new PhonePlayback(stream),
-  recordVoice: () => null,
-  playClip: () => noPlayback,
+  playSample: () => noPlayback,
+  // The phone's own route decides the speaker, as it does for the voice.
+  playCue: (cue, _speaker, volume) => playPhoneCue(cue, volume),
+  bands,
 };
 
 export const phoneConversationEnvironment: ConversationEnvironment<PhoneStream> | null =

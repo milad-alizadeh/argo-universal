@@ -1,6 +1,6 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 import type { SessionNewInput } from '@repo/contracts';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import { initTestRepository } from '@repo/mocks/git/test-repository';

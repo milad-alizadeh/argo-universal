@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { FollowUpSuggestion } from '@repo/contracts';
 import type { SessionContext } from '../../session-context';
 import type { EndTurnParameters } from '../../turn';

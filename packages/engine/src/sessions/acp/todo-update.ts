@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { Todos } from '../todos/todos';
 
 type AcpUpdate = SessionNotification['update'];

@@ -83,7 +83,7 @@ class LaunchTool {
   }
 }
 
-// Tools inherit the Engine's process group, just like Agent processes.
+// Installation tools inherit the Engine's process group.
 export const runInstallTool = async (
   input: InstallToolInput,
 ): Promise<string> => {

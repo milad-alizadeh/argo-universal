@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { releaseAgentGroups } from '@repo/engine/agent-runtime';
 import { EngineMessage } from '@repo/engine/ipc';
 import { resolveRuntimeDirectory } from '@repo/engine/server-runtime';
 import { releaseShellGroups } from '@repo/engine/shell-runtime';
@@ -26,6 +27,7 @@ const engineStopGraceMs = 25_000;
 
 export interface EngineProcessInput {
   watch: boolean;
+  missedPong?: () => void;
   // Tests start a stand-in Engine and shorten the kill timeout.
   entry?: string;
   killTimeoutMs?: number;
@@ -36,7 +38,7 @@ type Send = (event: EngineEvent) => void;
 // Where the Engine recorded its Shells, and how long it gets to stop before its group is killed.
 type ReleaseLimits = { home: string; graceMs: number };
 
-// Starts the Engine as a process group leader, and releases it with every Agent and Shell it launched.
+// Starts the Engine as a group leader. ACP Agent groups watch for Engine IPC disconnect.
 export const engineProcess = fromCallback<EngineCommand, EngineProcessInput>(
   ({ input, sendBack, receive }): (() => void) => {
     const engine = startEngine(input);
@@ -45,7 +47,7 @@ export const engineProcess = fromCallback<EngineCommand, EngineProcessInput>(
       releaseEngine(engine, releaseLimits(input)),
     );
 
-    const detach = watchEngine(engine, sendBack);
+    const detach = watchEngine(engine, sendBack, input.missedPong);
 
     receive(
       (): void =>
@@ -64,6 +66,7 @@ const startEngine = (input: EngineProcessInput): ChildHandle =>
     {
       label: 'Engine',
       entry: input.entry ?? engineEntry,
+      args: input.watch ? ['--watch'] : [],
       execArgv: [
         '--import',
         import.meta.resolve('tsx'),
@@ -78,20 +81,21 @@ const releaseLimits = (input: EngineProcessInput): ReleaseLimits => ({
   graceMs: input.killTimeoutMs ?? engineStopGraceMs,
 });
 
-// The Engine's group goes first, then its recorded Shell groups; the callback releases once for every caller, since two would race on Shell records.
+// Release the Engine group first, then recorded Agent and Background Task groups.
 const releaseEngine = async (
   engine: ChildHandle,
   { home, graceMs }: ReleaseLimits,
 ): Promise<GroupRelease> => {
   if ((await engine.stop(graceMs)) !== 'released') return 'unresolved';
 
-  try {
-    await releaseShellGroups(home);
+  const groups = await Promise.allSettled([
+    releaseAgentGroups(home),
+    releaseShellGroups(home),
+  ]);
 
-    return 'released';
-  } catch {
-    return 'unresolved';
-  }
+  return groups.every((group) => group.status === 'fulfilled')
+    ? 'released'
+    : 'unresolved';
 };
 
 const reportExit = (send: Send, outcome: GroupRelease): void =>
@@ -99,9 +103,13 @@ const reportExit = (send: Send, outcome: GroupRelease): void =>
     type: outcome === 'released' ? 'engine.exited' : 'engine.unresolved',
   });
 
-const watchEngine = (engine: ChildHandle, send: Send): (() => void) => {
+const watchEngine = (
+  engine: ChildHandle,
+  send: Send,
+  missedPong?: () => void,
+): (() => void) => {
   let watching = true;
-  const stopListening = engine.onMessage(messageReceiver(send));
+  const stopListening = engine.onMessage(messageReceiver(send, missedPong));
 
   void engine.exited.then((exit): void => {
     if (watching) send({ type: 'engine.exit', code: exit.code });
@@ -113,13 +121,16 @@ const watchEngine = (engine: ChildHandle, send: Send): (() => void) => {
   };
 };
 
-const messageReceiver = (send: Send): ((raw: ChildMessage) => void) => {
+const messageReceiver = (
+  send: Send,
+  missedPong?: () => void,
+): ((raw: ChildMessage) => void) => {
   const rejections = createRejectionCounter('supervisor');
 
   return (raw: ChildMessage): void => {
     const message = EngineMessage.safeParse(raw);
 
-    if (message.success) return relayMessage(send, message.data);
+    if (message.success) return relayMessage(send, message.data, missedPong);
 
     if (WatchModeMessage.safeParse(raw).success) return;
 
@@ -130,8 +141,14 @@ const messageReceiver = (send: Send): ((raw: ChildMessage) => void) => {
 const relayMessage = (
   send: Send,
   message: typeof EngineMessage._output,
+  missedPong?: () => void,
 ): void => {
-  if (message.type === 'ready')
-    send({ type: 'engine.ready', port: message.port });
-  else send({ type: 'engine.heartbeat' });
+  switch (message.type) {
+    case 'ready':
+      return send({ type: 'engine.ready', port: message.port });
+    case 'heartbeat':
+      return send({ type: 'engine.heartbeat', load: message.load });
+    case 'missed-voice-pong':
+      return missedPong?.();
+  }
 };

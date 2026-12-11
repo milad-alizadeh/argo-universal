@@ -1,6 +1,7 @@
 import type { ChangesSummary } from '@repo/contracts';
 import type { FileDiff } from '#features/feed';
 import type { ChangesComparison } from './changes-comparison';
+import type { ChangesImages } from './changes-images';
 
 // The branches Compare Against offers.
 export interface ChangesBranches {
@@ -25,9 +26,17 @@ export interface FileDiffPages {
   loadError?: string;
 }
 
+export interface ChangesDiffReads {
+  diffs: Readonly<Record<string, FileDiffPages>>;
+  // The visible page boundary identifies the next page to load.
+  onLoadDiff: (path: string, pages: number) => void;
+}
+
+type UseChangesDiffs = (paths: readonly string[]) => ChangesDiffReads;
+
 export interface ChangesViewProps {
   comparison: ChangesComparison;
-  // The branch the Project's main checkout has checked out; unknown until the first page of files arrives.
+  // The default comparison's branch: the Session's pull request base, else the Project's main branch; unknown until the first page of files arrives.
   mainBranch?: string;
   branches: ChangesBranches;
   onComparisonChange: (comparison: ChangesComparison) => void;
@@ -38,9 +47,9 @@ export interface ChangesViewProps {
   // More files wait on the Server; the list asks for them as its end comes into view.
   moreFiles?: boolean;
   onLoadMoreFiles?: () => void;
-  diffs: Readonly<Record<string, FileDiffPages>>;
-  // Asks for a file's diff up to this many pages; asking again for the same count does nothing.
-  onLoadDiff: (path: string, pages: number) => void;
+  diffs?: ChangesDiffReads['diffs'];
+  onLoadDiff?: ChangesDiffReads['onLoadDiff'];
+  useDiffs?: UseChangesDiffs;
   // The last load failed; files from an earlier load stay on screen.
   loadError?: string;
   // The paths marked Viewed; a file that has changed since is no longer one of them.
@@ -50,4 +59,6 @@ export interface ChangesViewProps {
   // The paths folded away, kept with the Session; without them the list keeps its own folds.
   folded?: readonly string[];
   onOpenChange?: (path: string, open: boolean) => void;
+  // How a changed image is read; without it, an image shows the row a binary file does.
+  images?: ChangesImages;
 }

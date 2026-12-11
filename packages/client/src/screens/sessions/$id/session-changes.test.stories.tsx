@@ -2,6 +2,7 @@ import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect, screen, waitFor } from 'storybook/test';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   allChanges,
   fewChanges,
@@ -9,7 +10,6 @@ import {
   findFileHeader,
   largeFile,
   manyChanges,
-  MemoryChangesInspector,
   picker,
   repeatedChanges,
   scrollToFile,
@@ -19,9 +19,9 @@ import {
 const meta = {
   title: 'Tests/Screens/Sessions/Session/Changes',
   globals: { mode: 'light' },
-  args: { catalog: fewChanges },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
-} satisfies Meta<typeof MemoryChangesInspector>;
+  args: { changes: fewChanges },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -77,7 +77,7 @@ export const ShowsFilesPhone: Story = {
 // Sixty files scroll inside the Inspector, down to the last one.
 function manyFilesScroll(width: number): Story {
   return {
-    args: { catalog: manyChanges },
+    args: { changes: manyChanges },
     play: async () => {
       await settleLayout(width);
       await findFileHeader('/repo/src/module-1/index.ts');
@@ -113,7 +113,7 @@ export const FilesFoldInPlace: Story = {
 
 // The toolbar counts a path the Server sent twice once, and the list draws it once.
 export const CountsEachPathOnce: Story = {
-  args: { catalog: repeatedChanges },
+  args: { changes: repeatedChanges },
   play: async ({ userEvent }) => {
     await settleLayout('wide');
     const mark = await viewedMark(0);

@@ -1,37 +1,35 @@
 import type { AgentServer, SessionInfo } from '@repo/contracts';
 import type { ProjectSchedule } from '@repo/contracts/operations';
 import { ListTreeContext } from '@repo/kit/list-tree';
-import { Action } from '@repo/kit/primitives/actions/action';
+import { NativeSidebarHeader } from '@repo/kit/native-sidebar';
 import { List, ListSectionHeader } from '@repo/kit/primitives/lists/list';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
-import {
-  Menu,
-  type MenuEntry,
-  MenuTrigger,
-} from '@repo/kit/primitives/overlays/menu';
-import { Screen } from '@repo/kit/primitives/scaffolds/screen';
-import { EmptyState } from '@repo/kit/primitives/status/empty-state';
+import { Menu, MenuTrigger } from '@repo/kit/primitives/overlays/menu';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
-import { useState, type ReactElement } from 'react';
+import { use, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import {
-  cadenceLabel,
-  upcomingOccurrence,
-  scheduleTimeZone,
-} from '#features/project-schedules';
-import {
   nestedSessionEntries,
+  rowStatusDot,
   SessionListRow,
-  sessionTree,
-  useSessionNesting,
-  visibleSessionEntries,
+  sessionStatusLabels,
   sessionsListHeadingClassName,
   sessionsListLook,
   sessionsListSidebarRows,
   sessionsListTopPadding,
   useSessionsListRowClassName,
 } from '#features/sessions';
-import { useContentWide } from '#lib/product/content-layout';
+import { NativeScheduleRows } from './native-schedule-rows';
+import {
+  menuEntries,
+  scheduleSubtitle,
+  type ScheduleMenuProps,
+} from './schedule-row-actions';
+import {
+  ScheduledEmptyState,
+  type ScheduledListStatus,
+  ScheduledRootScreen,
+} from './scheduled-root-screen';
 
 export type ScheduleRowAction = 'edit' | 'pause' | 'resume' | 'run' | 'delete';
 
@@ -39,11 +37,12 @@ export interface ScheduledListViewProps {
   schedules: readonly ProjectSchedule[];
   selectedId?: string;
   selectedChildId?: string;
-  startedSessions?: readonly SessionInfo[];
+  // Each task's own Session, which gives its row a status, and the Sessions the tasks started.
+  taskSessions?: readonly SessionInfo[];
   agents?: AgentServer[];
   onOpenStarted?: (schedule: ProjectSchedule, sessionId: string) => void;
   onEndReached?: () => void;
-  status?: 'loading' | 'failed';
+  status?: ScheduledListStatus;
   onCreate: () => void;
   onOpen: (schedule: ProjectSchedule) => void;
   onAction?: (schedule: ProjectSchedule, action: ScheduleRowAction) => void;
@@ -51,30 +50,29 @@ export interface ScheduledListViewProps {
 
 export function ScheduledListView(props: ScheduledListViewProps): ReactElement {
   return (
-    <Screen
-      title="Scheduled"
-      primaryAction={
-        <Action
-          label="New Schedule"
-          icon="new-session"
-          onPress={props.onCreate}
-        />
-      }
-    >
-      {props.schedules.length > 0 && <ScheduleRows {...props} />}
-      {props.schedules.length === 0 && (
-        <EmptyState title={emptyTitle(props.status)} />
-      )}
-    </Screen>
+    <ScheduledRootScreen onCreate={props.onCreate}>
+      <ScheduledRows {...props} />
+    </ScheduledRootScreen>
   );
 }
 
-function emptyTitle(status: ScheduledListViewProps['status']): string {
-  if (status === 'loading') return 'Loading Schedules';
+export type ScheduledRowsProps = Omit<ScheduledListViewProps, 'onCreate'>;
 
-  if (status === 'failed') return 'Could not load Schedules';
+// One Server's Schedules, or what the list says without them.
+export function ScheduledRows(props: ScheduledRowsProps): ReactElement {
+  const header = use(NativeSidebarHeader);
+  const empty = <ScheduledEmptyState status={props.status} />;
 
-  return 'No Schedules';
+  if (header)
+    return (
+      <NativeScheduleRows
+        entries={scheduleEntries(props, true)}
+        props={props}
+        empty={empty}
+      />
+    );
+
+  return props.schedules.length > 0 ? <ScheduleRows {...props} /> : empty;
 }
 
 type ScheduleSection = 'Active' | 'Paused';
@@ -84,32 +82,45 @@ type Task = {
   projectId: string;
   startedBySessionId: null;
   schedule: ProjectSchedule;
+  status?: SessionInfo['status'];
 };
 
-type NestedEntry = ReturnType<
+// A task's own Session is drawn as the task's row, not as a row of its own.
+const isTaskSession = (session: SessionInfo): boolean =>
+  session.taskSessionId === session.sessionId;
+
+export type NestedEntry = ReturnType<
   typeof nestedSessionEntries<Task | SessionInfo>
 >[number];
 
-type ScheduleEntry = ScheduleSection | NestedEntry;
+export type ScheduleEntry = ScheduleSection | NestedEntry;
 
 function scheduleEntries(
-  props: ScheduledListViewProps,
+  props: ScheduledRowsProps,
   pausedExpanded: boolean,
-  folded: ReadonlySet<string>,
 ): ScheduleEntry[] {
+  const sessions = props.taskSessions ?? [];
+
+  const statuses = new Map(
+    sessions
+      .filter(isTaskSession)
+      .map(({ sessionId, status }) => [sessionId, status]),
+  );
+
   const roots = props.schedules.map((schedule): Task => ({
     sessionId: schedule.sessionId,
     projectId: schedule.projectId,
     startedBySessionId: null,
     schedule,
+    status: statuses.get(schedule.sessionId),
   }));
 
   const entries = nestedSessionEntries<Task | SessionInfo>([
     ...roots,
-    ...(props.startedSessions ?? []),
+    ...sessions.filter((session) => !isTaskSession(session)),
   ]);
 
-  const sections = scheduleSections(visibleSessionEntries(entries, folded));
+  const sections = scheduleSections(entries);
 
   return [
     ...(sections.Active.length ? ['Active' as const, ...sections.Active] : []),
@@ -152,13 +163,32 @@ function entryKind(entry: ScheduleEntry): string {
 const entryKey = (entry: ScheduleEntry): string =>
   typeof entry === 'string' ? entry : entry.id;
 
-function ScheduleRows(props: ScheduledListViewProps): ReactElement {
+// A heading is its own Section and each row belongs to the heading above it, so the grouped card starts below the heading.
+function entrySections(
+  entries: readonly ScheduleEntry[],
+): (entry: ScheduleEntry) => string | undefined {
+  const sections = new Map<ScheduleEntry, string>();
+  let section: ScheduleSection | undefined;
+
+  for (const entry of entries) {
+    if (typeof entry === 'string') {
+      section = entry;
+      sections.set(entry, `heading:${entry}`);
+    } else if (section) {
+      sections.set(entry, section);
+    }
+  }
+
+  return (entry) => sections.get(entry);
+}
+
+function ScheduleRows(props: ScheduledRowsProps): ReactElement {
   const gutterHeld = useSidebarGutterHeld();
   const [pausedExpanded, setPausedExpanded] = useState(true);
-  const nesting = useSessionNesting(useContentWide());
+  const items = scheduleEntries(props, pausedExpanded);
 
   const renderEntry = (entry: ScheduleEntry): ReactElement => {
-    if (typeof entry !== 'string') return nestedRow(entry, nesting, props);
+    if (typeof entry !== 'string') return nestedRow(entry, props);
 
     const isExpanded = entry === 'Active' || pausedExpanded;
 
@@ -178,9 +208,10 @@ function ScheduleRows(props: ScheduledListViewProps): ReactElement {
   return (
     <List
       fit={false}
-      {...sessionsListLook('regular', gutterHeld ? 'inset' : 'padded')}
+      {...sessionsListLook(gutterHeld ? 'inset' : 'padded')}
       paddingTop={sessionsListTopPadding}
-      items={scheduleEntries(props, pausedExpanded, nesting.folded)}
+      items={items}
+      getSectionKey={entrySections(items)}
       extraData={{
         selectedId: props.selectedId,
         selectedChildId: props.selectedChildId,
@@ -196,16 +227,18 @@ function ScheduleRows(props: ScheduledListViewProps): ReactElement {
 
 function nestedRow(
   entry: NestedEntry,
-  nesting: ReturnType<typeof useSessionNesting>,
-  props: ScheduledListViewProps,
+  props: ScheduledRowsProps,
 ): ReactElement {
-  const { session } = entry;
-  const tree = sessionTree(entry, nesting);
+  const { session, tree } = entry;
 
   if ('schedule' in session) {
     return (
       <ListTreeContext value={tree ?? null}>
-        <ScheduleRow {...props} schedule={session.schedule} />
+        <ScheduleRow
+          {...props}
+          schedule={session.schedule}
+          status={session.status}
+        />
       </ListTreeContext>
     );
   }
@@ -232,10 +265,22 @@ type ScheduleRowProps = Pick<
   'selectedId' | 'onOpen' | 'onAction'
 > & {
   schedule: ProjectSchedule;
+  status?: SessionInfo['status'];
 };
+
+// A task's row names and draws its Session's status like a Session row: a dot while it is not idle, bold while Unread.
+function taskStatusLabel(
+  name: string,
+  status: SessionInfo['status'] | undefined,
+): string {
+  return status && status !== 'idle'
+    ? `${name}, ${sessionStatusLabels[status]}`
+    : name;
+}
 
 function ScheduleRow({
   schedule,
+  status,
   selectedId,
   onOpen,
   onAction,
@@ -244,6 +289,9 @@ function ScheduleRow({
     <View className={useSessionsListRowClassName()}>
       <ListItem
         title={schedule.name}
+        accessibilityLabel={taskStatusLabel(schedule.name, status)}
+        emphasized={status === 'unread'}
+        trailing={status && rowStatusDot(status)}
         subtitle={scheduleSubtitle(schedule)}
         subtitleIcon="clock"
         selected={selectedId === schedule.id}
@@ -255,63 +303,6 @@ function ScheduleRow({
       />
     </View>
   );
-}
-
-function scheduleSubtitle(schedule: ProjectSchedule): string {
-  const cadence = cadenceLabel(schedule.cadence);
-
-  if (schedule.archived) return `${cadence} · Archived`;
-
-  if (schedule.paused) return cadence;
-
-  if (schedule.running) return `${cadence} · Running`;
-
-  const time = upcomingOccurrence(
-    schedule.nextAt,
-    scheduleTimeZone(schedule.cadence),
-  );
-
-  return `${cadence} · ${time}`;
-}
-
-type ScheduleMenuProps = {
-  schedule: ProjectSchedule;
-  onAction: NonNullable<ScheduledListViewProps['onAction']>;
-};
-
-function menuEntries({ schedule, onAction }: ScheduleMenuProps): MenuEntry[] {
-  const entries: MenuEntry[] = [];
-
-  if (!schedule.archived) {
-    entries.push(
-      {
-        label: schedule.paused ? 'Resume' : 'Pause',
-        onPress: () => onAction(schedule, schedule.paused ? 'resume' : 'pause'),
-      },
-      {
-        label: 'Run now',
-        disabled: schedule.running,
-        onPress: () => onAction(schedule, 'run'),
-      },
-    );
-  }
-
-  entries.push(
-    {
-      label: 'Edit Schedule',
-      icon: 'edit',
-      onPress: () => onAction(schedule, 'edit'),
-    },
-    {
-      label: 'Delete Schedule…',
-      icon: 'delete',
-      tone: 'danger',
-      section: {},
-      onPress: () => onAction(schedule, 'delete'),
-    },
-  );
-
-  return entries;
 }
 
 function ScheduleMenu(props: ScheduleMenuProps): ReactElement {

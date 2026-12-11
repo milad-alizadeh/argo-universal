@@ -85,11 +85,18 @@ export const Running: Story = {
       canvas.getByRole('button', { name: readFileTitle }),
     ).toBeVisible();
 
-    // The title names the running command once, as Codex does: its output draws in its place, untitled.
+    // Behind the read, the running command is a row of its own: its output stays closed under its own header.
+    const command = canvas.getByRole('button', { name: commandLine });
+
+    await expect(command).toBeVisible();
+    await expect(canvas.queryByText('Shell')).not.toBeInTheDocument();
     await expect(
-      canvas.queryByRole('button', { name: commandLine }),
-    ).not.toBeInTheDocument();
-    await expect(canvas.getByText('Shell')).toBeVisible();
+      canvas
+        .getByRole('button', { name: readFileTitle })
+        .compareDocumentPosition(command) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await userEvent.click(command);
+    await expect(await canvas.findByText('Shell')).toBeVisible();
     await userEvent.click(group);
     await waitFor(() =>
       expect(canvas.queryAllByRole('button', { name: /^Read / })).toHaveLength(

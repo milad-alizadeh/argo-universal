@@ -12,4 +12,6 @@ The Agents module owns usage-scope knowledge; the Session ACP translator applies
 
 Owner amendment (2026-11-18). Every Agent shares the Composer context indicator. It shows the latest ACP usage update with a nonnegative used count and positive capacity. A model-call sample is labelled as an estimate from the last model call. An opening update received before Agent identification is labelled as an Agent-reported estimate. The indicator stays hidden when usage or capacity is unavailable. Each update replaces the previous sample, including after Compaction.
 
+Owner amendment (2026-12-01, #2800). A New Session shows the Agent logo inside an empty track. The Context card appears when usage and capacity are available. It shows an ordered token breakdown only if the Session snapshot reports one. No Agent currently reports a breakdown.
+
 The glossary follows ACP too: Agent (not Harness), Turn, Stop reason, Elicitation. ACP calls the program driving an Agent the Client; in Argo that is the Server. Argo avoids the word client, because an App connects to the Server too.

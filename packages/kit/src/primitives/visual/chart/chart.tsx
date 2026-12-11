@@ -4,8 +4,10 @@ import { ListTileContext } from '../../../list-context';
 import { CanvasBoundary, CanvasFallback } from '../canvas/canvas-boundary';
 import { useSvgDrawing } from '../svg/svg-budget';
 import type { ChartProps } from './chart-data';
+import { ChartHeading } from './chart-heading';
 import { ChartLoader } from './chart-loader';
 import { ChartTable } from './chart-table';
+import { useChartIntersection } from './use-chart-intersection';
 import { useTableMounted } from './use-table-mounted';
 
 export type { ChartProps } from './chart-data';
@@ -23,9 +25,12 @@ const inlineFrame = {
 
 const stretch = { flex: 1 } as const;
 
+const imageLabel = ({ label, subtitle }: ChartProps): string =>
+  subtitle ? `${label}, ${subtitle}` : label;
+
 const pressProps = (props: ChartProps): PressableProps => ({
   accessible: true,
-  accessibilityLabel: props.label,
+  accessibilityLabel: imageLabel(props),
   accessibilityRole: props.onPress ? 'button' : 'image',
   onPress: props.onPress,
   style: stretch,
@@ -51,13 +56,15 @@ function ChartImage({
 function LabelledDrawing({
   props,
   draws,
+  still,
 }: {
   props: ChartProps;
   draws: boolean;
+  still: boolean;
 }): React.JSX.Element {
   return draws ? (
     <CanvasBoundary label={props.label} source={props.series}>
-      <ChartLoader {...props} />
+      <ChartLoader {...props} still={still} />
     </CanvasBoundary>
   ) : (
     <CanvasFallback label={props.label} />
@@ -70,22 +77,34 @@ export function Chart({
   ...props
 }: ChartProps & { fallback?: ReactElement }): React.JSX.Element {
   const tile = useContext(ListTileContext);
-  const draws = useSvgDrawing('skia');
+  const { visible, attach } = useChartIntersection();
+  const live = useSvgDrawing('skia', visible);
+  const draws = visible ?? live;
   const table = useTableMounted();
 
-  if (fallback && !draws) return fallback;
+  if (fallback && visible === undefined && !draws) return fallback;
 
   // The table sits beside the labelled drawing: inside it, an image or button would hide the rows.
-  const chart = (
-    <View style={tile ? tileFrame : inlineFrame}>
+  const drawing = (
+    <View ref={attach} style={tile ? tileFrame : inlineFrame}>
       <ChartImage props={props}>
-        {fallback ? (
-          <ChartLoader {...props} />
+        {fallback && draws ? (
+          <ChartLoader {...props} still={!live} />
         ) : (
-          <LabelledDrawing props={props} draws={draws} />
+          <LabelledDrawing props={props} draws={draws} still={!live} />
         )}
       </ChartImage>
       {table ? <ChartTable props={props} /> : null}
+    </View>
+  );
+
+  // A tile's card names the Chart; standing alone, it carries its own title and legend.
+  const chart = tile ? (
+    drawing
+  ) : (
+    <View className="w-full gap-2.5">
+      <ChartHeading props={props} />
+      {drawing}
     </View>
   );
 

@@ -66,7 +66,7 @@ function animatedDotProps(
   };
 }
 
-function useBlinkingStyle(
+export function useBlinkingStyle(
   blinking: boolean,
 ): ReturnType<typeof useAnimatedStyle<ViewStyle>> {
   const opacity = useBlinkingOpacity(blinking);

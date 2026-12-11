@@ -1,10 +1,16 @@
 import type { Dispatch } from 'react';
+import { Platform } from 'react-native';
 import type { DroppedFiles } from '#lib/product/file-drop/file-drop-pane';
 import type {
   AttachmentDraftEvent,
   PickedAttachment,
 } from '../utils/attachment-draft';
-import { droppedFiles, pickFiles, pickImages } from './pick-attachments';
+import {
+  droppedFiles,
+  pickCamera,
+  pickFiles,
+  pickLibraryMedia,
+} from './pick-attachments';
 
 let selectionFailures = 0;
 
@@ -15,6 +21,7 @@ function selectionFailureKey(): string {
 }
 
 export interface PickActions {
+  attachCamera?: () => void;
   attachImages: () => Promise<void>;
   attachFiles: () => Promise<void>;
   attachDroppedFiles: (dropped: DroppedFiles) => Promise<void>;
@@ -24,7 +31,11 @@ export function pickActions(
   dispatch: Dispatch<AttachmentDraftEvent>,
 ): PickActions {
   return {
-    attachImages: () => attach(pickImages, dispatch),
+    attachCamera:
+      Platform.OS === 'ios' && !Platform.isPad
+        ? () => void attach(pickCamera, dispatch)
+        : undefined,
+    attachImages: () => attach(pickLibraryMedia, dispatch),
     attachFiles: () => attach(pickFiles, dispatch),
     attachDroppedFiles: (dropped) => attachDropped(dropped, dispatch),
   };

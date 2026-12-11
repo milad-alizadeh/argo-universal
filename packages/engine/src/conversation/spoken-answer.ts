@@ -3,12 +3,36 @@ export type SpokenAnswer = 'allow' | 'reject' | 'always';
 
 type WordKind = SpokenAnswer | 'filler';
 
-const allowWords = ['allow', 'approve', 'permit', 'accept', 'yes', 'yeah'];
+// Each answer word with its past tense, since a person often says "Rejected" or "Approved".
+const allowWords = [
+  'allow',
+  'allowed',
+  'approve',
+  'approved',
+  'permit',
+  'permitted',
+  'accept',
+  'accepted',
+  'yes',
+  'yeah',
+];
 
 const goAheadWords = ['yep', 'yup', 'go', 'ahead'];
 
 // A negation in an answer never allows: "Don't allow it" reads as reject.
-const rejectWords = ['reject', 'deny', 'refuse', 'decline', 'block', 'no'];
+const rejectWords = [
+  'reject',
+  'rejected',
+  'deny',
+  'denied',
+  'refuse',
+  'refused',
+  'decline',
+  'declined',
+  'block',
+  'blocked',
+  'no',
+];
 
 const negationWords = ['nope', 'nah', 'not', 'dont', 'never'];
 
@@ -44,7 +68,7 @@ const kindOf = new Map<string, WordKind>([
 const answerOrder: readonly SpokenAnswer[] = ['reject', 'always', 'allow'];
 
 // Lower case words, with punctuation dropped, so "Don't!" reads as "dont".
-const wordsOf = (said: string): string[] =>
+export const wordsOf = (said: string): string[] =>
   said
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}\s]/gu, '')
@@ -67,3 +91,15 @@ export const readSpokenAnswer = (said: string): SpokenAnswer | null => {
 
   return answerOf(kinds);
 };
+
+// Whether the words hold an answer word at all, such as "Yes, and deploy the docs too": then a reply that applies nothing says so.
+export const mentionsAnswer = (said: string): boolean =>
+  wordsOf(said).some((word) => {
+    const kind = kindOf.get(word);
+
+    return kind !== undefined && kind !== 'filler';
+  });
+
+// Whether any word rejects, as a negation or a reject word does: such words never pick an option.
+export const holdsRejection = (said: string): boolean =>
+  wordsOf(said).some((word) => kindOf.get(word) === 'reject');

@@ -86,3 +86,22 @@ export const longQuestionElicitation = {
     },
   },
 } satisfies ElicitationFixture;
+
+export const manyChoicesElicitation = {
+  ...open,
+  request: {
+    ...refactorRequest,
+    message: 'Which release should I inspect?',
+    requestedSchema: {
+      properties: {
+        release: {
+          type: 'string',
+          oneOf: Array.from({ length: 24 }, (_, index) => ({
+            const: String(index + 1),
+            title: `Release ${index + 1}`,
+          })),
+        },
+      },
+    },
+  },
+} satisfies ElicitationFixture;

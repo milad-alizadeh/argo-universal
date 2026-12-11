@@ -82,13 +82,22 @@ const classNameProp = (className: string | undefined): ScrollableProps =>
 const useClassNamePads = (className: string | undefined): boolean =>
   setsBottomPadding(useResolveClassNames(className ?? ''));
 
-// The last row rests a small gap above the bottom, where the fade lies, unless the content sets its own bottom padding.
+// Whether the scroll view scrolls sideways, as a ScrollView or a Legend List says.
+interface AxisProps {
+  horizontal?: boolean | null;
+}
+
+// The last row rests a small gap above the bottom, where the fade lies, unless the content sets its own bottom padding. A sideways scroll view takes no end gap, so its class is not resolved: that reads the page's styles, too much for each code block a list draws.
 function useEndGap({
   contentContainerStyle,
   contentContainerClassName,
-}: ScrollableProps): StyleProp<ViewStyle> {
+  horizontal,
+}: ScrollableProps & AxisProps): StyleProp<ViewStyle> {
   const endGap = useSpacing(scrollFadeEndGap);
-  const classNamePads = useClassNamePads(contentContainerClassName);
+
+  const classNamePads = useClassNamePads(
+    horizontal ? undefined : contentContainerClassName,
+  );
 
   return useMemo(
     () =>
@@ -97,11 +106,6 @@ function useEndGap({
         : withEndGap(contentContainerStyle, endGap),
     [contentContainerStyle, classNamePads, endGap],
   );
-}
-
-// Whether the scroll view scrolls sideways, as a ScrollView or a Legend List says.
-interface AxisProps {
-  horizontal?: boolean | null;
 }
 
 // The content's class and style: a vertical scroll view's gains the end gap and the column it was offered, which a horizontal one's never takes.
@@ -151,10 +155,11 @@ function splitOptions<P extends ScrollFadeOptions>({
   edges,
   depth,
   inset,
+  gradual,
   surfaceClassName,
   ...rest
 }: P): SplitProps<P> {
-  return { options: { edges, depth, inset, surfaceClassName }, rest };
+  return { options: { edges, depth, inset, gradual, surfaceClassName }, rest };
 }
 
 // Splits any scroll view's props into its frame's and its own, and wires the two together so the fade follows the scroll.
@@ -163,7 +168,7 @@ export function useScrollFade<
 >(props: P): ScrollFade<P> {
   const { options, rest } = splitOptions(props);
   const horizontal = Boolean(props.horizontal);
-  const tracking = useScrollFadeTracking(horizontal);
+  const tracking = useScrollFadeTracking();
   const scroll = useScrollProps(rest, tracking);
   const depth = fadeDepth(options.depth);
 

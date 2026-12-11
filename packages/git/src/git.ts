@@ -1,8 +1,10 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { GitReply, type GitFailure, type GitRequest } from './git-messages';
 
+type Output = 'text' | 'bytes';
+
 type Waiting = {
-  resolve: (stdout: string) => void;
+  resolve: (stdout: string | Uint8Array) => void;
   reject: (error: Error) => void;
 };
 
@@ -99,14 +101,22 @@ const abortError = (signal: AbortSignal): Error =>
     { name: 'AbortError', code: 'ABORT_ERR' },
   );
 
-const run = (id: number, directory: string, args: string[]): Promise<string> =>
-  new Promise<string>((resolve, reject): void => {
+type Command = { directory: string; args: string[]; output?: Output };
+
+const run = (
+  id: number,
+  { directory, args, output = 'text' }: Command,
+): Promise<string | Uint8Array> =>
+  new Promise<string | Uint8Array>((resolve, reject): void => {
     waiting.set(id, { resolve, reject });
     // No git command waits on a person: a remote that asks for a password fails instead of hanging.
     const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
 
-    holdWhileWaiting(send({ type: 'run', id, directory, args, env }));
+    holdWhileWaiting(send({ type: 'run', id, directory, args, env, output }));
   });
+
+const decoded = (stdout: string | Uint8Array): string =>
+  typeof stdout === 'string' ? stdout : Buffer.from(stdout).toString('utf8');
 
 const nextId = (): number => {
   lastId += 1;
@@ -127,7 +137,7 @@ const runUntilAborted = async (
   signal.addEventListener('abort', abort, { once: true });
 
   try {
-    return await run(id, directory, args);
+    return decoded(await run(id, { directory, args }));
   } finally {
     signal.removeEventListener('abort', abort);
   }
@@ -144,5 +154,15 @@ export function git(
 ): Promise<string> {
   return signal
     ? runUntilAborted(directory, args, signal)
-    : run(nextId(), directory, args);
+    : run(nextId(), { directory, args }).then(decoded);
+}
+
+// A command whose output is a file's bytes, such as `cat-file blob`, read without decoding it as text.
+export async function gitBytes(
+  directory: string,
+  args: string[],
+): Promise<Buffer> {
+  const stdout = await run(nextId(), { directory, args, output: 'bytes' });
+
+  return Buffer.from(stdout);
 }

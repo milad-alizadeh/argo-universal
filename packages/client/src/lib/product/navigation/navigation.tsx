@@ -1,19 +1,25 @@
-import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
+import { PageFocusHook, usePageFocused } from '@repo/kit/use-shown-page';
 import { useWide } from '@repo/kit/use-wide/use-wide';
 import {
+  type EffectCallback,
   type Href,
   router,
+  useFocusEffect,
   useIsFocused,
   useNavigation,
   usePathname,
 } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import type * as React from 'react';
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode, use, useEffect } from 'react';
+import { useServerScope } from '../server-scope';
+import { backOrUp } from './back-or-up';
 import { newSessionId } from './new-session';
 import { returnParams } from './return-to';
 import { isPage, sectionOf } from './sections';
-import { pageShown } from './shown-page';
+import { sessionRoute } from './session-href';
+import { pageShown, pathShown } from './shown-page';
+import { upFrom } from './up';
 
 // New Session, in the Project it was opened from when there is one, with a draft a Plugin hands it: one route draws it and the Session it becomes.
 type NewSessionParams = {
@@ -42,13 +48,7 @@ export function newSessionHref(
   return { pathname: sessionRoute, params };
 }
 
-const sessionRoute = '/sessions/[id]';
-
-// A Session's page.
-export const sessionHref = (id: string): Href => ({
-  pathname: sessionRoute,
-  params: { id },
-});
+export { sessionHref } from './session-href';
 
 // The Agents page in Settings; Back from it returns to the page shown when that is in another section, such as New Session.
 export const agentsHref = (): Href => ({
@@ -97,6 +97,7 @@ interface Place {
   // The path of the page shown.
   shown: string;
   wide: boolean;
+  serverId: string;
 }
 
 const samePageSection = (shown: string, next: string): boolean =>
@@ -104,7 +105,12 @@ const samePageSection = (shown: string, next: string): boolean =>
 
 // A wide window shows one page beside its section's list: another page of that section swaps out the shown one, so under it the stack keeps only the list for a narrow window's Back.
 function swapsPage({ shown, wide }: Place, next: string): boolean {
-  return wide && isPage(next) && samePageSection(shown, next);
+  return (
+    wide &&
+    isPage(next) &&
+    samePageSection(shown, next) &&
+    !next.startsWith(`${shown}/`)
+  );
 }
 
 function isSessionHref(href: Href): href is Exclude<Href, string> {
@@ -141,19 +147,25 @@ const setSessionParams = (href: Exclude<Href, string>): void =>
 
 // Exported for a caller that reads the page shown itself, at the press.
 export function go(href: Href, place: Place, options: NavigateOptions): void {
-  if (canReuseSession(place, options) && isSessionHref(href))
-    setSessionParams(href);
-  else goToOtherPage(href, place, options);
+  if (canReuseSession(place, options) && isSessionHref(href)) {
+    // Back must be able to recover the previous Session's Server as well as its id.
+    if (href.params?.server === place.serverId) setSessionParams(href);
+    else router.push(href);
+  } else goToOtherPage(href, place, options);
 }
 
-// Back to the page below the shown one, as the header's Back goes.
+// Back to the page below the shown one, as the header's Back goes; up to its section's list when nothing is below.
 export function goBack(): void {
-  router.back();
+  backOrUp(router, upFrom(pathShown()));
 }
 
 // Opens a page: pushed over the shown one on a narrow window, beside the list on a wide one.
 export function useNavigate(): Navigate {
-  const place = { shown: usePathname(), wide: useWide() };
+  const place = {
+    shown: usePathname(),
+    wide: useWide(),
+    serverId: useServerScope().id,
+  };
 
   return (href, options) => go(href, place, options ?? {});
 }
@@ -188,8 +200,15 @@ const useRouterLeaveGuard: LeaveGuard = (active, onBlocked) => {
 // Without the app's router, as in a story, nothing holds a page.
 const LeaveGuardContext = createContext<LeaveGuard>(noLeaveGuard);
 
-// Without the app's router, as in a story, every screen counts as focused.
-const ScreenFocusContext = createContext<() => boolean>(() => true);
+function useMountedEffect(effect: EffectCallback): void {
+  useEffect(() => effect(), [effect]);
+}
+
+const ScreenFocusEffectContext = createContext(useMountedEffect);
+
+export function useScreenFocusEffect(effect: EffectCallback): void {
+  use(ScreenFocusEffectContext)(effect);
+}
 
 export interface NavigationProviderProps {
   children: ReactNode;
@@ -203,16 +222,13 @@ export function NavigationProvider({
   leaveGuard = useRouterLeaveGuard,
 }: NavigationProviderProps): React.JSX.Element {
   return (
-    <ScreenFocusContext value={useIsFocused}>
-      <LeaveGuardContext value={leaveGuard}>{children}</LeaveGuardContext>
-    </ScreenFocusContext>
+    <PageFocusHook value={useIsFocused}>
+      <ScreenFocusEffectContext value={useFocusEffect}>
+        <LeaveGuardContext value={leaveGuard}>{children}</LeaveGuardContext>
+      </ScreenFocusEffectContext>
+    </PageFocusHook>
   );
 }
 
 // Read at the consuming screen, whose navigator retains it when another section opens.
-export function useScreenFocused(): boolean {
-  const focused = use(ScreenFocusContext)();
-  const visible = use(RetainedPageVisibility);
-
-  return focused && visible;
-}
+export const useScreenFocused = usePageFocused;

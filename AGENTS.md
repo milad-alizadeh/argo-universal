@@ -8,11 +8,14 @@ Argo for iOS, Android, web, and macOS: one Expo app, an Electron shell, and a lo
 - Decisions: `docs/adr/` records why a decision was made. Ask before contradicting an ADR, and name it.
 - Behavior: read the code and its tests. Update the tests when behavior changes.
 - Specs: GitHub Issues, as transient briefs; never commit one. Build a spec as written; when it is unclear or wrong, stop and ask.
-- Checks: several agents share one Mac, so run the test files you work on, then `pnpm verify` before you hand back. See `docs/agents/hooks.md` for local check instructions.
+- Checks: several agents share one Mac, so run the test files you work on, then `pnpm verify` before you hand back. If Verify is queued behind other Checkouts, skip it and let CI run the full check. See `docs/agents/hooks.md` for local check instructions.
 - Storybook: before authoring stories or testing UI components, read `docs/agents/storybook.md`.
 - Appearance: a test-first or regression-test step covers behaviour and layout invariants only. How the UI looks is proved by before and after screenshots, not by a test (`docs/agents/storybook.md`, Tests).
 - Designs: Storybook owns how built UI looks; Paper is for exploring a design before it is built, and its board is deleted once the design ships. Before drawing in Paper, read `docs/agents/paper.md`.
+- Slow networks: to prove a channel or transport change over latency and limited bandwidth in a test, read `docs/agents/slow-network-tests.md`.
+- Native channel tests: before changing the Swift or Kotlin record path in `apps/universal-app/modules/argo-channel`, or the Conversation levels in `apps/universal-app/modules/argo-conversation-levels`, read `docs/agents/native-channel-tests.md`.
 - Profiling: before chasing a slow screen or adding a render-count test, read `docs/agents/profiling.md`.
+- Remote testing: before testing the phone away from home or pairing over Tailscale, read `docs/agents/remote-testing.md`.
 - Android emulator: before booting or driving an Android emulator, read `docs/agents/android-emulator.md`.
 
 ## Agent skills
@@ -33,8 +36,10 @@ Single-context: the root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.
 
 - One round of agent reviews per PR; another only when the user explicitly asks. Follow-up fixes, conflict resolution and CI failures do not start one.
 - Run the `code-review` skill before you open a PR. If you have not run it yet, run it first, fix the real findings, then raise the PR.
-- A PR that changes how the UI looks carries a before and an after screenshot of each changed state; `docs/agents/storybook.md` says how to capture them. When a capture fails, stop and tell the user before opening the PR.
-- Put all evidence and images in the PR body; upload images with `gh pr create --attach` or `gh pr edit --attach`, never commit them.
+- That skill is `.agents/skills/code-review/SKILL.md`, with a Standards and a Spec axis, each in its own sub-agent. An Agent's bundled skill of the same name, such as Grok's, does not count, and neither does one pass that reviews both axes inline. If your sub-agent spawn is missing, refused or fails, run each axis as a Started Session (Argo's No spawn tool instruction).
+- Apply `docs/agents/pr-evidence.md` to every PR: it says what proves the change, how to format it, and how to capture it. If a capture fails, stop and tell the user before opening the PR.
+- Put all evidence in the PR body. Upload screenshots and recordings with `gh pr create --attach` or `gh pr edit --attach`. Never commit them.
+- When GitHub's REST limit is spent (`gh api rate_limit` shows `core` at 0), carry on through GraphQL: `gh pr create`, `gh pr view`/`list --json`, `gh pr edit --body-file`, `gh api graphql`, and `git` for pushes. Never wait or poll for the reset; leave `--attach` uploads, `gh run` and REST `gh api` calls for a later Turn.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

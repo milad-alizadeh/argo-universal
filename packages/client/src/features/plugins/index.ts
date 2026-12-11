@@ -15,7 +15,10 @@ export { useSentRowItems } from './hooks/use-session-row-answers';
 
 export { useSessionRowPlugins } from './hooks/use-session-row-plugins';
 
-export { PluginSessionRowProvider } from './stores/plugin-session-row-provider';
+export {
+  FeedSessionRowProvider,
+  PluginSessionRowProvider,
+} from './stores/plugin-session-row-provider';
 
 export { showsBack } from './utils/plugin-back';
 
@@ -29,7 +32,14 @@ export { withRowActions } from './utils/session-pull-request-actions';
 
 export { useOpenPluginPage, usePluginOpener } from './hooks/use-plugin-opener';
 
-export { usePluginPage } from './hooks/use-plugin-page';
+export { usePluginPage, usePluginPageCalls } from './hooks/use-plugin-page';
+
+export {
+  PluginPageFollow,
+  usePluginPageAvailability,
+  usePluginPageRoot,
+  usePluginPageSelections,
+} from './hooks/use-plugin-page-queries';
 
 export { type LoadingTreeRead, useLoadingTree } from './stores/loading-trees';
 
@@ -84,3 +94,5 @@ export { useDeclaredItems } from './hooks/use-declared-items';
 export { type PluginEntry, usePluginEntries } from './hooks/use-plugin-entries';
 
 export { invalidatePluginState } from './utils/plugin-state-refresh';
+
+export { DraftPage } from './components/draft-page/draft-page';

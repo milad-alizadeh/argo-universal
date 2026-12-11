@@ -1,3 +1,4 @@
+import { PlanUpdate } from '@repo/contracts';
 import { recordedFeedMocks } from '@repo/mocks/app';
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,6 +13,7 @@ import {
 import {
   applySubscriptionEvent,
   emptyFeed,
+  keepNewestRows,
   mergeNewestPage,
   mergeOlderPage,
   syncPointOf,
@@ -150,6 +152,23 @@ describe('applySubscriptionEvent', () => {
     expect(result.feed.revision).toBe(streamed.snapshot.maxRevision + 1);
   });
 
+  it('holds the tail a subscription opens with as the newest window', () => {
+    const tail = page(streamed.rows, streamed.snapshot.maxRevision, {
+      limit: 2,
+    });
+
+    const result = applySubscriptionEvent(emptyFeed, {
+      type: 'tail',
+      page: tail,
+    });
+
+    expect(result.feed).toEqual(mergeNewestPage(emptyFeed, tail));
+    expect(syncPointOf(result.feed)).toEqual({
+      epoch: tail.epoch,
+      revision: tail.maxRevision,
+    });
+  });
+
   it('drops every row on a reset and waits for a new tail', () => {
     const result = applySubscriptionEvent(
       mergeNewestPage(emptyFeed, page(streamed.rows, 9)),
@@ -158,5 +177,30 @@ describe('applySubscriptionEvent', () => {
 
     expect(result.feed).toEqual({ ...emptyFeed, epoch: 1 });
     expect(result.reset).toBe(true);
+  });
+});
+
+describe('keepNewestRows', () => {
+  it('holds the Plan of the rows it drops', () => {
+    const planRow = PlanUpdate.parse({
+      sessionId: streamed.rows[0]?.sessionId,
+      turnId: streamed.rows[0]?.turnId,
+      state: 'settled',
+      sessionUpdate: 'plan_update',
+      id: 'plan',
+      position: 0,
+      revision: 1,
+      plan: { type: 'items', planId: 'plan', entries: [] },
+    });
+
+    const feed = mergeNewestPage(
+      emptyFeed,
+      page([planRow, ...streamed.rows], streamed.snapshot.maxRevision),
+    );
+
+    const kept = keepNewestRows(feed, 1);
+
+    expect(kept.rows).toHaveLength(1);
+    expect(kept.plan).toEqual(planRow);
   });
 });

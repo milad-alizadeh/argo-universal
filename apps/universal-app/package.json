@@ -5,14 +5,14 @@
   "private": true,
   "scripts": {
     "postinstall": "setup-skia-web public",
-    "android": "expo run:android --port ${ARGO_EXPO_PORT:-8337}",
+    "android": "APP_VARIANT=development expo run:android --port ${ARGO_EXPO_PORT:-8337}",
     "build": "expo export --platform web",
     "build:profiling": "ARGO_PROFILING_BUILD=1 expo export --platform web --no-minify",
     "check-types": "tsc --noEmit",
-    "dev": "expo start --port ${ARGO_EXPO_PORT:-8337}",
-    "ios": "expo run:ios --port ${ARGO_EXPO_PORT:-8337}",
-    "start": "expo start --port ${ARGO_EXPO_PORT:-8337}",
-    "web": "expo start --web --port ${ARGO_EXPO_PORT:-8337}",
+    "dev": "APP_VARIANT=development expo start --port ${ARGO_EXPO_PORT:-8337}",
+    "ios": "APP_VARIANT=development expo run:ios --port ${ARGO_EXPO_PORT:-8337}",
+    "start": "APP_VARIANT=development expo start --port ${ARGO_EXPO_PORT:-8337}",
+    "web": "APP_VARIANT=development expo start --web --port ${ARGO_EXPO_PORT:-8337}",
     "test": "vitest run"
   },
   "dependencies": {
@@ -30,10 +30,12 @@
     "@storybook/addon-ondevice-actions": "catalog:",
     "@storybook/addon-ondevice-controls": "catalog:",
     "@storybook/react-native": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "burnt": "catalog:",
     "expo": "catalog:",
     "expo-asset": "catalog:",
     "expo-audio": "catalog:",
+    "expo-battery": "catalog:",
     "expo-build-properties": "catalog:",
     "expo-camera": "catalog:",
     "expo-clipboard": "catalog:",
@@ -46,7 +48,9 @@
     "expo-glass-effect": "catalog:",
     "expo-haptics": "catalog:",
     "expo-image-picker": "catalog:",
+    "expo-keep-awake": "catalog:",
     "expo-linking": "catalog:",
+    "expo-notifications": "catalog:",
     "expo-router": "catalog:",
     "expo-screen-orientation": "catalog:",
     "expo-secure-store": "catalog:",
@@ -54,17 +58,23 @@
     "expo-status-bar": "catalog:",
     "expo-system-ui": "catalog:",
     "expo-video": "catalog:",
+    "expo-widgets": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-native": "catalog:",
     "react-native-gesture-handler": "catalog:",
     "react-native-keyboard-controller": "catalog:",
+    "react-native-nitro-modules": "catalog:",
+    "react-native-pager-view": "catalog:",
+    "react-native-quick-base64": "catalog:",
+    "react-native-quick-crypto": "catalog:",
     "react-native-reanimated": "catalog:",
     "react-native-safe-area-context": "catalog:",
     "react-native-screens": "catalog:",
     "react-native-svg": "catalog:",
     "react-native-web": "catalog:",
     "react-native-webrtc": "catalog:",
+    "react-native-webview": "catalog:",
     "react-native-worklets": "catalog:",
     "react-native-zeroconf": "catalog:",
     "storybook": "catalog:",
@@ -95,6 +105,12 @@
           "expo-camera"
         ]
       }
+    }
+  },
+  "reanimated": {
+    "staticFeatureFlags": {
+      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true,
+      "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
     }
   }
 }

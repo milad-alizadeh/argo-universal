@@ -1,5 +1,5 @@
 import { use, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { cn } from '#kit/utils';
 import { InspectorActions } from './inspector-actions';
 
@@ -7,6 +7,7 @@ export { InspectorActions } from './inspector-actions';
 
 import { Button } from '#primitives/actions/button';
 import { ChromeIconButton } from '#primitives/actions/icon-button';
+import { glassMaterialClass } from '#primitives/content/liquid-glass';
 import { Text } from '#primitives/content/text';
 import { InspectorControlsContext } from './inspector-controls-context';
 import { isFittedSheet, paneSizing } from './inspector-pane-sizing';
@@ -99,13 +100,13 @@ function InspectorHeading(props: InspectorPaneProps): ReactElement {
   return <InspectorTitle title={props.title} />;
 }
 
-// The hosted header shares the compact Workbench card title line's centre.
+// The hosted header sits under the window's title bar, on the sidebar list title's line: the rail's first tile with 8 above and below it.
 function InspectorHeader(props: InspectorPaneProps): ReactElement {
   return (
     <View
       className={cn(
         'flex-row items-center gap-2 pr-1',
-        use(InspectorControlsContext) ? 'h-frame-control' : 'h-frame-bar',
+        use(InspectorControlsContext) ? 'h-14' : 'h-frame-bar',
         props.tabs ? 'pl-3' : 'pl-4 wide:pl-5',
       )}
     >
@@ -167,7 +168,13 @@ export function InspectorPane(props: InspectorPaneProps): ReactElement {
   return (
     <View testID={props.testID} className={cn(paneSizing(props), surface)}>
       {fittedSheet ? props.sheetHeader : <InspectorHeader {...props} />}
-      <InspectorBody {...props} surface={surface} fitContent={fittedSheet} />
+      <InspectorBody
+        {...props}
+        surface={
+          props.inSheet || Platform.OS !== 'web' ? surface : 'bg-transparent'
+        }
+        fitContent={fittedSheet}
+      />
     </View>
   );
 }
@@ -183,9 +190,11 @@ function InspectorControls(props: InspectorPaneProps): ReactElement | null {
   );
 }
 
-// A hosted pane inherits the window's glass; sheets and standalone panes own their existing surface.
+// A hosted pane inherits the window's glass; a sheet keeps its content fill.
 function usePaneSurface(props: InspectorPaneProps): string {
   if (use(InspectorControlsContext)) return 'bg-transparent';
 
-  return props.inSheet ? 'bg-content' : 'bg-tint';
+  if (props.inSheet) return 'bg-content';
+
+  return Platform.OS === 'web' ? glassMaterialClass : 'bg-tint';
 }

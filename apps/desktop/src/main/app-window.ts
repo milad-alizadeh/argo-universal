@@ -17,8 +17,9 @@ import {
 import { reportWindowMinimized } from './window-minimized';
 import {
   readWindowState,
-  saveWindowState,
+  trackWindowState,
   windowBounds,
+  windowStartUrl,
   type WindowState,
 } from './window-state';
 
@@ -80,7 +81,7 @@ function makeWindow(
   });
 }
 
-const trafficLightPosition = { x: 20, y: 15 };
+const trafficLightPosition = { x: 20, y: 19 };
 
 // Electron positions the top of the 14-point traffic lights.
 const trafficLightRadius = 7;
@@ -164,26 +165,21 @@ function bindNavigation(window: BrowserWindow, origin: string): void {
   );
 }
 
-function saveOnClose(window: BrowserWindow, stateFile: string): void {
-  window.on('close', () => {
-    saveWindowState(stateFile, {
-      bounds: window.getNormalBounds(),
-      maximized: window.isMaximized(),
-    });
-  });
-}
-
 export function createWindow(url: string, options: WindowOptions): void {
   const stateFile = path.join(app.getPath('userData'), 'window-state.json');
   const saved = readWindowState(stateFile);
   const window = makeWindow(url, options, saved);
 
+  // Page zoom is gone (ADR-0026), but Chromium keeps a zoom an earlier build set for this origin; clear it so panels keep their widths.
+  window.webContents.setZoomLevel(0);
   restoreMaximized(window, saved);
-  saveOnClose(window, stateFile);
+  trackWindowState(window, stateFile, options.origin);
   reportWindowMinimized(window);
   alignTrafficLights(window);
   bindNavigation(window, options.origin);
-  void window.loadURL(options.developmentUrl ?? `${appOrigin}/`);
+  void window.loadURL(
+    windowStartUrl(options.developmentUrl ?? `${appOrigin}/`, saved),
+  );
 }
 
 function restoreMaximized(

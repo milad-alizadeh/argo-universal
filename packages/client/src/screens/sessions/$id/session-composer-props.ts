@@ -9,9 +9,10 @@ import {
   loadedAgents,
   type UsageLimitsRead,
 } from '#features/agents';
-import type {
-  ComposerConfigurationProps,
-  ComposerProps,
+import {
+  type ComposerConfigurationProps,
+  type ComposerProps,
+  sessionMessagePlaceholder,
 } from '#features/composer';
 import type { useBlobUrl } from '#features/connection';
 import { conversationPlaceholder } from '#features/conversation';
@@ -57,7 +58,12 @@ export interface OpenSession {
 
 type DraftProps = Pick<
   ComposerProps,
-  'draft' | 'onDraftChange' | 'onAttachImages' | 'onAttachFiles' | 'onSend'
+  | 'draft'
+  | 'onDraftChange'
+  | 'onAttachCamera'
+  | 'onAttachImages'
+  | 'onAttachFiles'
+  | 'onSend'
 >;
 
 const isTurnRunning = (snapshot: SessionSnapshot): boolean =>
@@ -121,13 +127,14 @@ function configurationProps(open: OpenSession): ComposerConfigurationProps {
 const draftProps = (commands: SessionCommands): DraftProps => ({
   draft: commands.draft,
   onDraftChange: commands.changeDraft,
+  onAttachCamera: commands.attachCamera,
   onAttachImages: () => void commands.attachImages(),
   onAttachFiles: () => void commands.attachFiles(),
   onSend: (sent) => void commands.sendDraft(sent),
 });
 
 const placeholderOf = ({ conversation }: OpenSession): string =>
-  conversationPlaceholder(conversation) ?? 'Message the Agent';
+  conversationPlaceholder(conversation) ?? sessionMessagePlaceholder;
 
 // An open Session always offers Argo's Slash commands, whether or not its Agent has reported any.
 const slashCommandsOf = (open: OpenSession): ComposerProps['slashCommands'] =>

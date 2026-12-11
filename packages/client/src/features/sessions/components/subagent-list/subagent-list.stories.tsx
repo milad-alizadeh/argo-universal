@@ -6,9 +6,12 @@ import { SubagentList } from './subagent-list';
 import {
   allFinishedSubagents,
   everyRoleSubagents,
+  finishedWorkflowAgents,
   noSubagents,
   oneRunningSubagent,
+  runningWorkflowAgents,
   severalMixedSubagents,
+  workflowOnlyAgents,
 } from './subagent-list-fixtures';
 
 const meta = {
@@ -32,6 +35,11 @@ const meta = {
       description:
         'The Session’s Subagents, grouped by activity, preserving spawn order in each section.',
     },
+    workflows: {
+      control: false,
+      description:
+        'Background workflows: each is a parent row with its agents nested under it and its phases as the step bar.',
+    },
     onSelect: {
       control: false,
       description: 'Opens that Subagent’s own Feed.',
@@ -54,6 +62,15 @@ export const AllFinished: Story = { args: allFinishedSubagents };
 
 // Each Agent role draws its own mark, in its own colour.
 export const EveryRole: Story = { args: everyRoleSubagents };
+
+// A running workflow is a parent in the Running section: its phases draw the step bar and its agents nest under it.
+export const RunningWorkflow: Story = { args: runningWorkflowAgents };
+
+// A finished workflow moves to Done with every agent's model, time and tokens.
+export const FinishedWorkflow: Story = { args: finishedWorkflowAgents };
+
+// A Session whose only Agents are a workflow's still offers the list.
+export const WorkflowOnly: Story = { args: workflowOnlyAgents };
 
 // With no Subagents the list returns null, so this story draws nothing.
 export const None: Story = { args: noSubagents };

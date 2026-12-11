@@ -1,4 +1,6 @@
 export {
+  BodyTextStyleProvider,
+  ClockText,
   SecondaryTextClassContext,
   Text,
   TextClassContext,

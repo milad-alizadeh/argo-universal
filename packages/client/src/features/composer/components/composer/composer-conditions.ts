@@ -1,19 +1,23 @@
-import { maxBlobUploadBytes } from '@repo/contracts';
+import { attachmentLimitBytes } from '@repo/contracts';
+import { conversationIsOpenHere } from './composer-edge';
 import type {
   ComposerProps,
+  ComposerDraft,
   ComposerConversation,
   ComposerConversationElsewhere,
   SendState,
 } from './composer-types';
 
 function hasOversizedAttachment(props: ComposerProps): boolean {
-  return oversizedAttachmentIds(props).length > 0;
+  return oversizedAttachments(props.draft.attachments).length > 0;
 }
 
-export function oversizedAttachmentIds(props: ComposerProps): string[] {
-  return props.draft.attachments
-    .filter((attachment) => attachment.bytes > maxBlobUploadBytes)
-    .map((attachment) => attachment.id);
+export function oversizedAttachments(
+  attachments: ComposerProps['draft']['attachments'],
+): ComposerProps['draft']['attachments'] {
+  return attachments.filter(
+    ({ bytes, mimeType }) => bytes > attachmentLimitBytes(mimeType),
+  );
 }
 
 export function isInactive(props: ComposerProps): boolean {
@@ -37,6 +41,17 @@ function canSubmit(props: ComposerProps): boolean {
 function editableForSend(props: ComposerProps): boolean {
   return !isInactive(props) && isConnectionSendable(props);
 }
+
+// Mirror what is visibly in the message field, even before whitespace is sendable.
+export const conversationHasDraft = (draft: ComposerDraft): boolean =>
+  draft.text.length > 0 || draft.attachments.length > 0;
+
+// A call open here with nothing written: End and the microphone stand beside the field.
+export const callStandsBesideField = ({
+  conversation,
+  draft,
+}: Pick<ComposerProps, 'conversation' | 'draft'>): boolean =>
+  conversationIsOpenHere(conversation) && !conversationHasDraft(draft);
 
 function hasDraftContent({ draft }: Pick<ComposerProps, 'draft'>): boolean {
   return draft.text.trim().length > 0 || draft.attachments.length > 0;
@@ -72,7 +87,8 @@ const inCall: Partial<
 
 // While a call runs here and the draft is empty, the button is End: it comes back as Send once the person types.
 function callSendState(props: ComposerProps): 'connecting' | 'end' | undefined {
-  if (hasDraftContent(props) || !props.conversation) return undefined;
+  if (conversationHasDraft(props.draft) || !props.conversation)
+    return undefined;
 
   return inCall[props.conversation.kind];
 }
@@ -106,7 +122,7 @@ const elsewhereOf = (
 
 function baseSendState(props: ComposerProps): SendState {
   const candidates = [
-    ['stop', hasStopAction(props)],
+    ['stop', hasStopAction(props) || Boolean(props.onStopSending)],
     ['sending', props.sending],
     ['ready', isSendReady(props)],
   ] as const;
@@ -119,7 +135,7 @@ const conversationSlotConditions: ((props: ComposerProps) => boolean)[] = [
   (props) => !isInactive(props),
   (props) => props.sendable ?? true,
   (props) => !props.queueEdit,
-  (props) => !hasDraftContent(props),
+  (props) => !conversationHasDraft(props.draft),
 ];
 
 const conversationSlotFree = (props: ComposerProps): boolean =>

@@ -60,7 +60,7 @@ function useSizing(props: SizingProps): Sizing {
   return sizing(props);
 }
 
-// A scroll view whose content fades under each edge that hides more of it: top and bottom, or leading and trailing when `horizontal`.
+// A scroll view whose content fades under its top and bottom edges when more of it lies past them; a horizontal one never fades.
 export function ScrollFadeView({
   className,
   fitContent,
@@ -77,7 +77,11 @@ export function ScrollFadeView({
 
   return (
     <ScrollFadeFrame {...frame} className={classNames.frame}>
-      {coordinateChildGestures ? <ScrollGesture>{view}</ScrollGesture> : view}
+      {coordinateChildGestures ? (
+        <ScrollGesture horizontal={props.horizontal}>{view}</ScrollGesture>
+      ) : (
+        view
+      )}
     </ScrollFadeFrame>
   );
 }

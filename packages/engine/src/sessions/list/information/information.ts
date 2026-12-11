@@ -8,6 +8,7 @@ import type {
   Turn,
 } from '@repo/contracts';
 import { type LiveSession } from '../../live-header';
+import { rowChangesSummary } from '../../session-changes';
 import { toSessionCheckout } from '../../session-record';
 import type { SessionListState } from '../state';
 import { SessionInfoActivity } from './activity';
@@ -16,8 +17,10 @@ export interface SessionInfoInput {
   row: SessionRecord;
   turns: readonly Turn[];
   message: AgentMessage | undefined;
+  hasUnreadAgentMessage: boolean;
   plan: PlanUpdate | undefined;
   live: (LiveSession & { failure: string | null }) | null;
+  liveRunning: boolean;
   feed: { maxRevision: number; activityAt: number } | null;
   liveHeader: LiveHeader | null;
   // The Live header reader's active Turn.
@@ -107,7 +110,8 @@ function sessionIdentity(row: SessionRecord): SessionIdentity {
     projectId: row.projectId,
     agent: row.agent,
     parentSessionId: row.parentSessionId,
-    startedBySessionId: row.startedBySessionId,
+    startedBySessionId:
+      row.startedBySessionId ?? row.remoteStarterSessionId ?? null,
     cwd: row.checkoutPath,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -121,7 +125,9 @@ function sessionIdentity(row: SessionRecord): SessionIdentity {
  * Every other untitled row keeps its empty title: the App's own New Session draft is named by its first prompt.
  */
 function listedTitle(row: SessionRecord): string {
-  return row.startedBySessionId !== null && row.title === ''
+  return (row.startedBySessionId !== null ||
+    row.remoteStarterSessionId != null) &&
+    row.title === ''
     ? 'New Session'
     : row.title;
 }
@@ -130,13 +136,14 @@ function sessionDetails(
   input: SessionInfoInput,
 ): Pick<
   SessionListState[number]['information'],
-  'plan' | 'subagents' | 'shells' | 'archivedAt' | 'pullRequest'
+  'plan' | 'subagents' | 'shells' | 'archivedAt' | 'changes' | 'pullRequest'
 > {
   return {
     plan: planSummary(input.plan),
     subagents: input.subagents,
     shells: input.shells ?? { total: 0, running: 0 },
     archivedAt: input.row.archivedAt,
+    changes: rowChangesSummary(input.row),
     pullRequest: null,
   };
 }

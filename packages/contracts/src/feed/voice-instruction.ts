@@ -10,7 +10,10 @@ const instructionLines = [
   'Do not end it when the person asks you to stop work, pause or wait: that is not the end of the Conversation.',
 ];
 
-const instructionBreak = `${instructionLines.join('\n')}\n\n`;
+// The instruction alone. Later Prompts of a Conversation repeat it as background, since an Agent's Compaction can drop the first Prompt's copy.
+export const voiceInstruction = instructionLines.join('\n');
+
+const instructionBreak = `${voiceInstruction}\n\n`;
 
 // The instruction as Prompts stored before the rename carry it, when this was called a Voice call.
 const earlierInstructionBreak = `${[

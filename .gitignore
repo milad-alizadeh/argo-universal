@@ -59,3 +59,6 @@ apps/storybook/story-render-fingerprints.json
 /packages/plugin-kit/src/components.gen.d.ts
 # after-edit's native-rules oxlint config, built from .oxlintrc.json (tools/hook-native-config.mts).
 .oxlintrc.native.json
+
+# Written by the oxlint allowlist check
+.oxlintrc-allowlist-*.json

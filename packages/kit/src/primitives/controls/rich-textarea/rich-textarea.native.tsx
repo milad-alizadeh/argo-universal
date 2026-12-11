@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { useImperativeHandle, useRef } from 'react';
 import {
+  Platform,
   TextInput,
   useWindowDimensions,
   View,
@@ -8,6 +9,7 @@ import {
 } from 'react-native';
 import { useResolveClassNames } from 'uniwind';
 import { cn } from '#kit/utils';
+import { Text } from '#primitives/content/text';
 import {
   useNativeSuggestions,
   type NativeSuggestions,
@@ -38,17 +40,21 @@ function useFieldMaxHeight(props: RichTextareaProps): number | undefined {
 
   return props.scrollWithParent || lineHeight === undefined
     ? undefined
-    : maximumVisibleLines * lineHeight * Math.max(1, fontScale);
+    : (props.maxLines ?? maximumVisibleLines) *
+        lineHeight *
+        Math.max(1, fontScale);
 }
 
 // What the text field takes: the drawing's own props stay out of it.
 const textFieldProps = ({
   scrollWithParent: _scrollWithParent,
+  maxLines: _maxLines,
   onSubmit: _onSubmit,
   onModifiedSubmit: _onModifiedSubmit,
   disabled: _disabled,
   fieldClassName: _fieldClassName,
   autoFocus: _autoFocus,
+  hideNativeText: _hideNativeText,
   references: _references,
   suggestions: _suggestions,
   onResourcesChange: _onResourcesChange,
@@ -61,7 +67,9 @@ const plainFieldProps = (props: RichTextareaProps): TextInputProps => ({
   ...textFieldProps(props),
   editable: props.disabled !== true,
   placeholderTextColorClassName:
-    'accent-muted-foreground/70 dark:accent-muted-foreground',
+    Platform.OS === 'ios'
+      ? 'accent-placeholder/85'
+      : 'accent-muted-foreground/70 dark:accent-muted-foreground',
 });
 
 const fieldClassName = (props: RichTextareaProps): string =>
@@ -73,8 +81,15 @@ const fieldClassName = (props: RichTextareaProps): string =>
     'w-full min-h-0 shrink overflow-hidden text-foreground',
     plainFieldClassName,
     props.fieldClassName,
+    props.hideNativeText && 'text-transparent',
     props.disabled === true && 'opacity-50',
   );
+
+// The placeholder's own colour, for the line drawn over the field.
+const hintColor =
+  Platform.OS === 'ios'
+    ? 'text-placeholder/85!'
+    : 'text-muted-foreground/70! dark:text-muted-foreground!';
 
 const fieldLook = {
   multiline: true,
@@ -98,8 +113,51 @@ function PlainField({
   inputRef,
   fieldProps,
 }: PlainFieldProps): React.JSX.Element {
+  const suggestion =
+    Platform.OS === 'ios' && !props.value
+      ? props.inlineSuggestion?.text
+      : undefined;
+
+  const plain = usePlainFieldProps(props);
+
+  /*
+   * A one-line field draws its placeholder on one line, cut short at its end: the text area would wrap it and grow.
+   * The text area keeps it, see-through, so a screen reader still hears it.
+   */
+  const hint =
+    suggestion ??
+    (props.maxLines === 1 && !props.value ? plain.placeholder : undefined);
+
   return (
-    <TextInput ref={inputRef} {...usePlainFieldProps(props)} {...fieldProps} />
+    <View className="relative">
+      <TextInput
+        ref={inputRef}
+        {...plain}
+        {...fieldProps}
+        placeholder={suggestion ? undefined : plain.placeholder}
+        placeholderTextColorClassName={
+          hint && !suggestion
+            ? 'accent-transparent'
+            : plain.placeholderTextColorClassName
+        }
+      />
+      {hint && (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="absolute inset-0 justify-center"
+        >
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            className={cn(plainFieldClassName, props.fieldClassName, hintColor)}
+          >
+            {hint}
+          </Text>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -120,6 +178,7 @@ function useFieldHandle(
   const inputRef = useRef<TextInputInstance>(null);
 
   const handle = (): RichTextareaHandle => ({
+    focus: (): void => inputRef.current?.focus(),
     insertWord: (word): void => {
       inputRef.current?.focus();
       insertWord(word);

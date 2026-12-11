@@ -11,14 +11,25 @@ const retained = new Map<string, readonly string[]>([
   ['plugins/accounts/router.ts', ['choose', 'grant', 'signOut']],
   // A Loader page's tap runs the Plugin's declared Operation through the registry's own checks (ADR-0050); only the App's transport to it is hand-written, as an App's report of a Replaceable Slot it failed to draw is.
   ['plugins/router.ts', ['renderFailed', 'run']],
-  ['notifications/router.ts', ['attention', 'acknowledge']],
-  // A desktop App answers the capture request the Server sent it over its own Connection: App plumbing, and only the Connection that was asked can answer.
-  ['screen-sight/router.ts', ['answer']],
+  // The Paired App syncs its provider credential and delivery mode after Device opt-in (ADR-0044, ADR-0075).
+  [
+    'notifications/router.ts',
+    ['attention', 'acknowledge', 'setPushRegistration'],
+  ],
+  /*
+   * A desktop App answers the capture request the Server sent it over its own Connection: App plumbing, and only the
+   * Connection that was asked can answer. An App says which Session its Screen share is with, for its own Connection
+   * only, and the Server forgets it when that Connection closes.
+   */
+  ['screen-sight/router.ts', ['answer', 'share']],
   ['chart-preview/router.ts', ['answer']],
+  // An App reports diagnostics for a Conversation it placed. The Server verifies the owning App before logging the report.
+  ['conversation/router.ts', ['diagnostics']],
   ['blob/router.ts', ['upload']],
   // How the Server Device runs is the owner's alone: ADR-0044's exception for what is the user's alone, which ADR-0045 extends. Staying out of the registry means no Agent can reach it as an Operation, and `serverDeviceProcedure` refuses every Paired Device (#1497); neither stops an Agent that reaches loopback tRPC as the Server Device, which is #1696.
   ['system/router.ts', ['setKeepRunning']],
-  ['operations/router.ts', ['run', 'wait']],
+  // A paired App returns the answer to the origin Engine and carries the Operation to the destination Engine.
+  ['operations/router.ts', ['run', 'wait', 'pairedReply', 'runForwarded']],
   // Deciding who can reach the Server is the owner's alone (ADR-0045), so it is not an Operation and has no tier: no Agent can reach it as an Operation. That is not the same as being out of an Agent's reach, because an Agent's Session runs on the Server Device, whose loopback tRPC `serverDeviceProcedure` admits (#1497) until #1696 shuts the plain-HTTP door.
   ['network-access/router.ts', ['setLocalAccess']],
   // Minting a Pairing Ticket, revoking one, and allowing or declining a Device are the owner's consent itself (ADR-0045): an Agent that could mint one would make the pair sheet's prompt theatre, so none of them is an Operation.

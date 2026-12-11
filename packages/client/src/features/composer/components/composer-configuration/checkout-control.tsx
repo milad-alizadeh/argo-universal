@@ -23,9 +23,9 @@ const checkoutOptions = [
   { value: 'worktree', label: 'New worktree', icon: 'branch' },
 ] as const;
 
-export function CheckoutContents(props: ContentsProps): React.JSX.Element {
+function CheckoutContents(props: ContentsProps): React.JSX.Element {
   return (
-    <View className="native:flex-1 bg-content web:wide:bg-card">
+    <View className="native:flex-1 bg-content web:wide:bg-transparent">
       <FieldGroup>
         <FieldGroup.Section>{checkoutPicker(props)}</FieldGroup.Section>
       </FieldGroup>

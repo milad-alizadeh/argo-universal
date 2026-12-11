@@ -27,3 +27,17 @@ export const SelectionRingDoesNotInsetTheFill: Story = {
     await expect(args.onPress).toHaveBeenCalledOnce();
   },
 };
+
+// A pending tile shows a spinner in the check's place, is busy, and stays pressable.
+export const PendingShowsASpinnerInTheMarkersPlace: Story = {
+  args: { selected: false, pending: true },
+  play: async ({ canvas, args, userEvent }) => {
+    const tile = canvas.getByRole('button', { name: 'Sunset' });
+
+    await expect(tile).toHaveAttribute('aria-busy', 'true');
+    await expect(canvas.getByRole('progressbar')).toBeInTheDocument();
+
+    await userEvent.click(tile);
+    await expect(args.onPress).toHaveBeenCalledOnce();
+  },
+};

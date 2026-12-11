@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandsOf, peakOf } from './analyser-bands';
+import { bandsOf } from './analyser-bands';
 
 // An AnalyserNode with an fftSize of 512 at 48 kHz hands `getByteFrequencyData` 256 bins, each 93.75 Hz apart.
 const binHz = 93.75;
@@ -16,14 +16,6 @@ const bandsFrom = (bins: Uint8Array, count = 8): number[] => {
 
   return [...into];
 };
-
-describe('how loud a stream is', () => {
-  it('reads the loudest frequency, from 0 to 1', () => {
-    expect(peakOf(analysed(() => 0))).toBe(0);
-    expect(peakOf(analysed((hz) => (hz === 1500 ? 255 : 10)))).toBe(1);
-    expect(peakOf(analysed(() => 51))).toBeCloseTo(0.2);
-  });
-});
 
 // How many of the eight bands light for a stream that is loud between two frequencies.
 const litBetween = (from: number, to: number): number =>

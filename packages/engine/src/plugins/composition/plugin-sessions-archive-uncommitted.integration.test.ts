@@ -45,6 +45,39 @@ it('refuses an archive while the Checkout has an untracked file, then archives o
   expect(archivedAt(host, created.sessionId)).toBeTypeOf('number');
 }, 30_000);
 
+it('says once in the Feed why a Plugin could not archive the Session', async () => {
+  const host = await startWith(canArchive);
+  const created = await promptedArchiveSession(host);
+
+  writeFileSync(join(created.path, 'draft.txt'), 'unsaved');
+
+  await expect(archiveFor(host, created.sessionId)).rejects.toThrow(
+    uncommitted,
+  );
+  await expect(archiveFor(host, created.sessionId)).rejects.toThrow(
+    uncommitted,
+  );
+
+  const { rows } = await host.caller.feed.page({
+    sessionId: created.sessionId,
+    direction: 'tail',
+  });
+
+  expect(
+    rows.filter(
+      (row) =>
+        row.sessionUpdate === 'notice' && row.title === 'Session not archived',
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      severity: 'warning',
+      description: expect.stringMatching(
+        /could not archive this Session because its Checkout has uncommitted files/,
+      ),
+    }),
+  ]);
+}, 30_000);
+
 it('refuses a Plugin archive of tracked edits and lets the person approve it', async () => {
   const host = await startWith(canArchive);
   const created = await promptedArchiveSession(host);

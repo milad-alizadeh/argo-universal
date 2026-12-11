@@ -4,7 +4,7 @@ import { permissionMock } from '../../../../../mocks/requests/recorded-requests'
 import { recordedUserMessage } from '../../../../lib/product/feed-message.mocks';
 import type { FeedActivity, FeedGroup } from '../../view/feed-view';
 import { toFeedView } from '../../view/to-feed-view';
-import { toolCallGroupMock } from '../tool-call.mocks';
+import { runningRead, toolCallGroupMock } from '../tool-call.mocks';
 import type { ToolCallGroupProps } from './tool-call-group';
 
 // A story supplies the activity drawing; a fixture is the group and its clock.
@@ -159,4 +159,53 @@ export const imageReadsGroup = {
 export const imageReadsExpandedGroup = {
   ...imageReadsGroup,
   initialOpen: true,
+} satisfies ToolCallGroupFixture;
+
+const checkout =
+  '/Users/someone/.argo/worktrees/30ec09b7fb1d3cc67de7ecf425cac9c98110099090ef/golden-willow';
+
+const subagentCommands = [
+  'ls packages/engine/src/sessions/subagents/',
+  'grep -rn -i "subagent" packages/client/src | head -40',
+];
+
+// claude-agent-acp's shape for a command sent with no description: titled by its command line, which opens with a cd.
+function sentAsCommandLine(row: ToolCallUpdate, index: number): ToolCallUpdate {
+  const command = `cd ${checkout}; ${subagentCommands[index % subagentCommands.length]}`;
+
+  return {
+    ...row,
+    title: command,
+    rawInput: { command },
+    content: row.content.filter((block) => block.type !== 'terminal'),
+    _meta: undefined,
+  };
+}
+
+const sentAsCommandLines = (
+  activity: FeedActivity,
+  index: number,
+): FeedActivity =>
+  activity.type === 'tool_call' && activity.row.kind === 'execute'
+    ? { ...activity, row: sentAsCommandLine(activity.row, index) }
+    : activity;
+
+// Commands an Agent sent with no description, each changing into the Checkout first.
+export const commandLinesGroup = {
+  group: {
+    ...failedCommandsGroup.group,
+    items: failedCommandsGroup.group.items.map(sentAsCommandLines),
+  },
+  initialOpen: true,
+} satisfies ToolCallGroupFixture;
+
+// A live read that is the group's only row and has no detail yet: its header has nothing to open.
+export const liveCallOnlyGroup = {
+  group: {
+    ...toolCallGroupMock.running,
+    state: 'open',
+    live: { toolCall: runningRead, awaitingApproval: false },
+    items: [{ ...toolCallGroupMock.exploration, toolCalls: [runningRead] }],
+  },
+  now: toolCallGroupMock.now,
 } satisfies ToolCallGroupFixture;

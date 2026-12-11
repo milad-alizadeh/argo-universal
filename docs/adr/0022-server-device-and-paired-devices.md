@@ -18,6 +18,8 @@ Everything else works on every Device: Projects, Agents (install and remove incl
 
 **One App can talk to several Servers.** An App holds one Connection per Server. A Server's id is its Server Device's id, since one Server runs per Server Device. This replaces "one Connection per App" (`packages/client/src/app-providers.tsx`) and the "one Connection" that a Server switch replaces in ADR-0009. Preferences that a Device stores for a Server's data, such as an Agent's New Sessions defaults, are kept per Server.
 
+Proposed, pending Milad's approval (#2967, [ADR-0073](0073-the-app-keeps-one-query-cache-keyed-by-server-and-a-page-carries-its-server.md)): the App also keeps every Server live at once. One query cache holds every Server's data, keyed by Server, and a page names the Server it shows, so looking at another Server only changes what the Frame draws. It no longer remounts the App.
+
 Still deferred:
 
 - **Notifications:** whether a Device's choices are stored on the Device or on the Server (which a push to a sleeping phone needs), and whether a paired phone's Settings list gets the row.

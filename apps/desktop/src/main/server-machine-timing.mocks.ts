@@ -46,7 +46,11 @@ export const abandonStuckSupervisor = async (): Promise<void> => {
 
 export const released = { type: 'counts.released' } as const;
 
-export const runningSessions = { running: 1, attention: 0 };
+export const runningSessions = {
+  running: 1,
+  attention: 0,
+  scheduledAttention: 0,
+};
 
 // The Server answers the App's question as it lets go.
 export const serverSays = (enabled: boolean): void =>

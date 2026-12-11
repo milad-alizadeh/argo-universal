@@ -5,3 +5,6 @@ vite.config.ts.timestamp-*
 
 # Electron-Forge
 out/
+
+# The macOS Screen share helper, built by forge.config.mts.
+.native/

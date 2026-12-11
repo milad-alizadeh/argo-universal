@@ -73,8 +73,8 @@ const roomIn = (still: boolean): number =>
 
 function comeIn({ open, first, second, still }: ControlValues): void {
   open.set(roomIn(still));
-  first.set(controlIn(still));
-  second.set(withDelay(still ? 0 : move.stagger, controlIn(still), always));
+  first.set(controlIn());
+  second.set(withDelay(still ? 0 : move.stagger, controlIn(), always));
 }
 
 const fadeOut = { duration: motionDuration.exit, easing: standard };
@@ -134,7 +134,7 @@ function useMeasure(width: SharedValue<number>): CallControlsMotion['measure'] {
 
 /*
  * The microphone and speaker coming in beside End once the call connects: their room in the row opens over 260ms as
- * each springs in, the speaker 70ms after the microphone, and once the call ends they fade and the room closes,
+ * each fades in, the speaker 70ms after the microphone, and once the call ends they fade and the room closes,
  * calling `onGone`.
  */
 export function useCallControlsMotion(
@@ -142,13 +142,13 @@ export function useCallControlsMotion(
   onGone: () => void,
 ): CallControlsMotion {
   const values = useControlValues();
-  const { open, first, second, still } = values;
+  const { open, first, second } = values;
   const width = useSharedValue(0);
   usePlayControls(values, leaving, onGone);
 
   return {
     room: useRoomStyle(open, width),
-    controls: [useControlStyle(first, still), useControlStyle(second, still)],
+    controls: [useControlStyle(first), useControlStyle(second)],
     measure: useMeasure(width),
   };
 }

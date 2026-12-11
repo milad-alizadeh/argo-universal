@@ -1,3 +1,4 @@
+import { writeLog } from '@repo/machine-log';
 import { AppNavigation } from '../app-navigation';
 import { blobsFolderIn } from '../blob';
 import { ensureServerIdentity } from '../devices';
@@ -10,6 +11,8 @@ import { PairingRegistrations } from '../pairing/registrations';
 import { PairingTickets } from '../pairing/tickets';
 import { Plugins } from '../plugins';
 import { createRuns, launchTerminal } from '../runs';
+import { ArchivedCheckoutSweep } from '../sessions';
+import { createSimulators, sessionHolderNames } from '../simulators';
 import { readServerId } from '../system';
 import { discoveryNameOf } from './announce-server';
 import { httpRouterInput } from './http-router-input';
@@ -22,9 +25,9 @@ export async function prepareHttpServer(
   options: HttpServerOptions,
   port: () => number,
 ): Promise<RoutedSetup> {
-  const setup = await prepareHttpSetup(options);
   const controlToken = await ensureControlToken(options.home);
   const identity = await ensureServerIdentity(options);
+  const setup = await prepareHttpSetup(options, identity.publicKey);
   const pairing = preparePairing(options);
 
   return routed({ options, setup, controlToken, pairing, port }, identity);
@@ -125,23 +128,47 @@ const admitting = (
 
 async function prepareHttpSetup(
   options: HttpServerOptions,
+  serverPublicKey: string,
 ): Promise<HttpSetup> {
   const serverId = await readServerId(options.database, options.databaseWriter);
 
+  const runs = createRuns({
+    database: options.database,
+    writer: options.databaseWriter,
+    home: options.home,
+    spawn: options.terminalSpawner ?? launchTerminal,
+    now: options.now ?? Date.now,
+    createId: options.createId,
+    // Stopping the app's Run ends the Checkout's Simulator lease (ADR-0074).
+    stopped: (checkout, name) =>
+      void simulators.leases.runStopped(checkout, name),
+  });
+
+  const simulators = createSimulators(runs, options.home, {
+    holders: sessionHolderNames(options.database),
+    ...options.simulatorPorts,
+  });
+
   return {
+    database: options.database,
     blobsFolder: blobsFolderIn(options.home),
     commandAdmission: options.commandAdmission ?? new AbortController(),
-    notifications: new Notifications({ ...options, serverId }),
+    notifications: new Notifications({
+      ...options,
+      serverId,
+      serverPublicKey,
+      logNotification: (line): void =>
+        writeLog({ home: options.home, label: 'notifications', line }),
+    }),
     plugins: new Plugins(options),
     appNavigation: new AppNavigation({ serverId }),
     localNetworkAccess: networkAccessOf(options),
-    runs: createRuns({
+    runs,
+    simulators,
+    checkoutSweep: new ArchivedCheckoutSweep({
       database: options.database,
       writer: options.databaseWriter,
-      home: options.home,
-      spawn: options.terminalSpawner ?? launchTerminal,
-      now: options.now ?? Date.now,
-      createId: options.createId,
+      recover: options.recoverCheckouts,
     }),
   };
 }

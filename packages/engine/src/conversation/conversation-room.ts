@@ -3,7 +3,7 @@ import type { StartRefusal } from './conversation-types';
 import { noProviderReason, unavailable } from './unavailable';
 
 // A Conversation already runs: another cannot start, and no preview plays over it.
-export const callRunning = (): TRPCError =>
+const callRunning = (): TRPCError =>
   new TRPCError({
     code: 'CONFLICT',
     message: 'A Conversation is already running',

@@ -8,10 +8,10 @@ import { requireShell } from './output-reader';
 
 type StopSources = HandlerSources<'database', 'admit' | 'live'>;
 
-export const stopShell = (
+export const stopShell = async (
   sources: StopSources,
   input: SessionStopShellInput,
-): SessionStopShellOutput => {
+): Promise<SessionStopShellOutput> => {
   sources.open.admit();
 
   const record = requireShell(sources.database, input);
@@ -20,7 +20,7 @@ export const stopShell = (
     .context.shellRuntime;
 
   requireStoppable(runtime.canStop(record.id));
-  runtime.stop(input.shellId);
+  await runtime.stop(input.shellId);
 
   return {};
 };

@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import {
   attached,
   automationOf,
-  graphqlOrder,
   mergeOf,
   pullOf12,
   refresh,
@@ -17,14 +16,14 @@ import { openChanges } from './journey-watch-fixture';
 const pullRequestId = 'PR_owner/repository#12';
 
 it(
-  'offers Auto-merge, Auto-fix and Auto-archive, all off, on an open pull request',
+  'offers Auto-merge and Auto-fix off, and Auto-archive on, for an open pull request the Session attached',
   async () => {
     const run = await attached();
 
     expect(await automationOf(run)).toEqual({
       fix: { on: false, available: true },
       merge: { on: false, available: true },
-      archive: { on: false, available: true },
+      archive: { on: true, available: true },
     });
   },
   slow,
@@ -145,21 +144,27 @@ it(
     for (const on of [true, false]) {
       await tap(run, { kind: 'merge', on });
 
-      const order = graphqlOrder(run);
+      const calls = run.github.requests.map(({ path, body }) =>
+        path === '/graphql' && body.includes('mutation') ? 'write' : path,
+      );
 
-      expect(order.at(-1)).toBe('read');
-      expect(order.at(-2)).toBe('write');
+      const written = calls.lastIndexOf('write');
+
+      expect(written).toBeGreaterThanOrEqual(0);
+      expect(calls.slice(written + 1)).toContain(
+        '/repos/owner/repository/pulls/12',
+      );
     }
   },
   slow,
 );
 
-it(
-  'merges a pull request GitHub could merge now, with the same method, when GitHub will not queue auto-merge on it',
-  async () => {
+it.each(['clean', 'has_hooks', 'unstable'])(
+  'merges a pull request GitHub could merge now (%s), with the same method, when GitHub will not queue auto-merge on it',
+  async (state) => {
     const run = await attached();
 
-    pullOf12(run).mergeable_state = 'clean';
+    pullOf12(run).mergeable_state = state;
     await tap(run, { kind: 'merge', on: true });
 
     expect(run.github.autoMergeCalls()).toEqual([

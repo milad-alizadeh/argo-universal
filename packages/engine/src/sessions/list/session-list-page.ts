@@ -8,42 +8,97 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { jsonCodec } from '../../lib/json-codec';
 
-// Where a row sits in the list: its creation time, then its id.
-const cursorSchema = jsonCodec(
+export type SessionListOrder = 'created' | 'activity';
+
+// Where a row sits in the list: its sort timestamp (`createdAt` for the App, `activityAt` for Operations), then its id.
+const createdCursorSchema = jsonCodec(
   z.strictObject({ createdAt: z.int(), sessionId: z.string() }),
 );
 
-type Cursor = z.infer<typeof cursorSchema>;
+const activityCursorSchema = jsonCodec(
+  z.strictObject({ activityAt: z.int(), sessionId: z.string() }),
+);
 
-const pageSize = 50;
+type Cursor = { at: number; sessionId: string };
 
-// Sessions page newest created first.
+type OrderCursor = {
+  parse: (decoded: string) => Cursor | undefined;
+  readAt: (row: SessionInfo) => number;
+  encode: (row: SessionInfo) => string;
+};
+
+const orderCursors: Record<SessionListOrder, OrderCursor> = {
+  created: {
+    parse: (decoded) => {
+      const parsed = createdCursorSchema.safeParse(decoded);
+
+      return parsed.success
+        ? { at: parsed.data.createdAt, sessionId: parsed.data.sessionId }
+        : undefined;
+    },
+    readAt: (row) => row.createdAt,
+    encode: (row) =>
+      z.encode(createdCursorSchema, {
+        createdAt: row.createdAt,
+        sessionId: row.sessionId,
+      }),
+  },
+  activity: {
+    parse: (decoded) => {
+      const parsed = activityCursorSchema.safeParse(decoded);
+
+      return parsed.success
+        ? { at: parsed.data.activityAt, sessionId: parsed.data.sessionId }
+        : undefined;
+    },
+    readAt: (row) => row.activityAt,
+    encode: (row) =>
+      z.encode(activityCursorSchema, {
+        activityAt: row.activityAt,
+        sessionId: row.sessionId,
+      }),
+  },
+};
+
+const defaultPageSize = 50;
+
+// Sessions page newest created first for the App, or most recently active first for Agents and the CLI.
 export function sessionListPage(
   input: SessionListInput,
   readRows: () => SessionInfo[],
+  order: SessionListOrder = 'created',
 ): SessionListOutput {
   // A malformed cursor is rejected before any row is read.
-  const cursor = parseCursor(input.cursor);
+  const cursor = parseCursor(input.cursor, order);
+  const pageSize = input.limit ?? defaultPageSize;
 
   const matching = readRows()
     .filter(
-      (row): boolean => matchesInput(row, input) && afterCursor(row, cursor),
+      (row): boolean =>
+        matchesInput(row, input) && afterCursor(row, cursor, order),
     )
-    .sort(compareRows);
+    .sort((first, second) =>
+      compareCursors(rowCursor(first, order), rowCursor(second, order)),
+    );
 
   const page = matching.slice(0, pageSize);
 
-  return { sessions: page, nextCursor: nextCursor(matching, page.at(-1)) };
+  return {
+    sessions: page,
+    nextCursor: nextCursor(matching, page.at(-1), { pageSize, order }),
+  };
 }
 
-function parseCursor(cursor: string | undefined): Cursor | undefined {
+function parseCursor(
+  cursor: string | undefined,
+  order: SessionListOrder,
+): Cursor | undefined {
   if (cursor === undefined) return undefined;
 
-  const parsed = cursorSchema.safeParse(
-    Buffer.from(cursor, 'base64url').toString('utf8'),
-  );
+  const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
+  const parsed = orderCursors[order].parse(decoded);
 
-  if (parsed.success) return parsed.data;
+  if (parsed) return parsed;
 
   throw new TRPCError({
     code: 'BAD_REQUEST',
@@ -61,7 +116,9 @@ function matchesArchived(
   row: SessionInfo,
   { archived }: SessionListInput,
 ): boolean {
-  return archived === undefined || (row.archivedAt !== null) === archived;
+  return (
+    archived === 'all' || (row.archivedAt !== null) === (archived ?? false)
+  );
 }
 
 function matchesProject(row: SessionInfo, input: SessionListInput): boolean {
@@ -90,16 +147,24 @@ const matchers: readonly Matches[] = [
   matchesTaskSessions,
 ];
 
-function afterCursor(row: SessionInfo, cursor: Cursor | undefined): boolean {
-  return !cursor || compareRows(cursor, row) < 0;
+function rowCursor(row: SessionInfo, order: SessionListOrder): Cursor {
+  return {
+    at: orderCursors[order].readAt(row),
+    sessionId: row.sessionId,
+  };
 }
 
-// Newest created first; ties break by `sessionId`, highest first.
-function compareRows(first: Cursor, second: Cursor): number {
-  return (
-    second.createdAt - first.createdAt ||
-    compareIds(first.sessionId, second.sessionId)
-  );
+function afterCursor(
+  row: SessionInfo,
+  cursor: Cursor | undefined,
+  order: SessionListOrder,
+): boolean {
+  return !cursor || compareCursors(cursor, rowCursor(row, order)) < 0;
+}
+
+// Newest first; ties break by `sessionId`, highest first.
+function compareCursors(first: Cursor, second: Cursor): number {
+  return second.at - first.at || compareIds(first.sessionId, second.sessionId);
 }
 
 function compareIds(first: string, second: string): number {
@@ -111,13 +176,9 @@ function compareIds(first: string, second: string): number {
 function nextCursor(
   rows: SessionInfo[],
   last: SessionInfo | undefined,
+  { pageSize, order }: { pageSize: number; order: SessionListOrder },
 ): string | null {
-  return rows.length > pageSize && last
-    ? Buffer.from(
-        z.encode(cursorSchema, {
-          createdAt: last.createdAt,
-          sessionId: last.sessionId,
-        }),
-      ).toString('base64url')
-    : null;
+  if (rows.length <= pageSize || !last) return null;
+
+  return Buffer.from(orderCursors[order].encode(last)).toString('base64url');
 }

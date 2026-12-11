@@ -10,7 +10,7 @@ import {
   wide,
   wideFrame,
 } from './frame';
-import { sessionOpenTimeout } from './new-session';
+import { projectPill, sessionOpenTimeout } from './new-session';
 
 export async function expectSettingsList(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/settings$/);
@@ -25,7 +25,7 @@ When('I open New Session by its URL', async ({ page }): Promise<void> => {
   await page.goto('/sessions/new');
   await expect(page).toHaveURL(/\/sessions\/new$/);
   // The load opens its own Connection, as the App's first load did.
-  await expect(page.getByRole('button', { name: /^Project: / })).toBeVisible(
+  await expect(page.getByRole('button', { name: projectPill })).toBeVisible(
     sessionOpenTimeout,
   );
   await expect(page.getByText('Reconnecting…')).toHaveCount(0);
@@ -173,13 +173,12 @@ Then('New Session is open', async ({ page }): Promise<void> => {
   await expect(page).toHaveURL(/\/sessions\/new(\?|$)/);
 });
 
-const settingsModal = (page: Page): Locator =>
+export const settingsModal = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Settings', exact: true });
 
 export async function closeSettingsModal(page: Page): Promise<void> {
-  await settingsModal(page)
-    .getByRole('button', { name: 'Close Settings' })
-    .click();
+  await expect(settingsModal(page)).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(settingsModal(page)).toHaveCount(0);
 }
 
@@ -190,7 +189,7 @@ When('I close the Settings modal', async ({ page }) =>
 Then('the Settings modal sits over New Session', async ({ page }) => {
   await expect(settingsModal(page)).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /^Project: /, includeHidden: true }),
+    page.getByRole('button', { name: projectPill, includeHidden: true }),
   ).toBeVisible();
 });
 
@@ -202,11 +201,15 @@ When('I open Agents from the Settings list', async ({ page }) => {
 });
 
 When(
-  /I dismiss the Settings modal with (Escape|Close|the dim)/,
+  /I dismiss the Settings modal with (Escape|the dim|the accessible backdrop)/,
   async ({ page }, control: string) => {
-    if (control === 'Escape') await page.keyboard.press('Escape');
-    else if (control === 'Close') await closeSettingsModal(page);
-    else {
+    if (control === 'Escape') return closeSettingsModal(page);
+
+    if (control === 'the accessible backdrop') {
+      await settingsModal(page)
+        .getByRole('button', { name: 'Dismiss Settings', exact: true })
+        .press('Enter');
+    } else {
       const tile = page.getByRole('button', {
         name: 'Scheduled',
         exact: true,
@@ -236,14 +239,24 @@ Then('Agents is open in the Settings modal', async ({ page }) => {
     name: 'Search Agents',
   });
 
-  const close = settingsModal(page).getByRole('button', {
-    name: 'Close Settings',
-  });
-
   await expect(search).toBeVisible();
-  const searchBox = await search.boundingBox();
-  const closeBox = await close.boundingBox();
-  expect(
-    searchBox && closeBox && searchBox.x + searchBox.width <= closeBox.x,
-  ).toBe(true);
 });
+
+When('I press Forward in the band', async ({ page }): Promise<void> => {
+  await page.getByRole('button', { name: 'Forward', exact: true }).click();
+});
+
+Then(
+  'the App reported no unhandled navigation reset',
+  async ({ page }): Promise<void> => {
+    const messages = await page.consoleMessages();
+
+    const unhandled = messages
+      .map((message) => message.text())
+      .filter((message) =>
+        /The action 'RESET'.*was not handled by any navigator/s.test(message),
+      );
+
+    expect(unhandled).toEqual([]);
+  },
+);

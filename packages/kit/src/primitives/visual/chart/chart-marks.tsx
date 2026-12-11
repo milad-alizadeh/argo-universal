@@ -1,3 +1,4 @@
+import { DashPathEffect } from '@shopify/react-native-skia';
 import {
   Area,
   Bar,
@@ -10,6 +11,7 @@ import {
   StackedBar,
 } from 'victory-native';
 import { type ChartData, type ChartProps, seriesKey } from './chart-data';
+import type { SeriesStyle } from './use-series-styles';
 
 export interface Plot {
   points: PointsArray[];
@@ -18,13 +20,42 @@ export interface Plot {
   barCount: number;
 }
 
-type Mark = (plot: Plot, colors: string[]) => React.ReactNode;
+type Mark = (plot: Plot, styles: SeriesStyle[]) => React.ReactNode;
 
 const areaOpacity = 0.24;
 
 const scatterRadius = 3;
 
 const lineWidth = 2;
+
+// The subject draws a step heavier than the series around it.
+const emphasisWidth = 3;
+
+// A baseline's dashes and a target's dots, in points along the stroke.
+const dashLength = 6;
+
+const dotLength = 1.5;
+
+const dashGap = 4;
+
+const dashes: Record<SeriesStyle['line'], number[] | undefined> = {
+  solid: undefined,
+  dashed: [dashLength, dashGap],
+  dotted: [dotLength, dashGap],
+};
+
+function Dashes({
+  style,
+}: {
+  style: SeriesStyle | undefined;
+}): React.ReactNode {
+  const intervals = style && dashes[style.line];
+
+  return intervals ? <DashPathEffect intervals={intervals} /> : null;
+}
+
+const colorsOf = (styles: SeriesStyle[]): string[] =>
+  styles.map(({ color }) => color);
 
 const barCorners = { topLeft: 2, topRight: 2 };
 
@@ -40,41 +71,44 @@ function groupPadding(points: PointsArray[], slots: number): number {
   return groups > 0 ? 1 - (barFill * groups) / slots : 1 - barFill;
 }
 
-const lines: Mark = ({ points }, colors) =>
+const lines: Mark = ({ points }, styles) =>
   points.map((series, index) => (
     <Line
       key={seriesKey(index)}
       points={series}
-      color={colors[index]}
-      strokeWidth={lineWidth}
+      color={styles[index]?.color}
+      strokeWidth={styles[index]?.emphasis ? emphasisWidth : lineWidth}
+      strokeCap={styles[index]?.line === 'dotted' ? 'round' : 'butt'}
       connectMissingData
-    />
+    >
+      <Dashes style={styles[index]} />
+    </Line>
   ));
 
-const scatter: Mark = ({ points }, colors) =>
+const scatter: Mark = ({ points }, styles) =>
   points.map((series, index) => (
     <Scatter
       key={seriesKey(index)}
       points={series}
-      color={colors[index]}
+      color={styles[index]?.color}
       radius={scatterRadius}
     />
   ));
 
-const areas: Mark = ({ points, zero }, colors) =>
+const areas: Mark = ({ points, zero }, styles) =>
   points.map((series, index) => (
     <Area
       key={seriesKey(index)}
       points={series}
       y0={zero}
-      color={colors[index]}
+      color={styles[index]?.color}
       opacity={areaOpacity}
       connectMissingData
     />
   ));
 
-const stackedAreas: Mark = ({ points, zero }, colors) => (
-  <StackedArea points={points} y0={zero} colors={colors} />
+const stackedAreas: Mark = ({ points, zero }, styles) => (
+  <StackedArea points={points} y0={zero} colors={colorsOf(styles)} />
 );
 
 function singleBar(
@@ -119,20 +153,21 @@ function barGroup(
   );
 }
 
-const bars: Mark = (plot, colors) => {
+const bars: Mark = (plot, styles) => {
   const [only] = plot.points;
+  const colors = colorsOf(styles);
 
   return only && plot.points.length === 1
     ? singleBar(plot, only, colors[0])
     : barGroup(plot, colors);
 };
 
-const stackedBars: Mark = ({ points, bounds, barCount }, colors) => (
+const stackedBars: Mark = ({ points, bounds, barCount }, styles) => (
   <StackedBar
     points={points}
     chartBounds={bounds}
     barCount={barCount}
-    colors={colors}
+    colors={colorsOf(styles)}
   />
 );
 
@@ -155,5 +190,5 @@ const stackedMarks: Record<ChartProps['kind'], Mark> = {
 export const drawMarks = (
   { kind, stacked }: ChartData,
   plot: Plot,
-  colors: string[],
-): React.ReactNode => (stacked ? stackedMarks : marks)[kind](plot, colors);
+  styles: SeriesStyle[],
+): React.ReactNode => (stacked ? stackedMarks : marks)[kind](plot, styles);

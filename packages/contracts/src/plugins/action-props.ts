@@ -20,6 +20,13 @@ export const actionProps = z.object({
     .describe(
       `The leading icon: one of ${productName}’s, or an SF Symbol and Material Symbol pair, such as a Plugin’s own; a Screen header shows only Actions with one as buttons.`,
     ),
+  subtitle: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'A second line under the label in a menu, such as where a choice lives; header buttons and Alerts leave it out.',
+    ),
   shortcut: shortcutProps
     .optional()
     .describe('Desktop shortcut; Plugins cannot take reserved keys.'),
@@ -35,7 +42,7 @@ export const actionProps = z.object({
     .boolean()
     .optional()
     .describe(
-      'Marks the chosen Action in a submenu of choices, drawn with a check; a top-level header Action is a verb and does not use it.',
+      'Marks the chosen Action in a submenu of choices, drawn with a check; on a top-level header Action, the button of a view that is showing, drawn selected.',
     ),
   onPress: pressHandler.describe(
     'The navigation, Page state change or Operation call it makes, or a built-in App Action.',

@@ -8,16 +8,25 @@ import { loadMoreAt } from '@repo/contracts/plugins/page-calls';
 import type { WireNode } from '@repo/contracts/plugins/wire';
 import {
   hashKey,
+  queryOptions,
+  replaceEqualDeep,
+  type DataTag,
   type QueryClient,
   type QueryKey,
+  type UnusedSkipTokenOptions,
 } from '@tanstack/react-query';
 import { AskedStates } from './asked-states';
 import { DrawTracking } from './draw-tracking';
 import { LiveBackoff } from './live-backoff';
 import { followLive, type FollowPage } from './live-follow';
 import { patchedAnswer, patchedAt, unpatchedAt } from './optimistic-patch';
-import { keptOf, treePacing, type KeptPage, type Kept } from './page-answer';
-import { stateKey, treeKey, type PageOpening } from './page-keys';
+import { PageDrawError, treePacing, type KeptPage } from './page-answer';
+import {
+  stateKey,
+  treeKey,
+  type PageOpening,
+  type ServerCache,
+} from './page-keys';
 import { StaleMarker } from './stale-marker';
 import { TreeDraws, type DrawPage } from './tree-draws';
 
@@ -25,9 +34,11 @@ export type { KeptPage } from './page-answer';
 
 export type { PageOpening } from './page-keys';
 
-type QueryOptions<Data> = { queryKey: QueryKey; queryFn: () => Promise<Data> };
+type TreeOptions = UnusedSkipTokenOptions<KeptPage> & {
+  queryKey: DataTag<QueryKey, KeptPage, Error>;
+};
 
-type TreeOptions = QueryOptions<KeptPage> & typeof treePacing;
+type QueryOptions<Data> = { queryKey: QueryKey; queryFn: () => Promise<Data> };
 
 // Page state is never asked for: it is what the cache last remembered, or none.
 type StateOptions = QueryOptions<PageState> & {
@@ -36,6 +47,8 @@ type StateOptions = QueryOptions<PageState> & {
 };
 
 const noState: PageState = {};
+
+const transportRetries = 3;
 
 /*
  * Everything the App knows about its Page addresses (ADR-0050), kept in TanStack Query: each address's tree, hash
@@ -50,20 +63,24 @@ export class PageAddresses {
   private readonly tracking = new DrawTracking();
   private readonly draws: TreeDraws;
   private readonly marker: StaleMarker;
+  private readonly client: QueryClient;
+  private readonly serverId: string;
 
   public constructor(
-    private readonly client: QueryClient,
+    cache: ServerCache,
     draw: DrawPage,
     private readonly follow: FollowPage,
   ) {
-    this.draws = new TreeDraws(client, draw, this.tracking);
-    this.marker = new StaleMarker(client, this.tracking);
+    this.client = cache.client;
+    this.serverId = cache.serverId;
+    this.draws = new TreeDraws(cache, draw, this.tracking);
+    this.marker = new StaleMarker(cache.client, cache.serverId, this.tracking);
   }
 
   // The Page state the opening shows, as a query only this cache writes.
   public state(opening: PageOpening): StateOptions {
     return {
-      queryKey: stateKey(opening),
+      queryKey: stateKey(this.serverId, opening),
       queryFn: () => Promise.resolve(this.stateOf(opening)),
       initialData: () => this.stateOf(opening),
       staleTime: Number.POSITIVE_INFINITY,
@@ -76,10 +93,7 @@ export class PageAddresses {
    * not read from the cache here, so options a render keeps change with the address.
    */
   public tree(opening: PageOpening, pageState: PageState): TreeOptions {
-    return {
-      ...this.treeAt(this.addressOf(opening, pageState)),
-      ...treePacing,
-    };
+    return this.treeAt(this.addressOf(opening, pageState));
   }
 
   /*
@@ -103,6 +117,7 @@ export class PageAddresses {
 
     return followLive({
       client: this.client,
+      serverId: this.serverId,
       follow: this.follow,
       address,
       known: this.keptAt(address)?.hash,
@@ -125,14 +140,14 @@ export class PageAddresses {
     opening: PageOpening,
     change: PageState,
   ): Promise<void> {
-    const key = hashKey(stateKey(opening));
+    const key = hashKey(stateKey(this.serverId, opening));
     const next = this.asked.next(key, this.stateOf(opening), change);
 
     await this.fetchedAt(opening, key, next);
 
     // Only the Page state asked last is shown, whichever draw lands last.
     if (this.asked.landed(key, next))
-      this.client.setQueryData(stateKey(opening), next);
+      this.client.setQueryData(stateKey(this.serverId, opening), next);
   }
 
   // A draw that fails is no longer asked for, so the one asked before it can still be shown.
@@ -141,9 +156,16 @@ export class PageAddresses {
     key: string,
     next: PageState,
   ): Promise<void> {
+    const tree = this.treeAt(
+      this.addressOf(opening, next),
+      this.shown(opening),
+    );
+
     try {
-      await this.client.fetchQuery(this.treeAt(this.addressOf(opening, next)));
+      await this.client.fetchQuery(tree);
     } catch (error) {
+      if (error instanceof PageDrawError) return;
+
       this.asked.landed(key, next);
 
       throw error;
@@ -169,7 +191,7 @@ export class PageAddresses {
    * Operation cannot paint over the patch.
    */
   public patch(opening: PageOpening, patch: TreePatch): Promise<void> {
-    this.tracking.touch(treeKey(this.addressOf(opening)));
+    this.tracking.touch(treeKey(this.serverId, this.addressOf(opening)));
 
     return patchedAt(this.treeCache(opening), patchedAnswer(patch));
   }
@@ -187,12 +209,15 @@ export class PageAddresses {
   private treeCache(opening: PageOpening): TreeCache {
     return {
       client: this.client,
-      queryKey: treeKey(this.addressOf(opening)),
+      queryKey: treeKey(this.serverId, this.addressOf(opening)),
     };
   }
 
   private stateOf(opening: PageOpening): PageState {
-    return this.client.getQueryData<PageState>(stateKey(opening)) ?? noState;
+    return (
+      this.client.getQueryData<PageState>(stateKey(this.serverId, opening)) ??
+      noState
+    );
   }
 
   private addressOf(
@@ -202,15 +227,26 @@ export class PageAddresses {
     return { ...opening, pageState };
   }
 
-  private keptAt(address: PageAddress): Kept | undefined {
-    return keptOf(this.client.getQueryData<KeptPage>(treeKey(address)));
+  private keptAt(address: PageAddress): KeptPage | undefined {
+    return this.client.getQueryData<KeptPage>(treeKey(this.serverId, address));
   }
 
-  private treeAt(address: PageAddress): QueryOptions<KeptPage> {
-    return {
-      queryKey: treeKey(address),
-      queryFn: () => this.draws.refreshed(address),
-    };
+  private treeAt(address: PageAddress, previousRoot?: WireNode): TreeOptions {
+    return queryOptions({
+      queryKey: treeKey(this.serverId, address),
+      queryFn: async () => {
+        const answer = await this.draws.refreshed(address);
+
+        // A new state of this Page can reuse the nodes that are still on screen.
+        return previousRoot
+          ? { ...answer, root: replaceEqualDeep(previousRoot, answer.root) }
+          : answer;
+      },
+      // A reported Loader failure can respond to the next refresh. Only transport errors retry this draw.
+      retry: (count, error) =>
+        !(error instanceof PageDrawError) && count < transportRetries,
+      ...treePacing,
+    });
   }
 }
 

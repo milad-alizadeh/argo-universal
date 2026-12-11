@@ -4,9 +4,10 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type JSX, Profiler, useState } from 'react';
 import { Button } from 'react-native';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { personSaid, voiceSaid } from '../transcript/transcript-fixtures';
 import { Feed } from './feed';
+import { feedScrollId, scrolledToEnd, settleWait } from './feed-reader.mocks';
 import { feedArgs } from './paged-feed.mocks';
 
 const meta = {
@@ -104,5 +105,52 @@ export const RepeatedPartialSkipsTheFeedList: Story = {
 
     await expect(repeated.FeedList).toBeUndefined();
     await expect(repeated.FeedRow).toBeUndefined();
+  },
+};
+
+const speechHistory = Array.from({ length: 30 }, (_, index) => ({
+  ...personSaid.item,
+  row: {
+    ...personSaid.item.row,
+    id: 'history-' + index,
+    position: index + 1,
+    revision: index + 1,
+  },
+}));
+
+function GrowingSpeech(): JSX.Element {
+  const [expanded, setExpanded] = useState(false);
+  const text = expanded ? (continued + '. ').repeat(4) : voice.text;
+
+  return (
+    <>
+      <Button title="Expand speech" onPress={() => setExpanded(true)} />
+      <Feed
+        {...feedArgs}
+        sessionId="conversation-motion"
+        items={speechHistory}
+        partials={[{ ...voice, text }]}
+      />
+    </>
+  );
+}
+
+// The Feed follows its end at once (Legend List's `maintainScrollAtEnd`): growing speech leaves the reader at the end.
+export const FollowsGrowingSpeechToTheEnd: Story = {
+  play: async ({ mount, userEvent }) => {
+    await settleLayout('phone');
+    const canvas = await mount(<GrowingSpeech />);
+    const scroll = await canvas.findByTestId(feedScrollId);
+    await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
+    const start = scroll.scrollTop;
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Expand speech' }),
+    );
+
+    await waitFor(async () => {
+      await expect(scroll.scrollTop).toBeGreaterThan(start);
+      await expect(scrolledToEnd(scroll)).toBe(true);
+    }, settleWait);
   },
 };

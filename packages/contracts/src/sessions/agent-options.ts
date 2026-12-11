@@ -49,3 +49,32 @@ export const AgentOptionsUpdate = z.strictObject({
 });
 
 export type AgentOptionsUpdate = z.infer<typeof AgentOptionsUpdate>;
+
+// Input of `session.listSlashCommands`: one Session's, or an Agent's in a Project, whose saved list it reads or discovers.
+export const SessionSlashCommandsInput = z.strictObject({
+  sessionId: sessionColumns.shape.id
+    .optional()
+    .describe('The Session whose Agent offers the commands.'),
+  projectId: AgentOptionsOwner.shape.projectId
+    .optional()
+    .describe(
+      'Without a Session: the Project; a Session that runs this reads its own.',
+    ),
+  agent: AgentOptionsOwner.shape.agent
+    .optional()
+    .describe(
+      'Without a Session: the Agent; a Session that runs this reads its own.',
+    ),
+});
+
+export type SessionSlashCommandsInput = z.infer<
+  typeof SessionSlashCommandsInput
+>;
+
+export const SessionSlashCommandsOutput = AgentOptionsOwner.extend({
+  commands: z.array(SlashCommand),
+});
+
+export type SessionSlashCommandsOutput = z.infer<
+  typeof SessionSlashCommandsOutput
+>;

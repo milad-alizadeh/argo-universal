@@ -10,11 +10,16 @@ import {
   acceptedElicitationContent,
   validateElicitationAnswer,
   validatePermissionAnswer,
+  waitingElicitation,
   waitingPermission,
 } from './session-admission';
 import { requireWritableSession, sendSessionCommand } from './session-command';
 import type { SessionActorRef } from './session-machine';
 import type { HandlerSources } from './session-sources';
+import {
+  spokenChoiceContent,
+  spokenElicitationContent,
+} from './spoken-elicitation';
 
 type AnswerSources = HandlerSources<'readSession', 'admit' | 'session'>;
 
@@ -80,6 +85,71 @@ export const answerSessionPermissionBySpeech = (
   const request = waitingPermission(sources.open.session(sessionId), requestId);
 
   return request ? answerWaiting(sources, request, answer) : 'settled';
+};
+
+// A spoken allow or reject, or the title of the option the person picked by name.
+export type SpokenElicitationAnswer = 'allow' | 'reject' | { choose: string };
+
+export type SpokenElicitationOutcome = SpokenPermissionOutcome | 'needs-screen';
+
+type SpokenElicitation = {
+  sessionId: string;
+  requestId: string;
+  kind: SpokenElicitationAnswer;
+};
+
+const declineElicitation = (
+  sources: AnswerSources,
+  answer: SpokenElicitation,
+): SpokenElicitationOutcome => {
+  answerSessionElicitation(sources, {
+    sessionId: answer.sessionId,
+    requestId: answer.requestId,
+    action: 'decline',
+  });
+
+  return 'answered';
+};
+
+const acceptElicitation = (
+  sources: AnswerSources,
+  answer: SpokenElicitation,
+  request: NonNullable<ReturnType<typeof waitingElicitation>>,
+): SpokenElicitationOutcome => {
+  const { kind } = answer;
+
+  const content =
+    typeof kind === 'object'
+      ? spokenChoiceContent(request.requestedSchema, kind.choose)
+      : spokenElicitationContent(request.requestedSchema);
+
+  if (!content) return 'needs-screen';
+
+  answerSessionElicitation(sources, {
+    sessionId: answer.sessionId,
+    requestId: answer.requestId,
+    action: 'accept',
+    content,
+  });
+
+  return 'answered';
+};
+
+// A spoken allow, reject or picked option for an Elicitation, through the click's procedure, while it is the one waiting.
+export const answerSessionElicitationBySpeech = (
+  sources: AnswerSources,
+  answer: SpokenElicitation,
+): SpokenElicitationOutcome => {
+  const request = waitingElicitation(
+    sources.open.session(answer.sessionId),
+    answer.requestId,
+  );
+
+  if (!request) return 'settled';
+
+  return answer.kind === 'reject'
+    ? declineElicitation(sources, answer)
+    : acceptElicitation(sources, answer, request);
 };
 
 export const answerSessionElicitation = (

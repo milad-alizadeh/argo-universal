@@ -1,7 +1,7 @@
 import type {
   PromptRequest,
   SetSessionConfigOptionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { acpConfiguration } from '@repo/mocks/agent/acp-configuration';
 import { appFixtureAgentIds } from '@repo/mocks/agent/app-fixtures';
 import { expect, it } from 'vitest';

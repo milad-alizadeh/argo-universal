@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedScenario } from '@repo/mocks/agent/scripted-scenario';
 
 export const terminalId = 'exec-terminal';
@@ -118,13 +118,22 @@ export const movedResult = (id: string, path: string): Update[] => [
 ];
 
 // It can come long after the Tool call completed, carrying nothing else.
-export const reportedEnd = (id: string): Update => ({
+export const reportedEnd = (id: string): ToolPatch => ({
   sessionUpdate: terminalUpdate,
   toolCallId: id,
   _meta: {
     terminal_exit: { terminal_id: id, exit_code: null, signal: null },
   },
 });
+
+/*
+ * claude-agent-acp 0.115.1 to a client that takes async tasks, as captured: the Tool result that
+ * launches a background command also reports a terminal exit, though the command runs on.
+ */
+export const launchedResult = (id: string, path: string): Update[] => [
+  ...backgroundResult(id, path).slice(0, 1),
+  { ...reportedEnd(id), status: 'completed' },
+];
 
 export const commandWithoutCwd: Update[] = [
   ...reportedCommand('bash-a', { command: 'echo A' }),

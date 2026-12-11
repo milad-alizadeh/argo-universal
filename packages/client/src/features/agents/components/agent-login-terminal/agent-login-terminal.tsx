@@ -1,9 +1,10 @@
 import { SizeClass } from '@repo/kit/size-class/size-class';
 import type { DOMProps } from 'expo/dom';
-import { createElement, useEffect, useState } from 'react';
+import { createElement, useCallback, useEffect, useState } from 'react';
 import { Keyboard, Platform } from 'react-native';
 import { terminalKeyboardHeight } from './terminal-appearance';
-import type { LoginTerminalProps } from './terminal-props';
+import { TerminalOutput } from './terminal-output';
+import type { LoginTerminalProps, TerminalReaderProps } from './terminal-props';
 import TerminalRenderer from './terminal-renderer';
 import { useTerminalAppearance } from './use-terminal-appearance';
 
@@ -14,13 +15,44 @@ const phoneHeight = 240;
 const accessoryHeight = 62;
 
 // A wide window gives the terminal a desktop height; a phone's shrinks while the keyboard is up. One terminal keeps its session across a resize.
-export function AgentLoginTerminal(
-  props: LoginTerminalProps,
-): React.JSX.Element {
+export function AgentLoginTerminal({
+  onOutput,
+  ...props
+}: LoginTerminalProps): React.JSX.Element {
+  const [output] = useState(() => new TerminalOutput());
+
+  const onRead = useCallback<TerminalReaderProps['onRead']>(
+    (cursor) => output.read(cursor),
+    [output],
+  );
+
+  useEffect(() => {
+    if (!props.enabled) return;
+
+    output.start();
+    let active = true;
+
+    const stop = onOutput(
+      output.cursor(),
+      (frame) => {
+        if (active) output.receive(frame);
+      },
+      () => {
+        if (active) output.fail();
+      },
+    );
+
+    return (): void => {
+      active = false;
+      stop();
+      output.stop();
+    };
+  }, [onOutput, output, props.enabled]);
+
   return (
     <SizeClass
-      compact={<SizedTerminal {...props} wide={false} />}
-      wide={<SizedTerminal {...props} wide />}
+      compact={<SizedTerminal {...props} onRead={onRead} wide={false} />}
+      wide={<SizedTerminal {...props} onRead={onRead} wide />}
     />
   );
 }
@@ -28,7 +60,7 @@ export function AgentLoginTerminal(
 function SizedTerminal({
   wide,
   ...props
-}: LoginTerminalProps & { wide: boolean }): React.JSX.Element {
+}: TerminalReaderProps & { wide: boolean }): React.JSX.Element {
   const keyboardOpen = useTerminalKeyboard();
   const height = viewportHeight(wide, keyboardOpen);
   const accessory = !wide && keyboardOpen;

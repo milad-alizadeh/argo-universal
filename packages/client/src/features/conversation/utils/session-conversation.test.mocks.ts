@@ -4,7 +4,6 @@ import {
   type ConversationStatus,
 } from '@repo/contracts';
 import type { ComposerConversation } from '#features/composer';
-import { silentSpectrum } from '../types/conversation-connection';
 import type { SessionConversationInput } from './session-conversation';
 
 const startedAt = '2026-11-18T10:00:00.000Z';
@@ -48,14 +47,15 @@ export function inputOf(
 ): SessionConversationInput {
   return {
     status,
+    carriedConversationId: status.conversation?.conversationId,
     sessionId,
     now,
     mutes: { microphone: false, speaker: false },
-    spectrum: silentSpectrum,
     titleOf: (id) => (id === 's-call' ? 'Fix the build' : undefined),
+    haptic: (moment) => asked.push(`haptic:${moment}`),
     actions: {
       start: () => asked.push('start'),
-      end: () => asked.push('end'),
+      end: (id) => asked.push(`end:${id}`),
       setMicrophoneMuted: (muted) => asked.push(`microphone:${muted}`),
       setSpeakerMuted: (muted) => asked.push(`speaker:${muted}`),
       open: (id) => asked.push(`open:${id}`),

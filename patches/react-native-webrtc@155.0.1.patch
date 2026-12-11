@@ -1,0 +1,19 @@
+diff --git a/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java b/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
+index d3bfe07d8bb5c37c76db2af712fc75fb8dbafb86..28072dc0f5fe04d3f0c14055a88518c4429ff72f 100644
+--- a/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
++++ b/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
+@@ -132,6 +132,14 @@ public class WebRTCModule extends ReactContextBaseJavaModule {
+         return (pco == null) ? null : pco.getPeerConnection();
+     }
+ 
++    /**
++     * Argo: hands another native module the peer connection kept under this id, null when it is gone, on this
++     * module's executor, where every other read of the connections happens.
++     */
++    public void withPeerConnection(int id, java.util.function.Consumer<PeerConnection> use) {
++        ThreadUtils.runOnExecutor(() -> use.accept(getPeerConnection(id)));
++    }
++
+     void sendEvent(String eventName, @Nullable ReadableMap params) {
+         getReactApplicationContext()
+                 .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)

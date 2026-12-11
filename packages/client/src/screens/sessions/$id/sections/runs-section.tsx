@@ -1,5 +1,6 @@
 import { Button } from '@repo/kit/primitives/actions/button';
 import {
+  runsIcon,
   WorkbenchRuns,
   WorkbenchTextAction,
   type SessionRuns,
@@ -25,7 +26,7 @@ export function terminalSection(
   return {
     key,
     title: terminal.title,
-    icon: 'terminal',
+    icon: terminal.kind === 'run' ? runsIcon : 'terminal',
     offered: () => true,
     card: () => ({ summary: null }),
     tab: (_content, tab) => ({
@@ -82,6 +83,11 @@ export function runsCard(
       ) : (
         <WorkbenchRuns
           {...controls}
+          selectedRun={
+            controls.runs.find(
+              ({ name }) => runTabKey(name) === panels.state.shown,
+            )?.name
+          }
           onOpen={(name) => panels.select(runTabKey(name))}
           shells={{
             rows: controls.shells ?? [],

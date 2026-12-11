@@ -1,13 +1,21 @@
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import type * as React from 'react';
-import { Platform, View } from 'react-native';
+import { createContext, useContext, useState } from 'react';
+import { Platform, View, type LayoutChangeEvent } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
+import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
+import { composerFieldControlSize } from './composer-control-sizes';
+import { ConversationComposerSurface } from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
-import { edgeOf } from './composer-edge';
-import { EdgeTypography } from './composer-edge-typography';
+import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
+import {
+  NativeConversationActions,
+  useNativeConversationActionsAvailable,
+} from './composer-native-conversation-actions';
 import { ComposerToolbar } from './composer-toolbar';
 import { ComposerTypography } from './composer-typography';
 
@@ -47,13 +55,6 @@ const acceptanceProps = ({
   onAccept: layout.field.insertWord,
 });
 
-// The call's drawing along the card's top edge, in the kit's type rather than the prompt's, while a call asks for one.
-function ComposerEdge({ props }: CardLayout): React.ReactNode {
-  const edge = edgeOf(props);
-
-  return edge ? <EdgeTypography>{edge}</EdgeTypography> : null;
-}
-
 // Keep the editor mounted across widths so crossing the breakpoint preserves keyboard focus.
 function ComposerDraftBody(props: SurfaceProps): React.JSX.Element {
   const scrollWithParent =
@@ -67,11 +68,79 @@ function ComposerDraftBody(props: SurfaceProps): React.JSX.Element {
   );
 }
 
+export const ConversationComposerPreview = createContext<
+  'ios' | 'android' | 'web' | undefined
+>(undefined);
+
 export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
+  const preview = useContext(ConversationComposerPreview);
+  const platform = preview ?? Platform.OS;
+  const nativeGlass = useNativeConversationActionsAvailable();
+  const nativeActions = platform === 'ios' && !preview && nativeGlass;
+
+  if (platform !== 'ios' && platform !== 'android')
+    return <StandardComposerSurface {...props} />;
+
   return (
-    <LiquidGlass {...cardGlass}>
-      <ComposerEdge {...props.layout} />
-      <ComposerDraftBody {...props} />
+    <MobileComposerSurface
+      {...props}
+      platform={platform}
+      nativeActions={nativeActions}
+    />
+  );
+}
+
+function MobileComposerSurface(
+  props: SurfaceProps & {
+    platform: 'ios' | 'android';
+    nativeActions: boolean;
+  },
+): React.JSX.Element {
+  const [fieldHeight, setFieldHeight] = useState<number>(
+    composerFieldControlSize.hitSize,
+  );
+
+  // A call open here keeps the Composer's size: the keyboard opens over it without resizing it.
+  const keyboardOpen =
+    useKeyboardState((state) => state.isVisible) &&
+    !conversationIsOpenHere(props.layout.props.conversation);
+
+  const measure = (event: LayoutChangeEvent): void =>
+    setFieldHeight(event.nativeEvent.layout.height);
+
+  return (
+    <View className="relative w-full min-h-0 shrink">
+      {props.nativeActions && (
+        <NativeConversationActions
+          layout={props.layout}
+          diameter={fieldHeight}
+          expanded={
+            keyboardOpen || props.layout.props.draft.attachments.length > 0
+          }
+        />
+      )}
+      <ConversationComposerSurface
+        {...props}
+        keyboardOpen={keyboardOpen}
+        callDiameter={fieldHeight}
+        onFieldLayout={measure}
+        conversation={props.layout.props.conversation}
+        ownsPrimary={props.nativeActions}
+      />
+    </View>
+  );
+}
+
+function StandardComposerSurface(props: SurfaceProps): React.JSX.Element {
+  const field = {
+    ...props.field,
+    fieldClassName: 'px-4 wide:px-4.75 pb-2 pt-3 type-body',
+  };
+
+  return (
+    <LiquidGlass {...cardGlass} clear={props.phone}>
+      {useContext(ComposerFeedBlur)}
+      <ComposerDraftBody {...props} field={field} />
       <ComposerTypography compact={props.phone}>
         <ComposerToolbar {...props.layout} />
       </ComposerTypography>

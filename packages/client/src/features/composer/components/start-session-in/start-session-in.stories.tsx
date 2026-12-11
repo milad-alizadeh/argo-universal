@@ -1,10 +1,14 @@
 import { newSessionProjects } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { fn } from 'storybook/test';
+import { ServerScopeProvider } from '#lib/product/server-scope';
 import { StartSessionIn } from './start-session-in';
 import {
   connectedServer,
+  pairedServer,
+  pairedSeveralServers,
   reconnectingServer,
+  severalServers,
 } from './start-session-in-fixtures';
 
 const meta = {
@@ -50,8 +54,35 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+// A phone looks at another computer's Server, so the Server line shows its name and connection dot.
+const pairedScope = {
+  id: 'macbook-key',
+  name: 'MacBook Pro',
+  serverDevice: false,
+};
+
+const asPaired: NonNullable<Story['decorators']> = [
+  (Story) => (
+    <ServerScopeProvider server={pairedScope}>
+      <Story />
+    </ServerScopeProvider>
+  ),
+];
+
 // The Server is answering: the row reads Server, Project and checkout.
 export const Connected: Story = { args: connectedServer };
 
 // The Server is not answering: a warning dot and Reconnecting take the Server's place.
 export const Reconnecting: Story = { args: reconnectingServer };
+
+// The App holds another Server: a Server choice sits before the Project, on the Server the App is looking at.
+export const SeveralServers: Story = { args: severalServers };
+
+// Paired with one Server: the Server line names it, with its connection dot, above the Project and checkout.
+export const Paired: Story = { args: pairedServer, decorators: asPaired };
+
+// Paired, with a second Server: the Server choice carries the chosen Server's connection dot.
+export const PairedSeveralServers: Story = {
+  args: pairedSeveralServers,
+  decorators: asPaired,
+};

@@ -5,7 +5,13 @@ import {
   type ContentBlock,
 } from '@repo/contracts';
 import { expect, it } from 'vitest';
-import { editedPrompt, promptText, queueLabel } from './queue-content';
+import {
+  attachmentSummary,
+  editedPrompt,
+  promptText,
+  queuedTime,
+  queueLabel,
+} from './queue-content';
 
 const fromConversation: ContentBlock[] = [
   { type: 'text', text: withVoiceInstruction('Pull the logs') },
@@ -96,4 +102,35 @@ it('labels any other Queued Prompt with its text', () => {
       prompt: [{ type: 'text', text: 'Fix it' }],
     }),
   ).toEqual({ text: 'Fix it' });
+});
+
+const photo: ContentBlock = {
+  type: 'image',
+  name: 'IMG_4127.jpeg',
+  mimeType: 'image/jpeg',
+  blob: { blobId: 'photo', mime: 'image/jpeg', bytes: 8_130_838 },
+};
+
+const queuedPhoto = (prompt: ContentBlock[]): QueuedPrompt =>
+  QueuedPrompt.parse({ id: 'q1', prompt, revision: 0 });
+
+it('names a Prompt with no words after its image', () => {
+  expect(queueLabel(queuedPhoto([photo]))).toEqual({ text: 'IMG_4127.jpeg' });
+});
+
+it('counts only the attachments a row has no thumbnail for', () => {
+  expect(attachmentSummary([photo])).toBe('');
+});
+
+const now = new Date(2026, 11, 7, 20, 30).getTime();
+
+it.each([
+  ['today', 0, /^\d{2}:\d{2}$/],
+  ['on an earlier day', 2 * 24 * 60 * 60_000, /^(?!\d{2}:\d{2}$).+/],
+])('says when a row was queued %s', (_when, earlier, reads) => {
+  expect(queuedTime(now - earlier, now)).toMatch(reads);
+});
+
+it('says nothing of a row queued before the Server kept the time', () => {
+  expect(queuedTime(undefined, now)).toBeUndefined();
 });

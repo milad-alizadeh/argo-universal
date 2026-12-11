@@ -37,6 +37,8 @@ export const exemptFolders = {
   'content/agent-logo':
     "An Agent's logo from the ACP registry, drawn beside a Picker option; a Plugin sends the option's `logo`.",
   'content/liquid-glass': 'A native surface material; only how it looks.',
+  'content/media-marks':
+    'The marks the Feed draws over a video poster; not offered to Plugins.',
   'content/diagram':
     'App-only: a Mermaid fence in Markdown draws as a diagram; a Plugin sends the Markdown or an Svg.',
   'content/media-url':
@@ -65,11 +67,12 @@ export const exemptFolders = {
   'overlays/portal': 'Where overlays mount; no props of its own.',
   'status/chevron': "The chevron the kit's own triggers and rows draw.",
   'status/count-badge': 'App-only badge on rail and drawer items.',
-  'status/disclosure-chevron': 'The chevron a collapsible row draws.',
   'status/orb': 'App-only for now; a Plugin sends a Spinner.',
   'status/selected-check': 'The check a selected row draws.',
   'status/skeleton':
     'App-only for now (ADR-0020, ADR-0040): it works its placeholders out from what its children draw, so it has no props for a Plugin to send.',
+  'status/voice-glow':
+    'App-only: the glow behind the Composer during a Conversation; a Plugin has no Conversation.',
 } satisfies Record<string, string>;
 
 // A schema name that has no drawing folder of its own, with the reason it is exempt.

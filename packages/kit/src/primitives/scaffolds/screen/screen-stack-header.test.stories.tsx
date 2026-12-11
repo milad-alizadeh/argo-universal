@@ -1,10 +1,13 @@
 import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
+import { createPlace, useClaimed } from '#kit/place';
+import { RetainedPageVisibility } from '#kit/use-shown-page';
 import { Action } from '#primitives/actions/action';
 import { Text } from '#primitives/content/text';
 import { ScreenStackHeader } from './screen-stack-header';
+import { TitleBarOffer, type TitleBarPlaces } from './screen-title-bar';
 import { atWidth, screenWidths } from './screen-widths.mocks';
 
 const meta = {
@@ -104,3 +107,39 @@ export const HeaderOnlyScreenTitleMenuAndOptionsInTheHeading: Story = atWidth(
     },
   },
 );
+
+// The window's title bar, drawn as the App's band draws the title the shown page claimed.
+function TitleBarHost({ drawn }: { drawn: boolean }): ReactElement {
+  const [places] = useState<TitleBarPlaces>(() => ({
+    title: createPlace(),
+    actions: createPlace(),
+  }));
+
+  return (
+    <TitleBarOffer value={places}>
+      <Text testID="title-bar">{useClaimed(places.title) ?? null}</Text>
+      <RetainedPageVisibility value={drawn}>
+        <ScreenStackHeader title="Review the build" inTitleBar />
+      </RetainedPageVisibility>
+    </TitleBarOffer>
+  );
+}
+
+// A page kept behind another lets go of the title bar, so its title does not show over the shown page.
+export const HiddenPageLeavesTheTitleBar: Story = atWidth(screenWidths.Wide, {
+  render: () => <TitleBarHost drawn={false} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId('title-bar')).toHaveTextContent('');
+  },
+});
+
+export const DrawnPageHoldsTheTitleBar: Story = atWidth(screenWidths.Wide, {
+  render: () => <TitleBarHost drawn />,
+  play: async ({ canvas }) => {
+    await waitFor(() =>
+      expect(canvas.getByTestId('title-bar')).toHaveTextContent(
+        'Review the build',
+      ),
+    );
+  },
+});

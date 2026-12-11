@@ -1,8 +1,9 @@
 import { hasLiquidGlass } from '@repo/kit/native-header';
 import { useWide } from '@repo/kit/use-wide/use-wide';
-import { useComposerFade } from './composer-cover';
+import { useContext } from 'react';
+import { Platform } from 'react-native';
+import { ComposerFeedFade, useComposerFade } from './composer-cover';
 import {
-  type PerEdge,
   type ScrollFadeEdge,
   type ScrollFadeOptions,
 } from './scroll-fade/scroll-fade-options';
@@ -15,21 +16,24 @@ const headerFadeDepth = 56;
 const topFade = (wide: boolean): ScrollFadeEdge =>
   wide || !hasLiquidGlass ? 'scrolled' : 'never';
 
-// The Feed always fades out above the Composer, glass or not: text under the Composer would be hard to read.
-const feedFadeEdges = (wide: boolean): PerEdge<ScrollFadeEdge> => ({
-  top: topFade(wide),
-  bottom: 'always',
-});
+// On the web the Feed slides behind the glass Composer and hides there; only a Conversation's Session fades it out.
+const bottomFade = (sessionFade: boolean): ScrollFadeEdge =>
+  Platform.OS === 'web' && !sessionFade ? 'never' : 'always';
 
-// The Feed fades out where the Composer's card begins, so nothing shows under it, and wide under the header. Where the Composer is not glass, its depth follows whether the reader is at the Feed's end.
+// Glass uses its card's blur. Other Composers use a surface-coloured fade.
 export function useFeedFade(atEnd: boolean): ScrollFadeOptions {
   const wide = useWide();
-  const { inset, depth } = useComposerFade(atEnd);
+  const { inset, depth, gradual } = useComposerFade(atEnd);
+  const sessionFade = useContext(ComposerFeedFade);
 
   return {
-    edges: feedFadeEdges(wide),
+    edges: {
+      top: topFade(wide),
+      bottom: bottomFade(sessionFade !== undefined),
+    },
     depth: { top: wide ? headerFadeDepth : undefined, bottom: depth },
     inset: { bottom: inset },
+    gradual: gradual ? { bottom: true } : undefined,
     surfaceClassName: sessionSurface,
   };
 }

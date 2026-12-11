@@ -31,6 +31,7 @@ function useToneColor(tone: NativeSymbolTone | undefined): string | undefined {
  */
 export function NativeSymbol({
   lane: _lane,
+  swiftUIFallback: _swiftUIFallback,
   ...props
 }: NativeSymbolProps): React.JSX.Element {
   const toneColor = useToneColor(props.tone);

@@ -64,7 +64,7 @@ export interface PairDeps {
 // What `PairingRefused` carries; read by shape because the class lives behind the connection feature's index.
 const Refused = z.object({ refusal: PairingRefusal });
 
-const refusalOutcome = (cause: unknown): PairOutcome | null => {
+export const refusalOutcome = (cause: unknown): PairOutcome | null => {
   const refused = Refused.safeParse(cause);
 
   return refused.success ? refusals[refused.data.refusal] : null;

@@ -1,4 +1,4 @@
-import type { ToolCallContent as AcpToolCallContent } from '@agentclientprotocol/sdk';
+import type { ToolCallContent as AcpToolCallContent } from '@agentclientprotocol/sdk/unstable';
 import type { ToolCallContent, ToolCallDiff } from '@repo/contracts';
 import {
   createAcpContentMetadata,
@@ -33,6 +33,13 @@ const createUnavailableTerminalContent = (
   _meta: createAcpContentMetadata(block._meta),
 });
 
+const createUnsupportedSessionContent = (
+  block: Extract<AcpToolCallContent, { type: 'session' }>,
+): ToolCallContent => ({
+  ...createUnsupportedContent('session', 'Argo does not show this content'),
+  _meta: createAcpContentMetadata(block._meta),
+});
+
 type AcpContent = Extract<AcpToolCallContent, { type: 'content' }>;
 
 type MappedContent = Extract<ToolCallContent, { type: 'content' }>['content'];
@@ -64,6 +71,8 @@ export const mapToolCallContent = (
   if (block.type === 'diff') return mapToolDiff(block);
 
   if (block.type === 'terminal') return createUnavailableTerminalContent(block);
+
+  if (block.type === 'session') return createUnsupportedSessionContent(block);
 
   return {
     type: 'content',

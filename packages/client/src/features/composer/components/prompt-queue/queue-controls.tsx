@@ -1,3 +1,4 @@
+import { mustStartOwnTurn } from '@repo/contracts';
 import { Button } from '@repo/kit/primitives/actions/button';
 import {
   IconButton,
@@ -66,7 +67,7 @@ function QueueIcon({ label, tooltip, ...props }: QueueIconProps): ReactElement {
 }
 
 function SteerControl(row: Row): ReactElement | null {
-  return row.canSteer ? (
+  return row.canSteer && !mustStartOwnTurn(row.row) ? (
     <Button
       label="Steer"
       icon="steer"

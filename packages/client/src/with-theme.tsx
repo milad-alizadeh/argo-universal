@@ -12,6 +12,8 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Uniwind } from 'uniwind';
 import { BlobUrlContext } from './features/connection/api/trpc/blob-url';
+import { storyFeedMedia } from './features/feed/components/feed-media/feed-media.mocks';
+import { FeedMediaContext } from './features/feed/hooks/feed-media-context';
 import { recordedImageUrl } from './lib/product/feed-message.mocks';
 import { storyMediaUrl } from './lib/product/media-url.mocks';
 
@@ -71,9 +73,11 @@ function PreviewProviders({ children }: PropsWithChildren): React.JSX.Element {
       <SafeAreaProvider initialMetrics={initialMetrics}>
         <KeyboardProvider>
           <BlobUrlContext.Provider value={recordedImageUrl}>
-            <MediaUrlContext.Provider value={storyMediaUrl}>
-              {children}
-            </MediaUrlContext.Provider>
+            <FeedMediaContext value={storyFeedMedia}>
+              <MediaUrlContext.Provider value={storyMediaUrl}>
+                {children}
+              </MediaUrlContext.Provider>
+            </FeedMediaContext>
           </BlobUrlContext.Provider>
         </KeyboardProvider>
       </SafeAreaProvider>

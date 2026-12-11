@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
+export const maxMobileScreenImageLength = 1_048_576;
+
 /*
- * A picture of the person's whole screen, held in memory for the one reader that asked for it: never stored, never
+ * A picture of a screen or App window, held in memory for the one reader that asked for it: never stored, never
  * drawn in the Feed (ADR-0064). `data` is the image's bytes in base64.
  */
 export const ScreenImage = z.strictObject({
@@ -11,9 +13,21 @@ export const ScreenImage = z.strictObject({
 
 export type ScreenImage = z.infer<typeof ScreenImage>;
 
+/*
+ * What a picture shows: the screen the person is sharing from the Composer, the foreground Argo window on a phone, or
+ * the Server Device's whole display, taken by the desktop App.
+ */
+export const ScreenSource = z.enum(['shared_screen', 'argo_window', 'desktop']);
+
+export type ScreenSource = z.infer<typeof ScreenSource>;
+
 // What the App answers a capture request with. It never claims a picture it did not take.
 export const ScreenCaptureAnswer = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('captured'), image: ScreenImage }),
+  z.strictObject({
+    status: z.literal('captured'),
+    image: ScreenImage,
+    source: ScreenSource.optional(),
+  }),
   // The person has not turned screen sight on for this Device.
   z.strictObject({
     status: z.literal('refused'),
@@ -59,6 +73,35 @@ export const ScreenSightStreamEvent = z.discriminatedUnion('type', [
 ]);
 
 export type ScreenSightStreamEvent = z.infer<typeof ScreenSightStreamEvent>;
+
+// The longest system reason a share's end carries.
+export const maxScreenShareEndDetail = 300;
+
+/*
+ * Why a Screen share stopped: the person stopped it in Argo, or the system ended it (the screen locked, the system's
+ * own control, or a system error, named in `detail` when the platform says). Argo never stops one by itself.
+ */
+export const ScreenShareEnd = z.discriminatedUnion('cause', [
+  z.strictObject({ cause: z.literal('person') }),
+  z.strictObject({
+    cause: z.literal('system'),
+    detail: z.string().min(1).max(maxScreenShareEndDetail).optional(),
+  }),
+]);
+
+export type ScreenShareEnd = z.infer<typeof ScreenShareEnd>;
+
+/*
+ * What an App tells the Server about its Screen share: the Session the person shared their screen with, or `null`
+ * once the share stopped, with why when the App knows. Only the newest frame stays on the Device; the Server learns
+ * only where to ask.
+ */
+export const ScreenShareState = z.strictObject({
+  sessionId: z.string().min(1).nullable(),
+  ended: ScreenShareEnd.optional(),
+});
+
+export type ScreenShareState = z.infer<typeof ScreenShareState>;
 
 export const ScreenSightReply = z.strictObject({
   requestId: z.string().min(1),

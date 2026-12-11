@@ -7,7 +7,7 @@ export type AttachmentLayout = Pick<ComposerLayout, 'inactive'> & {
 
 export type TextLayout = Pick<
   ComposerLayout,
-  'inactive' | 'send' | 'modifiedSend' | 'field'
+  'inactive' | 'send' | 'modifiedSend' | 'field' | 'wide'
 > & {
   props: Pick<
     ComposerProps,

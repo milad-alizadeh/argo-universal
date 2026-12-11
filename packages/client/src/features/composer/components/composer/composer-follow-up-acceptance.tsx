@@ -1,11 +1,13 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import type { RichTextareaProps } from '@repo/kit/primitives/controls/rich-textarea';
+import { cn } from '@repo/kit/utils';
 import type { ComponentProps, JSX } from 'react';
 import { View } from 'react-native';
 
 type AcceptanceProps = {
   suggestion: RichTextareaProps['inlineSuggestion'];
   phone: boolean;
+  centered?: boolean;
   onAccept: (text: string) => void;
 };
 
@@ -19,12 +21,13 @@ const keyLook = { variant: 'secondary', size: 'sm', control: true } as const;
 export function FollowUpAcceptance({
   suggestion,
   phone,
+  centered,
   onAccept,
 }: AcceptanceProps): JSX.Element | null {
   if (!suggestion || !phone) return null;
 
   return (
-    <View className="shrink-0 pr-2.5 pt-1.5">
+    <View className={cn('shrink-0 pr-2.5', !centered && 'pt-1.5')}>
       <IconButton {...keyLook} {...keyAction(suggestion, onAccept)} />
     </View>
   );

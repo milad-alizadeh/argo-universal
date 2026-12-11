@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState, type ComponentProps, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { kitArgTypes } from '#kit/kit-arg-types';
+import { Button } from '#primitives/actions/button';
 import { Text } from '#primitives/content/text';
 import { FieldGroup } from '#primitives/fields/field-group';
 import { List } from '#primitives/lists/list';
@@ -9,6 +10,7 @@ import { ListItem } from '#primitives/lists/list-item';
 import { MenuTrigger } from '#primitives/overlays/menu';
 import { Sheet } from './sheet';
 import {
+  fittedDetailsSheet,
   fitsItsContentSheet,
   fullHeightSheet,
   settingsSheet,
@@ -40,6 +42,42 @@ type Story = StoryObj<typeof meta>;
 export const FitsItsContent: Story = {
   render: () => <ExampleSheet {...fitsItsContentSheet} />,
 };
+
+export const FittedDetails = {
+  render: (): ReactElement => <FittedDetailsSheet />,
+} satisfies Story;
+
+function FittedDetailsSheet(): ReactElement {
+  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <Sheet
+      {...fittedDetailsSheet}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={<MenuTrigger label={fittedDetailsSheet.label} />}
+      footer={
+        <View className="p-4">
+          <Button label="Done" fullWidth onPress={() => setOpen(false)} />
+        </View>
+      }
+    >
+      <View className="gap-3 p-4">
+        <Button
+          label={expanded ? 'Hide details' : 'Show details'}
+          onPress={() => setExpanded(!expanded)}
+        />
+        {expanded &&
+          scrollingList.items.map((item) => (
+            <Text key={item} className="py-2">
+              {item}
+            </Text>
+          ))}
+      </View>
+    </Sheet>
+  );
+}
 
 // A page of FieldGroup sections draws as a Settings page does, and Submit sits below it, pinned while the rows scroll.
 export const PinnedSubmit: Story = {

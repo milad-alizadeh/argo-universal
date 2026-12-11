@@ -75,7 +75,8 @@ export class TestControl {
   /*
    * Waits until no Plugin call is in flight and no worker starts another. `advanceClock` does not: a timer it fires
    * can start a call that is still being answered when it returns, and a test may hold a call open on purpose while
-   * it moves the clock. A call that never finishes keeps this waiting.
+   * it moves the clock. A Watch or Background pass counts as a call from its tick until its next tick is scheduled. A
+   * call or pass that never finishes keeps this waiting.
    */
   public async idle(): Promise<void> {
     this.requireClock(0);

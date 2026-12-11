@@ -1,13 +1,10 @@
-import type { VoicePreviewClip } from '@repo/contracts';
 import type { ConversationDeviceChoice } from '../../src/features/conversation/stores/conversation-device-choice';
 import { ConversationMuteStore } from '../../src/features/conversation/stores/conversation-mute-store';
 import {
-  silentSpectrum,
   type ConversationConnection,
   type VoiceLevels,
   type ConversationMutes,
   type VoiceSound,
-  type VoiceSpectrum,
 } from '../../src/features/conversation/types/conversation-connection';
 
 /*
@@ -36,6 +33,25 @@ export class FakeConversationConnection implements ConversationConnection {
     this.accepted.push(answer);
 
     return Promise.resolve();
+  }
+
+  public conversationId(): undefined {
+    return undefined;
+  }
+
+  public failedConversationId(): undefined {
+    return undefined;
+  }
+
+  public unreachedConversationId(): undefined {
+    return undefined;
+  }
+
+  // How often the call was marked connected with its cue.
+  public cuedConnected = 0;
+
+  public cueConnected(): void {
+    this.cuedConnected += 1;
   }
 
   public setMicrophoneMuted(muted: boolean): void {
@@ -67,26 +83,11 @@ export class FakeConversationConnection implements ConversationConnection {
     return { input: this.input, output: this.output };
   }
 
-  // Every band as loud as the level a test sets.
-  public spectrum(): VoiceSpectrum {
-    const spectrum = silentSpectrum();
-    spectrum.input.fill(this.input);
-    spectrum.output.fill(this.output);
+  // Every sample played, oldest first.
+  public readonly samples: string[] = [];
 
-    return spectrum;
-  }
-
-  public async preview(
-    answerFor: (offer: string) => Promise<string>,
-  ): Promise<void> {
-    await answerFor('v=0 listening offer');
-  }
-
-  // Every stored greeting played, oldest first.
-  public readonly clips: VoicePreviewClip[] = [];
-
-  public playClip(clip: VoicePreviewClip): void {
-    this.clips.push(clip);
+  public playSample(url: string): void {
+    this.samples.push(url);
   }
 
   public endPreview(): void {}

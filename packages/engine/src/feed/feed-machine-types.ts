@@ -30,6 +30,8 @@ export interface FeedInput extends Pick<
   findUnaddressedPlan?: (acpSessionId: string) => PlanUpdate | undefined;
   storageFailing?: () => void;
   refreshChanges?: () => Promise<ChangesSummary>;
+  // Reads an image file a settled read links to, for the row to store with itself; nothing when it is not one the Server may read.
+  readLinkedImage?: (uri: string) => Promise<OutputBlob | null>;
 }
 
 export interface FeedContext
@@ -44,6 +46,7 @@ export interface FeedContext
       | 'createId'
       | 'storageFailing'
       | 'refreshChanges'
+      | 'readLinkedImage'
     > {
   activityAt: number;
   lastSettledTurnId: string | null;
@@ -55,6 +58,7 @@ export interface FeedContext
   outputBlobs: OutputBlob[];
   changes: ChangesSummary;
   changesRequest: number;
+  checkoutRevision: number;
   unaddressedPlan?: { acpSessionId: string; rowId: string };
 }
 
@@ -87,6 +91,7 @@ export type FeedEvent =
       request: number;
       summary: ChangesSummary;
     }
+  | { type: 'feed.changesRead'; summary: ChangesSummary }
   | { type: 'feed.flush' };
 
 type FeedChangeApplied = {
@@ -105,6 +110,13 @@ export type FeedInternalEvent =
   | FeedChangeApplied
   | FeedChangeRejected
   | { type: 'feed.refreshChanges' }
+  | { type: 'feed.readLinkedImages'; rowId: string; uris: string[] }
+  | {
+      type: 'feed.linkedImageRead';
+      rowId: string;
+      uri: string;
+      image: OutputBlob;
+    }
   | { type: 'feed.publish'; published?: FeedPublication };
 
 export type FeedBatch = { type: 'feed.batch'; events: FeedStreamEvent[] };

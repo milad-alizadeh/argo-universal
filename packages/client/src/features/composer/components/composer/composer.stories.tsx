@@ -2,7 +2,7 @@ import { withArgoSlashCommands } from '@repo/contracts';
 import { newSessionCatalogs } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { action } from 'storybook/actions';
 import { fn } from 'storybook/test';
 import { ContentLayout } from '#lib/product/content-layout';
@@ -18,12 +18,14 @@ import { useQueueExample } from '../prompt-queue/queue-example.mocks';
 import { Composer } from './composer';
 import {
   attachedImageComposer,
+  claudeModelComposer,
   disabledComposer,
   emptyComposer,
   longWorktreeComposer,
   multiLineComposer,
   oversizedAttachmentComposer,
   planlessSessionComposer,
+  placeholderAndDraftComposer,
   readyComposer,
   runningTurnComposer,
   queueReadyComposer,
@@ -134,6 +136,23 @@ export const Empty: Story = { args: emptyComposer };
 // A prompt with something in it: Send is ready.
 export const Ready: Story = { args: readyComposer };
 
+export const PlaceholderAndDraft: Story = {
+  args: placeholderAndDraftComposer,
+  render: (args) => (
+    <SessionColumn>
+      <View className="gap-4">
+        <Composer {...composerProps(args)} />
+        <Composer
+          {...composerProps({
+            ...args,
+            draft: { text: args.placeholder ?? '', attachments: [] },
+          })}
+        />
+      </View>
+    </SessionColumn>
+  ),
+};
+
 // A draft that wraps: the field grows to hold every line.
 export const MultiLine: Story = { args: multiLineComposer };
 
@@ -179,6 +198,16 @@ export const OversizedAttachment: Story = {
 
 // Inside a Session: the Plan tray sits above the card and the status tray below it.
 export const InSession: Story = { args: startedSessionComposer };
+
+export const ClaudeModel: Story = {
+  args: {
+    ...claudeModelComposer,
+    configuration: {
+      ...claudeModelComposer.configuration,
+      onConfigChange: fn(),
+    },
+  },
+};
 
 // Beside a Workbench or Inspector the column can sit at the narrowest wide width: a long worktree name truncates in the tray.
 export const LongWorktree: Story = {

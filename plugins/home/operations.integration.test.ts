@@ -329,14 +329,14 @@ it(
 );
 
 it(
-  'refuses to recall a scene that has vanished, sending nothing',
+  'refuses to recall a scene that has vanished, from Hue’s Not Found',
   async () => {
     const home = await connectedHome();
 
     await expect(
       run(home, 'recallScene', { id: 'scene-gone' }),
     ).rejects.toThrow(/no longer exists/i);
-    expect(home.hue.puts()).toEqual([]);
+    expect(home.hue.puts()).toMatchObject([{ path: path('scene/scene-gone') }]);
   },
   timeoutMs,
 );

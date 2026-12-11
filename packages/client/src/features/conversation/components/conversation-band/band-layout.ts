@@ -1,8 +1,4 @@
-/*
- * Where the Conversation band's bars sit. The strip has the same gap on its left, to the Composer's edge, as on its
- * right, to the label, and the bars fill it: as many as fit, centred, so what is left over is less than half a pitch on
- * each side. Plain numbers, so the same layout serves every platform.
- */
+// Centre the waveform bars in the space the Session row gives them.
 
 export const barWidth = 4;
 

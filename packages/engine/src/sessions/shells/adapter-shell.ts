@@ -1,5 +1,6 @@
 import { setTimeout } from 'node:timers/promises';
 import { AdapterTaskOutput } from './adapter-task-output';
+import type { CommandEnding } from './async-task-commands';
 import { createShellOutput, removeShellOutput } from './files';
 import { ShellCapture, type ShellCaptureInput } from './shell-capture';
 
@@ -39,9 +40,15 @@ export class AdapterShell {
   private endAtExitLine(): void {
     if (this.task?.exitCode !== undefined) void this.end();
   }
+  public report(): void {
+    if (!this.ended) this.capture.report();
+  }
+  public get running(): boolean {
+    return !this.ended;
+  }
   // The Agent reports no exit code, so it comes from the task file when that says.
-  public end(): Promise<void> {
-    this.ended ??= this.finish('exited');
+  public end(status: CommandEnding = 'exited'): Promise<void> {
+    this.ended ??= this.finish(status);
 
     return this.ended;
   }

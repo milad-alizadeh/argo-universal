@@ -44,15 +44,14 @@ export function mixRgb(from: Rgb, to: Rgb, share: number): Rgb {
   );
 }
 
-// The colour function's name, so a colour is only ever written from the theme's own channels.
+// The colour functions' names, so a colour is only ever written from the theme's own channels.
 const colourFunction = 'rgba';
+
+const opaqueColourFunction = 'rgb';
 
 const alphaDigits = 3;
 
-/*
- * A theme colour with its strength as a CSS colour, for a bar's background. A packed number would be lighter, but the web
- * does not read one in an animated style.
- */
+// A theme colour with its strength as a CSS colour.
 export function cssColourOf(colour: Rgb, strength: number): string {
   'worklet';
 
@@ -60,4 +59,16 @@ export function cssColourOf(colour: Rgb, strength: number): string {
   const alpha = Math.min(1, Math.max(0, strength)).toFixed(alphaDigits);
 
   return `${colourFunction}(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
+/*
+ * A theme colour as an opaque CSS colour, for a bar's background; the bar's strength is its opacity. A packed number
+ * would be lighter, but the web does not read one in an animated style.
+ */
+export function cssRgbOf(colour: Rgb): string {
+  'worklet';
+
+  const [red, green, blue] = colour.map(Math.round);
+
+  return `${opaqueColourFunction}(${red}, ${green}, ${blue})`;
 }

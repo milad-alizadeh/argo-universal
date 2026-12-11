@@ -1,12 +1,12 @@
 import { ScreenBackInBand } from '@repo/kit/primitives/scaffolds/screen';
 import type * as React from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { View } from 'react-native';
+import { Platform, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import {
   contentFill,
+  contentShiftVar,
   ContentWidthProvider,
-  HasWorkbenchProvider,
 } from '#lib/product/content-layout';
 import { FramePane } from '../components/frame-pane/frame-pane';
 import { useFrameOffset } from '../hooks/use-frame-offset';
@@ -72,6 +72,10 @@ const pageContentShift = ({ layout, framed }: ScaffoldParts): number =>
 // A hidden overflow still scrolls: the web clips instead, so focus inside the sliding content cannot scroll the page sideways.
 const pageClip = `${contentFill} overflow-hidden web:overflow-clip`;
 
+// The web page sets the shift as a custom property; the entry is built from a list so no type assertion is needed.
+const contentShiftStyle = (shift: number): ViewStyle =>
+  Object.fromEntries([[contentShiftVar, `${shift}px`]]);
+
 // The column takes its place beside the Workbench at once and slides there as the Workbench shows or hides; a resize moves it at once.
 function SlidingContent(
   props: PropsWithChildren<{ shift: number; motion: FrameMotion }>,
@@ -79,8 +83,11 @@ function SlidingContent(
   const offset = -props.shift;
   const slide = useFrameOffset({ ...props.motion, offset, visible: true });
 
+  const shiftVar =
+    Platform.OS === 'web' ? contentShiftStyle(props.shift) : undefined;
+
   return (
-    <View className={pageClip}>
+    <View className={pageClip} style={shiftVar}>
       <Animated.View className={contentFill} {...slide}>
         {props.children}
       </Animated.View>
@@ -105,17 +112,20 @@ function PageContent({
   );
 }
 
+// A framed page starts under the title bar, and a tablet's under the status bar too; the window surface still runs behind them. The phone shell's pages keep their own header insets.
+const pageTop = ({ framed, layout }: ScaffoldParts): ViewStyle => ({
+  paddingTop: framed ? layout.safeTop + layout.panesTop : 0,
+});
+
 // A page: beside the list on a wide window, the whole window on a compact or medium one; the tree is the same at each, so the page never remounts. Its content draws wide from the column the Frame placed.
 export function ScaffoldPage({
   parts,
   children,
 }: ScaffoldPageProps): React.JSX.Element {
   return (
-    <View className="flex-1 flex-row">
+    <View className="flex-1 flex-row" style={pageTop(parts)}>
       <FramePane testID="desktop-detail" {...pagePlacement(parts)}>
-        <HasWorkbenchProvider value={parts.framed}>
-          <PageContent parts={parts}>{children}</PageContent>
-        </HasWorkbenchProvider>
+        <PageContent parts={parts}>{children}</PageContent>
       </FramePane>
     </View>
   );

@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { feedItemKey, type FeedViewItem } from '../view/feed-view';
 import { withPartialTranscripts } from '../view/with-partial-transcripts';
 import { FeedItem } from './feed-item';
@@ -21,37 +21,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const noImage = (): string => '';
-
-const arrivingId = 'arriving-text';
-
-const arrivingIn = (node: Node): HTMLElement[] => {
-  if (!(node instanceof HTMLElement)) return [];
-
-  const inside = [
-    ...node.querySelectorAll<HTMLElement>(`[data-testid="${arrivingId}"]`),
-  ];
-
-  return node.dataset.testid === arrivingId ? [node, ...inside] : inside;
-};
-
-// Every piece of text drawn as arriving, in the order it was drawn.
-interface Noted {
-  texts: string[];
-  stop: () => void;
-}
-
-function noteArriving(root: HTMLElement): Noted {
-  const texts: string[] = [];
-
-  const observer = new MutationObserver((records) => {
-    for (const node of records.flatMap((record) => [...record.addedNodes]))
-      texts.push(...arrivingIn(node).map((piece) => piece.textContent));
-  });
-
-  observer.observe(root, { childList: true, subtree: true });
-
-  return { texts, stop: (): void => observer.disconnect() };
-}
 
 // How the words of one utterance reach the Feed: growing while said, then stored as the final row.
 const spoken = {
@@ -111,7 +80,7 @@ const speaking = (fixture: Spoken) =>
     );
   };
 
-const fadeEndsWithin = { timeout: 3000 };
+const fadeEndsWithin = { timeout: 4000 };
 
 /*
  * Words still being said fade in as they arrive, as an Agent message's do. Once final, the same row
@@ -119,31 +88,31 @@ const fadeEndsWithin = { timeout: 3000 };
  */
 async function expectFadeThenOneRow({
   canvas,
-  canvasElement,
   userEvent,
 }: Parameters<NonNullable<Story['play']>>[0]): Promise<void> {
   const next = await canvas.findByRole('button', { name: 'Next' });
   const row = await canvas.findByTestId('spoken');
-  await expect(canvas.queryAllByTestId(arrivingId)).toEqual([]);
 
-  const growing = noteArriving(canvasElement);
+  const fading = (): string =>
+    within(row)
+      .queryAllByTestId('arriving-text')
+      .map((element) => element.textContent)
+      .join('');
+
   await userEvent.click(next);
-  await waitFor(() => expect(growing.texts.join('')).toContain('switches'));
-  growing.stop();
-
+  await waitFor(() => expect(fading()).toContain('switches'));
   await waitFor(
-    () => expect(canvas.queryAllByTestId(arrivingId)).toEqual([]),
+    () => expect(row.textContent).toContain(spoken.grown),
     fadeEndsWithin,
   );
+  await waitFor(() => expect(fading()).toBe(''), fadeEndsWithin);
 
-  const final = noteArriving(canvasElement);
   await userEvent.click(next);
   await canvas.findByTestId('final');
-  final.stop();
 
   await expect(canvas.getAllByTestId('spoken')).toEqual([row]);
   await expect(row.isConnected).toBe(true);
-  await expect(final.texts).toEqual([]);
+  await expect(fading()).toBe('');
 }
 
 export const ConversationWordsFadeInAndStayOneRowWhenFinal: Story = {

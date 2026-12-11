@@ -86,12 +86,16 @@ type AccountNetwork = {
 export async function accountNetwork(): Promise<AccountNetwork> {
   const received: { host: string; token: string | undefined }[] = [];
 
-  const port = await httpsServer(accountRequests(received));
-
   // A boundary adapter maps the synthetic public origins to the local TLS fixture.
-  const pluginNetwork = await accountNetworkPort(port);
+  const pluginNetwork = await openAccountNetwork(accountRequests(received));
 
   return { pluginNetwork, received };
+}
+
+export async function openAccountNetwork(
+  listener: RequestListener,
+): Promise<PluginNetwork> {
+  return accountNetworkPort(await httpsServer(listener));
 }
 
 const accountRequests =
@@ -127,6 +131,8 @@ const accountNetworkPort = async (port: number): Promise<PluginNetwork> => ({
     }),
 });
 
-function headerValue(value: string | string[] | undefined): string | undefined {
+export function headerValue(
+  value: string | string[] | undefined,
+): string | undefined {
   return Array.isArray(value) ? value.join(', ') : value;
 }

@@ -46,6 +46,8 @@ export * from './save-plan';
 
 export * from './session-configuration';
 
+export * from './default-model';
+
 export * from './set-config-option';
 
 export * from './shells';
@@ -60,4 +62,8 @@ export * from './todos';
 
 export * from './subagent';
 
+export * from './workflow';
+
 export * from './prompt-queue';
+
+export * from './prompt-steering';

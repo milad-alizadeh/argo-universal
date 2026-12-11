@@ -1,61 +1,97 @@
-// How long a Session's branch is kept when its row has not changed: an Agent or a person may switch it outside Argo.
+import { LRUCache } from 'lru-cache';
+
+// An Agent or a person can switch the Checkout's branch outside Argo.
 export const sessionInfoKeptMs = 30_000;
 
-type Kept<Info> = { row: string; at: number; info: Promise<Info> };
+const checkoutLimit = 256;
 
-/*
- * What `argo.sessions.get` answers, kept in core per Session (#2197). The Session's row is the cheap part and is
- * read every time; the answer built from it (the Checkout's current branch is a `git` run) is kept while the row is
- * unchanged, so a page drawn again, or every Slot of one draw, asks the Checkout once. Calls that arrive together
- * share the one run.
- */
-export class SessionInfoCache<Row extends object, Info> {
-  private readonly kept = new Map<string, Kept<Info>>();
+type Lookup<Checkout, Info> = {
+  checkout: Checkout;
+  checkoutKey: string;
+  build: (checkout: Checkout) => Promise<Info>;
+};
 
-  constructor(private readonly now: () => number = Date.now) {}
+type Answer<Info> = { checkoutKey: string; info: Info };
 
-  // The answer for the row as it is now, or null when the Session has gone, which leaves nothing kept.
-  read(
-    sessionId: string,
-    row: Row | undefined,
-    build: (row: Row) => Promise<Info>,
-  ): Promise<Info | null> {
-    if (!row) {
-      this.kept.delete(sessionId);
+export class SessionInfoCache<Checkout extends object, Info> {
+  /*
+   * A caller can join a pending read after LRU eviction, until the read
+   * settles or the Session switches Checkouts.
+   */
+  private readonly pending = new Map<
+    string,
+    { checkoutKey: string; answer: Promise<Answer<Info>> }
+  >();
 
-      return Promise.resolve(null);
-    }
+  private readonly kept: LRUCache<string, Answer<Info>, Lookup<Checkout, Info>>;
 
-    return this.keptFor(sessionId, row) ?? this.keep(sessionId, row, build);
+  constructor(now: () => number = Date.now) {
+    this.kept = new LRUCache({
+      max: checkoutLimit,
+      ttl: sessionInfoKeptMs,
+      ttlResolution: 0,
+      // The cache reserves zero as the start time of a value without a TTL.
+      perf: { now: (): number => now() + 1 },
+      ignoreFetchAbort: true,
+      fetchMethod: async (
+        _sessionId,
+        _stale,
+        { context: { checkout, checkoutKey, build } },
+      ): Promise<Answer<Info>> => ({
+        checkoutKey,
+        info: await build(checkout),
+      }),
+    });
   }
 
-  // The kept answer while the row is the one it was built from and still fresh.
-  private keptFor(sessionId: string, row: Row): Promise<Info> | undefined {
+  async read(
+    sessionId: string,
+    checkout: Checkout | undefined,
+    build: Lookup<Checkout, Info>['build'],
+  ): Promise<Info | null> {
+    if (checkout === undefined) return this.forget(sessionId);
+
+    const checkoutKey = JSON.stringify(checkout);
+    const pending = this.pending.get(sessionId);
+
+    if (pending?.checkoutKey === checkoutKey)
+      return (await pending.answer).info;
+
     const kept = this.kept.get(sessionId);
 
-    return kept && this.holds(kept, row) ? kept.info : undefined;
+    if (
+      kept?.checkoutKey === checkoutKey &&
+      this.kept.getRemainingTTL(sessionId) > 0
+    ) {
+      return kept.info;
+    }
+
+    return this.fetch(sessionId, { checkout, checkoutKey, build });
   }
 
-  private holds(kept: Kept<Info>, row: Row): boolean {
-    return (
-      this.now() - kept.at < sessionInfoKeptMs &&
-      kept.row === JSON.stringify(row)
-    );
+  private forget(sessionId: string): null {
+    this.pending.delete(sessionId);
+    this.kept.delete(sessionId);
+
+    return null;
   }
 
-  private keep(
+  private async fetch(
     sessionId: string,
-    row: Row,
-    build: (row: Row) => Promise<Info>,
+    context: Lookup<Checkout, Info>,
   ): Promise<Info> {
-    const info = build(row);
+    this.kept.delete(sessionId);
 
-    this.kept.set(sessionId, {
-      row: JSON.stringify(row),
-      at: this.now(),
-      info,
-    });
+    const answer = this.kept.forceFetch(sessionId, { context });
+    const lookup = { checkoutKey: context.checkoutKey, answer };
 
-    return info;
+    this.pending.set(sessionId, lookup);
+
+    try {
+      return (await answer).info;
+    } finally {
+      if (this.pending.get(sessionId) === lookup)
+        this.pending.delete(sessionId);
+    }
   }
 }

@@ -9,7 +9,7 @@ import type { SessionRowPluginItem } from './session-row-props';
  */
 export type SessionRowFixture = Omit<
   SessionRowProps,
-  'onSelect' | 'onRename' | 'onArchive'
+  'onSelect' | 'onRename' | 'onArchive' | 'onUnarchive'
 >;
 
 const firstAgentLogo = agentsList[0]?.icon ?? '';
@@ -90,11 +90,6 @@ export const selectedSession = {
   selected: true,
 } satisfies SessionRowFixture;
 
-export const compactSession = {
-  ...runningSession,
-  layout: 'compact',
-} satisfies SessionRowFixture;
-
 const issueTracker = { pluginId: 'issue-tracker', pluginName: 'Issue tracker' };
 
 // The Issue tracker's glyph, which leads its items.
@@ -159,20 +154,44 @@ export const pluginItemsSession = {
   },
 } satisfies SessionRowFixture;
 
-export const pluginItemsCompactSession = {
-  ...pluginItemsSession,
-  layout: 'compact',
+const checkoutTotals = { files: 4, additions: 128, deletions: 14 };
+
+// No Change opened yet: the Checkout's line totals stand in the Change's place.
+export const checkoutChangesSession = {
+  ...unreadSession,
+  pullRequest: undefined,
+  session: { ...unreadSession.session, changes: checkoutTotals },
 } satisfies SessionRowFixture;
 
-// Every item at its longest: the title keeps its room, the one item that fits truncates, and the rest join "+N".
-export const longPluginItemsCompactSession = {
-  ...pluginItemsCompactSession,
-  session: { ...pluginItemsCompactSession.session, title: 'Sync the Feed' },
-  plugins: {
-    items: pluginItemsSession.plugins.items.map((plugin) => ({
-      ...plugin,
-      item: { ...plugin.item, text: plugin.item.text.padEnd(40, ' long') },
-    })),
-    more: pluginItemsSession.plugins.more,
+// A running Shell follows the totals on the meta line.
+export const checkoutChangesShellSession = {
+  ...checkoutChangesSession,
+  session: {
+    ...checkoutChangesSession.session,
+    shells: { running: 1, total: 1 },
+  },
+} satisfies SessionRowFixture;
+
+// A Change replaces the totals: the row never draws both.
+export const checkoutChangesPullRequestSession = {
+  ...checkoutChangesSession,
+  pullRequest: { number: 45, stage: 'open' },
+} satisfies SessionRowFixture;
+
+// An archived Session keeps no totals on its row; the Archived pill stays.
+export const checkoutChangesArchivedSession = {
+  ...checkoutChangesSession,
+  session: {
+    ...checkoutChangesSession.session,
+    archivedAt: sessionRows.archived.archivedAt,
+  },
+} satisfies SessionRowFixture;
+
+// Totals of no lines, such as an untouched Checkout, draw nothing.
+export const checkoutNoLinesSession = {
+  ...checkoutChangesSession,
+  session: {
+    ...checkoutChangesSession.session,
+    changes: { files: 0, additions: 0, deletions: 0 },
   },
 } satisfies SessionRowFixture;

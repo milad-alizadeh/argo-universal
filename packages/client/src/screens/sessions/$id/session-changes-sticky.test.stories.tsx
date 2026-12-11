@@ -5,11 +5,20 @@ import type { JSX } from 'react';
 import { expect, screen, waitFor } from 'storybook/test';
 import { cdp } from 'vitest/browser';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
+import { changesProps } from '../../../features/changes/view/changes-story.mocks';
+import {
+  atEnd,
+  boxesOnScreen,
+  cellOf,
+  changesScroller,
+  drawnHeaders,
+  overlaps,
+} from './session-changes-scroll.test.mocks';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   fileHeader,
   findFileHeader,
   manyChanges,
-  MemoryChangesInspector,
 } from './session-changes.test.mocks';
 
 const recorded = recordedFile('agent-2', 'edit-states');
@@ -38,18 +47,15 @@ const fileOf = (lines: number, index: number): typeof recorded => ({
   ],
 });
 
-const longFiles = {
-  ...manyChanges,
-  files: (): (typeof recorded)[] => fileLines.map(fileOf),
-};
+const longFiles = changesProps(fileLines.map(fileOf));
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesSticky',
   globals: { mode: 'light' },
-  args: { catalog: longFiles },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
+  args: { changes: longFiles },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
   beforeEach: (): Promise<void> => settleLayout('wide'),
-} satisfies Meta<typeof MemoryChangesInspector>;
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -67,33 +73,16 @@ const reach = 8000;
 // How far a stuck header's row can sit from the list's top: the list's own top padding.
 const stuckWithin = 12;
 
-// A file header can mount before Legend List has measured enough content to scroll.
-const changesScroller = (): Promise<HTMLElement> =>
-  waitFor(() => {
-    const list = screen.getByRole('list', { name: 'Changed files' });
-
-    if (list.scrollHeight <= list.clientHeight + 50)
-      throw new Error('Changed files do not scroll');
-
-    return list;
-  });
-
-const headers = (): HTMLElement[] =>
-  screen.queryAllByRole('button', { name: /^Diff for / });
-
 const holdsStuckHeader = (scroller: HTMLElement): boolean => {
   const top = scroller.getBoundingClientRect().top;
 
   // The row, not its toggle: a header being pushed off still covers the top with its lower part.
-  return headers().some((header) => {
+  return drawnHeaders().some((header) => {
     const box = cellOf(header).getBoundingClientRect();
 
     return box.top - top <= stuckWithin && box.bottom > top;
   });
 };
-
-const atEnd = (scroller: HTMLElement): boolean =>
-  scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
 
 // One step; answers with where the list landed if no header is stuck past its top.
 async function step(
@@ -163,7 +152,7 @@ const spinnersGone = (): Promise<void> =>
 
 // The first diff page of a far file is ready before the reader scrolls to it.
 export const FarDiffLoadsWithItsHeader: Story = {
-  args: { catalog: manyChanges },
+  args: { changes: manyChanges },
   play: async () => {
     const lastFile = '/repo/src/module-60/index.ts';
 
@@ -178,42 +167,9 @@ export const FarDiffLoadsWithItsHeader: Story = {
   },
 };
 
-type Box = { path: string; top: number; bottom: number };
-
-// Both regular and sticky Legend List cells contain layout and paint; recycling can replace one with the other.
-function cellOf(header: HTMLElement): HTMLElement {
-  const cell = header.closest<HTMLElement>('[style*="contain:"]');
-
-  if (!cell) throw new Error('A file header is not inside a list cell');
-
-  return cell;
-}
-
-const boxOf = (header: HTMLElement): Box => {
-  const box = cellOf(header).getBoundingClientRect();
-
-  return {
-    path: header.getAttribute('aria-label') ?? '',
-    top: Math.round(box.top),
-    bottom: Math.round(box.bottom),
-  };
-};
-
 // The headers drawn over another: each pair that shares rows of pixels.
-function overlapping(scroller: HTMLElement): string[] {
-  const view = scroller.getBoundingClientRect();
-
-  const shown = headers()
-    .map(boxOf)
-    .filter((box) => box.bottom > view.top && box.top < view.bottom)
-    .sort((a, b) => a.top - b.top);
-
-  return shown.flatMap((box, index) => {
-    const next = shown[index + 1];
-
-    return next && next.top < box.bottom ? [`${box.path} / ${next.path}`] : [];
-  });
-}
+const overlapping = (scroller: HTMLElement): string[] =>
+  overlaps(boxesOnScreen(scroller));
 
 // Steps of a sixth of a wheel's, so a header is caught partway through giving way.
 const fineStep = 40;
@@ -331,7 +287,7 @@ async function trackpadDown(scroller: HTMLElement): Promise<void> {
 
 // At a fractional pixel ratio a stuck header settles where it is pushed, rather than chasing its own measurement (#2092).
 export const StuckHeaderSettlesWhenZoomed: Story = {
-  args: { catalog: manyChanges },
+  args: { changes: manyChanges },
   beforeEach: async () => {
     runaway = capObservers();
     const unzoom = await zoomTo110();

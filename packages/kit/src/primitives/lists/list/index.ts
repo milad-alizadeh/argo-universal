@@ -12,6 +12,8 @@ export { ListSection } from './list-section';
 
 export { ListSectionHeader } from './list-section-parts';
 
+export type { ListEntry } from './list-entries';
+
 export type { ListProps, ListSectionProps } from './list-props';
 
 export {
@@ -24,6 +26,7 @@ export type { ListAppearance } from '../../../list-context';
 
 export {
   JumpToLatestButton,
+  useJumpToLatestHeight,
   useNewestKeyWhenLeftEnd,
   type JumpToLatestButtonProps,
 } from './list-jump-to-latest';

@@ -3,7 +3,13 @@ import type { SessionData } from './session-data';
 
 type Identity = Pick<
   SessionData,
-  'sessionId' | 'projectId' | 'agent' | 'vendorSessionId' | 'checkout'
+  | 'sessionId'
+  | 'projectId'
+  | 'agent'
+  | 'vendorSessionId'
+  | 'checkout'
+  | 'checkoutBase'
+  | 'startedFrom'
 >;
 
 type Progress = Omit<SessionData, keyof Identity>;
@@ -14,6 +20,8 @@ const identity = (input: SessionMachineInput): Identity => ({
   agent: input.kind === 'new' ? input.agent : '',
   vendorSessionId: null,
   checkout: { path: '', branch: null },
+  checkoutBase: null,
+  startedFrom: null,
 });
 
 const progress = (): Progress => ({

@@ -1,3 +1,5 @@
+export { MiniConversationBand } from './components/conversation-band/conversation-band';
+
 export {
   useSessionConversation,
   type ConversationPage,
@@ -24,10 +26,9 @@ export type { AudioDevice, AudioDevices } from './utils/audio-devices';
 export type { ConversationDeviceChoice } from './stores/conversation-device-choice';
 
 export {
-  ConversationBand,
-  MiniConversationBand,
-  type ConversationBandProps,
-} from './components/conversation-band/conversation-band';
+  ConversationEdge,
+  type ConversationEdgeProps,
+} from './components/conversation-edge/conversation-edge';
 
 export {
   useDeviceMeters,

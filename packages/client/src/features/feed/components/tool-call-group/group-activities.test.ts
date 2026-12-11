@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import type { FeedGroup } from '../../view/feed-view';
-import { runningRead } from '../tool-call.mocks';
+import { runningRead, toolCallGroupMock } from '../tool-call.mocks';
 import {
+  bodyLiveCall,
+  headerLiveCall,
   liveHeaderOf,
   liveToolCall,
   titledLiveCall,
@@ -55,4 +57,48 @@ const describedRead: FeedGroup = {
 it('keeps a read disclosure when the live header adds a different description', () => {
   expect(titledLiveCall(describedRead)).toBeUndefined();
   expect(visibleActivities(describedRead)).toEqual(describedRead.items);
+});
+
+const { running } = toolCallGroupMock;
+
+if (running.items.filter((item) => item.type !== 'thought').length < 2)
+  throw new Error('Recorded catalog needs a running call behind other rows');
+
+it('keeps a running call behind other rows as a row of its own', () => {
+  expect(headerLiveCall(running)).toBeDefined();
+  expect(bodyLiveCall(running)).toBeUndefined();
+  expect(visibleActivities(running)).toEqual(
+    running.items.filter((item) => item.type !== 'thought'),
+  );
+});
+
+it('keeps expandable details for a leading MCP call with only its identity', () => {
+  const row = {
+    ...runningRead,
+    name: 'get_screenshot',
+    title: 'figma-a4f29d83: get_screenshot',
+    kind: 'other' as const,
+    content: [],
+    rawInput: undefined,
+    rawOutput: undefined,
+  };
+
+  const item = { type: 'tool_call' as const, row };
+
+  const group: FeedGroup = {
+    type: 'group',
+    id: row.id,
+    title: 'Called 1 tool',
+    state: 'open',
+    live: { toolCall: row, awaitingApproval: false },
+    liveHeader: {
+      text: row.title,
+      source: { type: 'tool_call', toolCallId: row.toolCallId },
+      startedAt: null,
+    },
+    items: [item],
+  };
+
+  expect(headerLiveCall(group)?.toolCall).toBe(row);
+  expect(visibleActivities(group)).toEqual([item]);
 });

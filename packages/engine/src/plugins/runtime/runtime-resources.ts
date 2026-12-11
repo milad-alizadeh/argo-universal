@@ -88,6 +88,7 @@ export class RuntimeResources {
       ...input,
       draws: this.draws,
       projectRemoved: (projectId): void => this.projectRemoved(projectId),
+      replyCounts: (pluginId) => input.services.replyCounts(pluginId),
     });
   }
 

@@ -5,21 +5,19 @@ import { sessionsListInput, showsUnderStatus } from './sessions-list-input';
 const defaults: SessionsView = {
   group: 'project',
   status: 'active',
-  layout: 'regular',
 };
 
 const chosen: SessionsView = {
   group: 'none',
   status: 'all',
-  layout: 'compact',
 };
 
 describe('what session.list is asked for the view', () => {
   it.each([
     { status: 'active', archived: false },
     { status: 'archived', archived: true },
-    // All asks with no `archived` filter, for active and archived Sessions together.
-    { status: 'all', archived: undefined },
+    // All asks with `'all'`, for active and archived Sessions together.
+    { status: 'all', archived: 'all' },
   ] as const)(
     'asks $status with archived $archived',
     ({ status, archived }) => {
@@ -33,7 +31,7 @@ describe('what session.list is asked for the view', () => {
 
   it('passes the search and includes task Sessions', () => {
     expect(sessionsListInput(chosen, 'fix')).toStrictEqual({
-      archived: undefined,
+      archived: 'all',
       query: 'fix',
       taskSessions: undefined,
     });

@@ -126,20 +126,47 @@ const prepareStringAppend = (
   return appendCandidate(input, change, current);
 };
 
+type PatchFields = Extract<FeedChange, { type: 'patch' }>['set'];
+
+function patchFields(
+  input: CandidateInput & { existing: SessionUpdate },
+  set: PatchFields,
+): PatchFields {
+  const { existing, revision } = input;
+
+  if (
+    existing.sessionUpdate !== 'agent_message' ||
+    existing.state !== 'open' ||
+    set.state !== 'settled' ||
+    Object.hasOwn(set, 'content')
+  )
+    return set;
+
+  return {
+    ...set,
+    _meta: {
+      ...existing._meta,
+      argo: { settlement: { revision, contentRevision: existing.revision } },
+    },
+  };
+}
+
 const patchCandidate = (
   input: CandidateInput & { existing: SessionUpdate },
   change: Extract<FeedChange, { type: 'patch' }>,
-): FeedCandidate => ({
-  row: { ...input.existing, ...change.set, revision: input.revision },
-  toStreamEvent: (row) => ({
-    type: 'row.patch',
-    rev: input.revision,
-    id: change.id,
-    set: Object.hasOwn(change.set, '_meta')
-      ? { ...change.set, _meta: row._meta }
-      : change.set,
-  }),
-});
+): FeedCandidate => {
+  const set = patchFields(input, change.set);
+
+  return {
+    row: { ...input.existing, ...set, revision: input.revision },
+    toStreamEvent: (row) => ({
+      type: 'row.patch',
+      rev: input.revision,
+      id: change.id,
+      set: Object.hasOwn(set, '_meta') ? { ...set, _meta: row._meta } : set,
+    }),
+  };
+};
 
 const preparePatch = (
   input: CandidateInput,

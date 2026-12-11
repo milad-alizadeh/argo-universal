@@ -1,4 +1,5 @@
 import { realpathSync } from 'node:fs';
+import { basename } from 'node:path';
 import { readSessionCheckouts } from '@repo/mocks/git/test-repository';
 import { expect } from '../fixtures';
 import { type LoggedRequest, localRequests } from './agent-requests';
@@ -66,10 +67,16 @@ Then(
   },
 );
 
-Then('no Session is listed', async ({ page }): Promise<void> => {
-  await expect(
-    page.getByText('No Sessions yet.', { exact: true }),
-  ).toBeVisible();
+Then('no Session is listed', async ({ page, app }): Promise<void> => {
+  const list = page.getByTestId('sessions-scroll');
+
+  const project = list.getByRole('button', {
+    name: basename(app.projectPath),
+    exact: true,
+  });
+
+  await expect(project).toHaveAttribute('aria-expanded', 'false');
+  await expect(list.getByTestId('session-row-surface')).toHaveCount(0);
 });
 
 When('I enable Fast mode', async ({ page }): Promise<void> => {

@@ -26,6 +26,8 @@ function hear(
   { relay, look }: Hearers,
   heard: ConversationProviderEvent,
 ): void {
+  relay.hearSpeech(heard);
+
   switch (heard.type) {
     case 'work.requested':
       void relay.request(heard.requestId, heard.text, heard.turnId);
@@ -65,7 +67,7 @@ export const agentRelay = fromCallback<ConversationEvent, RelayInput>(
 
     const reports = reportsTo(sendBack);
     const relay = new AgentRelay(sessions, input, reports);
-    const look = new ScreenLook(sessions, input, reports.speak);
+    const look = new ScreenLook(sessions, input, (say) => relay.say(say));
 
     receive((event) => route({ relay, look }, event));
 

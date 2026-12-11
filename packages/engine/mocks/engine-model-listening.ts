@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 import { Conversations } from '../src/conversation';
 import type { HttpServerOptions } from '../src/engine/http-server';
 import { SessionTokens } from '../src/operations';
-import { HookPort } from '../src/plugins';
+import { BaseBranchPort, HookPort } from '../src/plugins';
 import { input } from './engine-model-fixtures';
 import * as model from './engine-model-state';
 
@@ -26,6 +26,7 @@ function listeningInput(): HttpServerOptions {
     registry: expect.anything(),
     commandAdmission: expect.any(AbortController),
     hookPort: expect.any(HookPort),
+    baseBranchPort: expect.any(BaseBranchPort),
     ...defaultAgentOptions,
   };
 }

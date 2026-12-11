@@ -1,43 +1,28 @@
-import type {
-  CustomVoice,
-  VoiceOption,
-  ConversationSettings,
-} from '@repo/contracts';
+import type { ConversationSettings, VoiceOption } from '@repo/contracts';
 
-// One row of the Voice popover: a voice to choose, hear and, when it is the person's own, edit.
+// One row of the Voice popover: a voice to choose and, where the account has a sample of it, hear.
 export interface VoiceChoice {
   id: string;
   label: string;
   subtitle?: string;
-  // The custom voice the row edits; absent on a provider's voice.
-  custom?: CustomVoice;
+  previewUrl?: string;
 }
 
-// What the Voice popover lists for a search: the person's voices, then the provider's under its name.
+// What the Voice popover lists for a search: the account's voices under the provider's name.
 export interface VoiceChoices {
-  custom: VoiceChoice[];
-  builtIn: VoiceChoice[];
-  builtInTitle: string;
+  voices: VoiceChoice[];
+  title: string;
 }
 
-const labelOf = (voices: VoiceOption[], id: string): string =>
-  voices.find((voice) => voice.id === id)?.label ?? id;
+// How it sounds, then its accent, as the account describes the voice.
+const subtitleOf = (voice: VoiceOption): string | undefined =>
+  [voice.description, voice.accent].filter(Boolean).join(' · ') || undefined;
 
-// How it speaks, then the voice it speaks with.
-const customChoice = (
-  voice: CustomVoice,
-  voices: VoiceOption[],
-): VoiceChoice => ({
+const choiceOf = (voice: VoiceOption): VoiceChoice => ({
   id: voice.id,
   label: voice.label,
-  subtitle: `${voice.description} · ${labelOf(voices, voice.baseVoice)}`,
-  custom: voice,
-});
-
-const builtInChoice = (voice: VoiceOption): VoiceChoice => ({
-  id: voice.id,
-  label: voice.label,
-  subtitle: voice.description,
+  subtitle: subtitleOf(voice),
+  previewUrl: voice.previewUrl,
 });
 
 const matches =
@@ -51,25 +36,17 @@ const providerLabel = (settings: ConversationSettings): string =>
   settings.providers.find(({ id }) => id === settings.provider)?.label ??
   'Provider';
 
-// The voices to choose from that match the search, by name or by description.
+// The voices to choose from that match the search, by name, description or accent.
 export function voiceChoices(
   settings: ConversationSettings,
   query: string,
 ): VoiceChoices {
-  const shown = matches(query);
-
   return {
-    custom: settings.customVoices
-      .map((voice) => customChoice(voice, settings.voices))
-      .filter(shown),
-    builtIn: settings.voices.map(builtInChoice).filter(shown),
-    builtInTitle: `${providerLabel(settings)} voices`,
+    voices: settings.voices.map(choiceOf).filter(matches(query)),
+    title: `${providerLabel(settings)} voices`,
   };
 }
 
-// The chosen voice's name, a custom one's own; nothing while none is chosen or it is gone.
-export function chosenVoiceLabel(settings: ConversationSettings): string {
-  const all = [...settings.customVoices, ...settings.voices];
-
-  return all.find(({ id }) => id === settings.voice)?.label ?? '';
-}
+// The chosen voice's name; nothing while none is chosen or it is not listed.
+export const chosenVoiceLabel = (settings: ConversationSettings): string =>
+  settings.voices.find(({ id }) => id === settings.voice)?.label ?? '';

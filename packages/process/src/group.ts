@@ -29,13 +29,13 @@ export function processGroupOf(pid: number): number | undefined {
   }
 }
 
-// The leader's command line, while the group still has its original leader.
-export function commandOfProcessGroupLeader(pid: number): string | undefined {
+// Undefined when the group has no live leader (gone, or a zombie holding its members) or ps cannot say.
+function inspectProcessGroupLeader(pid: number): string | undefined {
   try {
     const result = execFileSync(
       '/bin/ps',
       ['-p', String(pid), '-ww', '-o', 'pgid=,stat=,command='],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', timeout: inspectionTimeoutMs, killSignal: 'SIGKILL' },
     );
 
     const [group, state, ...command] = result.trim().split(/\s+/);
@@ -47,6 +47,20 @@ export function commandOfProcessGroupLeader(pid: number): string | undefined {
     return undefined;
   }
 }
+
+// The leader's command line, while the group still has its original leader.
+export function commandOfProcessGroupLeader(pid: number): string | undefined {
+  return inspectProcessGroupLeader(pid);
+}
+
+// True only when a live leader runs another command, so the pid was reused and the group is not the caller's.
+export function isLedByAnotherCommand(pid: number, token: string): boolean {
+  const command = inspectProcessGroupLeader(pid);
+
+  return command !== undefined && !command.endsWith(token);
+}
+
+const inspectionTimeoutMs = 1000;
 
 const goneGroupCodes = new Set<unknown>(['ESRCH', 'EPERM']);
 
@@ -70,6 +84,8 @@ const operatingSystem: GroupPort = {
         ['-A', '-o', 'pgid=', '-o', 'stat='],
         {
           encoding: 'utf8',
+          timeout: inspectionTimeoutMs,
+          killSignal: 'SIGKILL',
         },
       );
 
@@ -80,6 +96,26 @@ const operatingSystem: GroupPort = {
     }
   },
 };
+
+export const hasLiveProcessGroup = (group: number): boolean =>
+  operatingSystem.hasLiveMember(group);
+
+// Give every member a chance to exit before forcing the remaining group down.
+export async function stopProcessGroup(
+  group: number,
+  graceMs: number,
+): Promise<GroupRelease> {
+  if (!supportsProcessGroups) return 'unresolved';
+
+  try {
+    process.kill(-group, 'SIGTERM');
+    await sleep(graceMs);
+  } catch (error) {
+    if (!isGoneGroupError(error)) return 'unresolved';
+  }
+
+  return releaseProcessGroup(group);
+}
 
 const tableHasLiveMember = (table: string, group: number): boolean =>
   table.split('\n').some((line): boolean => {

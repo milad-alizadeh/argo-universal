@@ -5,6 +5,7 @@ import type { SessionPullRequest } from '#features/sessions';
 import { severalPullRequests } from '../../../../features/sessions/components/session-pull-request.mocks';
 import { sessionShells } from '../../../../features/sessions/components/shell-list/shell-list.mocks';
 import { subagentStates } from '../../../../features/sessions/components/subagent-list/subagent-list.mocks';
+import { runningWorkflow } from '../../../../features/sessions/components/subagent-list/workflow-list.mocks';
 import type { SessionInspectorContent } from '../session-inspector-content';
 import { agentsFacts } from './agents-facts';
 import { changesFacts, summaryOf } from './changes-facts';
@@ -77,6 +78,18 @@ describe("a Session's Sections", () => {
     expect(counts({ header: header(11, severalPullRequests) })).toEqual([
       11, 0, 0,
     ]);
+  });
+
+  it('counts each agent a workflow ran beside each Subagent, and offers Agents for a workflow alone', () => {
+    const subagents = {
+      subagents: subagentStates.severalMixed,
+      workflows: [runningWorkflow],
+    };
+
+    expect(agentsFacts.count({ header: header(0), subagents })).toBe(
+      subagentStates.severalMixed.length + runningWorkflow.agents.length,
+    );
+    expect(agentsFacts.offered({ workflows: [runningWorkflow] })).toBe(true);
   });
 
   it('counts the Changes the Inspector has loaded, not the totals the snapshot carried', () => {

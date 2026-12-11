@@ -6,7 +6,6 @@ import {
   markedViewed,
   refreshed,
   setOpen,
-  wantedMore,
 } from './changes-state';
 
 const pathA = '/repo/a.ts';
@@ -18,18 +17,18 @@ const fileA: ChangedFile = {
   removed: 1,
 };
 
-const marked = refreshed(
-  markedViewed(wantedMore(initialChangesState, pathA, 2), pathA, true),
-  [fileA],
-);
+const marked = refreshed(markedViewed(initialChangesState, pathA, true), [
+  fileA,
+]);
 
 describe('picking a comparison', () => {
-  it('starts the Viewed marks and the asked-for pages over for a different one', () => {
-    expect(compared(marked, { kind: 'uncommitted' })).toEqual({
+  it('starts the Viewed marks and folds over for a different one', () => {
+    const folded = setOpen(marked, pathA, false);
+
+    expect(compared(folded, { kind: 'uncommitted' })).toEqual({
       comparison: { kind: 'uncommitted' },
       viewed: {},
       folded: [],
-      wanted: {},
     });
   });
 
@@ -71,18 +70,5 @@ describe('a Viewed file that changes', () => {
 
   it('keeps the state while the file is as it was', () => {
     expect(refreshed(marked, [fileA])).toBe(marked);
-  });
-});
-
-describe('asking for diff pages', () => {
-  it('raises a file to the pages asked for', () => {
-    expect(wantedMore(marked, pathA, 3).wanted).toEqual({
-      [pathA]: 3,
-    });
-  });
-
-  it('keeps the state when asked for as many pages or fewer', () => {
-    expect(wantedMore(marked, pathA, 2)).toBe(marked);
-    expect(wantedMore(marked, pathA, 1)).toBe(marked);
   });
 });

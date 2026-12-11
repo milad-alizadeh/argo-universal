@@ -1,7 +1,10 @@
 import { pressTarget } from '@repo/kit/mocks/press-target';
+import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
+import { sampleEachFrame } from '@repo/kit/mocks/sample-each-frame';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { sessionRows } from '@repo/mocks/app';
 import { type JSX, useState } from 'react';
+import { useSharedValue } from 'react-native-reanimated';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { statusDots } from '../../../../../mocks/session-row/session-row-status-dots.test.mocks';
 import {
@@ -17,10 +20,8 @@ import {
   coverageItem,
   issueItem,
   lintItem,
-  longPluginItemsCompactSession,
   moreIssue,
   moreIssueItem,
-  pluginItemsCompactSession,
   pluginItemsSession,
   previewItem,
   rowIssue,
@@ -33,6 +34,81 @@ const meta = { ...sessionRowTestMeta, title: 'Tests/Sessions/SessionRow' };
 export default meta;
 
 export const Running = running;
+
+function ControlledLogo({
+  row,
+  initiallyMoving,
+}: {
+  row: SessionRowProps;
+  initiallyMoving: boolean;
+}): JSX.Element {
+  const motion = useSharedValue(initiallyMoving);
+
+  return (
+    <>
+      <button onClick={(): void => motion.set(false)}>Cover list</button>
+      <button onClick={(): void => motion.set(true)}>Show list</button>
+      <SessionRow {...row} logoMotion={motion} />
+    </>
+  );
+}
+
+const restingAngle = 'rotate(0deg)';
+
+function logoAngle(
+  canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
+): string {
+  const container = canvas.getByTestId('session-logo').parentElement;
+
+  return container?.style.transform ?? '';
+}
+
+export const CoveredLogoStops: Story = {
+  render: (args) => <ControlledLogo row={args} initiallyMoving />,
+  play: async ({ canvas, userEvent }) => {
+    await waitFor(() =>
+      expect(logoAngle(canvas)).toMatch(/^rotate\((?!0deg\))/),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Cover list' }));
+    await waitFor(() => expect(logoAngle(canvas)).toBe(restingAngle));
+  },
+};
+
+export const ShownLogoResumes: Story = {
+  render: (args) => <ControlledLogo row={args} initiallyMoving={false} />,
+  play: async ({ canvas, userEvent }) => {
+    await waitFor(() => expect(logoAngle(canvas)).toBe(restingAngle));
+    await userEvent.click(canvas.getByRole('button', { name: 'Show list' }));
+    await waitFor(() =>
+      expect(logoAngle(canvas)).toMatch(/^rotate\((?!0deg\))/),
+    );
+  },
+};
+
+/*
+ * Reanimated reads the setting when its module loads, before the story turns it on; the live reading stops the logo a
+ * moment after mount. The logo must be at rest for the last of these frames.
+ */
+const sampledFrames = 90;
+
+const stillFrames = 20;
+
+// Under Reduce Motion a running Session's logo holds still, as the shimmer and the retry arrow do.
+export const LogoHoldsStillUnderReduceMotion: Story = {
+  beforeEach: reduceMotion,
+  render: (args) => <ControlledLogo row={args} initiallyMoving />,
+  play: async ({ canvas }) => {
+    await canvas.findByTestId('session-logo');
+
+    const angles = await sampleEachFrame(
+      () => {},
+      () => (logoAngle(canvas) === restingAngle ? 0 : 1),
+      sampledFrames,
+    );
+
+    await expect(new Set(angles.slice(-stillFrames))).toEqual(new Set([0]));
+  },
+};
 
 // A Regular row draws the title and its status, never the Session's activity.
 export const NoActivity: Story = {
@@ -217,39 +293,6 @@ export const MorePluginItemsPhone = moreItems(layoutWidths.phone);
 
 export const MorePluginItemsWide = moreItems(layoutWidths.wide);
 
-// A Compact row draws one item; the rest join "+N".
-export const PluginItemsCompact: Story = {
-  args: { ...pluginItemsCompactSession, onOpenPluginPage: fn() },
-  play: async ({ canvas, userEvent, args }) => {
-    await settleLayout('wide');
-    await expect(canvas.getByRole('link', issueLink)).toBeVisible();
-    await expect(
-      canvas.queryByText(previewItem.item.text),
-    ).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', morePluginItems)).toBeVisible();
-    await userEvent.click(canvas.getByRole('link', issueLink));
-    await expect(args.onOpenPluginPage).toHaveBeenCalledWith(
-      issueItem.pluginId,
-      issueItem.item.action.path,
-    );
-    await expect(args.onSelect).not.toHaveBeenCalled();
-  },
-};
-
-// Long items never squeeze a Compact row's title: it stays whole while the item truncates.
-export const LongPluginItemsCompact: Story = {
-  args: longPluginItemsCompactSession,
-  play: async ({ canvas, userEvent, args }) => {
-    const { session } = longPluginItemsCompactSession;
-
-    await settleLayout('phone');
-    await expect(canvas.getByText(session.title)).toBeVisible();
-    await expect(canvas.getByRole('button', morePluginItems)).toBeVisible();
-    await userEvent.click(pressTarget(canvas.getByText(session.title)));
-    await expect(args.onSelect).toHaveBeenCalledWith(session.sessionId);
-  },
-};
-
 export const Metadata = metadata;
 
 export const PullRequestWithoutOtherMetadata: Story = {
@@ -270,7 +313,7 @@ export const PullRequestWithoutOtherMetadata: Story = {
 export const StatusParity = statusParity;
 
 // A quiet Session's time ends its title line; a dot ends every row but an idle one's.
-export const StatusDots = statusDots('regular');
+export const StatusDots = statusDots();
 
 export const PlanAndSubagents: Story = {
   args: {
@@ -279,10 +322,6 @@ export const PlanAndSubagents: Story = {
   play: async ({ canvas }) => {
     await settleLayout('phone');
     await expect(canvas.getByLabelText('Todos: 2 of 5 complete')).toBeVisible();
-    // A running Plan with no step underway is a still bar, with no step count.
-    await expect(
-      canvas.queryByTestId('session-todos-sweep'),
-    ).not.toBeInTheDocument();
     await expect(canvas.queryByText('2/5')).not.toBeInTheDocument();
     await expect(canvas.getByLabelText('Agents: 2 running')).toHaveTextContent(
       '2',

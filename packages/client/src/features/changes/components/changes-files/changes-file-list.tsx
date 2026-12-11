@@ -1,23 +1,33 @@
+import { useDiffContentHeight } from '@repo/kit/primitives/content/code';
 import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { oldSideLabel } from '../../view/changes-images';
 import {
   type ChangesItem,
   type ChangesItems,
-  changesItems,
+  changesItemsKeeper,
   diffsLoading,
   isDiffItem,
-  itemKeeper,
+  noLines,
 } from '../../view/changes-items';
 import type {
   ChangedFile,
+  ChangesDiffReads,
   ChangesViewProps,
 } from '../../view/changes-view-props';
-import { ChangesRow, type RowContext } from './changes-file-rows';
+import { fileHunks } from '../../view/file-hunks';
+import {
+  ChangesRow,
+  diffPageViewability,
+  pageBoundaryHeight,
+  type RowContext,
+  type ShownLines,
+} from './changes-file-rows';
 import { type FoldScroll, useFoldScroll } from './use-fold-scroll';
-import { useOpenFiles } from './use-open-files';
+import { type OpenFiles, useOpenFiles } from './use-open-files';
 
 const changedFilesLabel = 'Changed files';
 
@@ -46,48 +56,73 @@ const identity = {
   accessibilityLabel: changedFilesLabel,
   keyExtractor: itemKey,
   getItemType: itemType,
+  viewabilityConfig: diffPageViewability,
   edges: { top: 'never' },
 } satisfies Partial<ListProps<ChangesItem>>;
 
 /*
- * One flat list: each file's header sticks to the top while its diff scrolls under it. Every header stays drawn, because
- * the list only makes a drawn row stick, and a header scrolled back to may not be drawn yet (#1895). Each open file
- * arrives with its first diff page. Later pages load as the end comes into view, with one spinner at the list's end.
+ * One flat list: each open file's header sticks to the top while its diff scrolls under it, until its file's end row
+ * pushes it off. Headers and end rows stay drawn (`changesItems`). Each open file arrives with its first diff page.
+ * Later pages load as the end comes into view, with one spinner at the list's end.
  */
 export function FileList(props: FileListProps): React.JSX.Element {
-  const { folded, ...rows } = useRows(props);
+  const open = useOpenFiles(props);
+  const reads = useDiffReads(props, open.folded);
+  const rows = useRows({ ...props, ...reads }, open);
+  const diffHeight = useDiffContentHeight();
 
-  useFirstDiffPages(props, folded);
+  // A long scrolled file must never stand in for the height of the unmeasured diffs above it.
+  const getFixedItemSize = (item: ChangesItem): number | undefined => {
+    if (item.kind === 'end' || item.kind === 'gap') return 0;
+
+    if (item.kind === 'separator' || item.kind === 'more')
+      return pageBoundaryHeight;
+
+    return item.kind === 'lines'
+      ? diffHeight(fileHunks(item.pages))
+      : undefined;
+  };
 
   return (
     <List<ChangesItem>
       {...rows}
       {...identity}
-      {...listEnd(props, folded)}
+      {...listEnd({ ...props, ...reads }, open.folded)}
       header={props.header}
+      getFixedItemSize={getFixedItemSize}
+      /*
+       * Legend List draws every row again and forgets every fixed size when this changes, so it holds only what all
+       * rows read: their context and the line spacing. A landing page changes its own file's lines item, whose size
+       * the list reads again as that row lays out; pages load only for a file whose lines are drawn.
+       */
+      extraData={useMemo(
+        () => ({ context: rows.extraData, diffHeight }),
+        [rows.extraData, diffHeight],
+      )}
     />
   );
 }
 
-function useFirstDiffPages(
-  {
-    files,
-    diffs,
-    onLoadDiff,
-  }: Pick<FileListProps, 'files' | 'diffs' | 'onLoadDiff'>,
-  folded: ReadonlySet<string>,
-): void {
-  useEffect(() => {
-    const unread = files.filter(
-      ({ path }) => !folded.has(path) && !Object.hasOwn(diffs, path),
-    );
+const emptyDiffs: ChangesDiffReads['diffs'] = {};
 
-    for (const { path } of unread) onLoadDiff(path, 1);
-  }, [files, diffs, folded, onLoadDiff]);
+const ignore = (): void => {};
+
+function useDiffReads(
+  { files, useDiffs, diffs = emptyDiffs, onLoadDiff = ignore }: FileListProps,
+  folded: ReadonlySet<string>,
+): ChangesDiffReads {
+  const paths = useMemo(
+    () => files.filter(({ path }) => !folded.has(path)).map(({ path }) => path),
+    [files, folded],
+  );
+
+  const useReads =
+    useDiffs ?? ((): ChangesDiffReads => ({ diffs, onLoadDiff }));
+
+  return useReads(paths);
 }
 
 interface Rows {
-  folded: ReadonlySet<string>;
   ref: FoldScroll['ref'];
   items: ChangesItem[];
   stickyHeaderIndices: number[];
@@ -96,18 +131,36 @@ interface Rows {
   renderItem: (item: ChangesItem) => React.JSX.Element;
 }
 
-// Only what a row reads: a landing diff page changes none of it, so the rows it does not touch stay as drawn.
+// Only what every row reads beside its item: the same until an action or the comparison's label changes.
 const useRowContext = ({
-  viewed,
   onViewedChange,
   onLoadDiff,
-  folded,
   setOpen,
+  setLines,
+  oldLabel,
 }: RowContext): RowContext =>
   useMemo(
-    () => ({ viewed, onViewedChange, onLoadDiff, folded, setOpen }),
-    [viewed, onViewedChange, onLoadDiff, folded, setOpen],
+    () => ({ onViewedChange, onLoadDiff, setOpen, setLines, oldLabel }),
+    [onViewedChange, onLoadDiff, setOpen, setLines, oldLabel],
   );
+
+// SVGs start drawn; the choice of lines lasts while the list does.
+function useShownLines(): ShownLines {
+  const [lines, update] = useState(noLines);
+
+  const setLines = useCallback<ShownLines['setLines']>((path, shown) => {
+    update((last) => {
+      const next = new Set(last);
+
+      if (shown) next.add(path);
+      else next.delete(path);
+
+      return next;
+    });
+  }, []);
+
+  return { lines, setLines };
+}
 
 const useRenderItem = (context: RowContext): Rows['renderItem'] =>
   useCallback(
@@ -115,37 +168,55 @@ const useRenderItem = (context: RowContext): Rows['renderItem'] =>
     [context],
   );
 
-function useRows(props: FileListProps): Rows {
-  const open = useOpenFiles(props);
+function useRows(
+  props: FileListProps & ChangesDiffReads,
+  open: OpenFiles,
+): Rows {
+  const shown = useShownLines();
   const { ref, setOpen } = useFoldScroll(open.setOpen);
-  const lists = useListItems(props, open.folded);
-  const context = useRowContext({ ...props, folded: open.folded, setOpen });
+
+  const lists = useListItems(props, open.folded, shown.lines);
+
+  const context = useRowContext({
+    ...props,
+    ...shown,
+    setOpen,
+    oldLabel: oldSideLabel(props.comparison, props.mainBranch),
+  });
 
   return {
-    folded: open.folded,
     ref,
     items: lists.items,
     stickyHeaderIndices: lists.sticky,
-    alwaysRender: { keys: lists.headers },
+    alwaysRender: { keys: lists.drawn },
     extraData: context,
     renderItem: useRenderItem(context),
   };
 }
 
 function useListItems(
-  props: Pick<FileListProps, 'files' | 'diffs'>,
+  props: Pick<FileListProps, 'files' | 'viewed'> &
+    Pick<ChangesDiffReads, 'diffs'>,
   folded: ReadonlySet<string>,
+  lines: ReadonlySet<string>,
 ): ChangesItems {
-  const [keep] = useState(itemKeeper);
+  const [keep] = useState(changesItemsKeeper);
+  const viewed = useMemo(() => new Set(props.viewed), [props.viewed]);
 
-  return useMemo(() => {
-    const lists = changesItems(props.files, folded, props.diffs);
-
-    return { ...lists, items: keep(lists.items) };
-  }, [keep, props.files, folded, props.diffs]);
+  return useMemo(
+    () =>
+      keep(props.files, {
+        folded,
+        viewed,
+        diffs: props.diffs,
+        lines,
+      }),
+    [keep, props.files, folded, viewed, props.diffs, lines],
+  );
 }
 
-type EndProps = Pick<FileListProps, 'moreFiles' | 'onLoadMoreFiles' | 'diffs'>;
+type EndProps = Pick<FileListProps, 'moreFiles' | 'onLoadMoreFiles'> &
+  Pick<ChangesDiffReads, 'diffs'>;
 
 const isLoadingMore = (
   props: EndProps,

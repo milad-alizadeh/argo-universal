@@ -2,6 +2,7 @@ import type { ConversationStatus, ConversationUpdate } from '@repo/contracts';
 import { ConversationDevices } from './conversation-devices';
 import { defaultConversationSettings } from './conversation-settings';
 import type { ConversationsPort } from './conversations';
+import { providersOf } from './providers/conversation-providers';
 import { noConversation, unavailable } from './unavailable';
 import { settingsOf } from './voice-choices';
 
@@ -25,6 +26,9 @@ const refused = (): Promise<never> => Promise.reject(unavailable(notAvailable));
 
 // What the Server runs with when it was given no Conversation machine: a Conversation can never start.
 export const noConversations: ConversationsPort = {
+  diagnostics: () => {},
+  onConfirmedReadOut: () => () => {},
+  readOutConnection: (): undefined => {},
   status: () => Promise.resolve(noStatus),
   start: () => Promise.reject(unavailable(notAvailable)),
   end: () => ({ ended: false }),
@@ -33,20 +37,13 @@ export const noConversations: ConversationsPort = {
   },
   attach: () => {},
   choices: {
-    settings: () => settingsOf(defaultConversationSettings, null),
+    settings: () => settingsOf(defaultConversationSettings, providersOf(null)),
     change: refused,
     voices: () => Promise.resolve({ voices: [] }),
-    saveCustomVoice: refused,
-    deleteCustomVoice: refused,
     setInstructions: refused,
     setConversationOptions: refused,
   },
   devices: new ConversationDevices(() => null),
-  preview: () => Promise.reject(unavailable(notAvailable)),
-  previewClips: {
-    get: () => Promise.resolve({ clip: null }),
-    store: refused,
-  },
   watch: async function* () {
     await Promise.resolve();
     yield noStatus;

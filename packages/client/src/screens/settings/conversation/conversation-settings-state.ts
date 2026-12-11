@@ -2,15 +2,40 @@ import {
   defaultConversationOptions,
   type ConversationSettings,
 } from '@repo/contracts';
-import type { ConversationDetailViewProps } from './conversation-detail-view-props';
+import type { ConnectionState } from '#features/connection';
+import type {
+  ConversationDetailViewProps,
+  ConversationSettingsLoad,
+} from './conversation-detail-view-props';
+
+export interface ConversationSettingsQuery {
+  data?: ConversationSettings;
+  isError: boolean;
+}
+
+const settledState = (
+  query: ConversationSettingsQuery,
+): ConversationSettingsLoad =>
+  query.data
+    ? { status: 'loaded', settings: query.data }
+    : { status: query.isError ? 'error' : 'loading' };
+
+// A Connection resuming after a background close keeps the last loaded settings on screen.
+export const conversationLoadState = (
+  connection: ConnectionState,
+  query: ConversationSettingsQuery,
+): ConversationSettingsLoad =>
+  connection === 'open' || connection === 'resuming'
+    ? settledState(query)
+    : { status: 'disconnected' };
 
 const nothing: ConversationSettings = {
   enabled: false,
   provider: null,
   voice: null,
+  language: 'auto',
   providers: [],
   voices: [],
-  customVoices: [],
   instructions: '',
   options: defaultConversationOptions,
 };

@@ -7,13 +7,22 @@ import {
 import type { operations } from '@repo/contracts/operations';
 import { session, sessionSchedule as table } from '@repo/db/schema';
 import { TRPCError } from '@trpc/server';
-import { and, eq, isNotNull, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { WriterJob } from '../storage';
 import type { ListedSchedule } from './project-schedule-settings';
 import { nextProjectScheduleAt } from './project-schedule-timing';
+import { recordWrite } from './schedule-record';
 import type { NoticeWriter, ScheduleOccurrence } from './schedule-skip';
 import { announceScheduleWrite } from './schedule-skip';
+import {
+  activeSchedule,
+  completed,
+  expired,
+  repeats,
+  stateOf,
+  type ScheduleCadenceColumns,
+} from './schedule-state';
 import { nextIntervalAt } from './schedule-timing';
 import type { HandlerSources } from './session-sources';
 
@@ -58,38 +67,6 @@ export type ScheduleEdit = Pick<NewSchedule, 'prompt'> &
 
 /** A Server that returns within this long of a due occurrence still sends it, late. */
 const lateGraceMs = 3_600_000;
-
-type ScheduleCadenceColumns = Pick<ScheduleRow, 'intervalSeconds' | 'calendar'>;
-
-type ScheduleTiming = ScheduleCadenceColumns &
-  Pick<ScheduleRow, 'lastQueuedAt' | 'lastSkippedAt' | 'endsAt' | 'paused'>;
-
-const repeats = (row: ScheduleCadenceColumns): boolean =>
-  row.intervalSeconds !== null || row.calendar !== null;
-
-const completed = (row: ScheduleTiming): boolean =>
-  !repeats(row) && (row.lastQueuedAt !== null || row.lastSkippedAt !== null);
-
-const expired = (row: ScheduleTiming, now: number): boolean =>
-  row.endsAt !== null && row.endsAt <= now;
-
-function stateOf(row: ScheduleTiming, now: number): Schedule['state'] {
-  if (completed(row)) return 'completed';
-
-  if (expired(row, now)) return 'expired';
-
-  return row.paused ? 'paused' : 'active';
-}
-
-const active = (): ReturnType<typeof and> =>
-  and(
-    eq(table.paused, false),
-    or(
-      isNotNull(table.intervalSeconds),
-      isNotNull(table.calendar),
-      and(isNull(table.lastQueuedAt), isNull(table.lastSkippedAt)),
-    ),
-  );
 
 const calendarOf = ({
   calendar,
@@ -158,17 +135,6 @@ const decodeSchedule = (row: ScheduleRow): Schedule => ({
   state: stateOf(row, Date.now()),
 });
 
-type OccurrenceRecord = Partial<
-  Pick<ScheduleRow, 'nextAt' | 'lastQueuedAt' | 'lastSkippedAt'>
->;
-
-const recordWrite = (id: string, record: OccurrenceRecord): WriterJob => ({
-  describe: () => 'Record scheduled Prompt',
-  commit: (tx) => {
-    tx.update(table).set(record).where(eq(table.id, id)).run();
-  },
-});
-
 // One store for every Schedule, made as a task in Scheduled or inside a Session (ADR-0067).
 export class ScheduleStore {
   public constructor(
@@ -178,14 +144,14 @@ export class ScheduleStore {
     return this.sources.database
       .select({ id: table.id, sessionId: table.sessionId })
       .from(table)
-      .where(active())
+      .where(activeSchedule())
       .all();
   }
   public deadline(id: string): number | undefined {
     const row = this.sources.database
       .select({ nextAt: table.nextAt, endsAt: table.endsAt })
       .from(table)
-      .where(and(eq(table.id, id), active()))
+      .where(and(eq(table.id, id), activeSchedule()))
       .get();
 
     if (!row || (row.endsAt !== null && row.endsAt <= Date.now()))
@@ -199,7 +165,7 @@ export class ScheduleStore {
     const row = this.sources.database
       .select()
       .from(table)
-      .where(and(eq(table.id, id), active(), lte(table.nextAt, now)))
+      .where(and(eq(table.id, id), activeSchedule(), lte(table.nextAt, now)))
       .get();
 
     if (!row || expired(row, now)) return undefined;
@@ -214,14 +180,14 @@ export class ScheduleStore {
       at: row.nextAt,
       timeZone: calendarOf(row)?.timeZone,
       late: now - row.nextAt > lateGraceMs,
-      deliveryWrite: recordWrite(row.id, { nextAt, lastQueuedAt: now }),
-      coalescedWrite: recordWrite(row.id, coalesced),
-      skipWrite: recordWrite(row.id, { nextAt, lastSkippedAt: now }),
+      deliveryWrite: recordWrite(row, { nextAt, lastQueuedAt: now }),
+      coalescedWrite: recordWrite(row, coalesced),
+      skipWrite: recordWrite(row, { nextAt, lastSkippedAt: now }),
     };
   }
   // Run now keeps a repeating Schedule's next occurrence; a one-time Schedule is done once its Prompt is sent.
-  public sentNow(id: string): WriterJob {
-    return recordWrite(id, { lastQueuedAt: Date.now() });
+  public sentNow(row: Pick<ScheduleRow, 'id' | 'sessionId'>): WriterJob {
+    return recordWrite(row, { lastQueuedAt: Date.now() });
   }
   public row(id: string): ScheduleRow | undefined {
     return this.sources.database
@@ -287,7 +253,7 @@ export class ScheduleStore {
     id: string,
     { prompt, cadence, ...timing }: ScheduleEdit,
   ): Promise<void> {
-    await this.sources.open.write({
+    const edited: WriterJob = {
       describe: () => 'Edit Schedule',
       commit: (tx) =>
         tx
@@ -299,7 +265,13 @@ export class ScheduleStore {
           })
           .where(eq(table.id, id))
           .run(),
-    });
+    };
+
+    const sessionId = this.row(id)?.sessionId;
+
+    await this.sources.open.write(
+      sessionId ? announceScheduleWrite(sessionId, edited) : edited,
+    );
   }
   public async change(input: ManageSchedule): Promise<void> {
     const { sessionId, id, action } = input;
@@ -311,16 +283,38 @@ export class ScheduleStore {
 
     if (completed(row) && action !== 'delete') return;
     const update = changeOf(row, input);
+    let resumed = false;
+
+    const activeOwner = this.sources.database
+      .select({ id: session.id })
+      .from(session)
+      .where(and(eq(session.id, sessionId), isNull(session.archivedAt)));
 
     await this.sources.open.write(
       announceScheduleWrite(sessionId, {
         describe: () => 'Manage Schedule',
         commit: (tx) => {
-          if (action === 'delete') tx.delete(table).where(target).run();
-          else tx.update(table).set(update).where(target).run();
+          if (action === 'delete') {
+            tx.delete(table).where(target).run();
+          } else if (action === 'resume') {
+            resumed =
+              tx
+                .update(table)
+                .set(update)
+                .where(and(target, inArray(table.sessionId, activeOwner)))
+                .run().changes > 0;
+          } else {
+            tx.update(table).set(update).where(target).run();
+          }
         },
       }),
     );
+
+    if (action === 'resume' && !resumed)
+      throw new TRPCError({
+        code: 'CONFLICT',
+        message: 'Only a Schedule in an active Session can resume',
+      });
   }
 }
 

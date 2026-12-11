@@ -19,7 +19,7 @@ export const runStatusTone = {
   starting: 'warning',
   ready: 'success',
   crashed: 'danger',
-  lost: 'muted',
+  lost: 'danger',
 } as const satisfies Record<RunConfigurationStatus, Tone>;
 
 export const runIsActive = ({

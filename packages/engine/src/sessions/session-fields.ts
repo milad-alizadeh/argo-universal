@@ -3,7 +3,7 @@ import {
   PromptQueue,
   type SessionCheckout,
   SessionInfo,
-  type SessionRecord,
+  SessionRecord,
   SessionSnapshot,
 } from '@repo/contracts';
 import { isSessionBranch, sessionBranchOwner } from '@repo/git';
@@ -19,14 +19,16 @@ const sessionSnapshotFields = SessionInfo.pick({
   agent: true,
   parentSessionId: true,
   startedBySessionId: true,
-}).extend(
-  SessionSnapshot.pick({
-    promptQueue: true,
-    epoch: true,
-    maxRevision: true,
-    checkout: true,
-  }).shape,
-);
+})
+  .extend(SessionRecord.pick({ remoteStarterSessionId: true }).shape)
+  .extend(
+    SessionSnapshot.pick({
+      promptQueue: true,
+      epoch: true,
+      maxRevision: true,
+      checkout: true,
+    }).shape,
+  );
 
 export type SessionSnapshotFields = Infer<typeof sessionSnapshotFields>;
 
@@ -66,6 +68,7 @@ export type SessionFieldsRow = Pick<
   | 'agent'
   | 'parentSessionId'
   | 'startedBySessionId'
+  | 'remoteStarterSessionId'
   | 'epoch'
   | 'maxRevision'
   | 'checkoutPath'
@@ -112,6 +115,7 @@ function snapshotFields(stored: SessionFieldsRow): SessionSnapshotFields {
     agent: stored.agent,
     parentSessionId: stored.parentSessionId,
     startedBySessionId: stored.startedBySessionId,
+    remoteStarterSessionId: stored.remoteStarterSessionId,
     promptQueue: PromptQueue.parse(stored.promptQueue),
     epoch: stored.epoch,
     maxRevision: stored.maxRevision,

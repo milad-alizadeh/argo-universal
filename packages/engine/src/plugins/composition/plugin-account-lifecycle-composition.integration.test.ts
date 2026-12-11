@@ -1,4 +1,4 @@
-import { rm, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { borrow } from '#mocks/account-journey';
@@ -108,41 +108,27 @@ it(
   journeyMs,
 );
 
-it.each(['clean', 'third-party'])(
-  'removes a deleted Plugin’s Accounts despite %s discovery',
-  async (discovery) => {
+it(
+  'keeps a missing Plugin’s Accounts, Grants, Project choice and token until the person signs out',
+  async () => {
     const run = await borrow(fetchAccount);
     const [account] = await run.caller.plugins.accounts.list();
 
     if (!account) throw new Error(missingAccount);
 
-    if (discovery === 'third-party') {
-      const root = join(run.home, 'plugins');
-      await mkdir(root, { recursive: true });
-      const unrelated = join(root, 'unrelated');
-      await cp(run.code, unrelated, { recursive: true });
-      const manifest = join(unrelated, 'plugin.json');
-      await writeFile(
-        manifest,
-        (await readFile(manifest, 'utf8')).replace('"probe"', '"unrelated"'),
-      );
-    }
-
     await rm(run.code, { recursive: true });
     await run.caller.plugin.list();
-    expect(await run.caller.plugins.accounts.list()).toEqual([]);
+    expect(await run.caller.plugins.accounts.list()).toEqual([account]);
     expect(
       await run.caller.plugins.accounts.grants({ id: account.id }),
-    ).toEqual([]);
+    ).toMatchObject([{ account: account.id, plugin: 'borrower' }]);
     expect(
       await run.caller.plugins.accounts.get({
         projectId: run.projectId,
         host: hostName,
       }),
-    ).toBeNull();
-    expect([...run.secretStore.entries.values()]).not.toContain(
-      'synthetic-token',
-    );
+    ).toEqual(account);
+    expect([...run.secretStore.entries.values()]).toContain('synthetic-token');
   },
   journeyMs,
 );

@@ -1,4 +1,8 @@
-import type { SentPromptSender, QueuedPrompt } from '@repo/contracts';
+import {
+  startsOwnTurn,
+  type SentPromptSender,
+  type QueuedPrompt,
+} from '@repo/contracts';
 import { promptMessageId } from '../../feed';
 import type { PromptSend } from '../prompt-sender';
 import { steeredMessageId, steerQueuedPrompt } from '../queue-steering';
@@ -18,16 +22,19 @@ const canSteer = ({
 }: Pick<SessionContext, 'acpLease' | 'activeTurnId'>): boolean =>
   acpLease?.steering === true && activeTurnId !== null;
 
-// The queued Prompt a running Turn could take in now, when its sender steers and its Agent can be steered.
+// The queued Prompt a running Turn could take in now, when its sender steers, its Agent can be steered and it is no native command.
 function steerable(
   session: SessionActorRef,
   { sender, id }: QueuedSend,
 ): QueuedPrompt | undefined {
   const { context } = session.getSnapshot();
 
-  return steers(sender) && canSteer(context)
-    ? context.promptQueue.items.find((item) => item.id === id)
-    : undefined;
+  const item =
+    steers(sender) && canSteer(context)
+      ? context.promptQueue.items.find((queued) => queued.id === id)
+      : undefined;
+
+  return item && !startsOwnTurn(item) ? item : undefined;
 }
 
 const waiting = (

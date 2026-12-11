@@ -11,14 +11,10 @@ type ConversationImplementations = Pick<
   | 'conversation.getSettings'
   | 'conversation.setSettings'
   | 'voice.listVoices'
-  | 'voice.saveCustomVoice'
   | 'voice.setVoice'
-  | 'voice.deleteCustomVoice'
+  | 'voice.setLanguage'
   | 'conversation.setInstructions'
   | 'conversation.setOptions'
-  | 'voice.preview'
-  | 'voice.getPreviewClip'
-  | 'voice.storePreviewClip'
   | 'conversation.listDevices'
   | 'conversation.chooseDevices'
 >;
@@ -40,9 +36,8 @@ type ChoiceImplementations = Pick<
   | 'conversation.getSettings'
   | 'conversation.setSettings'
   | 'voice.listVoices'
-  | 'voice.saveCustomVoice'
   | 'voice.setVoice'
-  | 'voice.deleteCustomVoice'
+  | 'voice.setLanguage'
   | 'conversation.setInstructions'
   | 'conversation.setOptions'
 >;
@@ -51,12 +46,11 @@ type ChoiceImplementations = Pick<
 const choiceOperations = ({
   choices,
 }: ConversationsPort): ChoiceImplementations => ({
-  'conversation.getSettings': () => choices.settings(),
+  'conversation.getSettings': ({ locale }) => choices.settings(locale),
   'conversation.setSettings': (change) => choices.change(change),
-  'voice.listVoices': () => choices.voices(),
-  'voice.setVoice': ({ voice }) => choices.change({ voice }),
-  'voice.saveCustomVoice': (input) => choices.saveCustomVoice(input),
-  'voice.deleteCustomVoice': ({ id }) => choices.deleteCustomVoice(id),
+  'voice.listVoices': ({ locale }) => choices.voices(locale),
+  'voice.setVoice': (choice) => choices.change(choice),
+  'voice.setLanguage': ({ language }) => choices.change({ language }),
   'conversation.setInstructions': ({ instructions }) =>
     choices.setInstructions(instructions),
   'conversation.setOptions': (change) => choices.setConversationOptions(change),
@@ -74,17 +68,6 @@ const deviceOperations = ({
     Promise.resolve(devices.choose(change)),
 });
 
-// The greetings the App recorded from previews, and keeping them.
-const clipOperations = ({
-  previewClips,
-}: ConversationsPort): Pick<
-  ConversationImplementations,
-  'voice.getPreviewClip' | 'voice.storePreviewClip'
-> => ({
-  'voice.getPreviewClip': (input) => previewClips.get(input),
-  'voice.storePreviewClip': (input) => previewClips.store(input),
-});
-
 // Ending a Conversation: the App's End button, and an Agent hanging up its own.
 const lifeOperations = (
   conversation: ConversationsPort,
@@ -92,8 +75,7 @@ const lifeOperations = (
   ConversationImplementations,
   'conversation.end' | 'conversation.hangUp'
 > => ({
-  'conversation.end': ({ sessionId }) =>
-    Promise.resolve(conversation.end(sessionId)),
+  'conversation.end': (input) => Promise.resolve(conversation.end(input)),
   'conversation.hangUp': ({ sessionId }) =>
     Promise.resolve(conversation.hangUp(sessionId)),
 });
@@ -105,10 +87,8 @@ export function createConversationOperations(
   return {
     'conversation.status': () => conversation.status(),
     'conversation.start': startInOpenSession(conversation, sessions),
-    'voice.preview': (input) => conversation.preview(input),
     ...lifeOperations(conversation),
     ...choiceOperations(conversation),
     ...deviceOperations(conversation),
-    ...clipOperations(conversation),
   };
 }

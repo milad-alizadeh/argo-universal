@@ -50,7 +50,12 @@ const ChangeCheck = z.strictObject({
 });
 
 // Why a Change shows what it last knew: its latest read failed because the person must sign in, the code host's rate limit refused it, or for any other reason.
-export const changeStaleReasons = ['signIn', 'rateLimited', 'failed'] as const;
+export const changeStaleReasons = [
+  'signIn',
+  'access',
+  'rateLimited',
+  'failed',
+] as const;
 
 export type ChangeStaleReason = (typeof changeStaleReasons)[number];
 

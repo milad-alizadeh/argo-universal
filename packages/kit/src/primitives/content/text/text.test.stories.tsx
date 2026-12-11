@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { memo, Profiler, useState, type ReactElement } from 'react';
+import { useLocaleContext } from 'react-native-web';
 import { expect } from 'storybook/test';
+import { renderCounter } from '#mocks/render-counts';
 import { Text } from './text';
 
 const meta = {
@@ -10,6 +13,65 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+const localeRenders = renderCounter();
+
+const leftToRight = 'Left to right';
+
+const LocalizedText = memo(function LocalizedText(): ReactElement {
+  const { direction } = useLocaleContext();
+
+  return <Text>{direction === 'rtl' ? 'Right to left' : leftToRight}</Text>;
+});
+
+function LocaleWithStreamingText(): ReactElement {
+  const [appended, setAppended] = useState(false);
+  const [locale, setLocale] = useState<string>();
+  const language = { lang: locale };
+
+  return (
+    <Profiler id={localeRenders.id} onRender={localeRenders.onRender}>
+      <button onClick={() => setAppended(true)}>Append text</button>
+      <button onClick={() => setLocale('ar')}>Change locale</button>
+      <Text {...language} keepLocaleOnAppend>
+        <LocalizedText />
+        {appended ? 'First second' : 'First'}
+      </Text>
+    </Profiler>
+  );
+}
+
+export const StreamingTextKeepsLocaleStable: Story = {
+  render: () => <LocaleWithStreamingText />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(canvas.getByText(leftToRight)).toBeVisible();
+
+    const appended = await localeRenders.during(canvasElement, async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Append text' }),
+      );
+      await expect(canvas.getByText('First second')).toBeVisible();
+    });
+
+    await expect(appended.LocalizedText?.updates.length ?? 0).toBe(0);
+  },
+};
+
+export const ChangingLocaleUpdatesLocalizedText: Story = {
+  render: () => <LocaleWithStreamingText />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(canvas.getByText(leftToRight)).toBeVisible();
+
+    const changed = await localeRenders.during(canvasElement, async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Change locale' }),
+      );
+      await expect(canvas.getByText('Right to left')).toBeVisible();
+    });
+
+    await expect(changed.LocalizedText?.updates).toHaveLength(1);
+  },
+};
 
 export const TypographyPreservesHeadingSemantics: Story = {
   render: () => (

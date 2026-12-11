@@ -1,9 +1,13 @@
 import type { SessionUpdate, ToolCallUpdate } from '@repo/contracts';
 import {
+  argoMcpOperationId,
   calledOperation,
+  discoveryTarget,
+  isEngineRow,
+  isPluginOperation,
   type OperationPresentation,
   recordedOperation,
-  recordedIcon,
+  withOperationPresentation,
 } from './operation-call';
 
 type OperationRecords = ReadonlyMap<string, OperationPresentation>;
@@ -29,11 +33,15 @@ function collect(
 ): void {
   const presentation = recordedOperation(row);
 
-  if (presentation && row.name)
-    records.set(operationKey(row, row.name), presentation);
+  const name = discoveryTarget(row) ?? row.name;
+
+  if (presentation && name) records.set(operationKey(row, name), presentation);
 }
 
-const presented = new WeakMap<ToolCallUpdate, ToolCallUpdate>();
+const presented = new WeakMap<
+  ToolCallUpdate,
+  { presentation: OperationPresentation; row: ToolCallUpdate }
+>();
 
 function withPresentation(
   row: ToolCallUpdate,
@@ -41,11 +49,16 @@ function withPresentation(
 ): ToolCallUpdate {
   const previous = presented.get(row);
 
-  if (previous && samePresentation(previous, label, icon)) return previous;
+  if (
+    previous?.presentation.label === label &&
+    previous.presentation.icon === icon
+  )
+    return previous.row;
 
-  const next = updatePresentation(row, { label, icon });
+  const presentation = { label, icon };
+  const next = withOperationPresentation(row, presentation);
 
-  presented.set(row, next);
+  presented.set(row, { presentation, row: next });
 
   return next;
 }
@@ -61,28 +74,35 @@ export function presentOperation(
   return applyRecord(row, records.get(operationKey(row, name)));
 }
 
-function samePresentation(
-  row: ToolCallUpdate,
-  label: string,
-  icon: OperationPresentation['icon'],
-): boolean {
-  return row.title === label && recordedIcon(row) === icon;
-}
-
-function updatePresentation(
-  row: ToolCallUpdate,
-  { label, icon }: OperationPresentation,
-): ToolCallUpdate {
-  return {
-    ...row,
-    title: label,
-    _meta: { ...row._meta, argo: { ...row._meta?.argo, operationIcon: icon } },
-  };
-}
-
 function applyRecord(
   row: ToolCallUpdate,
   presentation?: OperationPresentation,
 ): ToolCallUpdate {
   return presentation ? withPresentation(row, presentation) : row;
+}
+
+export function unrecordedPluginOperations(
+  rows: readonly SessionUpdate[],
+): string[] {
+  const records = operationRecords(rows);
+  const ids = new Set<string>();
+
+  for (const row of rows) {
+    if (row.sessionUpdate !== 'tool_call_update' || isEngineRow(row)) continue;
+    const id = argoMcpOperationId(row);
+
+    if (id && isPluginOperation(id) && !records.has(operationKey(row, id)))
+      ids.add(id);
+  }
+
+  return [...ids];
+}
+
+export function presentCatalogOperation(
+  row: ToolCallUpdate,
+  catalog: ReadonlyMap<string, OperationPresentation>,
+): ToolCallUpdate {
+  if (isEngineRow(row)) return row;
+
+  return applyRecord(row, catalog.get(argoMcpOperationId(row) ?? ''));
 }

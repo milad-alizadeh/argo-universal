@@ -1,8 +1,8 @@
 import { appOnlyRefusal } from './app-only';
-import type { CallerImplementations, NewSessionId } from './implementations';
+import type { CallerImplementations } from './implementations';
 
 type ConnectionOperations = Pick<
-  CallerImplementations<[NewSessionId]>,
+  CallerImplementations,
   'session.queue' | 'conversation.start'
 >;
 

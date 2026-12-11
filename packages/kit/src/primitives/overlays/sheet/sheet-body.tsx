@@ -1,17 +1,29 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import {
   Platform,
   ScrollView,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
   type ViewProps,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { ScrollEndGapContext, SheetScrollContext } from '#kit/scroll-surface';
+import {
+  SheetHeaderClaimContext,
+  headerClaims,
+  type OnHeaderClaim,
+  type SheetHeaderClaim,
+} from '#kit/sheet-header-claim';
 import { cn } from '#kit/utils';
 import { isDismissible } from './sheet-dismissible';
+import { fittedSheetHeight } from './sheet-fitted-height';
 import { SheetFooter } from './sheet-footer';
-import { SheetInset } from './sheet-inset';
+import { SheetInset, sheetInsetTop } from './sheet-inset';
 import type { SheetProps } from './sheet-props';
 import { ReactContent } from './sheet-react-content';
 
@@ -20,6 +32,7 @@ type BodyProps = Pick<
   | 'label'
   | 'footer'
   | 'contentScrolls'
+  | 'fitToViewport'
   | 'dismissible'
   | 'onOpenChange'
   | 'inset'
@@ -27,6 +40,8 @@ type BodyProps = Pick<
   // The page fills the sheet's height, as a sheet with detents gives it.
   fill: boolean;
   underHeader?: boolean;
+  // iOS: whether a scroller at the top of a page that scrolls itself takes the header back.
+  onHeaderClaim?: OnHeaderClaim;
   viewportHeight?: number;
   children: ReactNode;
 };
@@ -40,28 +55,23 @@ type BodyProps = Pick<
 export function SheetBody(props: BodyProps): ReactElement {
   const gap = useBottomGap(props);
   const viewport = useScrollViewport(props);
+  const body = useBodyProps(props, gap.padded);
 
   return (
     <ReactContent>
       <SheetScrollContext value={viewport.context}>
         <ScrollEndGapContext value={gap.scrolled}>
-          {pageContent(props, viewport, gap)}
+          <View {...body}>
+            <ScreenContent
+              {...props}
+              {...viewport.context}
+              gap={gap.scrolled}
+            />
+            {viewport.footer}
+          </View>
         </ScrollEndGapContext>
       </SheetScrollContext>
     </ReactContent>
-  );
-}
-
-function pageContent(
-  props: BodyProps,
-  viewport: ScrollViewport,
-  gap: BottomGap,
-): ReactElement {
-  return (
-    <View {...bodyProps(props, gap.padded)}>
-      <ScreenContent {...props} {...viewport.context} gap={gap.scrolled} />
-      {viewport.footer}
-    </View>
   );
 }
 
@@ -125,13 +135,37 @@ function useBottomGap(props: Pick<BodyProps, 'footer'>): BottomGap {
   return { scrolled: clear };
 }
 
-function bodyProps(props: BodyProps, padding: BottomGap['padded']): ViewProps {
+function useFittedHeight({
+  fill,
+  fitToViewport,
+}: BodyProps): number | undefined {
+  const window = useWindowDimensions();
+  const frame = useSafeAreaFrame();
+  const insets = useSafeAreaInsets();
+
+  if (fill || !fitToViewport) return undefined;
+
+  return fittedSheetHeight({
+    window,
+    frame,
+    insets,
+    initial: initialWindowMetrics,
+    android: Platform.OS === 'android',
+  });
+}
+
+function useBodyProps(
+  props: BodyProps,
+  padding: BottomGap['padded'],
+): ViewProps {
+  const maxHeight = useFittedHeight(props);
+
   return {
     className: cn(
       'min-h-0',
       props.fill && props.viewportHeight === undefined && 'flex-1',
     ),
-    style: { height: props.viewportHeight, ...padding },
+    style: { height: props.viewportHeight, maxHeight, ...padding },
     accessibilityLabel: props.label,
     accessibilityViewIsModal: true,
     onAccessibilityEscape: () => escape(props),
@@ -144,15 +178,34 @@ function escape(props: Pick<BodyProps, 'dismissible' | 'onOpenChange'>): void {
 
 // A page that scrolls itself, such as a long list, gets no second scroller around it.
 function ScreenContent(props: BodyProps & { gap: number }): ReactElement {
+  const claim = useHeaderClaim(props.onHeaderClaim, sheetInsetTop(props.inset));
+
   if (!props.contentScrolls) return <ScreenScroll {...props} />;
 
-  return (
+  const page = (
     <SheetInset
+      attach={claim?.attach}
       inset={props.inset}
       className={cn(props.fill && 'min-h-0 flex-1')}
     >
       {props.children}
     </SheetInset>
+  );
+
+  if (!claim) return page;
+
+  return (
+    <SheetHeaderClaimContext value={claim}>{page}</SheetHeaderClaimContext>
+  );
+}
+
+function useHeaderClaim(
+  onHeaderClaim: BodyProps['onHeaderClaim'],
+  leadingGap: number,
+): SheetHeaderClaim | undefined {
+  return useMemo(
+    () => onHeaderClaim && headerClaims(onHeaderClaim, leadingGap),
+    [onHeaderClaim, leadingGap],
   );
 }
 

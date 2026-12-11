@@ -160,6 +160,11 @@
       "rules": { "no-console": ["error", { "allow": ["error", "warn"] }] }
     },
     {
+      // An Always allow grant that cannot be written is logged at warn, and the call runs as Allow once (ADR-0044).
+      "files": ["packages/engine/src/operations/session-scope/always-allow.ts"],
+      "rules": { "no-console": ["error", { "allow": ["warn"] }] }
+    },
+    {
       // Logs expected App socket closes for diagnosis at info level, without an error overlay.
       "files": ["packages/contracts/src/app-web-socket.ts"],
       "rules": { "no-console": ["error", { "allow": ["info"] }] }
@@ -276,6 +281,14 @@
       "rules": { "argo/icon-size": "off" }
     },
     {
+      // Expo Widgets renders in a separate iOS extension. The widget renderer supports SwiftUI Image and sizes symbols for the system presentation.
+      // The file holds only the Live Activity's layout function: expo-widgets copies that one function's source into the extension, so the whole layout has to live in it and can't be split (owner, 2026-12-03).
+      "files": [
+        "packages/client/src/features/conversation/stores/conversation-live-activity-layout.tsx"
+      ],
+      "rules": { "argo/icon-size": "off", "max-lines-per-function": "off" }
+    },
+    {
       // A screen leaves its spacing to Screen, List and FieldGroup, as a Plugin's page must; a missing gap becomes a scaffold prop in @repo/kit.
       // Onboarding is the one page not drawn on a Screen: a desktop window centred on its own.
       "files": [
@@ -329,7 +342,7 @@
     {
       // The GPT-Live provider is the one place that talks to Codex for a ChatGPT token (ADR-0064).
       "files": [
-        "packages/engine/src/conversation/gpt-live/**",
+        "packages/engine/src/conversation/providers/gpt-live/**",
         "packages/engine/mocks/fake-codex*",
         "packages/engine/mocks/gpt-live-*"
       ],
@@ -964,7 +977,7 @@
       }
     },
     {
-      // Primitives use one another through their indexes. Contracts supplies only their shared kit tokens, never domain types.
+      // Primitives use one another through their indexes. Contracts supplies only their shared kit tokens, never domain types. The Sheet alone takes ListItem from its file (see list-move-picker-drawing).
       "files": [
         "packages/kit/src/primitives/*/*.tsx",
         "packages/kit/src/primitives/*/*/*"
@@ -984,7 +997,7 @@
                 "message": "Import a primitive through its folder's index, @repo/kit/primitives/<group>/<name>; only files inside the kit import its files."
               },
               {
-                "regex": "^(\\.\\./)+(actions|content|fields|inputs|layout|lists|native|overlays|scaffolds|status|visual)(/|$)",
+                "regex": "^(\\.\\./)+(?!lists/list-item/list-item$)(actions|content|fields|inputs|layout|lists|native|overlays|scaffolds|status|visual)(/|$)",
                 "message": "Import another primitive through its folder's index, #primitives/<group>/<name>."
               },
               {
@@ -1008,7 +1021,8 @@
                   "!@repo/contracts/kit-symbols",
                   "!@repo/contracts/kit-moves",
                   "!@repo/contracts/kit-presses",
-                  "!@repo/contracts/kit-diagram"
+                  "!@repo/contracts/kit-diagram",
+                  "!@repo/contracts/kit-chart"
                 ],
                 "message": "The UI kit cannot import feature or domain packages (A2)."
               }
@@ -2501,16 +2515,27 @@
         "**/mocks/**",
         "packages/engine/src/system/info.ts",
         "packages/engine/src/engine/caffeinate.ts",
-        "packages/engine/src/conversation/gpt-live/app-server-ask.ts",
+        "packages/engine/src/media/poster.ts",
+        "packages/engine/src/conversation/providers/gpt-live/app-server-ask.ts",
         "packages/engine/src/plugins/host/connection.ts",
         "packages/engine/src/plugins/accounts/platform-opener.ts",
         "packages/engine/src/plugins/services/plugin-processes.ts",
         "packages/engine/src/agents/acp/process.ts",
-        "packages/engine/src/agents/launch/shell-env.ts",
         "packages/engine/src/agents/launch/processes/process.ts",
         "packages/engine/src/sessions/shells/shell-group-members.ts",
         "packages/engine/src/sessions/shells/shell-launch.ts",
-        "apps/desktop/scripts/storybook-mac.mts"
+        "packages/engine/src/simulators/native-toolchain.ts",
+        "packages/engine/src/simulators/idb-companion.ts",
+        "packages/engine/src/simulators/simctl-host.ts",
+        "packages/engine/src/simulators/skin-host.ts",
+        "apps/desktop/scripts/storybook-mac.mts",
+        "apps/desktop/forge.config.mts",
+        "apps/desktop/scripts/app-resources.ts",
+        "apps/desktop/scripts/provisioning-profile.ts",
+        "apps/desktop/scripts/signed-app.ts",
+        "apps/desktop/scripts/signing-identity.ts",
+        "apps/desktop/smoke/packaged-app.ts",
+        "apps/desktop/src/main/handle-screen-share.ts"
       ],
       "rules": { "argo/child-process": "error" }
     },

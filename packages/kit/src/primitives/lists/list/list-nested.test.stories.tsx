@@ -30,69 +30,43 @@ const [parent, child, grandchild, withoutChildren, onlyChild] = [
 
 const children = [child, 'Selected child item', 'Last child item'];
 
-// The parent's own chevron, which carries its open state; the row itself never does.
-const chevron = (open: boolean, name = parent) =>
-  ({ name, expanded: open }) as const;
-
 async function expectShown(canvas: Canvas, titles: string[]): Promise<void> {
   for (const title of titles)
     await expect(await canvas.findByText(title)).toBeVisible();
 }
 
-async function expectGone(canvas: Canvas, titles: string[]): Promise<void> {
-  for (const title of titles)
-    await expect(canvas.queryByText(title)).toBeNull();
+// A parent never folds: no button reports an open or folded state.
+async function expectNoFold(canvas: Canvas): Promise<void> {
+  await expect(
+    canvas.queryAllByRole('button', { expanded: true }),
+  ).toHaveLength(0);
+  await expect(
+    canvas.queryAllByRole('button', { expanded: false }),
+  ).toHaveLength(0);
 }
 
-export const FoldsWide: Story = {
+// A wide window draws every child under its parent, at every level, with nothing to fold.
+export const AlwaysOpenWide: Story = {
   args: nestedList,
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     await settleLayout('wide');
-    await expectShown(canvas, [...children, grandchild]);
-
-    await userEvent.click(canvas.getByRole('button', chevron(true)));
-
-    await expectGone(canvas, [...children, grandchild]);
-    await expect(canvas.getByRole('button', chevron(false))).toBeVisible();
-    await expectShown(canvas, [withoutChildren, onlyChild]);
-
-    await userEvent.click(canvas.getByRole('button', chevron(false)));
-
-    await expectShown(canvas, children);
+    await expectShown(canvas, [
+      parent,
+      ...children,
+      grandchild,
+      withoutChildren,
+      onlyChild,
+    ]);
+    await expectNoFold(canvas);
   },
 };
 
-// A child that holds children folds them alone; its parent stays open.
-export const FoldsOneLevel: Story = {
-  args: nestedList,
-  play: async ({ canvas, userEvent }) => {
+export const AlwaysOpenInARegularList: Story = {
+  args: nestedRegularList,
+  play: async ({ canvas }) => {
     await settleLayout('wide');
-    await userEvent.click(
-      await canvas.findByRole('button', chevron(true, 'Selected child item')),
-    );
-
-    await expectGone(canvas, [grandchild]);
-    await expectShown(canvas, ['Last child item']);
-    await expect(canvas.getByRole('button', chevron(true))).toBeVisible();
-  },
-};
-
-export const FoldsFromTheKeyboard: Story = {
-  args: nestedList,
-  play: async ({ canvas, userEvent }) => {
-    await settleLayout('wide');
-
-    const toggle = await canvas.findByRole('button', chevron(true));
-
-    toggle.focus();
-    await userEvent.keyboard('{Enter}');
-
-    await expectGone(canvas, [child]);
-    await expect(canvas.getByRole('button', chevron(false))).toHaveFocus();
-
-    await userEvent.keyboard(' ');
-
-    await expectShown(canvas, [child]);
+    await expectShown(canvas, [...children, grandchild, onlyChild]);
+    await expectNoFold(canvas);
   },
 };
 
@@ -130,7 +104,7 @@ function tapAt(x: number, y: number): Element {
   return target;
 }
 
-// Pressing a parent's row presses the row; only its chevron folds it.
+// Pressing a parent's row presses the row and keeps its children.
 export const RowPressKeepsChildren: Story = {
   render: () => pressedRows(),
   play: async ({ canvas, userEvent }) => {
@@ -140,45 +114,28 @@ export const RowPressKeepsChildren: Story = {
 
     await expect(pressParent).toHaveBeenCalledOnce();
     await expectShown(canvas, [child]);
-    await expect(canvas.getByRole('button', chevron(true))).toBeVisible();
   },
 };
 
-// A child's rail, under its parent's chevron, presses the child's row rather than taking the press.
+// A child's rail, in the lane before its parent's title, presses the child's row rather than taking the press.
 export const RailPressesItsRow: Story = {
   render: () => pressedRows(),
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     pressChild.mockClear();
     await settleLayout('wide');
 
-    const lane = middle(await canvas.findByRole('button', chevron(true)));
+    const title = (await canvas.findByText(parent)).getBoundingClientRect();
     const row = middle(await canvas.findByText(child));
 
-    await userEvent.click(tapAt(lane.x, row.y));
+    const start = canvasElement.getBoundingClientRect().x;
+
+    // Halfway between the List's start and the parent's title: the lane its children's rail runs down.
+    await userEvent.click(tapAt((start + title.x) / 2, row.y));
 
     await expect(pressChild).toHaveBeenCalledOnce();
     await expectShown(canvas, [child]);
   },
 };
-
-// A parent's chevron sits beside its row's press, never inside it, so the web nests no button in another.
-const chevronBeside = (args: Story['args']): Story => ({
-  args,
-  play: async ({ canvas }) => {
-    await settleLayout('wide');
-
-    const toggle = await canvas.findByRole('button', chevron(true));
-
-    await expect(
-      toggle.parentElement?.closest('button, [role="button"]'),
-    ).toBeNull();
-  },
-});
-
-export const ChevronIsNotInsideTheRowsButton = chevronBeside(nestedList);
-
-export const ChevronIsNotInsideARegularRowsButton =
-  chevronBeside(nestedRegularList);
 
 // A phone width draws every child flat after its parent, with nothing to fold.
 export const FlatOnPhone: Story = {
@@ -186,18 +143,12 @@ export const FlatOnPhone: Story = {
   play: async ({ canvas }) => {
     await settleLayout('phone');
     await expectShown(canvas, [...children, grandchild, onlyChild]);
-
-    await expect(
-      canvas.queryAllByRole('button', { expanded: true }),
-    ).toHaveLength(0);
-    await expect(
-      canvas.queryAllByRole('button', { expanded: false }),
-    ).toHaveLength(0);
+    await expectNoFold(canvas);
   },
 };
 
-// Rows inside a Section nest and fold as loose rows do.
-export const FoldsInASection: Story = {
+// Rows inside a Section nest as loose rows do.
+export const OpenInASection: Story = {
   render: () => (
     <List appearance="grouped">
       <List.Section title="Section">
@@ -207,11 +158,10 @@ export const FoldsInASection: Story = {
       </List.Section>
     </List>
   ),
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     await settleLayout('wide');
     await expectShown(canvas, [child]);
-    await userEvent.click(canvas.getByRole('button', chevron(true)));
-    await expectGone(canvas, [child]);
+    await expectNoFold(canvas);
   },
 };
 
@@ -220,8 +170,8 @@ const rows = [
   { id: 'two', title: withoutChildren, children: [] },
 ];
 
-// A data List's rendered row draws its own children after it and folds them itself.
-export const FoldsARenderedRow: Story = {
+// A data List's rendered row draws its own children after it, always open.
+export const OpensARenderedRow: Story = {
   render: () => (
     <List
       appearance="plain"
@@ -236,11 +186,9 @@ export const FoldsARenderedRow: Story = {
       )}
     />
   ),
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     await settleLayout('wide');
-    await expectShown(canvas, [child]);
-    await userEvent.click(canvas.getByRole('button', chevron(true)));
-    await expectGone(canvas, [child]);
-    await expectShown(canvas, [withoutChildren]);
+    await expectShown(canvas, [child, withoutChildren]);
+    await expectNoFold(canvas);
   },
 };

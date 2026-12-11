@@ -38,6 +38,13 @@ export interface ComposerConversationElsewhere {
   onOpen: () => void;
 }
 
+interface ComposerConversationEdge {
+  edge?: ReactNode;
+  announcement?: ReactNode;
+  // Reads the current audio level when the web glow draws a frame.
+  level?: () => number;
+}
+
 /*
  * The Composer's voice slot, already resolved by the voice module: the voice button while no call runs and one can
  * start, End while a call connects or runs here, with the mutes once it is connected, or the pointer to a call in
@@ -45,14 +52,12 @@ export interface ComposerConversationElsewhere {
  */
 export type ComposerConversation =
   | { kind: 'start'; onStart: () => void }
-  | { kind: 'connecting'; onEnd: () => void; edge?: ReactNode }
-  | {
+  | (ComposerConversationEdge & { kind: 'connecting'; onEnd: () => void })
+  | (ComposerConversationEdge & {
       kind: 'connected';
       onEnd: () => void;
       mutes: ComposerConversationMutes;
-      // A drawing of the call along the card's top edge, above the text box.
-      edge?: ReactNode;
-    }
+    })
   | ComposerConversationElsewhere;
 
 export type SendState =
@@ -92,9 +97,13 @@ export interface ComposerProps {
   onAttachCamera?: () => void;
   onAttachFiles?: () => void;
   onCreateGoal?: () => void;
+  // Sharing this Device's screen; absent where the Device cannot share it.
+  screenShare?: ComposerScreenShare;
   onSend: (draft: ComposerDraft) => void;
   onSteer?: (draft: ComposerDraft) => void;
   onStop?: () => void;
+  // A sent draft waits on a start that runs long: the one button is Stop, which stops waiting, even while the Composer stands still.
+  onStopSending?: () => void;
   configuration?: ComposerConfigurationProps;
   status?: ComposerStatusProps;
   placeholder?: string;
@@ -113,6 +122,7 @@ export interface ComposerLayout {
   // The message field, for choices that write into it.
   field: {
     attach: RefCallback<RichTextareaHandle>;
+    focus: () => void;
     insertWord: (word: string) => void;
   };
   wide: boolean;
@@ -123,4 +133,14 @@ export interface ComposerLayout {
   callPointer: ComposerConversationElsewhere | undefined;
   send: () => void;
   modifiedSend: () => void;
+}
+
+interface ComposerScreenShare {
+  // This Device shares its screen with this Session.
+  sharing: boolean;
+  // This Device shares its screen with any Session, so every Composer shows it and can stop it.
+  active: boolean;
+  // Absent where no Session exists yet to share with.
+  onStart?: () => void;
+  onStop: () => void;
 }

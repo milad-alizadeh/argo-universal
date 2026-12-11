@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import * as gitCommands from '../git';
 import { repository } from '../test-repository.test.mocks';
 import { readChangedFiles, readChangesSummary } from '.';
 
@@ -63,4 +64,58 @@ it('counts every untracked file when they outnumber one batch of reads', async (
   expect(files.map(({ path }) => path)).toEqual(names);
   expect(files.every(({ additions }) => additions === 1)).toBe(true);
   expect(summary).toEqual({ files: 19, additions: 19, deletions: 0 });
+});
+
+it('reads a page and whole-Checkout totals without a git process for every plain untracked file', async () => {
+  const { directory } = await repository(false);
+
+  for (let index = 0; index < 64; index++) {
+    const name = String(index).padStart(2, '0');
+
+    writeFileSync(join(directory, `plain-${name}.txt`), 'first\nsecond');
+  }
+
+  const git = vi.spyOn(gitCommands, 'git');
+
+  onTestFinished(() => git.mockRestore());
+
+  const page = await readChangedFiles(
+    { checkout: directory, projectCheckout: directory },
+    { limit: 1 },
+  );
+
+  expect(page).toMatchObject({
+    files: [{ path: 'plain-00.txt', additions: 2 }],
+    summary: { files: 64, additions: 128, deletions: 0 },
+    nextCursor: 1,
+  });
+  expect(git.mock.calls.length).toBeLessThan(32);
+});
+
+it('preserves Git’s counts for attributed untracked files and binary files', async () => {
+  const { directory } = await repository(false);
+
+  writeFileSync(join(directory, 'binary.bin'), Buffer.from([0, 1, 2]));
+  writeFileSync(
+    join(directory, '.gitattributes'),
+    'forced.txt -diff\nwide.txt working-tree-encoding=UTF-16LE\n',
+  );
+  writeFileSync(
+    join(directory, 'wide.txt'),
+    Buffer.from('one\ntwo\n', 'utf16le'),
+  );
+  writeFileSync(join(directory, 'forced.txt'), 'ordinary text\n');
+
+  const { files, summary } = await readChangedFiles({
+    checkout: directory,
+    projectCheckout: directory,
+  });
+
+  expect(files).toMatchObject([
+    { path: '.gitattributes', additions: 2 },
+    { path: 'binary.bin', additions: null },
+    { path: 'forced.txt', additions: null },
+    { path: 'wide.txt', additions: 2 },
+  ]);
+  expect(summary).toEqual({ files: 4, additions: 4, deletions: 0 });
 });

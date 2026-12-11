@@ -148,6 +148,23 @@ async function reasonOf(response: Reply): Promise<string> {
   }
 }
 
+// A REST call refused because GitHub's REST limit is spent; GraphQL keeps its own limit, so the call can go that way.
+export class RestLimitSpent extends Error {}
+
+const forbiddenStatus = 403;
+
+const tooManyStatus = 429;
+
+const headerOf = ({ headers }: Reply, name: string): string | undefined =>
+  Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1];
+
+// GitHub refuses a spent limit with 429, or with 403 and the headers that say so; any other 403 is a refusal.
+const limitSpent = (reply: Reply): boolean =>
+  reply.status === tooManyStatus ||
+  (reply.status === forbiddenStatus &&
+    (headerOf(reply, 'retry-after') !== undefined ||
+      headerOf(reply, 'x-ratelimit-remaining') === '0'));
+
 // The reply of a REST call GitHub accepted; its body is left unread. A refusal ends the call with GitHub's reason.
 export async function accepted(
   fetch: Fetch,
@@ -155,6 +172,9 @@ export async function accepted(
   request: GitHubRequest,
 ): Promise<Reply> {
   const reply = await called(fetch, projectId, request);
+
+  if (!reply.ok && limitSpent(reply))
+    throw new RestLimitSpent(await reasonOf(reply));
 
   if (!reply.ok) throw new Error(await reasonOf(reply));
 

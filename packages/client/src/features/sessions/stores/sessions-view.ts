@@ -16,7 +16,7 @@ export const sessionsGroupChoices = [
   { value: 'none', label: 'One list', icon: 'one-list' },
 ] as const;
 
-// Each status with the `archived` filter `session.list` takes for it; All asks with none, for active and archived Sessions together.
+// Each status with the `archived` filter `session.list` takes for it; All asks with `'all'`, for active and archived Sessions together.
 export const sessionsStatusChoices = [
   { value: 'active', label: 'Active', icon: 'triage', archived: false },
   {
@@ -25,12 +25,7 @@ export const sessionsStatusChoices = [
     icon: 'archived',
     archived: true,
   },
-  { value: 'all', label: 'All', icon: 'all-sessions', archived: undefined },
-] as const;
-
-export const sessionsLayoutChoices = [
-  { value: 'regular', label: 'Regular', icon: 'regular-layout' },
-  { value: 'compact', label: 'Compact', icon: 'compact-layout' },
+  { value: 'all', label: 'All', icon: 'all-sessions', archived: 'all' },
 ] as const;
 
 type ChoiceValue<Choices extends readonly { value: string }[]> =
@@ -40,29 +35,23 @@ type SessionsGroup = ChoiceValue<typeof sessionsGroupChoices>;
 
 export type SessionsStatus = ChoiceValue<typeof sessionsStatusChoices>;
 
-// Regular rows show the title, metadata and Plan bar; Compact rows show one line each.
-export type SessionsLayout = ChoiceValue<typeof sessionsLayoutChoices>;
-
-// How the Sessions list groups, filters and lays out its rows; it always lists the most recently active Sessions first.
+// How the Sessions list groups and filters its rows; it always lists the most recently active Sessions first.
 export interface SessionsView {
   group: SessionsGroup;
   status: SessionsStatus;
-  layout: SessionsLayout;
 }
 
 export const defaultSessionsView: SessionsView = {
   group: 'project',
   status: 'active',
-  layout: 'regular',
 };
 
 const viewChoices = {
   group: sessionsGroupChoices,
   status: sessionsStatusChoices,
-  layout: sessionsLayoutChoices,
 } as const;
 
-const fields = ['group', 'status', 'layout'] as const;
+const fields = ['group', 'status'] as const;
 
 export const isDefaultSessionsView = (view: SessionsView): boolean =>
   fields.every((field) => view[field] === defaultSessionsView[field]);
@@ -93,7 +82,6 @@ const KeptView = z
   .object({
     group: keptField('group'),
     status: keptField('status'),
-    layout: keptField('layout'),
   })
   .catch(defaultSessionsView);
 

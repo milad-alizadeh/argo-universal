@@ -10,6 +10,7 @@ import { readSessionRow } from '../session-record';
 import type { SessionSources } from '../session-sources';
 import { readAgentConfiguration } from './agent-options-read';
 import { storageSources } from './agent-options-shared';
+import { resolveConfigValue } from './offered';
 
 type InputSources = Pick<SessionSources, 'database' | 'findWriter'>;
 
@@ -96,7 +97,10 @@ function withPick(
 ): SessionConfigOption {
   const value = input.picks?.[option.configId];
 
-  return typeof value === typeof option.currentValue
-    ? SessionConfigOption.parse({ ...option, currentValue: value })
+  return value !== undefined && typeof value === typeof option.currentValue
+    ? SessionConfigOption.parse({
+        ...option,
+        currentValue: resolveConfigValue(option, value),
+      })
     : option;
 }

@@ -1,8 +1,11 @@
 import type { RunConfigurationRow, ShellTerminal } from '@repo/contracts';
 import {
   activePreview,
+  agentEntries,
+  agentEntryIsActive,
   backgroundTaskIsRunning,
   runGroupState,
+  runsIcon,
   runStatusLabel,
   runStatusTone,
   ScheduleList,
@@ -10,44 +13,46 @@ import {
   schedulePreviewValue,
   scheduleTitle,
   type SessionRuns,
+  type SessionSimulator,
   showMoreLabel,
-  subagentIsWorking,
-  workbenchPreviewLimit,
+  simulatorRowMark,
 } from '#features/sessions';
-import { pluginSymbol } from '../../../lib/product/plugin-symbol';
 import { agentsFacts } from './sections/agents-facts';
 import { changesFacts } from './sections/changes-facts';
-import type { PluginCardLine } from './sections/plugin-card-rows';
-import {
-  pluginCardKey,
-  type SessionPluginCard,
-} from './sections/plugin-card-section';
 import { createRunFileLabel } from './sections/runs-section';
 import { schedulesSection } from './sections/schedules-section';
 import { shellsFacts } from './sections/shells-facts';
+import {
+  openSimulator,
+  openSimulators,
+  simulatorsCardTitle,
+  workbenchSimulatorsKey,
+} from './sections/simulator-section';
 import type { SessionInspectorContent } from './session-inspector-content';
-import { runTabKey, shellTabKey } from './session-terminal-tabs';
+import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {
   agentRow,
   changeRows,
+  workflowRow,
   taskRow,
   type Tasks,
 } from './session-workbench-details';
-import { workbenchRunsKey } from './session-workbench-run-pages';
+import { pluginGroup } from './session-workbench-plugin-group';
 import {
+  type OpenTerminal,
+  workbenchRunsKey,
+} from './session-workbench-run-pages';
+import {
+  moreRow,
   type Visit,
   type WorkbenchGroup,
   type WorkbenchRow,
   WorkbenchRowList,
 } from './session-workbench-sheet-rows';
-import { workbenchShellPage } from './session-workbench-shell-page';
-
-// A Plugin card's page read as lines; none while the card holds no tree.
-export type CardLines = (card: SessionPluginCard) => readonly PluginCardLine[];
 
 interface Building {
-  cardLines: CardLines;
   onVisit: Visit;
+  onOpenTerminal: OpenTerminal;
 }
 
 /*
@@ -57,17 +62,16 @@ interface Building {
  */
 export function workbenchGroups(
   content: SessionInspectorContent,
-  { cardLines, onVisit }: Building,
+  { onVisit, onOpenTerminal }: Building,
 ): WorkbenchGroup[] {
   const groups: WorkbenchGroup[] = [
     { ...changesFacts, rows: changeRows(content, onVisit) },
     agentsGroup(content, onVisit),
     tasksGroup(content, onVisit),
-    ...runsGroup(content.runs),
+    ...runsGroup(content.runs, onOpenTerminal),
+    ...simulatorsGroup(content.simulator),
     ...schedulesGroup(content),
-    ...(content.pluginCards ?? []).map((card) =>
-      pluginGroup(card, cardLines(card)),
-    ),
+    ...(content.pluginCards ?? []).map(pluginGroup),
   ];
 
   return groups.filter(({ rows }) => rows.some((row) => !row.hidden));
@@ -118,9 +122,12 @@ const agentsGroup = (
     {
       key: agentsFacts.key,
       title: agentsFacts.title,
-      items: content.subagents?.subagents ?? [],
-      live: subagentIsWorking,
-      row: (agent) => agentRow(agent, content),
+      items: content.subagents ? agentEntries(content.subagents) : [],
+      live: agentEntryIsActive,
+      row: (entry) =>
+        entry.kind === 'workflow'
+          ? workflowRow(entry.workflow, content.subagents?.now)
+          : agentRow(entry.subagent, content),
     },
     onVisit,
   );
@@ -141,26 +148,31 @@ const tasksGroup = (
     ? previewGroup(tasksPreview(shells), onVisit)
     : { key: shellsFacts.key, title: shellsFacts.title, rows: [] };
 
-// A named Run opens its Terminal page.
-const runRow = (run: RunConfigurationRow): WorkbenchRow => ({
-  key: runTabKey(run.name),
-  label: run.name,
-  status: {
-    label: runStatusLabel(run, 0, false),
-    tone: runStatusTone[run.status],
-  },
-  value: run.port === null ? undefined : `:${run.port}`,
-  opens: runTabKey(run.name),
-});
+// A named Run opens its Terminal full screen.
+const runRow =
+  (onOpenTerminal: OpenTerminal) =>
+  (run: RunConfigurationRow): WorkbenchRow => ({
+    key: runTabKey(run.name),
+    label: run.name,
+    leading: runsIcon,
+    status: {
+      label: runStatusLabel(run, 0, false),
+      tone: runStatusTone[run.status],
+    },
+    value: run.port === null ? undefined : `:${run.port}`,
+    navigate: () => onOpenTerminal(runTabKey(run.name)),
+  });
 
-// A Terminal the person opened opens its own page.
-const terminalRow = (shell: ShellTerminal): WorkbenchRow => ({
-  key: shellTabKey(shell.id),
-  label: shell.name,
-  leading: 'terminal',
-  value: shell.cwd,
-  opens: workbenchShellPage(shell),
-});
+// A Terminal the person opened opens full screen.
+const terminalRow =
+  (onOpenTerminal: OpenTerminal) =>
+  (shell: ShellTerminal): WorkbenchRow => ({
+    key: shellTabKey(shell.id),
+    label: shell.name,
+    leading: 'terminal',
+    value: shell.cwd,
+    navigate: () => onOpenTerminal(shellTabKey(shell.id)),
+  });
 
 function defaultGroupRow({ defaultGroup, runs }: SessionRuns): WorkbenchRow[] {
   if (!defaultGroup?.status.members.length) return [];
@@ -182,13 +194,17 @@ function defaultGroupRow({ defaultGroup, runs }: SessionRuns): WorkbenchRow[] {
 const manageRuns: WorkbenchRow = {
   key: workbenchRunsKey,
   label: 'Manage Runs',
+  leading: runsIcon,
   opens: workbenchRunsKey,
 };
 
 /*
  * The Runs section offers setup when the file is missing, or previews the group, Runs and Terminals.
  */
-function runsGroup(runs: SessionRuns | undefined): WorkbenchGroup[] {
+function runsGroup(
+  runs: SessionRuns | undefined,
+  onOpenTerminal: OpenTerminal,
+): WorkbenchGroup[] {
   if (!runs) return [];
 
   if (runs.draft)
@@ -212,12 +228,34 @@ function runsGroup(runs: SessionRuns | undefined): WorkbenchGroup[] {
 
   const rows = [
     ...defaultGroupRow(runs),
-    ...runs.runs.map(runRow),
-    ...(runs.shells ?? []).map(terminalRow),
+    ...runs.runs.map(runRow(onOpenTerminal)),
+    ...(runs.shells ?? []).map(terminalRow(onOpenTerminal)),
     manageRuns,
   ];
 
   return [{ key: workbenchRunsKey, title: 'Runs', rows }];
+}
+
+// Each Simulator open for the Session opens the phone's Simulator view, as the header's Simulator button does.
+function simulatorsGroup(
+  simulator: SessionSimulator | undefined,
+): WorkbenchGroup[] {
+  const open = openSimulators(simulator);
+
+  if (!open) return [];
+
+  return [
+    {
+      key: workbenchSimulatorsKey,
+      title: simulatorsCardTitle,
+      rows: open.rows.map((row) => ({
+        key: `simulator:${row.udid}`,
+        label: row.title,
+        leadingMark: simulatorRowMark(row),
+        navigate: () => openSimulator(open, row.udid),
+      })),
+    },
+  ];
 }
 
 type Schedules = NonNullable<SessionInspectorContent['schedules']>;
@@ -257,13 +295,6 @@ const scheduleTone = {
   expired: 'muted',
 } as const;
 
-// The row naming how many of a section's items wait behind the page it opens.
-const moreRow = (
-  key: string,
-  more: number,
-  visits: WorkbenchRow,
-): WorkbenchRow => ({ key: `${key}:more`, label: `${more} more`, visits });
-
 const addScheduleRow = (visits: WorkbenchRow): WorkbenchRow => ({
   key: `${schedulesKey}:add`,
   label: 'Add Schedule',
@@ -288,41 +319,4 @@ function schedulesGroup({
   ];
 
   return [{ key: schedulesKey, title: schedulesSection.title, rows }];
-}
-
-const lineRow =
-  (card: WorkbenchRow) =>
-  ({ title, value }: PluginCardLine, at: number): WorkbenchRow => ({
-    key: `${card.key}:line:${at}`,
-    label: title,
-    value,
-    visits: card,
-  });
-
-/*
- * A Plugin's card: its page's lines as rows, each opening the card's full view, or the card itself when it has
- * none, as a press on the card in the column does. A page with no lines to read keeps one row that opens it.
- */
-function pluginGroup(
-  { pluginId, card, page, tab }: SessionPluginCard,
-  lines: readonly PluginCardLine[],
-): WorkbenchGroup {
-  const key = pluginCardKey(pluginId, card.id);
-  const more = lines.length - workbenchPreviewLimit;
-
-  const open: WorkbenchRow = {
-    key,
-    label: `Open ${card.title}`,
-    leading: pluginSymbol(card.icon),
-    hidden: lines.length > 0,
-    page: { title: card.title, children: tab ?? page },
-  };
-
-  const rows = [
-    open,
-    ...lines.slice(0, workbenchPreviewLimit).map(lineRow(open)),
-    ...(more > 0 ? [moreRow(key, more, open)] : []),
-  ];
-
-  return { key, title: card.title, rows };
 }

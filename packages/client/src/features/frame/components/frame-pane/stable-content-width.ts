@@ -10,7 +10,7 @@ export function stableContentWidth(
 
 export function useStableContentWidth(
   width: number,
-  contentWidth: number | undefined,
+  contentWidth?: number,
 ): number {
   const [lastWidth, setLastWidth] = useState(contentWidth ?? width);
   const stableWidth = stableContentWidth(contentWidth, width, lastWidth);

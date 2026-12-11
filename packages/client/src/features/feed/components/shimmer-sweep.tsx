@@ -1,169 +1,199 @@
-import { useAnimatedStyle } from '@repo/kit/animated-hooks';
-// The sweep a platform with no mask to animate draws: one animated piece of text at a time, under ShimmerText.
-import { withOccurrenceKeys } from '@repo/kit/occurrence-keys';
-import type * as React from 'react';
-import { useEffect, useMemo } from 'react';
+import { useAnimatedStyle, useDerivedValue } from '@repo/kit/animated-hooks';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
+import {
+  I18nManager,
+  type LayoutChangeEvent,
+  Platform,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
   type SharedValue,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-
-// How many characters the bright band spans on each side of its centre.
-const bandHalfWidth = 8;
+import { FeedRowVisible } from './feed-row-visibility';
+import {
+  type Band,
+  type BandSlice as Slice,
+  shimmerBand,
+  shimmerOffset,
+  type SweepGeometry,
+} from './shimmer-band';
 
 const sweepMilliseconds = 1600;
 
+/*
+ * How much of its colour a line keeps at rest; the band carries it the rest of the way, as the browser's
+ * `--shimmer-rest` does. The web chevron sums the two.
+ */
 export const shimmerOpacity = {
   plain: { resting: 0.45, highlight: 0.55 },
   emphasized: { resting: 0.7, highlight: 0.3 },
 };
 
-/*
- * A character at a time, so the band ramps across a word instead of lighting the whole of it at once.
- * Each piece carries the spaces that follow it, so no piece is a lone space the web would collapse.
- */
-export const piecesOf = (text: string): string[] =>
-  text.match(/\S\s*|\s+/gu) ?? [];
+function useShimmerPaused(): boolean {
+  const reduced = useReducedMotion();
+  const visible = useContext(FeedRowVisible);
 
-// Where each piece's centre sits along the text, in characters, which is what the band is measured in.
-function pieceCentres(pieces: readonly string[]): number[] {
-  let start = 0;
-
-  return pieces.map((piece) => {
-    const centre = start + piece.length / 2;
-    start += piece.length;
-
-    return centre;
-  });
+  return reduced || !visible;
 }
 
-const sweep = (): number =>
-  withRepeat(
-    withTiming(1, { duration: sweepMilliseconds, easing: Easing.linear }),
-    -1,
-  );
-
-/*
- * The sweep runs from 0 to 1 and the text's length is read inside the worklet, so a title growing as
- * the Agent works widens the sweep in place instead of starting it over.
- */
-function useSweep(reducedMotion: boolean): SharedValue<number> {
+// Runs on the UI thread, whose frames stop while the App is in the background.
+export function useSweep(paused: boolean): SharedValue<number> {
   const progress = useSharedValue(0);
+
   useEffect(() => {
     progress.set(0);
 
-    if (!reducedMotion) progress.set(sweep());
+    if (!paused) {
+      progress.set(
+        withRepeat(
+          withTiming(1, { duration: sweepMilliseconds, easing: Easing.linear }),
+          -1,
+        ),
+      );
+    }
 
     return (): void => cancelAnimation(progress);
-  }, [reducedMotion, progress]);
+  }, [paused, progress]);
 
   return progress;
 }
 
-function useSweepSpan(characterCount: number): SharedValue<number> {
-  const span = useSharedValue(characterCount + bandHalfWidth * 2);
-  useEffect(() => {
-    span.set(characterCount + bandHalfWidth * 2);
-  }, [characterCount, span]);
+type SweepTransforms = {
+  band: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+  content: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+};
 
-  return span;
+function useSweepTransforms(
+  geometry: SweepGeometry,
+  progress: SharedValue<number>,
+): SweepTransforms {
+  const direction = I18nManager.isRTL ? -1 : 1;
+
+  const offset = useDerivedValue(() =>
+    shimmerOffset(progress.get(), geometry, direction),
+  );
+
+  const band = useAnimatedStyle(() => ({
+    transform: [{ translateX: offset.get() }],
+  }));
+
+  const content = useAnimatedStyle(() => ({
+    transform: [{ translateX: -offset.get() }],
+  }));
+
+  return { band, content };
 }
 
-export interface Sweep {
-  progress: SharedValue<number>;
-  span: SharedValue<number>;
+function useShimmerBand(
+  width: number,
+  progress: SharedValue<number>,
+): SweepTransforms & { gradient: Band } {
+  const { fontScale, scale } = useWindowDimensions();
+
+  /*
+   * Align the clip edges and opposing translations so iOS composites the
+   * highlighted copies on the resting text's pixel grid.
+   */
+  const pixelScale = Platform.OS === 'ios' ? scale : undefined;
+  const gradient = shimmerBand(fontScale, pixelScale);
+
+  const transforms = useSweepTransforms(
+    { width, bandWidth: gradient.width, pixelScale },
+    progress,
+  );
+
+  return { gradient, ...transforms };
 }
 
-// One object for the sweep, so a word's worklet is built once and not again on every draw.
-export function useBandSweep(
-  reducedMotion: boolean,
-  characterCount: number,
-): Sweep {
-  const progress = useSweep(reducedMotion);
-  const span = useSweepSpan(characterCount);
-
-  return useMemo(() => ({ progress, span }), [progress, span]);
+interface BandSliceProps {
+  slice: Slice;
+  width: number;
+  className?: string;
+  content: SweepTransforms['content'];
+  children: ReactNode;
 }
 
-interface ShimmeredProps {
-  pieces: string[];
-  sweep: Sweep;
+// One slice of the band: a copy of the line, clipped to the slice and shown at its opacity.
+function BandSlice({
+  slice,
+  width,
+  className,
+  content,
+  children,
+}: BandSliceProps): React.JSX.Element {
+  return (
+    <View
+      className="absolute inset-y-0 overflow-hidden"
+      style={{ start: slice.start, width: slice.width, opacity: slice.opacity }}
+    >
+      <Animated.View
+        className={className}
+        style={[{ start: -slice.start, width }, content]}
+      >
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+interface ShimmerSweepProps {
+  children: ReactNode;
+  className?: string;
   emphasized: boolean;
 }
 
-export function shimmered(props: ShimmeredProps): React.JSX.Element[] {
-  const { pieces, sweep: sweepValues } = props;
-  const opacity = shimmerOpacity[props.emphasized ? 'emphasized' : 'plain'];
-  const centres = pieceCentres(pieces);
+export function ShimmerSweep({
+  children,
+  className,
+  emphasized,
+}: ShimmerSweepProps): React.JSX.Element {
+  const paused = useShimmerPaused();
+  const progress = useSweep(paused);
+  const [width, setWidth] = useState(0);
+  const { gradient, band, content } = useShimmerBand(width, progress);
 
-  return withOccurrenceKeys(pieces, (piece) => piece).map(
-    ({ item: piece, key }, index) => (
-      <ShimmerPiece
-        key={key}
-        piece={piece}
-        shimmer={{ centre: centres[index] ?? 0, sweep: sweepValues, opacity }}
-      />
-    ),
-  );
-}
+  const resting = shimmerOpacity[emphasized ? 'emphasized' : 'plain'].resting;
+  const sweeping = !paused && width > 0;
 
-interface Opacity {
-  resting: number;
-  highlight: number;
-}
-
-interface ShimmerStyleProps {
-  centre: number;
-  sweep: Sweep;
-  opacity: Opacity;
-}
-
-// A word's opacity once the band's centre has reached `position` characters along the text.
-function bandOpacity(
-  opacity: Opacity,
-  centre: number,
-  position: number,
-): number {
-  'worklet';
-
-  const share = Math.max(0, 1 - Math.abs(centre - position) / bandHalfWidth);
-
-  return opacity.resting + opacity.highlight * share;
-}
-
-// How far the band's centre has travelled along the text, in characters.
-function bandCentre(sweep: Sweep): number {
-  'worklet';
-
-  return sweep.progress.get() * sweep.span.get() - bandHalfWidth;
-}
-
-export function useShimmerStyle(
-  props: ShimmerStyleProps,
-): ReturnType<typeof useAnimatedStyle<{ opacity: number }>> {
-  const { centre, opacity, sweep } = props;
-
-  return useAnimatedStyle(
-    () => ({ opacity: bandOpacity(opacity, centre, bandCentre(sweep)) }),
-    [opacity, centre, sweep],
-  );
-}
-
-interface ShimmerPieceProps {
-  piece: string;
-  shimmer: ShimmerStyleProps;
-}
-
-function ShimmerPiece(props: ShimmerPieceProps): React.JSX.Element {
-  const style = useShimmerStyle(props.shimmer);
+  const measure = (event: LayoutChangeEvent): void => {
+    setWidth(event.nativeEvent.layout.width);
+  };
 
   return (
-    <Animated.Text accessible={false} selectable={false} style={style}>
-      {props.piece}
-    </Animated.Text>
+    <View className="min-w-0 shrink overflow-hidden" onLayout={measure}>
+      <View className={className} style={{ opacity: sweeping ? resting : 1 }}>
+        {children}
+      </View>
+      {sweeping && (
+        // The band moves and every slice offsets its copy the other way, so the glyphs hold still under it.
+        <Animated.View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          className="absolute inset-y-0 start-0"
+          style={[{ width: gradient.width }, band]}
+        >
+          {gradient.slices.map((slice) => (
+            <BandSlice
+              key={slice.start}
+              slice={slice}
+              width={width}
+              className={className}
+              content={content}
+            >
+              {children}
+            </BandSlice>
+          ))}
+        </Animated.View>
+      )}
+    </View>
   );
 }

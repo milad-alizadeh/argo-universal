@@ -1,4 +1,5 @@
 import type { PendingElicitation, PendingPermission } from '@repo/contracts';
+import { spokenChoiceField, spokenElicitationContent } from '../sessions';
 import type { SpokenRequest } from './relay-words';
 import type { SessionHappening } from './session-link';
 
@@ -69,11 +70,26 @@ const permissionReports = (
   }),
 });
 
+const acceptsDefaults = (pending: PendingElicitation): boolean =>
+  spokenElicitationContent(pending.requestedSchema) !== null;
+
+// The titles of the options a spoken pick may choose; empty when picking one does not answer the form.
+const choiceTitles = (pending: PendingElicitation): string[] =>
+  spokenChoiceField(pending.requestedSchema)?.choices.map(
+    ({ title }) => title,
+  ) ?? [];
+
 const elicitationReports: Reports<PendingElicitation> = {
-  waiting: ({ requestId, message }): SessionHappening => ({
+  waiting: (pending): SessionHappening => ({
     type: 'elicitation.waiting',
+    requestId: pending.requestId,
+    message: pending.message,
+    accepts: acceptsDefaults(pending),
+    choices: choiceTitles(pending),
+  }),
+  settled: (requestId): SessionHappening => ({
+    type: 'elicitation.settled',
     requestId,
-    message,
   }),
 };
 

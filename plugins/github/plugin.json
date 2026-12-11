@@ -16,14 +16,16 @@
         "key": "prefer-github-cli",
         "type": "toggle",
         "label": "Prefer GitHub CLI for reads",
-        "description": "Read pull requests and Checks with the Server Device’s active GitHub CLI login. Argo tries the Project’s GitHub Account if the CLI read fails.",
+        "description": "Try the Server Device’s active GitHub CLI login first for pull requests and Checks, then the Project’s GitHub Account. Without it Argo reads with the Account and uses the CLI login only when GitHub refuses the Account (403 or 404).",
         "default": false
       }
     ],
     "nav": [{ "id": "pace", "title": "Development pace", "path": "/pace" }],
     "slots": [
+      "argo/project/details/v1",
       "argo/session/changes/v1",
       "argo/session/row/v1",
+      "argo/session/comparison/v1",
       "argo/link/mark/v1"
     ],
     "instructions": "instructions.md",
@@ -58,7 +60,7 @@
         "name": "discover",
         "icon": "search",
         "label": "Find the pull requests of the Session's branch",
-        "description": "Look on GitHub for the pull requests, open, merged or closed, opened from the calling Session's current branch, and attach each one found that was not detached from the Session. Safe to repeat: earlier attached pull requests stay. Answers found, detached (every one found was detached from the Session, so none was attached), no-match, branchless, not-github or unavailable.",
+        "description": "Look on GitHub for the pull requests, open, merged or closed, opened from the calling Session's current branch, and attach each one found that was not detached from the Session. On the repository's default branch it looks only where a fork proposes, never in the repository itself. Safe to repeat: earlier attached pull requests stay. Answers found, detached (every one found was detached from the Session, so none was attached), no-match, branchless, not-github or unavailable.",
         "policy": "allow",
         "tier": "act",
         "keywords": [

@@ -79,8 +79,13 @@ it('concurrent openings share startup and route updates immediately after their 
   ]);
   await Promise.all([first, second]);
   expect(peer.processes).toHaveLength(1);
-  expect(firstUpdates).toEqual([createResourceUpdate('first')]);
-  expect(secondUpdates).toEqual([createResourceUpdate('second')]);
+  // The SDK dispatches one message per task, so an update lands after its response.
+  await expect
+    .poll(() => [firstUpdates, secondUpdates])
+    .toEqual([
+      [createResourceUpdate('first')],
+      [createResourceUpdate('second')],
+    ]);
   await resources.shutdown();
 });
 

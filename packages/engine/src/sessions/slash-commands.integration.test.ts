@@ -1,7 +1,7 @@
 import type {
   NewSessionRequest,
   ResumeSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { AgentOptionsUpdate, SlashCommand } from '@repo/contracts';
 import { slashCommandsUpdate } from '@repo/mocks/agent/slash-commands-update';
 import { expect, it } from 'vitest';

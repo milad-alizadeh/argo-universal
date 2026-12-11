@@ -364,7 +364,7 @@ const sessionSetup = setup({
     children: {} as SessionChildren,
     context: {} as SessionContext,
     events: {} as SessionEvent,
-    output: {} as Pick<SessionContext, 'failure'>,
+    output: {} as Pick<SessionContext, 'failure' | 'openError'>,
     emitted: {} as TurnHappening,
     tags: {} as SessionTag,
   },
@@ -374,11 +374,11 @@ const sessionSetup = setup({
     ),
     toolCallHooks,
     saveArchive: fromPromise<
-      void,
+      Awaited<ReturnType<typeof saveSessionArchive>>,
       { context: SessionContext; writer: WriterActorRef | undefined }
     >(({ input }) => saveSessionArchive(input.context, input.writer)),
     undoArchive: fromPromise<
-      void,
+      Awaited<ReturnType<typeof saveSessionArchive>>,
       { context: SessionContext; writer: WriterActorRef | undefined }
     >(({ input }) => saveSessionArchive(input.context, input.writer, null)),
     removeCheckout: fromPromise<void, SessionContext>(({ input, signal }) =>
@@ -483,6 +483,14 @@ const sessionSetup = setup({
       assertEvent(event, 'agent.shellChanged');
 
       return { shells: withShell(context.shells, event.shell) };
+    }),
+    endBackgroundGrace: ({ context }): void => {
+      context.acpLifetime.turnStarted();
+    },
+    rememberBackgroundWork: assign(({ event }) => {
+      assertEvent(event, 'agent.backgroundWorkChanged');
+
+      return { backgroundWorking: event.working };
     }),
     cancelArchiveRequest: assign({ archiveRequested: false }),
     requestArchive: assign(({ event }) => {
@@ -692,8 +700,11 @@ const sessionSetup = setup({
     ),
     // The restored options are written once the Session and its Agent session are stored.
     storeRestoredConfiguration: enqueueActions(
-      ({ context, enqueue }, restored: ConfigurationStep) =>
-        enqueueWrites(enqueue, context, restored.writes),
+      ({ context, enqueue }, restored: ConfigurationStep) => {
+        enqueueWrites(enqueue, context, restored.writes);
+
+        if (restored.notice) enqueue.sendTo('feed', restored.notice);
+      },
     ),
     rememberPromptFailure: assign(({ context }, params: FailureParameters) => ({
       failure:
@@ -1186,11 +1197,13 @@ export const sessionMachine = sessionSetup.createMachine({
     'agent.shellChanged': {
       actions: 'rememberShell',
     },
+    'agent.backgroundWorkChanged': { actions: 'rememberBackgroundWork' },
     // A declared role waits for the next spawn, whatever the Session is doing.
     'session.declareSubagentRole': { actions: 'declareSubagentRole' },
   },
-  output: ({ context }): Pick<SessionContext, 'failure'> => ({
+  output: ({ context }): Pick<SessionContext, 'failure' | 'openError'> => ({
     failure: context.failure,
+    openError: context.openError,
   }),
   initial: 'entering',
   states: {
@@ -1353,7 +1366,12 @@ export const sessionMachine = sessionSetup.createMachine({
                   context,
                   writer: context.input.writer,
                 }),
-                onDone: { target: 'closing' },
+                onDone: {
+                  target: 'closing',
+                  actions: assign({
+                    archivePausedSchedules: ({ event }) => event.output,
+                  }),
+                },
                 onError: {
                   target: 'closing',
                   actions: [
@@ -1540,6 +1558,7 @@ export const sessionMachine = sessionSetup.createMachine({
               tags: ['ready', 'running'],
               entry: [
                 'forgetPromptFailure',
+                'endBackgroundGrace',
                 { type: 'persistTurn', params: toPromptTurn },
               ],
               invoke: {
@@ -1908,7 +1927,9 @@ export const sessionMachine = sessionSetup.createMachine({
             },
             flushing: {
               tags: ['closing'],
-              on: { 'session.close': {} },
+              on: {
+                'session.close': {},
+              },
               entry: ['flushSubagents', 'flushFeed'],
               after: {
                 feedFlushLimit: {

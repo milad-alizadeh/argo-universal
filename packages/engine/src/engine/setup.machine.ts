@@ -16,6 +16,7 @@ import { findMachineActor } from '../lib/machine-actor';
 import type { NotificationOptions } from '../notifications';
 import type { OperationWaitClock, SessionTokens } from '../operations';
 import {
+  BaseBranchPort,
   HookPort,
   type SecretStore,
   type PluginNetwork,
@@ -27,8 +28,10 @@ import {
   type OpenSessionsInput,
   openSessionsMachine,
   openSessionsId,
+  type CheckoutRecovery,
   type OpenSessionsActorRef,
 } from '../sessions';
+import type { SimulatorPorts } from '../simulators';
 import {
   databaseWriterId,
   type WriterActorRef,
@@ -89,6 +92,7 @@ export interface EngineInput extends Pick<
   pluginOAuth?: OAuthOptions;
   pluginClock?: PluginClock;
   watchPlugins?: boolean;
+  acceptLinkedDevPlugins?: boolean;
   operationWaitClock?: OperationWaitClock;
   // How long New Session discovery waits for an Agent's Slash commands; the default suits real Agents.
   slashCommandsWaitMs?: number;
@@ -105,11 +109,16 @@ export interface EngineInput extends Pick<
   archiveUndoMs?: number;
   // How long a Conversation may pass without speech before it ends by itself; five minutes unless a test says otherwise.
   voiceIdleMs?: number;
+  voiceReconnectGraceMs?: number;
   notificationOptions?: NotificationOptions;
   // What an App lists this Server by; the computer's name unless a test says otherwise.
   discoveryName?: string;
   // How a Run's terminal starts; the real one unless a test says otherwise.
   terminalSpawner?: TerminalSpawner;
+  // The Simulator's devices, companions and apps; the Server Device's own unless a test says otherwise.
+  simulatorPorts?: SimulatorPorts;
+  // How the restart pass removes archived Checkouts; tests substitute a slow one.
+  recoverCheckouts?: CheckoutRecovery;
 }
 
 export interface EngineContext extends EngineInput {
@@ -121,6 +130,8 @@ export interface EngineContext extends EngineInput {
   commandAdmission: AbortController;
   // Sessions reach Plugin Hooks through this before the Plugin runtime starts with the HTTP server.
   hookPort: HookPort;
+  // Sessions ask Plugins for their base branch through this before the Plugin runtime starts with the HTTP server.
+  baseBranchPort: BaseBranchPort;
 }
 
 type EngineEvent =
@@ -240,12 +251,14 @@ export const stoppingLog = ({
 export const createEngineContext = (
   input: EngineInput,
   database: () => Database,
+  write: Parameters<typeof sessionAccessServices>[2],
 ): EngineContext => ({
   ...input,
-  ...sessionAccessServices(input, database),
+  ...sessionAccessServices(input, database, write),
   database: null,
   server: null,
   failure: null,
   commandAdmission: new AbortController(),
   hookPort: new HookPort(),
+  baseBranchPort: new BaseBranchPort(),
 });

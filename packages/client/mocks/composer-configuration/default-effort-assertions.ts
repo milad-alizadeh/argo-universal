@@ -9,7 +9,7 @@ export interface DefaultEffortScenario {
 }
 
 export async function assertDefaultEffort(
-  slider: HTMLElement,
+  segmented: HTMLElement,
   recorded: DefaultEffortCase,
   onConfigChange: Configuration['onConfigChange'],
 ): Promise<void> {
@@ -20,7 +20,13 @@ export async function assertDefaultEffort(
   await expect(
     overlay.queryByRole('switch', { name: 'Fast mode' }),
   ).not.toBeInTheDocument();
-  await waitFor(() => expect(slider).toHaveValue(String(recorded.position)));
+
+  const selected =
+    segmented.getAttribute('role') === 'group'
+      ? within(segmented).getByRole('button', { pressed: true })
+      : segmented;
+
+  await expect(selected).toHaveTextContent(recorded.selected.name);
   await assertDefaultEffortCommit(onConfigChange, recorded);
 }
 
@@ -37,7 +43,7 @@ async function assertDefaultEffortCommit(
 }
 
 export async function assertCommittedDefaultEffort(
-  controls: { trigger: HTMLElement; slider: HTMLElement },
+  controls: { trigger: HTMLElement; segmented: HTMLElement },
   { recorded, width }: DefaultEffortScenario,
 ): Promise<void> {
   if (width === layoutWidths.wide)

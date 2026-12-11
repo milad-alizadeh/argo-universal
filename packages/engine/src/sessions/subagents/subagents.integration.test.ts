@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { feedRow, session } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';

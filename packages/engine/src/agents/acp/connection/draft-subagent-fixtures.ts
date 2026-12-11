@@ -1,4 +1,7 @@
-import type { AnyMessage, SessionNotification } from '@agentclientprotocol/sdk';
+import type {
+  AnyMessage,
+  SessionNotification,
+} from '@agentclientprotocol/sdk/unstable';
 import { createRejectionCounter } from '@repo/machine-log';
 import { vi } from 'vitest';
 import { createDraftSubagentTranslator } from './draft-subagent-updates';

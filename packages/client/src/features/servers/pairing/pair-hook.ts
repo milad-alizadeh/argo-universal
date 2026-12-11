@@ -1,4 +1,5 @@
 import { showToast } from '@repo/kit/primitives/overlays/toast';
+import { AppState, Platform } from 'react-native';
 import {
   bonjourDeclared,
   browseServers,
@@ -8,7 +9,8 @@ import {
   type ServerAddress,
 } from '#features/connection';
 import type { PairDeps, PairFailure } from './pair-with-invite';
-import type { TypedOutcome } from './pair-with-typed-code';
+import type { ConnectionFailure, TypedOutcome } from './typed-verdict';
+import { whenActive } from './when-active';
 
 // Where the Add a Server pages are: reading a code, waiting on the owner, or told how it went.
 export type PairPhase =
@@ -16,7 +18,12 @@ export type PairPhase =
   // The Server is being looked for on the network. A scanned code names it already; a typed code does not, which takes a moment before any Server can be named.
   | { phase: 'looking'; serverName?: string }
   | { phase: 'waiting'; serverName: string }
-  | { phase: 'failed'; serverName: string; outcome: PairFailure; typed?: true };
+  | {
+      phase: 'failed';
+      serverName: string;
+      outcome: PairFailure | ConnectionFailure;
+      typed?: true;
+    };
 
 export interface Read {
   scanned: string;
@@ -30,6 +37,8 @@ export interface Held {
   // The code typed last, kept so a Server that was not found can be asked again without typing it twice.
   lastTyped: Typed | null;
   browsed: boolean;
+  // Cancels an ended attempt still waiting for the App to be on screen to be shown.
+  cancelEnding?: () => void;
 }
 
 // What the owner typed on the Enter code page: the code, and an address when they gave one.
@@ -87,7 +96,9 @@ const toasts = {
 } as const;
 
 // The endings that have a page of their own are everything the toasts above and a success do not cover.
-const hasPage = (outcome: TypedOutcome): outcome is PairFailure =>
+const hasPage = (
+  outcome: TypedOutcome,
+): outcome is PairFailure | ConnectionFailure =>
   outcome.kind !== 'paired' && !(outcome.kind in toasts);
 
 // Where the page that ended an attempt names its Server, and whether the code was typed.
@@ -98,6 +109,17 @@ export interface Ended {
 
 // How an attempt ended: paired, a page of its own that says what to do, or a toast with the entry left for another try.
 export function settle(outcome: TypedOutcome, hook: Hook, ended: Ended): void {
+  hook.held.cancelEnding?.();
+
+  // Every ending closes the waiting alert by taking it off the page, which only iOS needs the App on screen for.
+  if (Platform.OS === 'ios')
+    hook.held.cancelEnding = whenActive(AppState, () =>
+      show(outcome, hook, ended),
+    );
+  else show(outcome, hook, ended);
+}
+
+function show(outcome: TypedOutcome, hook: Hook, ended: Ended): void {
   if (outcome.kind === 'paired') return hook.onPaired(outcome.server);
 
   if (hasPage(outcome))

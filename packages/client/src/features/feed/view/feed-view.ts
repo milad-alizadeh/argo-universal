@@ -64,13 +64,7 @@ export interface FeedSubagent {
   type: 'subagent';
   id: string;
   subagentSessionId: string;
-  kind:
-    | 'started'
-    | 'messaged'
-    | 'replied'
-    | 'permission'
-    | 'elicitation'
-    | 'offered_skill';
+  kind: 'started' | 'messaged' | 'replied' | 'permission' | 'elicitation';
   // The Agent's name for the child.
   title: string;
   // Tints and names the row's avatar; Argo falls back to the General mark without one.
@@ -108,13 +102,29 @@ export interface ParentResult {
   childPosition?: number;
 }
 
+// One Session this Session's Agent started, with the finished `session.new` call that started it.
+export interface StartedSession {
+  sessionId: string;
+  serverId?: string;
+  // Drawn instead of the Session's row where the App draws no Session rows.
+  row: ToolCallUpdate;
+}
+
+// Sessions this Session's Agent started one after another, drawn together as their Sessions list rows.
+export interface FeedStartedSessions {
+  type: 'started_sessions';
+  // The first start's row id, which keys the item.
+  id: string;
+  sessions: StartedSession[];
+}
+
 export interface FeedDelegated {
   type: 'delegated';
   id: string;
   sourceSessionId: string;
   title: string;
   onOpen: () => void;
-  kind: 'permission' | 'elicitation' | 'offered_skill';
+  kind: 'permission' | 'elicitation';
 }
 
 export type FeedViewItem =
@@ -124,6 +134,7 @@ export type FeedViewItem =
   | FeedGroup
   | FeedStandaloneRow
   | FeedSubagent
+  | FeedStartedSessions
   | FeedDelegated
   | FeedTurnEnd;
 

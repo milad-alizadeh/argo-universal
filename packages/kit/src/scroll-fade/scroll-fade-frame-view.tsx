@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import {
   type LayoutChangeEvent,
   type StyleProp,
@@ -12,6 +12,7 @@ import {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import { OfferColumn } from '#kit/content-column/content-column';
+import { useSheetHeaderClaim } from '#kit/sheet-header-claim';
 import { cn } from '#kit/utils';
 import {
   ScrollFadeGradient,
@@ -26,14 +27,13 @@ import {
   type ScrollFadeTracking,
   edgeInset,
   edgeMode,
-  fadeEdgesFor,
   isStartEdge,
   scrollFadeRamp,
 } from './scroll-fade-options';
 
 export interface ScrollFadeFrameProps extends Omit<ScrollFadeOptions, 'depth'> {
   depth: Required<PerEdge<number>>;
-  // Its scroll view scrolls sideways, so its leading and trailing edges fade rather than its top and bottom.
+  // Its scroll view scrolls sideways, so nothing fades: only a vertical one does.
   horizontal?: boolean;
   // From useScrollFadeTracking, also wired to the scroll view.
   tracking: ScrollFadeTracking;
@@ -87,6 +87,7 @@ const gradientProps = (
   className: options.surfaceClassName,
   height: options.depth[edge],
   inset: edgeInset(edge, options.inset),
+  gradual: options.gradual?.[edge],
 });
 
 // One edge's gradient, its opacity set on the UI thread as the view scrolls.
@@ -108,26 +109,50 @@ function EdgeFade({
 
 // The frame's length along the scroll's axis.
 const measureViewport =
-  (metrics: ScrollFadeMetrics | undefined, horizontal: boolean | undefined) =>
+  (metrics: ScrollFadeMetrics | undefined) =>
   ({ nativeEvent: { layout } }: LayoutChangeEvent): void =>
-    metrics?.viewport.set(horizontal ? layout.width : layout.height);
+    metrics?.viewport.set(layout.height);
+
+// A vertical frame also tells a sheet page whether it starts at the page's top, so the page can scroll it under the header.
+function useFrameLayout(
+  metrics: ScrollFadeMetrics | undefined,
+): (event: LayoutChangeEvent) => void {
+  const claimHeader = useSheetHeaderClaim();
+
+  return useCallback(
+    (event) => {
+      measureViewport(metrics)(event);
+      claimHeader?.(event);
+    },
+    [metrics, claimHeader],
+  );
+}
+
+const fadedEdges = ['top', 'bottom'] as const;
 
 function EdgeFades({
   metrics,
   options,
 }: Omit<EdgeFadeProps, 'edge'>): React.JSX.Element[] {
-  return fadeEdgesFor(options.horizontal).map((edge) => (
+  return fadedEdges.map((edge) => (
     <EdgeFade key={edge} edge={edge} metrics={metrics} options={options} />
   ));
 }
 
-// Around a scroll view: native draws a gradient in the surface colour over each edge that fades.
+// Around a scroll view: native draws a gradient in the surface colour over each edge that fades. A horizontal one fades nothing.
 export function ScrollFadeFrame(
   props: ScrollFadeFrameProps,
 ): React.JSX.Element {
   const { tracking, className, style, children, ...options } = props;
-  const onLayout = measureViewport(tracking.metrics, options.horizontal);
+  const onLayout = useFrameLayout(tracking.metrics);
   const frameClassName = cn('relative', className);
+
+  if (options.horizontal)
+    return (
+      <View className={frameClassName} style={style}>
+        <OfferColumn>{children}</OfferColumn>
+      </View>
+    );
 
   return (
     <View className={frameClassName} style={style} onLayout={onLayout}>

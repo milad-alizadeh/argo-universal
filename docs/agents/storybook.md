@@ -14,10 +14,10 @@ EXPO_PUBLIC_STORYBOOK_WS_PORT=7011 pnpm --filter @repo/universal-app exec expo s
 EXPO_PUBLIC_STORYBOOK_WS_PORT=7011 EXPO_PUBLIC_STORYBOOK_ANDROID_WS_HOST=10.0.2.2 pnpm --filter @repo/universal-app exec expo start --port 8082
 ```
 
-Copy the development-client URL printed by Expo and open it on a disposable device you selected by UDID or serial. After the bundle loads, open the Storybook route on that same device:
+Copy the development-client URL printed by Expo and open it on your own device: on iOS, the UDID the `simulator.lease` Operation returns (never `simctl create` one or boot another with a repository's tooling such as Native Lane, [ADR-0074](../adr/0074-the-engine-lends-simulators-from-a-pool-and-takes-them-back.md)); on Android, an emulator serial. After the bundle loads, open the Storybook route on that same device:
 
 ```sh
-# iOS Simulator: set OWNED_UDID and EXPO_DEV_URL to the selected device and Expo's printed URL.
+# iOS Simulator: set OWNED_UDID to the leased device and EXPO_DEV_URL to Expo's printed URL.
 xcrun simctl openurl "$OWNED_UDID" "$EXPO_DEV_URL"
 xcrun simctl openurl "$OWNED_UDID" argo://storybook
 
@@ -85,7 +85,7 @@ Run `pnpm new:story <component-path>`, then edit what it wrote to match [storybo
   - The subject is the presentation story beside it: the one whose name the test's name extends (`composer-send.test.stories.tsx` beside `composer.stories.tsx` is `Tests/Composer/Send`), else the folder's own story (`plugin-canvas.test.stories.tsx` under `plugin-registry/` is `…/PluginRegistry/Canvas`), else, in a route folder, that route's detail view. What is left of the test's name is the aspect segment, and a segment the subject's title already says is said once. With no presentation story beside it, the test's own path derives the title through the same rules, reading its folder as its subject: a `<folder>-<aspect>` name is an aspect of the folder's component, since a test meta carries no `component:` to read.
   - A play function that clicks, types or selects runs at one viewport for one Agent. Add a viewport, an Agent or a theme only where the assertions differ there: the phone draws a sheet where wide draws a popover, or the Agents' recorded catalogs give different rows. Otherwise one story at the viewport the behaviour lives at covers it. Where stories do vary, make them with a file-local factory taking the width or Agent, reusing `settleLayout` from `@repo/kit/mocks/story-layout`, the one driver for viewport, breakpoints and settling.
   - A test earns its browser run by doing something the presentation story does not: an interaction, a state change, or an invariant. Text the presentation story already draws, and values the story passed in as args, need no test. A pure mapping or lookup (a stop reason's label, a language's grammar, a URL's class) is plain Vitest. Wait on an observable state or an injected short duration, never a fixed sleep. It is test-only: `tools/check-test-only-imports.mts` fails a shipped file that imports it or `vitest/browser`.
-  - A press a real browser pointer makes, through `vitest/browser`'s `userEvent`, is aimed at the box the row had when the runner measured it. A menu, a popover and a drill zoom in from 95%, so their rows keep moving for the length of that entrance, and a nested menu moves with the row it hangs off. Await `settleOverlays()` from `@repo/kit/mocks/settle-overlays` before such a press: a pointer that lands beside a row of a nested menu focuses a row of the menu above, which closes the nested one for good, and the press is then lost rather than late (#1466). Pass the row to press, `settleOverlays(row)`, to wait on that row too: it keeps one box for a few frames and can be pointed at, which a nested menu may not yet when the overlay's animations have ended (#1772).
+  - A press a real browser pointer makes, through `vitest/browser`'s `userEvent`, is aimed at the box the row had when the runner measured it. A menu, a popover and a drill slide in, so their rows keep moving for the length of that entrance, and a nested menu moves with the row it hangs off. Await `settleOverlays()` from `@repo/kit/mocks/settle-overlays` before such a press: a pointer that lands beside a row of a nested menu focuses a row of the menu above, which closes the nested one for good, and the press is then lost rather than late (#1466). Pass the row to press, `settleOverlays(row)`, to wait on that row too: it keeps one box for a few frames and can be pointed at, which a nested menu may not yet when the overlay's animations have ended (#1772).
   - Take expected facts from the story's own recorded catalog, independently of the production calculation under test. State what a catalog must contain in one module-level check that throws "Recorded catalog needs …".
   - Assert absence as well as presence; never guard an assertion with `if (found)`.
 - SF Symbols on a Mac: a browser Storybook draws Material Symbols, since only macOS can draw SF Symbols. Run `pnpm storybook:mac [port]` (port 6006 by default) to see the icons the macOS desktop app draws: it attaches to the Storybook on that port, or starts one, and opens it in an Electron window with the desktop app's preload, whose bridge the preview iframe reads through `window.parent` (`apps/desktop/scripts/storybook-mac.mts`). It is a local development tool only: Apple's licence keeps SF Symbols to Apple platforms (ADR-0019), so macOS draws each symbol at runtime, and no SF image reaches the web build, a static Storybook build or any packaged app.
@@ -93,7 +93,9 @@ Run `pnpm new:story <component-path>`, then edit what it wrote to match [storybo
 
 ## Screenshots for a PR
 
-A PR that changes how the UI looks carries a before and an after screenshot of each changed state (`AGENTS.md`). Capture the before first, while the tree still draws the old look; when the change is already made, capture it from a worktree at the merge base.
+What to capture and how to lay it out is in [PR evidence](pr-evidence.md); this section is how to shoot it.
+
+Capture the before first, while the tree still draws the old look. If the change is already made, capture the before from a worktree at the merge base.
 
 Other checkouts serve Storybooks on this Mac, so pick a port nothing listens on (`lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing) and shoot the story's iframe, which draws the story without Storybook's chrome:
 
@@ -110,5 +112,31 @@ pnpm --filter @repo/storybook exec playwright screenshot --viewport-size "1280,8
 - The two waits hold the shot until the story has drawn; without them it is Storybook's loading spinner. Open each image and check it shows the story.
 - `<story-id>` is the `id` in `http://localhost:<port>/index.json`.
 - Shoot the story that shows the changed state at the width where it changes: 390 wide for a phone, 1280 for a wide window. When no story shows the state, write one first.
-- Write the images outside the checkout, then upload them with `gh pr create --attach` or `gh pr edit --attach`, with the before above the after.
+- Save images outside the checkout.
 - Stop your Storybook by the PID listening on your port (`lsof -nP -t -iTCP:<port> -sTCP:LISTEN`), since a `pkill` by name can end another checkout's.
+
+## Screen recordings for a PR
+
+What to record and how to embed it is in [PR evidence](pr-evidence.md); this section is how to record it.
+
+Start the dev server, App or Storybook first and wait until the screen you will record has fully loaded: no bundling, splash or loading spinner. Then start recording just before the first action, and stop after the final visible result. Never record dev server start-up or load times; trim them if they slip in. Use the running App when the flow depends on App wiring. Play back each recording to check that it shows the full interaction.
+
+Every clip goes in as a small H.264 MP4, because iPhones cannot play WebM. `tools/pr-clip.sh` makes one with macOS's own `screencapture` and `avconvert`, so there is nothing to install. It fits the clip within 960x540 at 30 fps, about 1 Mbps: a minute of a busy 1280-wide window came out 784x540 and 7 MB, with its text readable. The terminal that runs it needs Screen Recording in System Settings under Privacy & Security; the script says so when the capture comes back empty. Keep each clip in a temporary folder outside the checkout, attach only the MP4, and delete the rest.
+
+- **Desktop and web**. Record only the window of the App, Electron or browser you started, never the full screen or a region, which would pick up other apps. Load the screen first. `record` blocks for the seconds you give it, so start it in the background, drive the flow while it runs, then wait for it to compress:
+
+  ```sh
+  tools/pr-clip.sh windows <pid>                      # must list exactly one window
+  tools/pr-clip.sh record <pid> /tmp/<name>.mp4 30 &  # records 30 seconds, then compresses
+  # drive the flow here
+  wait
+  ```
+
+  `<pid>` is the process that owns the window: Electron's main process, or the browser process of a headed Playwright browser. `pgrep -P <your script's pid>` lists the candidates; pick the one `windows` lists a window for. The script refuses a process with no window or several, and deletes the raw recording itself. Never use Playwright's `recordVideo` for a PR clip; it writes WebM.
+- **iOS Simulator**. Run `xcrun simctl io "$OWNED_UDID" recordVideo --codec=h264 /tmp/argo-ios.mp4` for your Simulator, and stop it with Ctrl-C or `kill -INT <pid>`.
+- **Android Emulator**. Run `adb -s "$OWNED_SERIAL" shell screenrecord /sdcard/argo-pr.mp4` for your Emulator. Stop it with Ctrl-C, then run `adb -s "$OWNED_SERIAL" pull /sdcard/argo-pr.mp4 /tmp/argo-android.mp4`.
+- **Large phone clips**. A Simulator or Emulator clip is already MP4. When it is over 10 MB, shrink it, attach the small one and delete the original; a portrait phone clip comes out 720 tall:
+
+  ```sh
+  tools/pr-clip.sh compress /tmp/argo-ios.mp4 /tmp/argo-ios-small.mp4 && rm /tmp/argo-ios.mp4
+  ```

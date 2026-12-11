@@ -94,8 +94,8 @@ it(
   async () => {
     const run = await journey();
 
-    // The pull request's record keeps what was last read, so GitHub is down from the first read.
-    run.github.graphqlFailWith.status = 500;
+    // GitHub's pull request record leaves out `auto_merge` from the first read, so nothing says whether it is on.
+    Reflect.deleteProperty(pullOf12(run), 'auto_merge');
     await attach(run, reference);
     await refresh(run);
 

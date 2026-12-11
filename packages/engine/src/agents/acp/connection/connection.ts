@@ -7,14 +7,16 @@ import type {
   JsonRpcId,
   SessionNotification,
   Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { createRejectionCounter } from '@repo/machine-log';
 import type { AgentLaunch } from '../..';
+import type { AgentAccounts } from '../../account/agent-accounts';
 import type { AuthChanges } from '../../auth/auth-changes';
 import { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits } from '../../usage-limits';
 import type { AccountUsageRefresh } from '../../usage-limits/account-refresh';
 import { vendorUsageLimits } from '../../vendor';
+import type { AuthConnection, AuthStatus } from '../account-auth';
 import { authenticationMethods } from '../auth-methods';
 import {
   drainProcessExit,
@@ -29,8 +31,14 @@ import type {
   AcpConnectionLease,
   AcpSessionLease,
 } from '../resources/resource-types';
+import {
+  createAsyncTaskReader,
+  type AsyncTaskNotification,
+} from './async-tasks';
 import { createAgentClient, awaitAcpOpening } from './client';
+import { CursorTaskSubagents } from './cursor-task-subagents';
 import { createDraftSubagentTranslator } from './draft-subagent-updates';
+import { GrokSpawnSubagents } from './grok-spawn-subagents';
 import { negotiateAcpInitialize } from './initialize';
 import { sessionCapabilities, openProtocolSession } from './open-session';
 import { cancelledElicitation, cancelledPermission } from './refusals';
@@ -38,7 +46,13 @@ import { createAcpResponseReaders } from './response-readers';
 import { supportsSteering } from './steering';
 import { SubagentRoutes } from './subagent-routing';
 import { routeTerminalRequests } from './terminal-requests';
-import { vendorInitialization } from './vendor-initialization';
+import {
+  reportsSubagentsAsSpawnCalls,
+  reportsSubagentsAsTaskCalls,
+  takesPromptInstructions,
+  takesSessionRules,
+  vendorInitialization,
+} from './vendor-initialization';
 
 type AgentSession = {
   destination: AcpSessionDestination;
@@ -58,6 +72,8 @@ type ConnectionHooks = {
   authChanges: AuthChanges;
   usageLimits: UsageLimits;
   accountUsage: AccountUsageRefresh;
+  // Absent on the connection that reads the account, whose own updates prompt no read.
+  accounts?: Pick<AgentAccounts, 'notice' | 'signedIn'>;
 };
 
 type OpeningResponse = Extract<AnyMessage, { result: unknown }>;
@@ -150,9 +166,16 @@ export class AcpConnection {
   private readonly readers = createAcpResponseReaders(
     createRejectionCounter('ACP responses'),
   );
+  private readonly readAsyncTask = createAsyncTaskReader(
+    createRejectionCounter('ACP async task updates'),
+  );
   private readonly translateDraftSubagents = createDraftSubagentTranslator(
     createRejectionCounter('ACP draft subagent updates'),
   );
+  // Set for a Cursor launch, whose Task tool calls are its Subagents.
+  private cursorTasks: CursorTaskSubagents | undefined;
+  // Set for a Grok Build launch, whose spawn_subagent tool calls are its Subagents.
+  private grokSpawns: GrokSpawnSubagents | undefined;
   private readonly usageLimitRejections =
     createRejectionCounter('ACP Usage limits');
   private connection: ClientConnection | undefined;
@@ -161,13 +184,27 @@ export class AcpConnection {
   private failure: Error | undefined;
   private stopping: Promise<void> | undefined;
   private authentication?: ConnectionAuthentication;
+  // The account generation this process started under; its readings belong to no later one.
+  private usageGeneration = 0;
   public constructor(
     private readonly input: AcpResourceInput,
     private readonly hooks: ConnectionHooks,
   ) {}
   public async start(launch: AgentLaunch): Promise<this> {
-    this.launching = (this.input.launchProcess ?? launchAcpProcess)(launch);
+    this.launching =
+      this.input.launchProcess?.(launch) ??
+      launchAcpProcess(launch, this.input.runtimeDirectory);
     const process = await this.launching;
+
+    if (reportsSubagentsAsTaskCalls(launch))
+      this.cursorTasks = new CursorTaskSubagents(
+        createRejectionCounter('ACP Cursor task tool calls'),
+      );
+
+    if (reportsSubagentsAsSpawnCalls(launch))
+      this.grokSpawns = new GrokSpawnSubagents(
+        createRejectionCounter('ACP Grok spawn tool calls'),
+      );
     this.connection = this.connect(process.stream);
     this.observeExit(process, this.connection);
 
@@ -184,6 +221,7 @@ export class AcpConnection {
     launch: AgentLaunch,
     initialization: InitializeResponse,
   ): void {
+    this.usageGeneration = this.hooks.usageLimits.generation(launch.agentId);
     this.initialized = {
       initialization: vendorInitialization(launch, initialization),
       launch,
@@ -209,7 +247,7 @@ export class AcpConnection {
       methods: authenticationMethods(this.requireReady().initialization),
       authenticate: (methodId): Promise<void> => this.authenticate(methodId),
       drop: this.hooks.forget,
-      settled: this.hooks.idle,
+      settled: (outcome): void => this.settleSignIn(launch, outcome.status),
       changed: (change): void =>
         this.hooks.authChanges.publish(
           { agent: launch.agentId, projectId: launch.projectId },
@@ -218,6 +256,23 @@ export class AcpConnection {
       launchTerminal: this.input.launchLoginTerminal,
     });
   }
+  private settleSignIn(launch: AgentLaunch, status: 'ok' | 'failed'): void {
+    if (status === 'ok') this.hooks.accounts?.signedIn(launch.agentId);
+    this.hooks.idle();
+  }
+  // What the account methods are called on.
+  public accountConnection(): AuthConnection {
+    const { connection, initialization } = this.requireReady();
+
+    const readStatus = this.readers['auth/status'];
+
+    return { agent: connection.agent, initialization, readStatus };
+  }
+  private readonly authStatus = (status: AuthStatus): void => {
+    const launch = this.initialized?.launch;
+
+    if (launch) this.hooks.accounts?.notice(launch.agentId, status);
+  };
   private async authenticate(methodId: string): Promise<void> {
     this.readers.authenticate.parse(
       await this.requireReady().connection.agent.request('authenticate', {
@@ -229,6 +284,7 @@ export class AcpConnection {
     return createAgentClient({
       stream: this.registerBeforeDispatch(stream),
       acceptSessionUpdate: this.update,
+      authStatus: this.authStatus,
       requestPermission: this.permission,
       createElicitation: this.elicitation,
       terminalRequests: routeTerminalRequests(
@@ -264,7 +320,14 @@ export class AcpConnection {
     if (this.subagents.associate(notification, owner))
       owner.destination.update(notification);
   };
-  // Usage limits belong to the sign-in, so an update from any of the connection's sessions counts.
+  private asyncTask(notification?: AsyncTaskNotification): undefined {
+    if (!notification) return;
+
+    this.subagents
+      .owner(notification.sessionId)
+      ?.destination.asyncTask?.(notification.update);
+  }
+  // Usage limits belong to the Agent's account, so an update from any of the connection's sessions counts.
   private publishUsageLimits(notification: SessionNotification): void {
     const launch = this.initialized?.launch;
 
@@ -277,8 +340,9 @@ export class AcpConnection {
     );
 
     this.hooks.usageLimits.publish(
-      { agent: launch.agentId, projectId: launch.projectId },
+      { agent: launch.agentId },
       readings,
+      this.usageGeneration,
     );
   }
   private unknownUpdate(id: string): undefined {
@@ -374,6 +438,7 @@ export class AcpConnection {
     return new WritableStream({
       write: async (message) => {
         this.recordOpening(message);
+        this.cursorTasks?.sent(message);
         await writer.write(message);
       },
       close: () => writer.close(),
@@ -384,9 +449,15 @@ export class AcpConnection {
     return readable.pipeThrough(
       new TransformStream({
         transform: async (message, controller) => {
+          const task = this.readAsyncTask(message);
+
+          if (task.held) return this.asyncTask(task.notification);
           const registered = this.registerResponse(message);
 
-          for (const translated of this.translateDraftSubagents(message))
+          const read = this.cursorTasks?.received(message) ??
+            this.grokSpawns?.received(message) ?? [message];
+
+          for (const translated of read.flatMap(this.translateDraftSubagents))
             controller.enqueue(translated);
           await registered;
         },
@@ -520,6 +591,14 @@ export class AcpConnection {
 
     return 'systemPrompt' in capabilities && capabilities.systemPrompt != null;
   }
+  // An Agent that takes no ACP system prompt but appends `_meta.rules` from session/new to its own.
+  public takesSessionRules(): boolean {
+    return takesSessionRules(this.requireReady().launch);
+  }
+  // An Agent that takes the Argo instructions only as one more block of the first prompt.
+  public takesPromptInstructions(): boolean {
+    return takesPromptInstructions(this.requireReady().launch);
+  }
   private supportsResume(): boolean {
     return !!sessionCapabilities(this.requireReady().initialization)?.resume;
   }
@@ -537,21 +616,15 @@ export class AcpConnection {
     const ready = this.requireReady();
     const lease = this.registeredLease(opening, ready);
 
-    const refreshUsage: AcpSessionLease['refreshUsage'] = (reason) =>
-      this.hooks.accountUsage.request({
-        launch: lease.launch,
-        signal: ready.connection.signal,
-        reason,
-      });
+    const trackTurn: AcpSessionLease['trackTurn'] = () =>
+      this.hooks.accountUsage.trackTurn(lease.launch.agentId);
 
-    if (opening.input.sessionId !== undefined) refreshUsage('open');
-
-    return { ...lease, authentication: this.authentication, refreshUsage };
+    return { ...lease, authentication: this.authentication, trackTurn };
   }
   private registeredLease(
     opening: LeaseOpening,
     { connection, initialization, launch }: Ready,
-  ): Omit<AcpConnectionLease, 'refreshUsage'> {
+  ): Omit<AcpConnectionLease, 'trackTurn'> {
     return {
       ...opening.opened,
       launch,

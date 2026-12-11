@@ -1,10 +1,10 @@
+import { glassMaterialClass } from '#primitives/content/liquid-glass';
+
 /*
- * Every desktop and web popover and menu, with or without drill-in, draws Paper's Configure popover (owner,
- * 2026-10-20): a card with no edge in light mode, plain rows 4px in from every side,
- * rows 2px apart and a hairline between groups (owner, 2026-11-15). Phone sheets keep their grouped list.
+ * Desktop and web menus and popovers take the sidebar's material. Paper's Configure popover sets
+ * the row spacing and group separators below. Phone sheets keep their grouped list.
  */
-export const menuSurfaceClassName =
-  'bg-card rounded-2xl shadow-card dark:border dark:border-border';
+export const menuSurfaceClassName = `${glassMaterialClass} rounded-2xl native:dark:border native:dark:border-border`;
 
 // The card's own inset around its rows.
 export const menuInsetClassName = 'p-1';

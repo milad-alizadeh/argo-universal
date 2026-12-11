@@ -17,6 +17,13 @@ export const storedFeedColumns = {
   sourceRef: sql<unknown>`${feedRow.sourceRef}`,
 };
 
+const settlementRevision = sql`json_extract(${feedRow.payload}, '$._meta.argo.settlement.revision')`;
+
+const settledContentRevision = sql`json_extract(${feedRow.payload}, '$._meta.argo.settlement.contentRevision')`;
+
+// Settling a message changes the row revision without changing what the person read.
+export const storedAgentMessageRevision = sql<number>`case when ${settlementRevision} = ${feedRow.revision} then ${settledContentRevision} else ${feedRow.revision} end`;
+
 // The highest `position` a Session's stored rows hold, -1 when it has none.
 export const highestFeedPosition = (
   database: Pick<Database, 'select'>,

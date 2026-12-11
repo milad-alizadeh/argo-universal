@@ -1,11 +1,11 @@
 import { useLayoutEffect, useState } from 'react';
-import { LayoutAnimation, Platform } from 'react-native';
 import type { SessionsListEntry } from '../sessions-list-entries';
 
-// How long rows glide and fade after the list's order changes.
+// How long newly mounted rows may fade after the order changes.
 const reorderMilliseconds = 250;
 
-function useOrderChanged(entries: SessionsListEntry[]): boolean {
+// Keeps the keyed rows’ entrance fade available while the list adds or removes rows.
+export function useFadeRowsOnReorder(entries: SessionsListEntry[]): boolean {
   const entryOrder = entries.map((entry) => entry.id).join('|');
   const [seenOrder, setSeenOrder] = useState(entryOrder);
   const [changed, setChanged] = useState(false);
@@ -26,19 +26,4 @@ function useOrderChanged(entries: SessionsListEntry[]): boolean {
   }, [changed, entryOrder]);
 
   return changed;
-}
-
-/*
- * True for a moment after rows appear, leave or move, and never for the first order,
- * so the list shows in place on load and on a tab switch. On native, the change animates into place.
- */
-export function useAnimateReorder(entries: SessionsListEntry[]): boolean {
-  const animating = useOrderChanged(entries);
-
-  useLayoutEffect(() => {
-    if (animating && Platform.OS !== 'web')
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-  }, [animating]);
-
-  return animating;
 }

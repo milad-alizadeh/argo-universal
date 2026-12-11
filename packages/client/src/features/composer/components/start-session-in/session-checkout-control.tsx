@@ -1,60 +1,40 @@
-import {
-  MenuTrigger,
-  type MenuTriggerProps,
-} from '@repo/kit/primitives/overlays/menu';
 import type * as React from 'react';
-import { View } from 'react-native';
-import { CheckoutContents } from '../composer-configuration/composer-configuration';
 import { newWorktreeLabel } from '../composer-configuration/configuration-values';
-import { ComposerPopover } from '../composer-popover/composer-popover';
+import { SessionPillMenu, type SessionPillOption } from './session-pill-menu';
+import { StartSessionRow } from './start-session-row';
 import type { StartSessionInProps } from './start-session-types';
 
 type CheckoutControlProps = Pick<StartSessionInProps, 'checkout' | 'disabled'>;
 
+// Phones only: one stacked row under the Project, whose choices open in place (ADR-0042, proposed amendment 2026-12-08).
 export function SessionCheckoutControl(
   props: CheckoutControlProps,
 ): React.JSX.Element {
+  const newWorktree = props.checkout.newWorktree;
+
   return (
-    <View className="px-4">
-      <ComposerPopover
-        listContent
-        label="Checkout"
-        trigger={checkoutTrigger(props)}
-      >
-        {(close) => checkoutContents(props, close)}
-      </ComposerPopover>
-    </View>
+    <StartSessionRow>
+      <SessionPillMenu
+        title="Checkout"
+        leading={newWorktree ? 'branch' : 'folder'}
+        summary={newWorktree ? newWorktreeLabel(props.checkout) : 'Local'}
+        disabled={props.disabled || !props.checkout.onNewWorktreeChange}
+        value={newWorktree ? 'worktree' : 'local'}
+        options={checkoutOptions}
+        onValueChange={(value) => chooseCheckout(props, value)}
+      />
+    </StartSessionRow>
   );
 }
 
-// Phones only: one stacked row under the Project.
-function checkoutTrigger(props: CheckoutControlProps): React.JSX.Element {
-  return (
-    <MenuTrigger
-      {...checkoutButtonLabels(props)}
-      disabled={props.disabled || !props.checkout.onNewWorktreeChange}
-      accessibilityLabel="Checkout"
-    />
-  );
-}
+// The same two choices the Composer's checkout picker offers, drawn as menu rows.
+const checkoutOptions: readonly SessionPillOption[] = [
+  { value: 'local', label: 'Local', icon: 'folder' },
+  { value: 'worktree', label: 'New worktree', icon: 'branch' },
+];
 
-function checkoutButtonLabels(
-  props: Pick<CheckoutControlProps, 'checkout'>,
-): Pick<MenuTriggerProps, 'label' | 'icon'> {
-  return props.checkout.newWorktree
-    ? { label: newWorktreeLabel(props.checkout), icon: 'branch' }
-    : { label: 'Local', icon: 'folder' };
-}
+function chooseCheckout(props: CheckoutControlProps, value: string): void {
+  if (props.disabled) return;
 
-function checkoutContents(
-  props: CheckoutControlProps,
-  close: () => void,
-): React.JSX.Element {
-  return (
-    <CheckoutContents
-      checkout={props.checkout}
-      disabled={props.disabled ?? false}
-      close={close}
-    />
-  );
+  props.checkout.onNewWorktreeChange?.(value === 'worktree');
 }

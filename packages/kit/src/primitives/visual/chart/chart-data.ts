@@ -122,24 +122,23 @@ function emptyRow(
 
 export interface PieSlice {
   key: SeriesKey;
+  index: number;
   name: string;
-  tone: ChartSeries['tone'];
   value: number;
 }
 
 // A pie or donut gives each series one slice, the sum of its points.
 export function pieSlices(series: readonly ChartSeries[]): PieSlice[] {
-  return series.flatMap(({ name, tone, points }, index): PieSlice[] => {
+  return series.flatMap(({ name, points }, index): PieSlice[] => {
     const value = points.reduce((total, { y }) => total + Math.max(y, 0), 0);
 
-    return value > 0 ? [{ key: seriesKey(index), name, tone, value }] : [];
+    return value > 0 ? [{ key: seriesKey(index), index, name, value }] : [];
   });
 }
 
 export interface PieLegendRow {
   key: SeriesKey;
   name: string;
-  tone: ChartSeries['tone'];
   percent: string;
 }
 
@@ -150,10 +149,9 @@ export function pieLegend(series: readonly ChartSeries[]): PieLegendRow[] {
   const slices = pieSlices(series);
   const total = slices.reduce((sum, { value }) => sum + value, 0);
 
-  return slices.map(({ key, name, tone, value }) => ({
+  return slices.map(({ key, name, value }) => ({
     key,
     name,
-    tone,
     percent: share.format(value / total),
   }));
 }

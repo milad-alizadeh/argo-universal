@@ -1,5 +1,6 @@
 import type { DeclaredSlotId } from '@repo/contracts/plugins/declared-slots';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import type { z } from 'zod';
 import { useTRPC } from '#features/connection';
 
@@ -25,9 +26,14 @@ export function useDeclaredItems<Item extends z.ZodObject>(
     trpc.plugins.declared.queryOptions({ slotId: slot.id }),
   );
 
-  return data.flatMap(({ pluginId, item }) => {
-    const read = slot.content.item.safeParse(item);
+  // The same items until the Server's answer changes, so what holds them is not drawn again with each render.
+  return useMemo(
+    () =>
+      data.flatMap(({ pluginId, item }) => {
+        const read = slot.content.item.safeParse(item);
 
-    return read.success ? [{ pluginId, item: read.data }] : [];
-  });
+        return read.success ? [{ pluginId, item: read.data }] : [];
+      }),
+    [data, slot],
+  );
 }

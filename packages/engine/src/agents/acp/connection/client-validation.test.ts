@@ -1,6 +1,9 @@
-import type { ClientConnection, Stream } from '@agentclientprotocol/sdk';
+import type {
+  ClientConnection,
+  Stream,
+} from '@agentclientprotocol/sdk/unstable';
 import { expect, it, vi } from 'vitest';
-import { createScriptedAgentWire } from '#mocks/scripted-agent';
+import { createScriptedAgentWire, initializeWire } from '#mocks/scripted-agent';
 import { createAgentClient } from './client';
 
 const modeUpdate = {
@@ -55,6 +58,8 @@ it.each([
         accepted.push(notification);
       },
     });
+
+    await initializeWire(connection, peer);
 
     const barrier = connection.agent.request('session/new', {
       cwd: '/checkout',
@@ -127,6 +132,8 @@ it('rejects a malformed response envelope for its pending prompt', async () => {
   });
 
   const connection = connect(peer.stream, {});
+
+  await initializeWire(connection, peer);
 
   const prompt = connection.agent.request('session/prompt', {
     sessionId: 'one',

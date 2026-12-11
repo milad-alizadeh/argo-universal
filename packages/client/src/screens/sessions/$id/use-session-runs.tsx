@@ -1,9 +1,17 @@
 import type { RunStatusResult } from '@repo/contracts';
 import { showToast, useErrorToast } from '@repo/kit/primitives/overlays/toast';
-import { skipToken, useMutation } from '@tanstack/react-query';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
+  type CallFailure,
+  failureMessage,
+  subscriptionFailure,
   useConnectionState,
   useResubscribeOnReconnect,
   useTRPC,
@@ -24,82 +32,125 @@ import {
   terminalTarget,
 } from './session-terminal-tabs';
 
+const pendingStatus: RunStatusResult = { configurations: [] };
+
+const messageOf = (error: CallFailure | null): string | undefined =>
+  error ? failureMessage(error) : undefined;
+
+// Keep Runs and Shells together under the Server-prefixed Session subscription key.
 function useRunStatus(sessionId: string, active: boolean): RunStatusResult {
   const trpc = useTRPC();
+  const cache = useQueryClient();
 
-  const [snapshot, setSnapshot] = useState<{
-    sessionId: string;
-    status: RunStatusResult;
-  }>();
-
-  const stream = useSubscription(
-    trpc.run.watchStatus.subscriptionOptions(
-      active ? { sessionId } : skipToken,
-      {
-        onData: (status) => setSnapshot({ sessionId, status }),
-      },
-    ),
+  const options = trpc.run.watchStatus.subscriptionOptions(
+    { sessionId },
+    { enabled: active },
   );
+
+  const stream = useSubscription({
+    ...options,
+    // Bind the reply to the key that opened the stream, even during a change of Session or Server.
+    subscribe: (callbacks) =>
+      options.subscribe({
+        ...callbacks,
+        onData: (snapshot) => {
+          cache.setQueryData(options.queryKey, snapshot);
+          callbacks.onData?.(snapshot);
+        },
+      }),
+  });
+
+  const status = useQuery<RunStatusResult>({
+    queryKey: options.queryKey,
+    queryFn: skipToken,
+  });
 
   useResubscribeOnReconnect(stream);
+  const failure = subscriptionFailure(stream);
   useErrorToast(
-    stream.error ? { title: 'Runs', message: stream.error.message } : undefined,
+    failure ? { title: 'Runs', message: failureMessage(failure) } : undefined,
   );
 
-  return snapshot?.sessionId === sessionId
-    ? snapshot.status
-    : { configurations: [] };
+  return status.data ?? pendingStatus;
 }
 
-function showDraftError({ message }: { message: string }): void {
+function showDraftError(error: CallFailure): void {
   showToast({
     title: 'Runs',
-    message: message.split('\n', 1)[0],
+    message: failureMessage(error).split('\n', 1)[0],
     tone: 'danger',
   });
+}
+
+type RunCommands = Pick<SessionRuns, 'onStart' | 'onStop' | 'onRestart'> & {
+  error: string | undefined;
+};
+
+// Each mutation is taken apart so the commands stay the same between renders: a mutation's result is a new object each time, while `mutate` is not.
+function useRunCommands(sessionId: string): RunCommands {
+  const trpc = useTRPC();
+
+  const { mutate: startRun, error: startError } = useMutation(
+    trpc.run.start.mutationOptions(),
+  );
+
+  const { mutate: stopRun, error: stopError } = useMutation(
+    trpc.run.stop.mutationOptions(),
+  );
+
+  const { mutate: restartRun, error: restartError } = useMutation(
+    trpc.run.restart.mutationOptions(),
+  );
+
+  return {
+    onStart: (name) => startRun({ sessionId, name }),
+    onStop: (name) => stopRun({ sessionId, name }),
+    onRestart: (name) => restartRun({ sessionId, name }),
+    error: messageOf(startError ?? stopError ?? restartError),
+  };
+}
+
+// A Checkout with no Run Configurations offers to draft one.
+function useRunDraft(
+  sessionId: string,
+  offered: boolean,
+): SessionRuns['draft'] {
+  const trpc = useTRPC();
+
+  const { mutate, isPending } = useMutation(
+    trpc.run.draft.mutationOptions({
+      onError: showDraftError,
+    }),
+  );
+
+  return offered
+    ? { pending: isPending, onPress: () => mutate({ sessionId }) }
+    : undefined;
 }
 
 export function useSessionRuns(
   sessionId: string,
   active: boolean,
 ): SessionRuns {
-  const trpc = useTRPC();
   const status = useRunStatus(sessionId, active);
-  const start = useMutation(trpc.run.start.mutationOptions());
-  const stop = useMutation(trpc.run.stop.mutationOptions());
-  const restart = useMutation(trpc.run.restart.mutationOptions());
+  const { error, ...commands } = useRunCommands(sessionId);
 
-  const draft = useMutation(
-    trpc.run.draft.mutationOptions({
-      onError: showDraftError,
-    }),
+  const draft = useRunDraft(
+    sessionId,
+    active && status.configurationMissing === true,
   );
 
   const shells = useShellControls(sessionId, active, status.shells);
-
-  const message =
-    status.configurationError ??
-    start.error?.message ??
-    stop.error?.message ??
-    restart.error?.message ??
-    shells.failure;
+  const message = status.configurationError ?? error ?? shells.failure;
 
   useErrorToast(message ? { title: 'Runs', message } : undefined);
 
   return {
     runs: status.configurations,
-    draft:
-      active && status.configurationMissing
-        ? {
-            pending: draft.isPending,
-            onPress: () => draft.mutate({ sessionId }),
-          }
-        : undefined,
+    draft,
     defaultGroup: useRunGroupControls(sessionId, status.defaultGroup),
     ...shells.controls,
-    onStart: (name) => start.mutate({ sessionId, name }),
-    onStop: (name) => stop.mutate({ sessionId, name }),
-    onRestart: (name) => restart.mutate({ sessionId, name }),
+    ...commands,
     renderTerminal: (run, visible, compact) => (
       <ConnectedTerminal
         key={sessionId}
@@ -127,17 +178,23 @@ function useShellControls(
   shells: SessionRuns['shells'],
 ): ShellControls {
   const trpc = useTRPC();
-  const open = useMutation(trpc.terminal.open.mutationOptions());
-  const close = useMutation(trpc.terminal.close.mutationOptions());
+
+  const { mutate: open, error: openError } = useMutation(
+    trpc.terminal.open.mutationOptions(),
+  );
+
+  const { mutate: close, error: closeError } = useMutation(
+    trpc.terminal.close.mutationOptions(),
+  );
 
   return {
-    failure: open.error?.message ?? close.error?.message,
+    failure: messageOf(openError ?? closeError),
     controls: {
       shells,
       openShell: active
-        ? (opened) => open.mutate({ sessionId }, { onSuccess: opened })
+        ? (opened) => open({ sessionId }, { onSuccess: opened })
         : undefined,
-      closeShell: (shellId) => close.mutate({ sessionId, shellId }),
+      closeShell: (shellId) => close({ sessionId, shellId }),
       renderShell: (shell, visible, compact) => (
         <ConnectedTerminal
           key={shell.id}
@@ -158,12 +215,20 @@ function useRunGroupControls(
   status: RunStatusResult['defaultGroup'],
 ): SessionRuns['defaultGroup'] {
   const trpc = useTRPC();
-  const start = useMutation(trpc.run.startGroup.mutationOptions());
-  const stop = useMutation(trpc.run.stopGroup.mutationOptions());
-  const failedMember = start.data?.members.find((member) => 'error' in member);
 
-  const message =
-    start.error?.message ?? stop.error?.message ?? failedMember?.error;
+  const {
+    mutate: startGroup,
+    data: started,
+    error: startError,
+  } = useMutation(trpc.run.startGroup.mutationOptions());
+
+  const { mutate: stopGroup, error: stopError } = useMutation(
+    trpc.run.stopGroup.mutationOptions(),
+  );
+
+  const failedMember = started?.members.find((member) => 'error' in member);
+
+  const message = messageOf(startError ?? stopError) ?? failedMember?.error;
 
   useErrorToast(message ? { title: 'Runs', message } : undefined);
 
@@ -171,8 +236,8 @@ function useRunGroupControls(
 
   return {
     status,
-    onStart: () => start.mutate({ sessionId, name: status.name }),
-    onStop: () => stop.mutate({ sessionId, name: status.name }),
+    onStart: () => startGroup({ sessionId, name: status.name }),
+    onStop: () => stopGroup({ sessionId, name: status.name }),
   };
 }
 
@@ -204,7 +269,7 @@ function ConnectedTerminal({
         { sessionId, ...target, cursor },
         {
           onData: receive,
-          onError: (error) => setFailure(error.message),
+          onError: (error) => setFailure(failureMessage(error)),
         },
       );
 
@@ -217,7 +282,7 @@ function ConnectedTerminal({
     async (input: string): Promise<void> => {
       await client.terminal.send
         .mutate({ sessionId, ...target, input })
-        .catch((error: Error) => setFailure(error.message));
+        .catch((error: Error) => setFailure(failureMessage(error)));
     },
     [client, sessionId, target],
   );
@@ -261,7 +326,7 @@ function useTerminalResize({
       pending.request({ columns, rows }, async (size) => {
         await client.terminal.resize
           .mutate({ sessionId, ...target, ...size })
-          .catch((error: Error) => setFailure(error.message));
+          .catch((error: Error) => setFailure(failureMessage(error)));
       });
     },
     [client, enabled, target, pending, sessionId, setFailure],

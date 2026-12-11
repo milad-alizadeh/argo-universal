@@ -1,19 +1,14 @@
 import {
   useChartPreview,
-  useDesktopNavigation,
-  useNotifications,
   usePluginListChanges,
   usePrefetchNavPages,
   useRememberShownPage,
   useScreenSight,
   useStaleMarks,
 } from '@repo/client';
-import { usePathname } from 'expo-router';
 
 // What the shell keeps running beside its pages, whichever Section is shown.
 export function useShellListeners(): void {
-  useNotifications(usePathname());
-  useDesktopNavigation();
   useScreenSight();
   useChartPreview();
   useRememberShownPage();

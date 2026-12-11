@@ -4,7 +4,8 @@ import {
   type ClientRequestHandlersByMethod,
   type SessionNotification,
   type Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
+import { acceptAuthStatus, type AuthStatus } from '../account-auth';
 import {
   acceptTerminalRequests,
   type TerminalRequests,
@@ -12,6 +13,7 @@ import {
 
 type AgentClientInput = {
   stream: Stream;
+  authStatus?: (status: AuthStatus) => void;
   terminalRequests?: TerminalRequests;
   acceptSessionUpdate: (notification: SessionNotification) => undefined;
   requestPermission: ClientRequestHandlersByMethod['session/request_permission'];
@@ -27,9 +29,10 @@ const sessionClient = (input: AgentClientInput): ReturnType<typeof client> =>
     .onRequest('elicitation/create', input.createElicitation);
 
 export const createAgentClient = (input: AgentClientInput): ClientConnection =>
-  acceptTerminalRequests(sessionClient(input), input.terminalRequests).connect(
-    input.stream,
-  );
+  acceptTerminalRequests(
+    acceptAuthStatus(sessionClient(input), input.authStatus ?? (() => {})),
+    input.terminalRequests,
+  ).connect(input.stream);
 
 export const awaitAcpOpening = async <Result>(
   work: Promise<Result>,

@@ -1,12 +1,16 @@
 import { ListDetail } from '@repo/kit/primitives/scaffolds/list-detail';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState, type ReactElement } from 'react';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { SessionDetailView } from '../sessions/$id/session-detail-view';
 import { idleSession } from '../sessions/$id/session-detail-view.mocks';
 import { SessionPageHeader } from '../sessions/$id/session-page-header';
 import { scheduleHref } from './schedule-href';
-import { scheduledListFixture } from './scheduled-fixtures';
+import {
+  firstSchedule,
+  scheduledListFixture,
+  startedSession,
+} from './scheduled-fixtures';
 import {
   ScheduledListView,
   type ScheduledListViewProps,
@@ -55,7 +59,7 @@ function openedSchedule(
       state="open"
       {...task}
       header={{ ...task.header, title: opened.name }}
-      drawHeader={(page) => <SessionPageHeader {...page} />}
+      drawHeader={(page) => <SessionPageHeader page={page} />}
     />
   );
 }
@@ -80,9 +84,11 @@ export const OpensTheSessionUnderScheduled: Story = {
 
     await userEvent.click(latest);
     await expect(latest).toHaveAttribute(selected, 'true');
-    await expect(
-      await canvas.findByRole('heading', { name: recordedReply }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('heading', { name: recordedReply }),
+      ).toBeVisible(),
+    );
     await expect(open).toHaveReturnedWith({
       pathname: '/scheduled/[id]',
       params: { id: 'review-changes' },
@@ -110,5 +116,28 @@ export const OpensTheSessionUnderScheduled: Story = {
     await expect(
       canvas.queryByRole(button, { name: 'Run now' }),
     ).not.toBeInTheDocument();
+  },
+};
+
+const unreadTask = {
+  ...startedSession,
+  sessionId: firstSchedule.sessionId,
+  startedBySessionId: null,
+  title: firstSchedule.name,
+  status: 'unread' as const,
+};
+
+export const MarksATaskUnreadAfterARun: Story = {
+  args: { taskSessions: [unreadTask, startedSession] },
+  play: async ({ canvas }) => {
+    // One row: the task's own Session is drawn as the task, not as a Session row too.
+    await expect(
+      canvas.getAllByRole(button, { name: `${firstSchedule.name}, Unread` }),
+    ).toHaveLength(1);
+    // The started Session is idle, so the one dot is the task's.
+    await expect(canvas.getByTestId('session-status')).toBeVisible();
+    await expect(
+      canvas.getByRole(button, { name: 'Check the build logs, Idle' }),
+    ).toBeVisible();
   },
 };

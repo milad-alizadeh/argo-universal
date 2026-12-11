@@ -104,3 +104,14 @@ describe('startingFeed', () => {
     ]);
   });
 });
+
+it('says the Session is still starting once its start runs long', () => {
+  const draft = { text: 'Fix the flaky test', attachments: [] };
+
+  expect(startingFeed(draft, 1_000).liveHeader.text).toBe('Working');
+  expect(startingFeed(draft, 1_000, true).liveHeader).toEqual({
+    text: 'Still starting',
+    source: { type: 'working' },
+    startedAt: 1_000,
+  });
+});

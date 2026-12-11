@@ -1,6 +1,4 @@
-import type { CustomVoice } from '@repo/contracts';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
-import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import { fieldPickerPageLook } from '@repo/kit/primitives/fields/field-picker';
 import { List } from '@repo/kit/primitives/lists/list';
@@ -30,19 +28,24 @@ export function VoiceList(props: ConversationPageProps): ReactElement {
       accessibilityLabel={copy.title}
       empty={<Text role="secondary">{copy.empty}</Text>}
     >
-      {choiceSection(props, copy.custom, choices.custom)}
-      {addSection(props)}
-      {choiceSection(props, choices.builtInTitle, choices.builtIn)}
+      {choiceSection(props, choices.title, choices.voices)}
     </List>
   );
 }
 
-function choose(props: ConversationPageProps, next: readonly string[]): void {
-  const [pressed] = next;
+// A chosen voice is kept for the next Conversation and, where the account has its sample, heard at once.
+function choose(
+  props: ConversationPageProps,
+  choices: VoiceChoice[],
+  next: readonly string[],
+): void {
+  const pressed = choices.find(({ id }) => id === next[0]);
 
-  if (pressed === undefined) return;
+  if (!pressed) return;
 
-  props.onVoiceChange(pressed);
+  props.onVoiceChange(pressed.id);
+
+  if (pressed.previewUrl) props.onPreviewVoice(pressed.previewUrl);
   props.close();
 }
 
@@ -58,7 +61,8 @@ function choiceSection(
   title: string,
   choices: VoiceChoice[],
 ): ReactElement | null {
-  const select = (next: readonly string[]): void => choose(props, next);
+  const select = (next: readonly string[]): void =>
+    choose(props, choices, next);
 
   return choices.length > 0 ? (
     <List.Section key={title} title={title} {...singleChoice(props, select)}>
@@ -79,21 +83,6 @@ const singleChoice = (
   onSelectionChange: select,
 });
 
-// The row that adds a custom voice: it leaves the page and opens the empty form.
-const addSection = (props: ConversationPageProps): ReactElement => (
-  <List.Section key="add">
-    <ListItem
-      id="new-custom-voice"
-      title={copy.add}
-      leading={<Icon name="add" size="sm" />}
-      onPress={() => {
-        props.close();
-        props.onEditVoice();
-      }}
-    />
-  </List.Section>
-);
-
 const conversationRow = (
   props: ConversationPageProps,
   choice: VoiceChoice,
@@ -110,47 +99,17 @@ const conversationRow = (
 
 type RowProps = ConversationPageProps & { choice: VoiceChoice };
 
-// Play on every voice, always in the row's last lane; edit before it on the person's own, which leaves for the form.
-function RowActions(props: RowProps): ReactElement {
-  const { choice } = props;
+// Play, where the account has a sample of the voice.
+function RowActions(props: RowProps): ReactElement | null {
+  const { previewUrl, label } = props.choice;
 
-  return (
-    <>
-      {choice.custom ? <EditButton {...props} voice={choice.custom} /> : null}
-      <RowButton
-        icon="play"
-        label={`Play ${choice.label}`}
-        onPress={() => props.onPreviewVoice(choice.id)}
-      />
-    </>
-  );
-}
-
-function EditButton(props: RowProps & { voice: CustomVoice }): ReactElement {
-  return (
-    <RowButton
-      icon="edit"
-      label={`Edit ${props.voice.label}`}
-      onPress={() => {
-        props.close();
-        props.onEditVoice(props.voice);
-      }}
+  return previewUrl ? (
+    <IconButton
+      icon="play"
+      size="sm"
+      variant="secondary"
+      accessibilityLabel={`Play ${label}`}
+      onPress={() => props.onPreviewVoice(previewUrl)}
     />
-  );
+  ) : null;
 }
-
-type RowButtonProps = {
-  icon: 'play' | 'edit';
-  label: string;
-  onPress: () => void;
-};
-
-const RowButton = (props: RowButtonProps): ReactElement => (
-  <IconButton
-    icon={props.icon}
-    size="sm"
-    variant="secondary"
-    accessibilityLabel={props.label}
-    onPress={props.onPress}
-  />
-);

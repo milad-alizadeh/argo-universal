@@ -1,7 +1,8 @@
 import type { ContextUsage } from '@repo/contracts';
 import { composerStatus } from '#features/sessions';
+import { composerFastModeConfiguration } from '../../../../mocks/composer-mock';
 import type { OpenSessionViewProps } from './session-detail-view';
-import { idleSession } from './session-detail-view.mocks';
+import { idleSession, longSession } from './session-detail-view.mocks';
 
 function contextEstimate(
   scope: NonNullable<ContextUsage['scope']>,
@@ -20,4 +21,13 @@ export const estimatedContext = {
   ...idleSession,
   state: 'open',
   composer: estimateSources['Last model call'],
+} as const;
+
+export const ConfigurationOverFeed = {
+  ...longSession,
+  state: 'open',
+  composer: {
+    ...longSession.composer,
+    configuration: composerFastModeConfiguration(false),
+  },
 } as const;

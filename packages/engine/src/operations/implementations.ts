@@ -1,20 +1,25 @@
+import type { SessionListCompactOutput } from '@repo/contracts';
 import type { operations, OperationId } from '@repo/contracts/operations';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import type { z } from 'zod';
 import type { NativeStartRequest, SessionOperationCall } from '../sessions';
 import { createAgentAccessOperations } from './agent-access';
+import { createAgentAccountOperations } from './agent-account';
+import { createAgentUsageOperations } from './agent-usage';
 import { createAppOperations } from './app';
 import { createChartOperations } from './chart';
 import { createConversationOperations } from './conversation';
 import { createDiagramOperations } from './diagram';
 import type { NativeStartId, StartedWork } from './native-start';
 import type { OperationsDeps } from './operations';
+import type { PairedServerRelay } from './paired-servers';
 import { createPluginOperations } from './plugins';
 import { createProjectOperations } from './projects';
 import { createRegistryOperations } from './registry';
 import { createRunOperations } from './runs';
 import type { AppCaller, SessionCaller, UserCaller } from './session-tokens';
 import { sessionImplementations } from './sessions';
+import { createSimulatorOperations } from './simulators';
 import { createTerminalOperations } from './terminals';
 import type { WorkExecution, UserAdmission } from './work';
 
@@ -26,18 +31,25 @@ type ResultsById = {
   [Id in OperationId]: z.output<(typeof operations)[Id]['result']>;
 };
 
+type TokenResultsById = Omit<ResultsById, 'session.list'> & {
+  'session.list': ResultsById['session.list'] | SessionListCompactOutput;
+};
+
 export type OperationParams<Id extends OperationId = OperationId> =
   ParamsById[Id];
 
 export type OperationResult<Id extends OperationId = OperationId> =
   ResultsById[Id];
 
+export type OperationTokenResult<Id extends OperationId = OperationId> =
+  TokenResultsById[Id];
+
 // What a token caller is answered: the Operation's own result, or the native work it started.
 export type RunAnswer<Result> =
   | { kind: 'result'; result: Result }
   | WorkExecution;
 
-export type OperationRunResult = RunAnswer<OperationResult>;
+export type OperationRunResult = RunAnswer<OperationTokenResult>;
 
 export const answer = <Result>(result: Result): RunAnswer<Result> => ({
   kind: 'result',
@@ -73,32 +85,40 @@ export type CallerImplementations<Args extends unknown[] = []> = {
   ) => Promise<ResultsById[Id]>;
 };
 
+export type TokenImplementations = {
+  [Id in OperationId]: (
+    params: ParamsById[Id],
+  ) => Promise<OperationTokenResult<Id>>;
+};
+
 export function createImplementations(
   deps: OperationsDeps,
+  relay: PairedServerRelay,
 ): OperationImplementations {
   return {
     ...createAgentAccessOperations(deps),
+    ...createAgentAccountOperations(deps),
+    ...createAgentUsageOperations(deps),
     ...createAppOperations(deps),
+    'server.listPaired': () => relay.list(),
     ...createDiagramOperations(),
     ...createChartOperations(deps.chartPreview),
     ...sessionImplementations(deps.sessions),
-    ...createPluginOperations(deps.plugins.plugins),
+    ...createPluginOperations(deps.plugins, deps.sessions),
     ...createRegistryOperations(deps),
     ...createProjectOperations(deps),
     ...createRunOperations(deps),
+    ...createSimulatorOperations(deps),
     ...createTerminalOperations(deps),
     ...createConversationOperations(deps.conversation, deps.sessions),
   };
 }
 
-// A new Session's id, allocated before its start so its delegation reservation can name it.
-export type NewSessionId = { sessionId?: string };
-
 // A Session caller's Operation, with the params its scope parsed, after its scope allows it.
-export type SessionInvoke = <Id extends OperationId>(
-  operation: { id: Id; params: ParamsById[Id] },
-  start?: NewSessionId,
-) => Promise<OperationResult<Id>>;
+export type SessionInvoke = <Id extends OperationId>(operation: {
+  id: Id;
+  params: ParamsById[Id];
+}) => Promise<OperationTokenResult<Id>>;
 
 type Operation = { id: OperationId; params: Json };
 

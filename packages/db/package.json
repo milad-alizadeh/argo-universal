@@ -25,6 +25,7 @@
   },
   "imports": {
     "#schema-agent-options": "./src/schema/agent-options.ts",
+    "#schema-agent-usage-limits": "./src/schema/agent-usage-limits.ts",
     "#schema-agent-servers": "./src/schema/agent-servers.ts",
     "#schema-blob": "./src/schema/blob.ts",
     "#schema-feed": "./src/schema/feed.ts",
@@ -37,8 +38,10 @@
     "#schema-server-settings": "./src/schema/server-settings.ts",
     "#schema-sessions": "./src/schema/sessions.ts",
     "#schema-shells": "./src/schema/shells.ts",
+    "#schema-workflows": "./src/schema/workflows.ts",
     "#schema-timestamp": "./src/schema/timestamp.ts",
     "#schema-agent-access": "./src/schema/agent-access.ts",
-    "#schema-local-network-access": "./src/schema/local-network-access.ts"
+    "#schema-local-network-access": "./src/schema/local-network-access.ts",
+    "#schema-operation-grants": "./src/schema/operation-grants.ts"
   }
 }

@@ -62,9 +62,10 @@ function opensReadImages(width: number): Story {
         2,
       );
 
-      await userEvent.click(
+      // Its thumbnails are the whole result, so the Read has nothing to open.
+      await expect(
         canvas.getByRole('button', { name: /^Read .*feed-before\.png$/ }),
-      );
+      ).toBeDisabled();
       await expect(canvas.queryByText('Output')).not.toBeInTheDocument();
       await expect(canvas.queryByText(/iVBORw0KGgo/)).not.toBeInTheDocument();
     },
@@ -74,3 +75,21 @@ function opensReadImages(width: number): Story {
 export const OpensReadImagesPhone = opensReadImages(layoutWidths.phone);
 
 export const OpensReadImagesWide = opensReadImages(layoutWidths.wide);
+
+const unavailableImageUrl = Object.assign(() => '', { failed: () => true });
+
+export const UnavailableToolImage: Story = {
+  render: (args) => (
+    <FeedImageUrlContext.Provider value={unavailableImageUrl}>
+      <ToolCallGroup {...args} />
+    </FeedImageUrlContext.Provider>
+  ),
+  play: async ({ canvas }) => {
+    await settleLayout(layoutWidths.phone);
+    await expect(
+      canvas.getByRole('button', {
+        name: 'feed-before.png, image unavailable',
+      }),
+    ).toBeDisabled();
+  },
+};

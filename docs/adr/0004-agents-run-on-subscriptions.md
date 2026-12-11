@@ -20,11 +20,15 @@ Owner amendment, 2026-10-28 (#1295): a Session with Agent access to Argo owns it
 
 Sign-in and configuration discovery still share one connecting promise per Agent and Project. They receive no Session token. Sessions without Agent access may share that process until removal, save, a newer Registry version, Retry, exit, or Engine shutdown. Sign-in remains shared across the Agent and Project; separate Session processes do not create separate sign-in flows.
 
-The Agent runs through `$SHELL -c` in the Engine process group. Its environment comes from the Project main Checkout's login shell and is cached for the Engine's life. Launch extras apply next, then the vendor module's. Argo supplies the Session's CLI path and token only to its own process.
+The Agent runs through `$SHELL -c`. Its environment comes from the Project main Checkout's login shell and is cached for the Engine's life. Launch extras apply next, then the vendor module's. Argo supplies the Session's CLI path and token only to its own process.
 
 A process exit ends each active Turn using that process with `error` and an exit Notice containing the final contiguous stderr block. The Server collects stderr for up to 250 ms after exit. It closes those Sessions and forgets the connection. An open that fails shows Failed to Launch with Retry, which opens the Session again without a Turn. An open that never reached the Server, because the Connection dropped, shows the "Couldn't open the Session" toast instead, and opens again when the Connection reopens. The next Send uses `session/resume`; there is no automatic reopen, retry delay or crash budget.
 
-The Server accepts protocol version 1 or newer. `session/close` is optional. Close sends it when advertised, then drains under the five-second deadline. Error or timeout logs and releases the Agent session. Closing one Session does not kill a shared process. A process owned by one Session stops when that Session closes, including a failed or cancelled open. Missing authenticated upstream checks remain explicit gates under #360. Scripted tests prove Argo's supplied scenarios, not authenticated upstream compatibility or descendant containment across Engine death.
+The Server accepts protocol version 1 or newer. `session/close` is optional. Close sends it when advertised, then drains under the five-second deadline. Error or timeout logs and releases the Agent session. Closing one Session does not kill a shared process. A process owned by one Session stops when that Session closes, including a failed or cancelled open. Missing authenticated upstream checks remain explicit gates under #360. Scripted tests cover Argo’s launch and recovery scenarios. Authenticated upstream compatibility remains a separate check.
+
+## ACP process groups
+
+Owner amendment (#2757): on POSIX, each ACP connection has a wrapper that leads its own process group. The Engine removes `WATCH_REPORT_DEPENDENCIES` from the final Agent environment so Node watch messages stay off the Agent’s worker IPC. The Engine sends SIGTERM to the group and sends SIGKILL after a 500 ms grace period. The Supervisor or the next Engine verifies recorded group ownership and cleans up after an Engine crash, including when the wrapper is stopped.
 
 ## Considered Options
 

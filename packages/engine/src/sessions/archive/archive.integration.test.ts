@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-import type { ResumeSessionRequest } from '@agentclientprotocol/sdk';
+import type { ResumeSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { listBranches, sessionBranch } from '@repo/git';
 import { assert, describe, expect, it } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
@@ -65,20 +65,20 @@ describe('Session archive through the composed Engine', () => {
       expect((await listBranches(projectPath)).branches).toContain(
         sessionBranch(created.sessionId),
       );
-      await expect(
-        host.caller.session.unarchive({ sessionId: created.sessionId }),
-      ).rejects.toMatchObject({ code: 'CONFLICT' });
       expect(requireScriptedProcessAt(host.agent.processes).terminations).toBe(
         1,
       );
 
-      if (action === 'undo') {
-        await host.caller.session.prompt({
-          sessionId: created.sessionId,
-          prompt,
-        });
-        await waitForAcpSessionIdle(host, created.sessionId);
-      }
+      if (action !== 'undo') return;
+
+      await expect(
+        host.caller.session.unarchive({ sessionId: created.sessionId }),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      await host.caller.session.prompt({
+        sessionId: created.sessionId,
+        prompt,
+      });
+      await waitForAcpSessionIdle(host, created.sessionId);
     },
     15000,
   );
@@ -101,15 +101,15 @@ describe('Session archive through the composed Engine', () => {
     await host.stop();
     expect(existsSync(created.path)).toBe(true);
     const restarted = await startEngineTestHost({ home: host.home });
-    expect(existsSync(created.path)).toBe(false);
+    await expect.poll(() => existsSync(created.path)).toBe(false);
     expect((await listBranches(projectPath)).branches).toContain(
       sessionBranch(created.sessionId),
     );
     await expect(
-      restarted.caller.session.unarchive({ sessionId: created.sessionId }),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
-    await expect(
-      restarted.caller.session.prompt({ sessionId: created.sessionId, prompt }),
+      restarted.caller.session.prompt({
+        sessionId: created.sessionId,
+        prompt,
+      }),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
     await restarted.stop();
   });

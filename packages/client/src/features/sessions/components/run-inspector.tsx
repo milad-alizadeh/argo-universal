@@ -15,16 +15,20 @@ type Props = {
   controls: SessionRuns;
   visible?: boolean;
   compact?: boolean;
+  // The phone's Terminal picker, which names the Terminal in the icon's place.
+  picker?: ReactElement;
 };
 
-function RunHeader({ run, controls, compact }: Props): ReactElement {
+function RunHeader({ run, controls, compact, picker }: Props): ReactElement {
   const { name, status } = run;
   const active = runIsActive(run);
   const now = useClock(active, controls.now);
 
   return (
-    <View className="min-w-0 flex-row items-center gap-2">
-      <Icon name="terminal" tone="muted" />
+    <View
+      className={`min-w-0 flex-row items-center gap-2 ${compact ? '' : 'min-h-8 pl-2'}`}
+    >
+      {picker ?? <Icon name="terminal" tone="muted" />}
       {!compact && (
         <View className="min-w-0 shrink">
           <Text numberOfLines={1}>{name}</Text>
@@ -36,22 +40,24 @@ function RunHeader({ run, controls, compact }: Props): ReactElement {
           {runStatusLabel(run, now, true)}
         </Text>
       </View>
-      <IconButton
-        icon="retry"
-        variant="ghost"
-        size="sm"
-        accessibilityLabel={`Restart ${name}`}
-        onPress={() => controls.onRestart(name)}
-      />
-      <IconButton
-        icon="stop"
-        variant="ghost"
-        size="sm"
-        danger
-        disabled={!active}
-        accessibilityLabel={`Stop ${name}`}
-        onPress={() => controls.onStop(name)}
-      />
+      <View className="shrink-0 flex-row items-center">
+        <IconButton
+          icon="retry"
+          variant="ghost"
+          size="sm"
+          accessibilityLabel={`Restart ${name}`}
+          onPress={() => controls.onRestart(name)}
+        />
+        <IconButton
+          icon="stop"
+          variant="ghost"
+          size="sm"
+          danger
+          disabled={!active}
+          accessibilityLabel={`Stop ${name}`}
+          onPress={() => controls.onStop(name)}
+        />
+      </View>
     </View>
   );
 }
@@ -80,10 +86,11 @@ export function RunInspector({
   controls,
   visible = true,
   compact,
+  picker,
 }: Props): ReactElement {
   return (
-    <View className="min-h-0 flex-1 gap-2 px-2 pb-2">
-      <RunHeader run={run} controls={controls} compact={compact} />
+    <View className={`min-h-0 flex-1 gap-2 pb-2 ${compact ? 'px-2' : 'px-3'}`}>
+      <RunHeader {...{ run, controls, compact, picker }} />
       {run.url && <RunAddress url={run.url} compact={compact} />}
       {controls.renderTerminal(run, visible, compact)}
     </View>

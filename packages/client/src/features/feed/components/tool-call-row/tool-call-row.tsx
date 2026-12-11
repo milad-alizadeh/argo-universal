@@ -7,11 +7,13 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { use } from 'react';
 import { View } from 'react-native';
+import { shellRuns } from '#lib/product/shell-code';
+import { useOpenedToolCall } from '../../hooks/full-tool-output-context';
 import { toolCallFacts } from '../../view/feed-row-facts';
 import { fileName } from '../../view/file-edit-label';
+import { mcpToolIdentity } from '../../view/mcp-tool-call';
 import { toolCallImages, withoutImages } from '../../view/tool-call-images';
 import { imageStackAside } from '../feed-image-stack';
-import { shellRuns } from '../shell-runs';
 import {
   ToolCallDisclosure,
   toolCallDisclosureProps,
@@ -105,6 +107,12 @@ function RawToolOutput({
   return sections.length > 0 ? <CodeSections sections={sections} /> : null;
 }
 
+const showsRawOutput = (row: ToolCallUpdate): boolean =>
+  withoutImages(row.content).length === row.content.length;
+
+const hasRawSection = (row: ToolCallUpdate): boolean =>
+  rawInputSection(row) !== undefined || rawOutputSection(row) !== undefined;
+
 // A call that returned images draws them as thumbnails on its header; its raw output only repeats their bytes.
 function ToolCallBody({
   row,
@@ -116,9 +124,17 @@ function ToolCallBody({
   if (content.length > 0)
     return <ToolOutput content={content} fileName={toolCallPath(row)} />;
 
-  return content.length === row.content.length ? (
-    <RawToolOutput row={row} />
-  ) : null;
+  return showsRawOutput(row) ? <RawToolOutput row={row} /> : null;
+}
+
+// Whether ToolCallRowOutput draws anything, so a call with nothing to show yet draws no chevron.
+function hasRowOutput(row: ToolCallUpdate): boolean {
+  return [
+    mcpToolIdentity(row) !== undefined,
+    withoutImages(row.content).length > 0,
+    showsRawOutput(row) && hasRawSection(row),
+    settledLabels.has(row.status),
+  ].some(Boolean);
 }
 
 function ToolCallRowOutput({
@@ -126,9 +142,16 @@ function ToolCallRowOutput({
 }: {
   row: ToolCallUpdate;
 }): React.JSX.Element {
+  // The previews stand in while the whole output comes.
+  const opened = useOpenedToolCall(row);
+  const mcp = mcpToolIdentity(row);
+
   return (
     <>
-      <ToolCallBody row={row} />
+      {mcp ? (
+        <CodeSections sections={[{ title: 'MCP tool', code: mcp }]} />
+      ) : null}
+      <ToolCallBody row={opened} />
       <SettledStatus status={row.status} />
     </>
   );
@@ -144,6 +167,7 @@ function rowDisclosureProps(
     running: isToolCallRunning(row),
     failed: row.status === 'failed',
     initialOpen,
+    disabled: !hasRowOutput(row),
     aside: imageStackAside(toolCallImages(row), 'row'),
   };
 }

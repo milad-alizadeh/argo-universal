@@ -8,7 +8,8 @@ import { chosenVoiceLabel, voiceChoices } from './voice-choices';
 const settings: ConversationSettings = {
   enabled: true,
   provider: 'gpt-live',
-  voice: 'pirate',
+  voice: 'sol',
+  language: 'auto',
   providers: [
     {
       id: 'gpt-live',
@@ -18,89 +19,66 @@ const settings: ConversationSettings = {
     },
   ],
   voices: [
-    { id: 'cove', label: 'Cove', description: 'Calm and even' },
-    { id: 'sol', label: 'Sol', description: 'Bright and quick' },
-    { id: 'maple', label: 'Maple' },
-  ],
-  customVoices: [
     {
-      id: 'pirate',
-      label: 'Pirate',
-      baseVoice: 'sol',
-      description: 'Speaks like a cheerful pirate, slowly.',
+      id: 'cove',
+      label: 'Cove',
+      description: 'Calm and even',
+      accent: 'American',
+      previewUrl: 'https://cdn.example.com/cove.wav',
     },
+    { id: 'sol', label: 'Sol', description: 'Bright and quick' },
+    { id: 'maple', label: 'Maple', accent: 'British' },
+    { id: 'vale', label: 'Vale' },
   ],
   instructions: '',
   options: defaultConversationOptions,
 };
 
-// The names each part of the list shows for a search.
-interface Titles {
-  custom: string[];
-  builtIn: string[];
-}
-
-const titles = (query: string): Titles => {
-  const choices = voiceChoices(settings, query);
-
-  return {
-    custom: choices.custom.map(({ label }) => label),
-    builtIn: choices.builtIn.map(({ label }) => label),
-  };
-};
+const titles = (query: string): string[] =>
+  voiceChoices(settings, query).voices.map(({ label }) => label);
 
 describe('The voices Settings › Conversation offers', () => {
-  it("lists the person's voices, then the provider's, under the provider's name", () => {
-    const choices = voiceChoices(settings, '');
-
-    expect(titles('')).toEqual({
-      custom: ['Pirate'],
-      builtIn: ['Cove', 'Sol', 'Maple'],
-    });
-    expect(choices.builtInTitle).toBe('GPT-Live voices');
+  it("lists the account's voices under the provider's name", () => {
+    expect(titles('')).toEqual(['Cove', 'Sol', 'Maple', 'Vale']);
+    expect(voiceChoices(settings, '').title).toBe('GPT-Live voices');
   });
 
-  it('describes a custom voice by how it speaks and the voice it speaks with', () => {
-    expect(voiceChoices(settings, '').custom[0]?.subtitle).toBe(
-      'Speaks like a cheerful pirate, slowly. · Sol',
-    );
-  });
-
-  it("describes a built-in voice with the provider's description, where it has one", () => {
-    const { builtIn } = voiceChoices(settings, '');
-
-    expect(builtIn.map(({ subtitle }) => subtitle)).toEqual([
-      'Calm and even',
+  it('describes a voice by how it sounds, then its accent, with what the account gives', () => {
+    expect(
+      voiceChoices(settings, '').voices.map(({ subtitle }) => subtitle),
+    ).toEqual([
+      'Calm and even · American',
       'Bright and quick',
+      'British',
       undefined,
     ]);
   });
 
-  it('matches names and descriptions, whatever the case', () => {
-    expect(titles('BRIGHT')).toEqual({ custom: [], builtIn: ['Sol'] });
-    expect(titles('pirate')).toEqual({ custom: ['Pirate'], builtIn: [] });
-    expect(titles('  cove ')).toEqual({ custom: [], builtIn: ['Cove'] });
+  it('offers a sample only where the account has one', () => {
+    expect(
+      voiceChoices(settings, '').voices.map(({ previewUrl }) => previewUrl),
+    ).toEqual([
+      'https://cdn.example.com/cove.wav',
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
-  it('matches a custom voice by the voice it speaks with', () => {
-    expect(titles('sol').custom).toEqual(['Pirate']);
-  });
-
-  it('leaves nothing when nothing matches', () => {
-    expect(titles('nobody')).toEqual({ custom: [], builtIn: [] });
+  it('matches names, descriptions and accents, whatever the case', () => {
+    expect(titles('BRIGHT')).toEqual(['Sol']);
+    expect(titles('british')).toEqual(['Maple']);
+    expect(titles('  cove ')).toEqual(['Cove']);
+    expect(titles('nobody')).toEqual([]);
   });
 });
 
 describe('The chosen voice, as the Voice row shows it', () => {
-  it('names a custom voice by its own name', () => {
-    expect(chosenVoiceLabel(settings)).toBe('Pirate');
+  it('names the chosen voice', () => {
+    expect(chosenVoiceLabel(settings)).toBe('Sol');
   });
 
-  it('names a built-in voice', () => {
-    expect(chosenVoiceLabel({ ...settings, voice: 'cove' })).toBe('Cove');
-  });
-
-  it('shows nothing while no voice is chosen, or the chosen one is gone', () => {
+  it('shows nothing while no voice is chosen, or the chosen one is not listed', () => {
     expect(chosenVoiceLabel({ ...settings, voice: null })).toBe('');
     expect(chosenVoiceLabel({ ...settings, voice: 'gone' })).toBe('');
   });

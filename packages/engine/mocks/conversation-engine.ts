@@ -1,4 +1,4 @@
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 import type {
   SessionUpdate,
   Conversation,

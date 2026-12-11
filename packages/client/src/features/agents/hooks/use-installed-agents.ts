@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTRPC, type ClientError } from '#features/connection';
 import { type AgentRows, agentsPage } from '../utils/agent-rows';
 import {
@@ -33,7 +33,10 @@ function useInstalledQuery(): UseQueryResult<AgentServer[], ClientError> {
 
 // The Server's Installed Agents, in name order; loading is a status, never an empty list.
 export function useInstalledAgents(): InstalledAgents {
-  return installedAgents(useInstalledQuery());
+  const { data, isError } = useInstalledQuery();
+
+  // Sorted once per answer, so a list drawn with the Agents is not handed a new array on every render.
+  return useMemo(() => installedAgents({ data, isError }), [data, isError]);
 }
 
 type RegistryRefresh = UseMutationResult<

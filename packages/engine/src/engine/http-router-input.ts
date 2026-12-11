@@ -28,6 +28,8 @@ export function httpRouterInput(
     logSessionResult: (line) =>
       writeLog({ home: options.home, label: 'engine', line }),
     hooks: plugins.hooks,
+    baseBranch: plugins.baseBranch,
+    sessionPullRequests: plugins.sessionPullRequests,
     plugins: plugins.router,
   };
 }

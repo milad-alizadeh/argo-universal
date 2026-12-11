@@ -25,23 +25,27 @@ export const promptComposerProps = (
 ): ComposerProps => ({
   ...composerDraftProps(props),
   slashCommands: props.slashCommands,
+  status: props.status,
   ...attachOf(props),
   onSend: props.onSend,
+  onStopSending: props.onStopSending,
   configuration: configurationOf(props),
   placeholder: placeholderOf(wide),
   sendable: props.canOpen,
   callout: props.calloutInConfiguration ? undefined : calloutOf(props),
   conversation: props.conversation,
+  screenShare: props.screenShare,
   ...attachmentErrorOf(props),
 });
 
 const attachOf = ({
+  onAttachCamera,
   onAttachImages,
   onAttachFiles,
 }: ReadySessionNewViewProps): Pick<
   ComposerProps,
-  'onAttachImages' | 'onAttachFiles'
-> => ({ onAttachImages, onAttachFiles });
+  'onAttachCamera' | 'onAttachImages' | 'onAttachFiles'
+> => ({ onAttachCamera, onAttachImages, onAttachFiles });
 
 const attachmentErrorOf = (
   props: ReadySessionNewViewProps,

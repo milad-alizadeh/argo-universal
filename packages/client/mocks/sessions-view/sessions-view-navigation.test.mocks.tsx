@@ -47,6 +47,9 @@ export const navigationCallbacks: Story = {
         name: `Project settings, ${exampleProjectName}`,
       }),
     );
-    await expect(args.onProjectSettings).toHaveBeenCalledWith(project.name);
+    await expect(args.onProjectSettings).toHaveBeenCalledWith(
+      project.name,
+      project.id,
+    );
   },
 };

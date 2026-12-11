@@ -15,13 +15,14 @@ import type { ConversationDeviceChoice } from './conversation-device-choice';
 export const openChosen = (
   environment: Pick<ConversationEnvironment, 'openMicrophone'>,
   device: string | null,
+  sampleRate?: number,
 ): Promise<Microphone> =>
   environment
-    .openMicrophone(device)
+    .openMicrophone(device, sampleRate)
     .catch(() =>
       device === null
         ? Promise.reject(new MicrophoneUnavailable())
-        : environment.openMicrophone(null),
+        : environment.openMicrophone(null, sampleRate),
     )
     .catch(() => {
       throw new MicrophoneUnavailable();
@@ -38,6 +39,9 @@ export class HeldConversation<Stream = MediaStream> {
   public playback: VoicePlayback | undefined;
   private speakerMuted = false;
   private microphoneMuted = false;
+  // While a cue rings with the microphone open, it sends silence, so the provider never hears the cue.
+  private cueHold: ReturnType<typeof setTimeout> | undefined;
+  private cueHoldUntil = 0;
   private released = false;
 
   public constructor(
@@ -74,7 +78,31 @@ export class HeldConversation<Stream = MediaStream> {
 
   public setMicrophoneMuted(muted: boolean): void {
     this.microphoneMuted = muted;
-    this.microphone.setMuted(muted);
+    this.applyMicrophoneMute();
+    this.peer.setMicrophoneMuted?.(muted);
+  }
+
+  // Sends silence for this long without changing the person's mute, then the microphone as they left it.
+  public holdMicrophone(ms: number): void {
+    const until = Date.now() + ms;
+
+    // A hold already running longer keeps its end.
+    if (this.cueHold !== undefined && until <= this.cueHoldUntil) return;
+    clearTimeout(this.cueHold);
+    this.cueHoldUntil = until;
+    this.cueHold = setTimeout(() => {
+      this.cueHold = undefined;
+      this.applyMicrophoneMute();
+    }, ms);
+    this.applyMicrophoneMute();
+  }
+
+  private silent(): boolean {
+    return this.microphoneMuted || this.cueHold !== undefined;
+  }
+
+  private applyMicrophoneMute(): void {
+    if (!this.released) this.microphone.setMuted(this.silent());
   }
 
   // Moves the running call to the devices just chosen, live.
@@ -109,7 +137,7 @@ export class HeldConversation<Stream = MediaStream> {
   private async swapMicrophone(microphone: Microphone): Promise<void> {
     if (this.released) return microphone.stop();
 
-    microphone.setMuted(this.microphoneMuted);
+    microphone.setMuted(this.silent());
     microphone.setGain(this.sound.gain);
     await this.peer.replaceMicrophone(microphone);
     const previous = this.microphone;
@@ -119,21 +147,22 @@ export class HeldConversation<Stream = MediaStream> {
 
   public levels(): VoiceLevels {
     return {
-      input: this.microphone.level(),
-      output: this.playback?.level() ?? 0,
+      input: this.microphone.level?.() ?? 0,
+      output: this.playback?.level?.() ?? 0,
     };
   }
 
-  // Fills the spectrum from the microphone and the voice; the voice's is silent until it arrives.
   public spectrum(into: VoiceSpectrum): void {
-    this.microphone.spectrum(into.input);
+    into.input.fill(0);
+    into.output.fill(0);
+    this.microphone.spectrum?.(into.input);
 
-    if (this.playback) this.playback.spectrum(into.output);
-    else into.output.fill(0);
+    this.playback?.spectrum?.(into.output);
   }
 
   public release(): void {
     this.released = true;
+    clearTimeout(this.cueHold);
     this.playback?.stop();
     this.microphone.stop();
     this.peer.close();

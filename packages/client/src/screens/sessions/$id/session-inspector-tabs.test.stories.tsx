@@ -144,8 +144,12 @@ export const RemembersAgentDetailAcrossTabs: Story = {
     ).toBeVisible();
     await userEvent.click(canvas.getByRole('tab', { name: 'Changes' }));
     await userEvent.click(canvas.getByRole('tab', { name: /Agents/ }));
+    /*
+     * The open Feed stays mounted while the page is hidden. A busy runner
+     * can take more than a second to show it again.
+     */
     await expect(
-      await canvas.findByRole('button', { name: backToAgents }),
+      await canvas.findByRole('button', { name: backToAgents }, inspectorReady),
     ).toBeVisible();
     await expect(
       canvas.getAllByText(/^Use apply_patch to change beta to gamma/)[0],

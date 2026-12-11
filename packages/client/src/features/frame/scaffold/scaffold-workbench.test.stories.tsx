@@ -164,7 +164,7 @@ export const CardOpensTheInspectorWithoutClosingTheOverview: Story = {
   play: async ({ canvas, userEvent }) => {
     await waitFor(() => expect(canvas.getByTestId(workbenchId)).toBeVisible());
     await userEvent.click(canvas.getByRole(buttonRole, { name: 'Changes' }));
-    await expect(await canvas.findByText('Branch files')).toBeVisible();
+    await waitFor(() => expect(canvas.getByText('Branch files')).toBeVisible());
     await expect(
       canvas.getByRole('region', { name: overviewLabel }),
     ).toBeVisible();

@@ -80,8 +80,15 @@ export function scenarioAgents(steps: string[]): AppFixtureAgents {
 
 const namedScenarioSteps = [
   [agentStep('delegates work through the argo CLI'), 'session-delegation'],
+  [agentStep('delegates to a paired Server'), 'paired-session-delegation'],
+  [agentStep('schedules follow-ups in another Project'), 'schedule-grant'],
   [agentStep('starts a Shell when released'), 'shell-live'],
   [agentStep('edits a file and keeps its Turn running'), 'changed-files'],
+  [agentStep('plans an edit and waits'), 'planned-edit'],
+  [
+    agentStep('revises a greeting twice when released'),
+    'successive-greeting-edits',
+  ],
   [agentStep('supplies a long Feed history'), 'feed-history'],
   [agentStep('supplies Agent reports'), 'subagent-reports'],
   [agentStep('asks for an Elicitation'), 'elicitation'],
@@ -146,14 +153,14 @@ function desktopConfiguration(steps: string[]): AppFixtureAgents {
     : {};
 }
 
-// A Turn left running for the Engine restart to end: Agent 1 holds an unfinished command.
+// The Agent waits for the reader to leave the Session before sending a reply.
 function unreadConfiguration(steps: string[]): AppFixtureAgents {
   return steps.some((step) =>
     /^(?:Given|When|And) (?:a Turn ends while I am away from the Session |an unread Session in a phone Frame$)/.test(
       step,
     ),
   )
-    ? { [agentId(1)]: { scenario: 'feed-interrupted' } }
+    ? { [agentId(1)]: { scenario: 'reply-after-release' } }
     : {};
 }
 

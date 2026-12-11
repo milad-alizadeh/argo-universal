@@ -20,6 +20,7 @@ export type ProviderCallInput = {
   provider: ConversationProvider;
   offer: string;
   briefing: string;
+  sampleRate?: number;
   setup?: ConversationSetup;
   lastWords: LastWords;
 };
@@ -62,12 +63,13 @@ class ProviderHold {
   public adopt(call: StartedCall): void {
     if (this.released) return call.end();
     this.call = call;
-    this.unlisten = call.listen((event) => this.heard(event));
+    // Move the machine to `connecting` before draining any backlogged provider events, such as an early `connected`.
     this.sendBack({
       type: 'call.answered',
       answer: call.answer,
       canLook: call.look !== undefined,
     });
+    this.unlisten = call.listen((event) => this.heard(event));
 
     for (const say of this.early.splice(0)) deliver(call, say);
   }
@@ -104,11 +106,13 @@ const asError = (error: Error | string): Error =>
 const requestOf = ({
   offer,
   briefing,
+  sampleRate,
   setup,
 }: ProviderCallInput): ConversationStartRequest => ({
   ...setup,
   offer,
   briefing,
+  ...(sampleRate !== undefined && { sampleRate }),
 });
 
 // Starts the provider's call, passes its events on, and ends it when the machine leaves `running`.

@@ -1,7 +1,7 @@
 import type {
   CreateElicitationResponse,
   RequestPermissionResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { appFixtureAgentIds } from '@repo/mocks/agent/app-fixtures';
 import {
   askToLeavePlanMode,
@@ -14,6 +14,7 @@ import { expect, it, describe, vi } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle, waitForAcpSnapshot } from '#mocks/acp-feed';
 import { closeTestSession } from '#mocks/close-session';
+import { plain } from '#mocks/plain-feed';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
 import {
   permissionSteps,
@@ -103,9 +104,9 @@ it.each(
 
     await host.caller.session.cancel({ sessionId });
     await waitForTurnEnd(host, sessionId);
-    expect(
-      responseFor(kind, permissionResponses, elicitationResponses),
-    ).toEqual(cancelledOutcome(kind));
+    await expect
+      .poll(() => responseFor(kind, permissionResponses, elicitationResponses))
+      .toEqual(cancelledOutcome(kind));
     await expect(
       kind === 'Permission'
         ? host.caller.session.answerPermission({
@@ -325,7 +326,7 @@ describe.each(appFixtureAgentIds)('%s pending Permission requests', (agent) => {
     const departingApp = host.createCaller();
 
     const watching = (
-      await departingApp.feed.subscribe({ sessionId, after: null })
+      await plain(departingApp.feed.subscribe({ sessionId, after: null }))
     )[Symbol.asyncIterator]();
 
     await watching.next();

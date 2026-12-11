@@ -1,4 +1,5 @@
 import type { Argo, NamedQuery } from '@argo/plugin-kit';
+import { valueAt, type Json } from './json';
 import { checksPageSize, parseChecks, type CheckInfo } from './pull-checks';
 import { parsePull, type PullInfo } from './pull-info';
 import type { PullReference } from './pull-reference';
@@ -47,17 +48,26 @@ export const rateLimited = (message: string): boolean =>
 
 type Reply = NonNullable<Awaited<ReturnType<Fetch>>>;
 
-const headerOf = ({ headers }: Reply, name: string): string | undefined =>
-  Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1];
+// The header that carries why the GitHub CLI could not read, so a refusal names both logins' answers.
+export const cliReasonHeader = 'x-argo-github-cli-refused';
+
+// One header of an answer, its name in lower case.
+export type HeaderOf = (name: string) => string | undefined;
+
+const headerOf =
+  ({ headers }: Reply): HeaderOf =>
+  (name) =>
+    Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1];
 
 // GitHub refuses a spent limit with 429, or with 403 and the headers that say so; any other 403 is a refusal.
-const saysSpent = (reply: Reply): boolean =>
-  headerOf(reply, 'retry-after') !== undefined ||
-  headerOf(reply, 'x-ratelimit-remaining') === '0';
+export const limitSpent = (status: number, header: HeaderOf): boolean =>
+  status === tooManyStatus ||
+  (status === forbiddenStatus &&
+    (header('retry-after') !== undefined ||
+      header('x-ratelimit-remaining') === '0'));
 
-const isRateLimit = (reply: Reply): boolean =>
-  reply.status === tooManyStatus ||
-  (reply.status === forbiddenStatus && saysSpent(reply));
+export const isRateLimit = (reply: Reply): boolean =>
+  limitSpent(reply.status, headerOf(reply));
 
 const refusals = new Map<number, (subject: string) => string>([
   [unauthorizedStatus, (): string => signInMessage],
@@ -71,12 +81,70 @@ const refusals = new Map<number, (subject: string) => string>([
 const refusalMessage = (status: number, subject: string): string =>
   refusals.get(status)?.(subject) ?? `GitHub answered ${status}.`;
 
-const refusalOf = (reply: Reply, subject: string): Error =>
-  new Error(
-    isRateLimit(reply)
-      ? rateLimitMessage
-      : refusalMessage(reply.status, subject),
-  );
+// GitHub's own words in the body of a refusal, when it sent any.
+function bodyMessage(body: string): string | undefined {
+  try {
+    const json: Json = JSON.parse(body);
+    const message = valueAt(json, ['message']);
+
+    return typeof message === 'string' && message.trim() !== ''
+      ? message.trim()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Why GitHub refused, in its own words: the body's message, the SSO step its header asks for, and the scopes it wanted.
+function reasonOf(reply: Reply): string {
+  const header = headerOf(reply);
+
+  const parts = [
+    bodyMessage(reply.body),
+    header('x-github-sso') && `SSO: ${header('x-github-sso')}`,
+    header('x-accepted-oauth-scopes') &&
+      `Accepted scopes: ${header('x-accepted-oauth-scopes')}`,
+  ].filter(Boolean);
+
+  return parts.length > 0 ? ` ${parts.join('. ')}` : '';
+}
+
+// Why the GitHub CLI could not read in the Account's place, when the Account was refused; empty when it was not asked.
+function cliReasonOf(reply: Reply): string {
+  const reason = headerOf(reply)(cliReasonHeader);
+
+  return reason ? ` The GitHub CLI could not read it either: ${reason}.` : '';
+}
+
+// A 401 and a 404 already say what to do; any other refusal also says why GitHub gave it.
+const refusalText = (reply: Reply, subject: string): string =>
+  refusals.has(reply.status)
+    ? `${refusalMessage(reply.status, subject)}${cliReasonOf(reply)}`
+    : `${refusalMessage(reply.status, subject)}${reasonOf(reply)}${cliReasonOf(reply)}`;
+
+const accessAdvice = 'Review or extend GitHub access for ';
+
+export const needsRepositoryAccess = (message: string): boolean =>
+  message.includes(accessAdvice);
+
+export class RepositoryAccessError extends Error {}
+
+export function readRefusal(
+  reply: Reply,
+  subject: string,
+  repository?: string,
+): Error {
+  if (isRateLimit(reply)) return new Error(rateLimitMessage);
+
+  const message = refusalText(reply, subject);
+  const owner = repository?.split('/')[0];
+
+  return owner && reply.status === forbiddenStatus
+    ? new RepositoryAccessError(
+        `${message} ${accessAdvice}${owner} in Settings › Accounts.`,
+      )
+    : new Error(message);
+}
 
 export const call = (path: string, projectId: string): Parameters<Fetch> => [
   `https://${githubHost}${path}`,
@@ -98,7 +166,14 @@ export async function bodyOf(
 
   if (!reply) throw new Error(signInMessage);
 
-  if (reply.status !== okStatus) throw refusalOf(reply, subject);
+  if (reply.status !== okStatus) {
+    const repository =
+      /^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/?]+)/.exec(
+        request[0],
+      )?.[1];
+
+    throw readRefusal(reply, subject, repository);
+  }
 
   return reply.text();
 }

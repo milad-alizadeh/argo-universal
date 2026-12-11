@@ -6,6 +6,7 @@ import type { ScrollFadeListProps } from '../../../scroll-fade/scroll-fade-list-
 import { childIdentity } from './list-child-identity';
 import type { ListChild } from './list-children';
 import { childRenderer, ListGrouping, SectionListRow } from './list-grouping';
+import type { LegendStreamForward } from './list-scroll-props';
 import type { Lane } from './list-section-entries';
 
 const laneRenderer =
@@ -30,7 +31,8 @@ const laneList = {
 export type LaneScroll = Pick<
   ScrollFadeListProps<ListChild>,
   'edges' | 'keyboardDismissMode' | 'keyboardShouldPersistTaps'
->;
+> &
+  LegendStreamForward<ListChild>;
 
 interface LaneRowsProps {
   lane: Lane;

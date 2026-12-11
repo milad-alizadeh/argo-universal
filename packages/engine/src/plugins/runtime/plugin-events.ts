@@ -22,12 +22,18 @@ export type RuntimePluginInput = {
   answer: (status: PluginStatus) => void;
   log: (line: string) => void;
   // Told when a dev build lands, so what was read from the Plugin's folder is read again.
-  rebuilt?: () => void;
+  rebuilt?: (initial: boolean) => void;
   // Whether the Plugin's build watches its sources, as a dev Server's does; otherwise it builds once.
   watch?: boolean;
 };
 
-export type Loaded = { type: 'build.loaded'; source: string; version: string };
+export type Loaded = {
+  type: 'build.loaded';
+  source: string;
+  version: string;
+  // A Draft shown on request applies even while a Turn runs.
+  immediate?: boolean;
+};
 
 export type BuildEvent = Loaded | { type: 'build.failed'; error: string };
 

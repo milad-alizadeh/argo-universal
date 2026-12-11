@@ -3,16 +3,36 @@ import type {
   SessionUnarchiveOutput,
 } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
-import { sendSessionCommand } from '../session-command';
+import { resumableArchiveSchedules } from '../schedule-state';
+import { requireSessionCommand, sendSessionCommand } from '../session-command';
 import type { SessionActorRef } from '../session-machine';
 import type { HandlerSources } from '../session-sources';
 import { closeBorrowers } from './archive-borrowers';
 import { settleWithin, type Snapshot } from './archive-settle';
 import { approveCheckoutCleanup } from './checkout-cleanup';
+import { restoreArchivedSession } from './restore-archived-session';
 
 type ArchiveSources = HandlerSources<
   'readSession' | 'database' | 'findWriter' | 'archiveTerminals',
-  'admit' | 'session' | 'open' | 'live' | 'queued' | 'context'
+  | 'admit'
+  | 'session'
+  | 'isLaunchFailed'
+  | 'open'
+  | 'live'
+  | 'queued'
+  | 'context'
+>;
+
+type UnarchiveSources = HandlerSources<
+  'readSession' | 'database' | 'findWriter' | 'findFeed' | 'archiveTerminals',
+  | 'admit'
+  | 'session'
+  | 'isLaunchFailed'
+  | 'open'
+  | 'live'
+  | 'queued'
+  | 'context'
+  | 'write'
 >;
 
 /*
@@ -23,6 +43,8 @@ type ArchiveSources = HandlerSources<
  * only this acknowledgement stops waiting.
  */
 const archiveSettleLimitMs = 30_000;
+
+const archiveCommandType = 'session.archive';
 
 // Only an active, top-level Session archives: a child is archived with its parent.
 export function requireArchivable(
@@ -38,6 +60,36 @@ export function requireArchivable(
     });
 }
 
+type IdleCheckSources = {
+  open: {
+    session: (sessionId: string) =>
+      | {
+          getSnapshot: () => {
+            can: (command: { type: typeof archiveCommandType }) => boolean;
+          };
+        }
+      | undefined;
+    isLaunchFailed: (sessionId: string) => boolean;
+  };
+};
+
+export function requireIdle(
+  sources: IdleCheckSources,
+  sessionId: string,
+): void {
+  const live = sources.open.session(sessionId);
+
+  if (
+    live &&
+    !sources.open.isLaunchFailed(sessionId) &&
+    !live.getSnapshot().can({ type: archiveCommandType })
+  )
+    throw new TRPCError({
+      code: 'CONFLICT',
+      message: 'Only an idle Session can be archived',
+    });
+}
+
 function startArchive(
   sources: ArchiveSources,
   sessionId: string,
@@ -47,7 +99,7 @@ function startArchive(
   if (!live) return openArchiving(sources, sessionId);
 
   sendSessionCommand(live, {
-    type: 'session.archive',
+    type: archiveCommandType,
     terminals: sources.archiveTerminals,
   });
 
@@ -65,14 +117,32 @@ const openArchiving = (
     agent: sources.readSession(sessionId).agent,
   });
 
+type PrepareArchiveOptions = {
+  fingerprint?: string;
+  limitMs: number;
+};
+
 // The checks and the borrowers' closing come before the Session's own archive starts.
 async function prepareArchive(
   sources: ArchiveSources,
   sessionId: string,
-  fingerprint?: string,
+  { fingerprint, limitMs }: PrepareArchiveOptions,
 ): Promise<SessionActorRef> {
   sources.open.admit();
   requireArchivable(sources, sessionId);
+
+  const live = sources.open.session(sessionId);
+
+  if (live) {
+    if (sources.open.isLaunchFailed(sessionId))
+      await settleWithin(
+        live,
+        (snapshot) => snapshot.status !== 'active',
+        limitMs,
+      );
+    else requireSessionCommand(live, { type: archiveCommandType });
+  }
+
   await closeBorrowers(sources, sessionId);
   requireArchivable(sources, sessionId);
 
@@ -108,7 +178,7 @@ export async function archiveSession(
   const { limitMs = archiveSettleLimitMs, fingerprint } = options;
 
   const outcome = await settleWithin(
-    await prepareArchive(sources, sessionId, fingerprint),
+    await prepareArchive(sources, sessionId, { fingerprint, limitMs }),
     (snapshot) => snapshot.hasTag('archived') || snapshot.status !== 'active',
     limitMs,
   );
@@ -145,11 +215,15 @@ function requireUndoSucceeded(outcome: Snapshot): void {
 }
 
 export async function unarchiveSession(
-  sources: ArchiveSources,
+  sources: UnarchiveSources,
   sessionId: string,
   limitMs: number = archiveSettleLimitMs,
 ): Promise<SessionUnarchiveOutput> {
   sources.open.admit();
+
+  // No live actor means the Undo window has ended. Put the Session back from its saved branch.
+  if (!sources.open.session(sessionId))
+    return restoreArchivedSession(sources, sessionId);
 
   const outcome = await settleWithin(
     startUndo(sources, sessionId),
@@ -159,5 +233,10 @@ export async function unarchiveSession(
 
   requireUndoSucceeded(outcome);
 
-  return {};
+  const resumableSchedules = resumableArchiveSchedules(
+    sources.database,
+    outcome.context.archivePausedSchedules ?? [],
+  );
+
+  return resumableSchedules.length ? { resumableSchedules } : {};
 }

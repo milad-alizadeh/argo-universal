@@ -1,5 +1,8 @@
 @theme static {
-  --ease-streaming-text: cubic-bezier(0.3, 0.12, 0.7, 0.88);
+  /* Streamed words fading in on the web, on ChatGPT's curve. */
+  --ease-streaming-text: cubic-bezier(0.37, 0.55, 0.86, 0.88);
+  /* Text that holds its place unseen while a copy of it fades in. One part in 255: Android draws a wholly transparent text colour as none. */
+  --color-unseen: #00000001;
 
   /* Canvas intensity: 0 is the quietest shade, 1 the strongest. */
   --color-tone-neutral-100: var(--color-neutral-100);
@@ -94,6 +97,42 @@
   --color-tone-pink-700: #a3406e;
   --color-tone-pink-800: var(--color-pink-800);
   --color-tone-pink-900: var(--color-pink-900);
+  --color-tone-cyan-100: var(--color-cyan-100);
+  --color-tone-cyan-200: var(--color-cyan-200);
+  --color-tone-cyan-300: var(--color-cyan-300);
+  --color-tone-cyan-400: var(--color-cyan-400);
+  --color-tone-cyan-500: var(--color-cyan-500);
+  --color-tone-cyan-600: var(--color-cyan-600);
+  --color-tone-cyan-700: var(--color-cyan-700);
+  --color-tone-cyan-800: var(--color-cyan-800);
+  --color-tone-cyan-900: var(--color-cyan-900);
+  --color-tone-indigo-100: var(--color-indigo-100);
+  --color-tone-indigo-200: var(--color-indigo-200);
+  --color-tone-indigo-300: var(--color-indigo-300);
+  --color-tone-indigo-400: var(--color-indigo-400);
+  --color-tone-indigo-500: var(--color-indigo-500);
+  --color-tone-indigo-600: var(--color-indigo-600);
+  --color-tone-indigo-700: var(--color-indigo-700);
+  --color-tone-indigo-800: var(--color-indigo-800);
+  --color-tone-indigo-900: var(--color-indigo-900);
+  --color-tone-lime-100: var(--color-lime-100);
+  --color-tone-lime-200: var(--color-lime-200);
+  --color-tone-lime-300: var(--color-lime-300);
+  --color-tone-lime-400: var(--color-lime-400);
+  --color-tone-lime-500: var(--color-lime-500);
+  --color-tone-lime-600: var(--color-lime-600);
+  --color-tone-lime-700: var(--color-lime-700);
+  --color-tone-lime-800: var(--color-lime-800);
+  --color-tone-lime-900: var(--color-lime-900);
+  --color-tone-slate-100: var(--color-slate-100);
+  --color-tone-slate-200: var(--color-slate-200);
+  --color-tone-slate-300: var(--color-slate-300);
+  --color-tone-slate-400: var(--color-slate-400);
+  --color-tone-slate-500: var(--color-slate-500);
+  --color-tone-slate-600: var(--color-slate-600);
+  --color-tone-slate-700: var(--color-slate-700);
+  --color-tone-slate-800: var(--color-slate-800);
+  --color-tone-slate-900: var(--color-slate-900);
 
   /* A modal backdrop in both themes, the overlay setting its opacity; and the
      letterbox behind a video. */
@@ -217,7 +256,7 @@
   --radius-control: var(--radius-lg);
   /* The glass sidebar, the Composer and every card, popover and menu. */
   --radius-2xl: calc(var(--radius) + 8px);
-  --blur-glass: 28px;
+  --blur-glass: 14px;
   --blur-tray: 3px;
   /* Sheets, dialogs and alerts on a wide window. */
   --radius-sheet: 28px;
@@ -232,12 +271,32 @@
   /* The rail on a wide window; the web narrows it below. */
   --spacing-frame-rail: 80px;
   --spacing-frame-control: 44px;
+  /* The floating panels start this far below the window's top, and their content a title bar further down. The title
+     bar's 32 buttons and the window buttons centre in that band, so a closed panel's capsule keeps a frame inset clear
+     of the window's top edge. */
+  --spacing-frame-top: 6px;
+  --spacing-frame-title-bar: 46px;
   --spacing-frame-list: 312px;
+  --spacing-frame-workbench: 360px;
   --spacing-frame-inspector: 352px;
   --spacing-frame-inset: 8px;
   --spacing-sidebar-heading-gap: 8px;
   --spacing-sidebar-section-gap: 16px;
   --spacing-composer-tray-row: 32px;
+  --container-draft-feedback: 398px;
+  --container-draft-feedback-compact: 342px;
+  --radius-draft-feedback: 15px;
+  --text-draft-feedback-title: 14px;
+  --leading-draft-feedback-title: 19px;
+  --text-draft-feedback: 13px;
+  --leading-draft-feedback: 18px;
+  --spacing-draft-comment-toggle: 34px;
+  --spacing-draft-comment-pin: 23px;
+  --radius-draft-comment-pin-tail: 3px;
+  --color-draft-comment-selected: #424242;
+  --color-draft-comment-border: #858585;
+  --color-draft-comment-pin: #ff9d00;
+  --color-draft-comment-pin-foreground: #211400;
   /* Shadow colours (6%, 8% and 14% black) for every light drop shadow; the
      glass highlights and dark-mode edges keep their own. Hex, because
      Uniwind's native box-shadow parser adds px to the bare numbers in
@@ -285,11 +344,18 @@
     @variant web {
       /* Paper "Rail · narrow variants", Variant B: the desktop's tinted rail. A tablet keeps Material's 80 rail. */
       --spacing-frame-rail: 56px;
-      /* The HIG's macOS Body and Headline, on the same loose 20 line as long passages take; Secondary is its Callout. */
-      --text-heading-wide: 13px;
-      --text-body-wide: 13px;
-      --text-control-wide: 13px;
-      --text-code-inline-wide: 12px;
+      /* The desktop text size (ADR-0026, text-size steps). Body, Heading and Control are this size; the other roles step
+         from it, so a larger size grows the text and its line, not the panels. The page's own value is set by Settings
+         and the View menu's text size keys; 14 is the default, Codex's UI size. */
+      --text-ui: 14px;
+      --text-heading-wide: var(--text-ui);
+      --text-body-wide: var(--text-ui);
+      --text-control-wide: var(--text-ui);
+      --text-code-inline-wide: calc(var(--text-ui) - 1px);
+      --text-secondary-wide: calc(var(--text-ui) - 2px);
+      --leading-heading-wide: calc(var(--text-ui) * 1.5);
+      --leading-body-wide: calc(var(--text-ui) * 1.5);
+      --leading-secondary-wide: calc(var(--text-ui) * 1.25);
     }
     @variant ios {
       --font-sans: System;
@@ -412,6 +478,42 @@
       --color-tone-pink-700: #a3406e;
       --color-tone-pink-800: var(--color-pink-800);
       --color-tone-pink-900: var(--color-pink-900);
+      --color-tone-cyan-100: var(--color-cyan-100);
+      --color-tone-cyan-200: var(--color-cyan-200);
+      --color-tone-cyan-300: var(--color-cyan-300);
+      --color-tone-cyan-400: var(--color-cyan-400);
+      --color-tone-cyan-500: var(--color-cyan-500);
+      --color-tone-cyan-600: var(--color-cyan-600);
+      --color-tone-cyan-700: var(--color-cyan-700);
+      --color-tone-cyan-800: var(--color-cyan-800);
+      --color-tone-cyan-900: var(--color-cyan-900);
+      --color-tone-indigo-100: var(--color-indigo-100);
+      --color-tone-indigo-200: var(--color-indigo-200);
+      --color-tone-indigo-300: var(--color-indigo-300);
+      --color-tone-indigo-400: var(--color-indigo-400);
+      --color-tone-indigo-500: var(--color-indigo-500);
+      --color-tone-indigo-600: var(--color-indigo-600);
+      --color-tone-indigo-700: var(--color-indigo-700);
+      --color-tone-indigo-800: var(--color-indigo-800);
+      --color-tone-indigo-900: var(--color-indigo-900);
+      --color-tone-lime-100: var(--color-lime-100);
+      --color-tone-lime-200: var(--color-lime-200);
+      --color-tone-lime-300: var(--color-lime-300);
+      --color-tone-lime-400: var(--color-lime-400);
+      --color-tone-lime-500: var(--color-lime-500);
+      --color-tone-lime-600: var(--color-lime-600);
+      --color-tone-lime-700: var(--color-lime-700);
+      --color-tone-lime-800: var(--color-lime-800);
+      --color-tone-lime-900: var(--color-lime-900);
+      --color-tone-slate-100: var(--color-slate-100);
+      --color-tone-slate-200: var(--color-slate-200);
+      --color-tone-slate-300: var(--color-slate-300);
+      --color-tone-slate-400: var(--color-slate-400);
+      --color-tone-slate-500: var(--color-slate-500);
+      --color-tone-slate-600: var(--color-slate-600);
+      --color-tone-slate-700: var(--color-slate-700);
+      --color-tone-slate-800: var(--color-slate-800);
+      --color-tone-slate-900: var(--color-slate-900);
 
       /* Every colour is a Tailwind palette shade: the nearest one, measured in OKLab. */
       --color-foreground: var(--color-neutral-950);
@@ -420,6 +522,12 @@
       --color-card: var(--color-white);
       --color-primary: var(--color-neutral-900);
       --color-primary-foreground: var(--color-neutral-50);
+      /* Inset control fills and a contrasting edge over the Composer's glass. */
+      --color-inset-control: var(--color-neutral-200);
+      --color-inset-control-border: var(--color-neutral-500);
+      --color-inset-control-primary: var(--color-neutral-800);
+      --color-inset-control-primary-foreground: var(--color-white);
+      --color-inset-control-glass-foreground: var(--color-white);
       /* A Button's fill under the pointer and under the press: one palette step
          lighter, then two, since the resting fill is near the dark end. */
       --color-primary-hover: var(--color-neutral-800);
@@ -441,6 +549,16 @@
          a diff's line numbers. Only ever marks that repeat an adjacent label. */
       --color-tertiary: var(--color-neutral-500);
       --color-danger: var(--color-red-700);
+      /* A filled danger answer in an alert: the same push button as Cancel, in red.
+         `--color-danger` stays the red ink a row's danger word uses. */
+      --color-danger-button: var(--color-red-700);
+      --color-danger-button-hover: var(--color-red-800);
+      --color-danger-button-pressed: var(--color-red-900);
+      --color-danger-button-foreground: var(--color-neutral-50);
+      /* A deep, true red for a large glow, such as the Conversation rim while
+         the microphone is muted. Tailwind's reds lean orange at hue 25, and
+         danger reads pink once a glow thins it; hue 23 keeps green at blue. */
+      --color-danger-deep: oklch(0.36 0.15 23);
       /* One step darker than muted, so a border shows on a muted fill. */
       --color-border: var(--color-neutral-300);
       /* A focus ring and a link's underline are the only affordance they carry,
@@ -449,6 +567,10 @@
       /* Finished work: a merged pull request, a completed issue. */
       --color-done: var(--color-violet-600);
       --color-success: var(--color-green-600);
+      --color-context-green: #009966;
+      --color-context-yellow: #d08700;
+      --color-context-orange: #f54900;
+      --color-context-red: #e7000b;
       --color-info: var(--color-blue-600);
       /* The person's own voice in a Conversation's band, beside the Agent's info blue. */
       --color-speech: var(--color-orange-500);
@@ -597,6 +719,42 @@
       --color-tone-pink-700: #ffaccf;
       --color-tone-pink-800: var(--color-pink-200);
       --color-tone-pink-900: var(--color-pink-100);
+      --color-tone-cyan-100: var(--color-cyan-900);
+      --color-tone-cyan-200: var(--color-cyan-800);
+      --color-tone-cyan-300: var(--color-cyan-700);
+      --color-tone-cyan-400: var(--color-cyan-600);
+      --color-tone-cyan-500: var(--color-cyan-500);
+      --color-tone-cyan-600: var(--color-cyan-400);
+      --color-tone-cyan-700: var(--color-cyan-300);
+      --color-tone-cyan-800: var(--color-cyan-200);
+      --color-tone-cyan-900: var(--color-cyan-100);
+      --color-tone-indigo-100: var(--color-indigo-900);
+      --color-tone-indigo-200: var(--color-indigo-800);
+      --color-tone-indigo-300: var(--color-indigo-700);
+      --color-tone-indigo-400: var(--color-indigo-600);
+      --color-tone-indigo-500: var(--color-indigo-500);
+      --color-tone-indigo-600: var(--color-indigo-400);
+      --color-tone-indigo-700: var(--color-indigo-300);
+      --color-tone-indigo-800: var(--color-indigo-200);
+      --color-tone-indigo-900: var(--color-indigo-100);
+      --color-tone-lime-100: var(--color-lime-900);
+      --color-tone-lime-200: var(--color-lime-800);
+      --color-tone-lime-300: var(--color-lime-700);
+      --color-tone-lime-400: var(--color-lime-600);
+      --color-tone-lime-500: var(--color-lime-500);
+      --color-tone-lime-600: var(--color-lime-400);
+      --color-tone-lime-700: var(--color-lime-300);
+      --color-tone-lime-800: var(--color-lime-200);
+      --color-tone-lime-900: var(--color-lime-100);
+      --color-tone-slate-100: var(--color-slate-900);
+      --color-tone-slate-200: var(--color-slate-800);
+      --color-tone-slate-300: var(--color-slate-700);
+      --color-tone-slate-400: var(--color-slate-600);
+      --color-tone-slate-500: var(--color-slate-500);
+      --color-tone-slate-600: var(--color-slate-400);
+      --color-tone-slate-700: var(--color-slate-300);
+      --color-tone-slate-800: var(--color-slate-200);
+      --color-tone-slate-900: var(--color-slate-100);
       /* Graphite: a true neutral near-black. Each surface is one lightness
          step up the neutral ramp, so elevation needs no shadow; text is
          neutral-200, never white; tints and edges are white alphas. */
@@ -605,6 +763,11 @@
       --color-card: var(--color-neutral-900);
       --color-primary: var(--color-neutral-200);
       --color-primary-foreground: var(--color-neutral-900);
+      --color-inset-control: var(--color-neutral-700);
+      --color-inset-control-border: var(--color-neutral-400);
+      --color-inset-control-primary: var(--color-neutral-200);
+      --color-inset-control-primary-foreground: var(--color-neutral-950);
+      --color-inset-control-glass-foreground: var(--color-white);
       /* The near-white fill steps the other way: darker under the pointer and
          the press, so the move still reads against the card behind it. */
       --color-primary-hover: var(--color-neutral-300);
@@ -625,11 +788,23 @@
       /* iOS's tertiary label on a dark card, a step up so it clears 3:1. */
       --color-tertiary: var(--color-neutral-500);
       --color-danger: var(--color-red-400);
+      /* Filled danger answer. A step darker than the ink, so light text clears it,
+         and a step lighter under the pointer, as a dark fill has to. */
+      --color-danger-button: var(--color-red-600);
+      --color-danger-button-hover: var(--color-red-500);
+      --color-danger-button-pressed: var(--color-red-400);
+      --color-danger-button-foreground: var(--color-neutral-50);
+      /* The same hue, bright enough to glow on a dark window. */
+      --color-danger-deep: oklch(0.52 0.21 23);
       /* A white alpha, so an edge shows on every surface, muted fills included. */
       --color-border: color-mix(in oklab, var(--color-white) 10%, transparent);
       --color-focus: var(--color-neutral-500);
       --color-done: var(--color-violet-400);
       --color-success: var(--color-emerald-500);
+      --color-context-green: #00bc7d;
+      --color-context-yellow: #fdc700;
+      --color-context-orange: #ff8904;
+      --color-context-red: #ff6467;
       --color-info: var(--color-blue-400);
       --color-speech: var(--color-orange-500);
       --color-warning: var(--color-amber-500);

@@ -1,9 +1,17 @@
 import { expect, it, vi } from 'vitest';
+import { storedMessage } from '#mocks/feed';
 import { finishSubscription } from '#mocks/list-observation';
 import { startListReaders } from '#mocks/list-readers';
+import { FeedRowsJob } from '../feed';
 import { SessionRowUpdateJob } from '../sessions';
 
 const writerWriteEvent = 'writer.write';
+
+const answer = new FeedRowsJob({
+  sessionId: 'session-1',
+  rows: [storedMessage(0, 50)],
+  maxRevision: 50,
+});
 
 it('shares one coalesced list read for three subscribers across fifty changes', async (): Promise<void> => {
   const { writer, counted, first, second, counts } = await startListReaders();
@@ -15,20 +23,25 @@ it('shares one coalesced list read for three subscribers across fifty changes', 
     type: 'changed',
     session: { sessionId: 'session-1' },
   });
-  expect((await counts.next()).value).toEqual({ attention: 0, running: 0 });
+  expect((await counts.next()).value).toEqual({
+    attention: 0,
+    scheduledAttention: 0,
+    running: 0,
+  });
   expect(counted.metrics.sessionReads).toBe(1);
   await vi.advanceTimersByTimeAsync(100);
   counted.metrics.sessionReads = 0;
   const firstChange = first.next();
   const secondChange = second.next();
   const nextCounts = counts.next();
+  writer.send({ type: writerWriteEvent, job: answer });
 
   for (let index = 1; index <= 50; index += 1)
     writer.send({
       type: writerWriteEvent,
       job: new SessionRowUpdateJob({
         id: 'session-1',
-        set: { title: `Change ${index}`, maxRevision: index },
+        set: { title: `Change ${index}` },
       }),
     });
   await vi.advanceTimersByTimeAsync(99);
@@ -43,7 +56,11 @@ it('shares one coalesced list read for three subscribers across fifty changes', 
     type: 'changed',
     session: { title: 'Change 50', status: 'unread' },
   });
-  expect((await nextCounts).value).toEqual({ attention: 1, running: 0 });
+  expect((await nextCounts).value).toEqual({
+    attention: 1,
+    scheduledAttention: 0,
+    running: 0,
+  });
 });
 
 it('keeps shared list readers active after one subscriber disconnects', async (): Promise<void> => {
@@ -52,14 +69,15 @@ it('keeps shared list readers active after one subscriber disconnects', async ()
   await second.next();
   await counts.next();
   await vi.advanceTimersByTimeAsync(100);
-  writer.send({
-    type: writerWriteEvent,
-    job: new SessionRowUpdateJob({ id: 'session-1', set: { maxRevision: 50 } }),
-  });
+  writer.send({ type: writerWriteEvent, job: answer });
   await vi.advanceTimersByTimeAsync(100);
   await first.next();
   await second.next();
-  expect((await counts.next()).value).toEqual({ attention: 1, running: 0 });
+  expect((await counts.next()).value).toEqual({
+    attention: 1,
+    scheduledAttention: 0,
+    running: 0,
+  });
   expect(await finishSubscription(first)).toMatchObject({ done: true });
   counted.metrics.sessionReads = 0;
   const survivorChange = second.next();
@@ -77,5 +95,9 @@ it('keeps shared list readers active after one subscriber disconnects', async ()
     type: 'changed',
     session: { title: 'Survives one disconnect' },
   });
-  expect((await survivorCounts).value).toEqual({ attention: 0, running: 0 });
+  expect((await survivorCounts).value).toEqual({
+    attention: 0,
+    scheduledAttention: 0,
+    running: 0,
+  });
 });

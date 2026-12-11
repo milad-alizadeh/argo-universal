@@ -1,5 +1,6 @@
 import { mergeRouters, routerFactory } from '../rpc';
 import type { OpenSessionsActorRef, SessionConnections } from '../sessions';
+import { createAccountRouter } from './account/router';
 import { createAuthRouter } from './auth/router';
 import type { RegistryDeps } from './registry/registry-operations';
 import type { InstalledAgents } from './servers/installed-agents';
@@ -13,5 +14,9 @@ export type AgentsRouterDeps = RegistryDeps & {
 };
 
 export const createAgentsRouter = routerFactory((deps: AgentsRouterDeps) =>
-  mergeRouters(createAuthRouter(deps), createUsageLimitsRouter(deps)),
+  mergeRouters(
+    createAccountRouter(deps),
+    createAuthRouter(deps),
+    createUsageLimitsRouter(deps),
+  ),
 );

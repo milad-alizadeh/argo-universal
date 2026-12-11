@@ -7,7 +7,10 @@ import {
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useContentWide } from '#lib/product/content-layout';
-import { RequestAction } from '../request-card/request-card';
+import {
+  RequestAction,
+  requestActionSize,
+} from '../request-card/request-action';
 import type { PermissionChoices } from './permission-choices';
 
 export interface PermissionActionsProps {
@@ -77,11 +80,13 @@ function OptionGroup({ group, ...props }: GroupProps): ReactNode {
 }
 
 function OptionSplitButton(group: LedGroupProps): ReactNode {
+  const wide = useContentWide();
+
   return (
     <SplitButton
       {...splitChoices(group)}
-      size="sm"
-      fullWidth={!useContentWide()}
+      size={requestActionSize(wide)}
+      fullWidth={!wide}
     />
   );
 }
@@ -126,6 +131,7 @@ function pickById(
 function OptionAction({ option, ...props }: OptionActionProps): ReactNode {
   return (
     <RequestAction
+      size={requestActionSize(useContentWide())}
       primary={option === props.main}
       disabled={props.disabled}
       onPress={() => props.onChoose(option)}

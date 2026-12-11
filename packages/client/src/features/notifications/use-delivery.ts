@@ -1,20 +1,31 @@
-import type { NotificationEvent } from '@repo/contracts';
 import { useCallback, useEffect, useRef } from 'react';
-import { sessionHref, useNavigate } from '#lib/product/navigation/navigation';
-import { showDesktopNotification } from './show-desktop-notification';
+import type { Navigate } from '#lib/product/navigation/navigation';
+import { useServerScope } from '#lib/product/server-scope';
+import {
+  presentNotification,
+  supportsNotificationDelivery,
+  type NotificationDelivery,
+} from './notification-delivery';
 
-export function useNotificationDelivery(): (
-  event: NotificationEvent,
-) => boolean {
-  const navigate = useNavigate();
+export function useNotificationDelivery(
+  navigate: Navigate,
+): NotificationDelivery {
+  const { id: serverHandle } = useServerScope();
   const open = useRef(navigate);
+
   useEffect(() => {
     open.current = navigate;
   }, [navigate]);
 
-  return useCallback(
+  const show = useCallback<NotificationDelivery['show']>(
     (event) =>
-      showDesktopNotification(event, (id) => open.current(sessionHref(id))),
-    [],
+      presentNotification({
+        event,
+        serverHandle,
+        navigate: (href) => open.current(href),
+      }),
+    [serverHandle],
   );
+
+  return { supported: supportsNotificationDelivery(), show };
 }

@@ -18,7 +18,11 @@ import {
 export async function registerPlugin(
   entry: PluginEntry,
   bridge: PluginBridge,
-  startup: { kit: string; initialized: () => void } & RealmOptions,
+  startup: {
+    kit: string;
+    initialized: () => void;
+    publish: (inboxes: PluginInboxes) => void;
+  } & RealmOptions,
 ): Promise<PluginInboxes> {
   const { context, inboxes, modules, validate } = createPluginRealm(
     bridge,
@@ -26,6 +30,8 @@ export async function registerPlugin(
     startup,
   );
 
+  // register() has not run yet. Publishing first lets a token asked for during register() be delivered.
+  startup.publish(inboxes);
   startup.initialized();
   await bootstrap(context, new PluginModules(entry, context, modules));
 

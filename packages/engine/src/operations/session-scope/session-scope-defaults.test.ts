@@ -5,7 +5,7 @@ const work = [{ type: 'text', text: 'Work' }];
 
 const newSession = 'session.new';
 
-it('starts a Session in the caller’s Project, with its Agent, on the main Checkout, when session.new names only the Prompt', async () => {
+it('starts a Session in the caller’s Project, with its Agent, leaving the Checkout to the Project, when session.new names only the Prompt', async () => {
   const { outcome, invoked } = await scoped(
     operation(newSession, { prompt: work }),
   );
@@ -17,7 +17,6 @@ it('starts a Session in the caller’s Project, with its Agent, on the main Chec
       params: {
         projectId: 'p1',
         agent: 'caller-agent',
-        checkout: { type: 'main' },
         configOptions: [],
         prompt: work,
       },
@@ -51,4 +50,19 @@ it('renames the calling Session when session.rename names no Session', async () 
   expect(invoked).toEqual([
     { id: 'session.rename', params: { sessionId: 'caller', title: 'Renamed' } },
   ]);
+});
+
+it('lists the Slash commands of the caller’s Agent in its Project, or of the Session the params name', async () => {
+  const listed = 'session.listSlashCommands';
+
+  const { invoked } = await scoped(operation(listed, {}));
+
+  const { invoked: named } = await scoped(
+    operation(listed, { sessionId: 'other' }),
+  );
+
+  expect(invoked).toEqual([
+    { id: listed, params: { projectId: 'p1', agent: 'caller-agent' } },
+  ]);
+  expect(named).toEqual([{ id: listed, params: { sessionId: 'other' } }]);
 });

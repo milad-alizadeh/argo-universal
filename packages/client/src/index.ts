@@ -1,8 +1,26 @@
+export {
+  type DeviceNotifications,
+  DeviceNotificationsContext,
+  SessionBadge,
+  type NotificationDelivery,
+  type NotificationSettings,
+  type SystemNotificationPermission,
+  notificationSessionAt,
+} from './features/notifications';
+
 export type { DesktopBridge } from '@repo/contracts';
+
+export {
+  needsInputNotificationChannel,
+  turnCompletionsNotificationChannel,
+  NotificationPushRoute,
+  classifyNotificationPush,
+  notificationTapRoute,
+} from '@repo/contracts';
 
 export { useConnection } from '#features/connection';
 
-export { useShowsServer } from '#features/servers';
+export { useAppServers, useShowsServer } from '#features/servers';
 
 export {
   Frame,
@@ -12,6 +30,7 @@ export {
   useFrameSidebarWidth,
   PhoneConnectionBanner,
   SectionDrawer,
+  NativeSidebarListPlace,
   SectionListDetail,
   type SectionList,
   type SectionLists,
@@ -31,6 +50,8 @@ export { NotFoundScreen } from './screens/not-found/not-found-screen';
 
 export { SessionDetailScreen } from './screens/sessions/$id/session-detail-screen';
 
+export { SessionRoute } from './screens/sessions/$id/session-route-screen';
+
 export { AccountListScreen } from './screens/settings/accounts/account-list-screen';
 
 export { AccountDetailScreen } from './screens/settings/accounts/$id/account-detail-screen';
@@ -39,7 +60,7 @@ export { AgentListScreen } from './screens/settings/agents/agent-list-screen';
 
 export { AgentDetailScreen } from './screens/settings/agents/$id/agent-detail-screen';
 
-export { useRestoredThemeChoice } from '#features/settings';
+export { useRestoredThemeChoice, useTextSizeKeys } from '#features/settings';
 
 export { ConnectionDetailScreen } from './screens/settings/connection/connection-detail-screen';
 
@@ -59,7 +80,7 @@ export { ProjectListScreen } from './screens/settings/projects/project-list-scre
 
 export { OpenLinkScreen } from './screens/open/open-link-screen';
 
-export { useDesktopNavigation } from './features/app-navigation';
+export { AppServerListeners } from './app-server-listeners';
 
 export { useScreenSight, useScreenSightEnabled } from './features/screen-sight';
 
@@ -93,6 +114,7 @@ export { Toaster } from '@repo/kit/primitives/overlays/toast';
 export {
   type FirstPage,
   NavigationProvider,
+  sessionHref,
 } from '#lib/product/navigation/navigation';
 
 export {
@@ -111,10 +133,6 @@ export { useRememberShownPage } from './lib/product/navigation/shown-page';
 export { AppProviders } from './app-providers';
 
 export { PortalProvider } from '@repo/kit/primitives/overlays/portal';
-
-export { useNotifications } from './features/notifications';
-
-export { DesktopConversationProvider } from './features/conversation';
 
 export { PluginDetailScreen } from './screens/plugins/$path/plugin-detail-screen';
 
@@ -140,6 +158,7 @@ export {
 export {
   coreNavigationSections,
   isCoreSection,
+  isPage,
   isPluginSection,
   type CoreSection,
   type NavigationSection,

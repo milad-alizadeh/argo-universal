@@ -1,5 +1,6 @@
 import { useWide } from '@repo/kit/use-wide/use-wide';
 import { useCallback } from 'react';
+import { useServerScope } from '../server-scope';
 import { go, type Navigate } from './navigation';
 import { pathShown } from './shown-page';
 
@@ -10,9 +11,11 @@ import { pathShown } from './shown-page';
  */
 export function useNavigateFromShown(): Navigate {
   const wide = useWide();
+  const serverId = useServerScope().id;
 
   return useCallback<Navigate>(
-    (href, options) => go(href, { shown: pathShown(), wide }, options ?? {}),
-    [wide],
+    (href, options) =>
+      go(href, { shown: pathShown(), wide, serverId }, options ?? {}),
+    [wide, serverId],
   );
 }

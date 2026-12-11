@@ -1,5 +1,6 @@
-import type { VoicePreviewClip } from '@repo/contracts';
-import type { PeerStats } from '../utils/peer-stats';
+import type { AppDiagnostic } from '@repo/contracts';
+import type { SharedValue } from 'react-native-reanimated';
+import type { VoiceBands } from './conversation-connection';
 
 // The microphone as the connection uses it: something to let go of. The browser's own carries the sound.
 export interface Microphone {
@@ -7,10 +8,9 @@ export interface Microphone {
   setMuted: (muted: boolean) => void;
   // Raises or lowers the sound before it is sent; 1 sends it exactly as the microphone gives it.
   setGain: (gain: number) => void;
-  // How loud it is now, from 0 to 1.
-  level: () => number;
-  // Writes how loud each band of speech is now into `into`, low to high, each from 0 to 1.
-  spectrum: (into: Float32Array) => void;
+  // Web's analyser level, from 0 to 1. A phone reads the peer's native stats instead.
+  level?: () => number;
+  spectrum?: (into: Float32Array) => void;
 }
 
 // The voice as it plays: something to silence, to move to another speaker, and to let go of.
@@ -20,44 +20,65 @@ export interface VoicePlayback {
   setVolume: (volume: number) => void;
   // null is the system's speaker.
   setSpeaker: (speaker: string | null) => void;
-  level: () => number;
-  spectrum: (into: Float32Array) => void;
+  level?: () => number;
+  spectrum?: (into: Float32Array) => void;
 }
 
-// The voice being recorded, to keep as a preview's greeting (ADR-0064).
-export interface VoiceRecording {
-  // Stops recording and returns what was heard as a clip; null when nothing could be recorded.
-  finish: () => Promise<VoicePreviewClip | null>;
-  // Stops recording and throws what was heard away.
-  cancel: () => void;
-}
+/*
+ * The short sounds that mark a call's moments: it connected, it ended, and the microphone was muted or unmuted
+ * (docs/research/conversation-call-feedback.md). Each plays where the voice plays, so it follows the chosen speaker.
+ */
+export type ConversationCue = 'start' | 'ended' | 'mute' | 'unmute';
 
 // A peer connection reduced to what a call needs.
 export interface VoicePeer<Stream = MediaStream> {
+  observeDiagnostics?: (
+    record: (event: AppDiagnostic, at?: number) => void,
+  ) => () => void;
+  packetCounts?: () => Promise<
+    Extract<AppDiagnostic, { kind: 'rtp' }> | undefined
+  >;
   // Sends the microphone up and opens the channel the provider expects; returns the complete offer.
   offer: (microphone: Microphone) => Promise<string>;
+  // Grok voice captures and plays PCM16 on this context, at its sampleRate. Absent for a media-track provider.
+  usePcm?: (context: AudioContext) => void;
+  // Playback that is not a remote media track, such as PCM queued on a data channel.
+  onPlayback?: (listener: (playback: VoicePlayback) => void) => void;
   // Sends another microphone's sound up in place of the one sending now, without a new offer.
   replaceMicrophone: (microphone: Microphone) => Promise<void>;
+  // A muted track can still report input in native peer stats. Keep those levels silent until it is unmuted.
+  setMicrophoneMuted?: (muted: boolean) => void;
   accept: (answer: string) => Promise<void>;
   // Calls the listener with the voice's sound when it arrives.
   onVoice: (listener: (stream: Stream) => void) => void;
-  // SPIKE (latency on a phone): one reading of the connection's stats, for the latency probe.
-  stats?: () => Promise<PeerStats>;
+  // Reports terminal loss of media. A transient disconnection can recover on the existing peer.
+  onFailure?: (listener: () => void) => void;
+  // Reports the first time media connects to the provider.
+  onConnected: (listener: () => void) => void;
   close: () => void;
 }
 
 // What the connection needs from the browser, so a test can stand in for it.
 export interface ConversationEnvironment<Stream = MediaStream> {
-  // Opens this microphone, or the system's for null; fails when it is refused or gone.
-  openMicrophone: (device: string | null) => Promise<Microphone>;
-  // Silence to send in place of the microphone, for a connection that only listens.
-  openSilence: () => Microphone;
+  /*
+   * Opens this microphone, or the system's for null; fails when it is refused or gone.
+   * sampleRate is the WebRTC guide's capture rate: mono, with echo cancellation, at that rate.
+   */
+  openMicrophone: (
+    device: string | null,
+    sampleRate?: number,
+  ) => Promise<Microphone>;
   createPeer: () => VoicePeer<Stream>;
   playVoice: (stream: Stream, speaker: string | null) => VoicePlayback;
-  // Records the voice as it arrives; null where the page cannot record.
-  recordVoice: (stream: Stream) => VoiceRecording | null;
-  // Plays a stored greeting on this speaker, or the system's for null.
-  playClip: (clip: VoicePreviewClip, speaker: string | null) => VoicePlayback;
+  // Plays a voice's sample from its address on this speaker, or the system's for null.
+  playSample: (url: string, speaker: string | null) => VoicePlayback;
+  // Plays a call's cue once on this speaker, or the system's for null, at a volume from 0 to 1. Absent where none plays.
+  playCue?: (
+    cue: ConversationCue,
+    speaker: string | null,
+    volume: number,
+  ) => void;
+  bands?: SharedValue<VoiceBands>;
 }
 
 // The microphone was refused or is missing; the call cannot start.

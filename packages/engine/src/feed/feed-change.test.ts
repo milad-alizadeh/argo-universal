@@ -73,6 +73,7 @@ describe('applyFeedChange', (): void => {
         position: 5,
         revision: 12,
         state: 'settled',
+        _meta: { argo: { settlement: { revision: 12, contentRevision: 11 } } },
         content: [{ type: 'text', text: 'ab' }],
       }),
     );

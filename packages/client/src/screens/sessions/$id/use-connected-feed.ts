@@ -1,5 +1,4 @@
 import type { UsageLimitsSubject, SessionSnapshot } from '@repo/contracts';
-import { useUsageLimits } from '#features/agents';
 import { useSessionFeed } from '#features/feed';
 import { useConnectionDropped, useSchedules } from '#features/sessions';
 import type { SessionDetailViewSources } from './session-detail-view-props';
@@ -7,14 +6,13 @@ import {
   useSessionCommands,
   type SessionCommands,
 } from './use-session-commands';
+import { useUsageDetail } from './use-usage-detail';
 
-// A Session's Usage limits are its Agent's, kept for the Agent and Project.
+// A Session's Usage limits are its Agent's, the same in every Project.
 const usageLimitsSubject = (
   snapshot: SessionSnapshot | null | undefined,
 ): UsageLimitsSubject | undefined =>
-  snapshot
-    ? { agent: snapshot.agent, projectId: snapshot.projectId }
-    : undefined;
+  snapshot ? { agent: snapshot.agent } : undefined;
 
 export interface ConnectedFeed {
   schedules: ReturnType<typeof useSchedules>;
@@ -41,7 +39,7 @@ export function useConnectedFeed(
     feed,
     schedules,
     feedDropped: useConnectionDropped(feed.openError),
-    usageLimits: useUsageLimits(usageLimitsSubject(feed.snapshot)),
+    usageLimits: useUsageDetail(usageLimitsSubject(feed.snapshot)),
     commands: useFeedCommands(sessionId, feed),
   };
 }

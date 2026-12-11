@@ -6,7 +6,12 @@ export const agentsFacts = {
   key: 'subagents',
   title: 'Agents',
   icon: 'agent',
-  offered: ({ subagents }: SessionItems): boolean => Boolean(subagents?.length),
+  offered: ({ subagents, workflows }: SessionItems): boolean =>
+    Boolean(subagents?.length || workflows?.length),
+  // Each Subagent, and each agent a workflow ran.
   count: ({ subagents }: SessionInspectorContent): number =>
-    subagents?.subagents.length ?? 0,
+    (subagents?.workflows ?? []).reduce(
+      (count, workflow) => count + workflow.agents.length,
+      subagents?.subagents.length ?? 0,
+    ),
 } satisfies SectionFacts;

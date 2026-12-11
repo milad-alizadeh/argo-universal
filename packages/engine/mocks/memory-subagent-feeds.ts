@@ -27,6 +27,8 @@ const session = (vendorSessionId: string): SessionData => ({
   agent: 'mock',
   vendorSessionId,
   checkout: { path: '/project', branch: null },
+  checkoutBase: null,
+  startedFrom: null,
   configValues: [],
   heldConfig: [],
   epoch: 0,

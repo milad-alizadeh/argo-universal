@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   arrivingTrail,
+  copiedMarks,
   firstTrail,
   followText,
+  maxCopies,
   maxRuns,
   piecesOf,
   settledTrail,
@@ -116,25 +118,33 @@ describe('the pieces a run of text is drawn in', () => {
     expect(
       piecesOf({ text: `${helloWorld} again`, start: 0 }, [5, 11]),
     ).toEqual([
-      { text: hello, start: 0, arriving: false },
-      { text: ' world', start: 5, arriving: true },
-      { text: ' again', start: 11, arriving: true },
+      { text: hello, start: 0, arriving: false, run: undefined },
+      { text: ' world', start: 5, arriving: true, run: 5 },
+      { text: ' again', start: 11, arriving: true, run: 11 },
     ]);
   });
 
   it('places a later run of text by where it starts in the block', () => {
     expect(piecesOf({ text: 'bold', start: 20 }, [5, 22])).toEqual([
-      { text: 'bo', start: 20, arriving: true },
-      { text: 'ld', start: 22, arriving: true },
+      { text: 'bo', start: 20, arriving: true, run: 5 },
+      { text: 'ld', start: 22, arriving: true, run: 22 },
     ]);
   });
 
   it('draws text whole when nothing in it arrived', () => {
     expect(piecesOf({ text: hello, start: 0 }, [5])).toEqual([
-      { text: hello, start: 0, arriving: false },
+      { text: hello, start: 0, arriving: false, run: undefined },
     ]);
     expect(piecesOf({ text: hello, start: 0 }, [])).toEqual([
-      { text: hello, start: 0, arriving: false },
+      { text: hello, start: 0, arriving: false, run: undefined },
     ]);
+  });
+});
+
+describe('the runs iOS and Android fade', () => {
+  it('keeps the newest few, so a long stream never stacks more copies', () => {
+    expect(copiedMarks([1, 2, 3])).toEqual([1, 2, 3]);
+    expect(copiedMarks([1, 2, 3, 4, 5, 6])).toEqual([3, 4, 5, 6]);
+    expect(copiedMarks([1, 2, 3, 4, 5, 6])).toHaveLength(maxCopies);
   });
 });

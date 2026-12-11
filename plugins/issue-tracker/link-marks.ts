@@ -1,7 +1,7 @@
 import type { Argo } from '@argo/plugin-kit';
 import { githubRepositoryFromOrigin } from './github-repository';
 import type { IssueDeps } from './issue-deps';
-import type { IssueSummaries, IssueSummary } from './issue-summary';
+import type { IssueSummary, Together } from './issue-summary-reads';
 
 const linkMarkSlot = 'argo/link/mark/v1';
 
@@ -51,15 +51,13 @@ function markedOf(repositories: Repositories, asked: Asked): Marked[] {
     : [];
 }
 
-type Summaries = Pick<IssueSummaries, 'answer'>;
-
 const entryOf = (
   { href }: Marked,
   summary: IssueSummary | null | undefined,
 ): [string, Mark[]][] =>
   summary ? [[href, [{ kind: 'issue', state: summary.status }]]] : [];
 
-type State = { deps: IssueDeps; summaries: Summaries };
+type State = { deps: IssueDeps; summaries: Together };
 
 async function marksOf(
   state: State,
@@ -67,7 +65,7 @@ async function marksOf(
 ): Promise<Record<string, Mark[]>> {
   const repositories = await repositoriesOf(state.deps.listProjects);
   const links = asked.flatMap((link) => markedOf(repositories, link));
-  const stored = await state.summaries.answer(links);
+  const stored = await state.summaries(links);
 
   return Object.fromEntries(
     links.flatMap((link, index) => entryOf(link, stored[index])),
@@ -81,7 +79,7 @@ async function marksOf(
 export function registerLinkMarks(
   api: Argo,
   deps: IssueDeps,
-  summaries: Summaries,
+  summaries: Together,
 ): void {
   const state: State = { deps, summaries };
 

@@ -1,7 +1,7 @@
 import type {
   CancelNotification,
   PromptRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { SessionPromptOutput } from '@repo/contracts';
 import { expect, it, vi } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';

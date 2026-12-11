@@ -9,10 +9,12 @@ import {
   Composer,
   type ComposerConfigurationProps,
   type ComposerDraft,
+  type ComposerProps,
   ComposerStack,
   type ComposerConversation,
   StartSessionIn,
 } from '#features/composer';
+import type { StartServerOption } from '#features/servers';
 import {
   type SessionCalloutProps,
   type StartingFeed,
@@ -32,6 +34,9 @@ export interface ReadySessionNewViewProps {
   // False while the Connection to the Server is down and the App retries.
   connected: boolean;
   projects: ProjectInfo[];
+  servers: StartServerOption[];
+  serverId: string;
+  onServerChange: (serverId: string) => void;
   projectId: string;
   onProjectChange: (projectId: string) => void;
   // The Installed Agents to choose from, in name order; the chosen one is the configuration's Agent.
@@ -42,9 +47,12 @@ export interface ReadySessionNewViewProps {
   configuration: ComposerConfigurationProps;
   // The chosen Agent's Slash commands for the chosen Project; undefined until the Server has seen a list.
   slashCommands?: SlashCommand[];
+  // The chosen Agent's Usage control, when it has limits to show.
+  status?: ComposerProps['status'];
   // The first prompt; sending it opens the Session.
   draft: ComposerDraft;
   onDraftChange: (draft: ComposerDraft) => void;
+  onAttachCamera?: () => void;
   onAttachImages: () => void;
   onAttachFiles: () => void;
   onDropFiles: (dropped: DroppedFiles) => void;
@@ -55,6 +63,8 @@ export interface ReadySessionNewViewProps {
   opening: boolean;
   // The sent first prompt and Working, drawn in the Feed while the Session opens.
   starting?: StartingFeed;
+  // Offered once the start runs long: Stop gives the prompt back to the Composer.
+  onStopSending?: () => void;
   /*
    * Why the chosen Agent can't start a Session, and how to set it up.
    * An attachment that couldn't be selected or uploaded.
@@ -68,6 +78,7 @@ export interface ReadySessionNewViewProps {
   signInTerminal?: TerminalSignInProps;
   // The voice button, which opens the Session and starts a call in it, or the pointer to a running call.
   conversation?: ComposerConversation;
+  screenShare?: ComposerProps['screenShare'];
 }
 
 export type SessionNewViewProps =
@@ -144,6 +155,9 @@ const startInProps = (
 ): React.ComponentProps<typeof StartSessionIn> => ({
   serverName: props.serverName,
   serverConnected: props.connected,
+  servers: props.servers,
+  serverId: props.serverId,
+  onServerChange: props.onServerChange,
   projects: props.projects,
   projectId: props.projectId,
   onProjectChange: props.onProjectChange,

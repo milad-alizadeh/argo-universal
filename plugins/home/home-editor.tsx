@@ -14,7 +14,7 @@ import type { JSX } from '@argo/plugin-kit/jsx-runtime';
 import type { HomeState } from './home-cards';
 import { brightnessRange } from './hue';
 import { maxTileColourStops } from './hue-colour';
-import type { Household, Room, Switch } from './hue-model';
+import type { Household, Room, Scene, Switch } from './hue-model';
 
 type Target = { kind: 'light'; light: Switch } | { kind: 'room'; room: Room };
 
@@ -83,6 +83,9 @@ function lightEditor(light: Switch, to: PageTo<HomeState>): JSX.Element {
 
 const sceneColumns = { compact: 2, medium: 3, wide: 2 };
 
+// A scene's tile, which waits with a spinner from the press until the page reads Hue again.
+const sceneKey = ({ id }: Scene): string => `scene:${id}`;
+
 function roomEditor(
   room: Room,
   state: HomeState,
@@ -110,7 +113,7 @@ function roomEditor(
         <Grid columns={sceneColumns} gap={3}>
           {scenes.map((scene) => (
             <GradientTile
-              key={scene.id}
+              key={sceneKey(scene)}
               title={scene.name}
               fill={
                 scene.colours.length
@@ -118,7 +121,15 @@ function roomEditor(
                   : undefined
               }
               selected={scene.active}
-              onPress={to.run('recallScene', { id: scene.id })}
+              onPress={to.run(
+                'recallScene',
+                { id: scene.id },
+                {
+                  optimistic: [
+                    { key: sceneKey(scene), props: { pending: true } },
+                  ],
+                },
+              )}
             />
           ))}
         </Grid>

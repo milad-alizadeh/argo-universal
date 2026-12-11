@@ -1,11 +1,12 @@
-import { isPromptImage, maxBlobUploadBytes } from '@repo/contracts';
+import { attachmentLimitBytes, isPromptImage } from '@repo/contracts';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import { fileTypeIcon } from '@repo/kit/symbols/file-type-icon';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
+import { MediaThumbnail } from '#lib/product/media-thumbnail';
 
 export interface ComposerAttachment {
   id: string;
@@ -49,48 +50,40 @@ const extensionOf = (name: string): string => {
   return dot > 0 ? name.slice(dot + 1).toUpperCase() : '';
 };
 
-const cardBorder = (attachment: ComposerAttachment): string =>
-  attachment.bytes > maxBlobUploadBytes ? 'border-danger' : 'border-border';
-
 // An attached image, or a file with its first lines or its kind, and a Remove button.
 export function ComposerAttachmentCard(
   props: ComposerAttachmentCardProps,
 ): React.JSX.Element {
+  const { attachment } = props;
+  const image = isPromptImage(attachment.mimeType);
+
+  const oversized =
+    attachment.bytes > attachmentLimitBytes(attachment.mimeType);
+
   return (
-    <View className={tileClass}>
-      <AttachmentFrame attachment={props.attachment} />
+    <View className={image ? 'group/attachment relative shrink-0' : tileClass}>
+      {image ? (
+        <MediaThumbnail
+          name={attachment.name}
+          uri={attachment.uri}
+          danger={oversized}
+        />
+      ) : (
+        <View
+          className={cn(
+            cardClass,
+            oversized ? 'border-danger' : 'border-border',
+          )}
+        >
+          <FilePreview attachment={attachment} />
+        </View>
+      )}
       <RemoveButton {...props} />
     </View>
   );
 }
 
-function AttachmentFrame({ attachment }: PreviewProps): React.JSX.Element {
-  const Preview = isPromptImage(attachment.mimeType)
-    ? ImagePreview
-    : FilePreview;
-
-  return (
-    <View className={cn(cardClass, cardBorder(attachment))}>
-      <Preview attachment={attachment} />
-    </View>
-  );
-}
-
 type PreviewProps = { attachment: ComposerAttachment };
-
-function ImagePreview({ attachment }: PreviewProps): React.JSX.Element {
-  return (
-    <View role="img" accessibilityLabel={attachment.name} className="size-full">
-      <Image
-        source={{ uri: attachment.uri }}
-        aria-hidden
-        accessibilityElementsHidden
-        resizeMode="cover"
-        className="size-full bg-muted"
-      />
-    </View>
-  );
-}
 
 function FilePreview({ attachment }: PreviewProps): React.JSX.Element {
   return (

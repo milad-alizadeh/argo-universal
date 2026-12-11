@@ -29,14 +29,18 @@ type ServerSource = {
     | 'pluginOAuth'
     | 'pluginClock'
     | 'watchPlugins'
+    | 'acceptLinkedDevPlugins'
     | 'version'
     | 'startedAt'
     | 'database'
     | 'hookPort'
+    | 'baseBranchPort'
     | 'operationWaitClock'
     | 'slashCommandsWaitMs'
     | 'discoveryName'
     | 'terminalSpawner'
+    | 'simulatorPorts'
+    | 'recoverCheckouts'
   >;
   self: Pick<AnyActorRef, 'system'>;
 };
@@ -52,21 +56,19 @@ const conversationSettings = (
 const conversationActor = (
   system: AnyActorRef['system'],
   database: Database,
-  home: string,
 ): ReturnType<typeof requireConversations> =>
-  requireConversations(system, conversationSettings(system, database), home);
+  requireConversations(system, conversationSettings(system, database));
 
 // The actors the Server reaches the Engine through.
 const engineActors = (
   system: AnyActorRef['system'],
   database: Database,
-  home: string,
 ): Pick<
   HttpServerOptions,
   'sessions' | 'conversation' | 'databaseWriter' | 'registry'
 > => ({
   sessions: requireOpenSessions(system),
-  conversation: conversationActor(system, database, home),
+  conversation: conversationActor(system, database),
   databaseWriter: requireDatabaseWriter(system),
   registry: requireRegistry(system),
 });
@@ -74,14 +76,17 @@ const engineActors = (
 export const serverInput: ServerInput = ({ context, self }) => ({
   createId: context.createId,
   sessionTokens: context.sessionTokens,
-  ...engineActors(self.system, openDatabaseOf(context), context.home),
+  ...engineActors(self.system, openDatabaseOf(context)),
   commandAdmission: context.commandAdmission,
   acp: context.acp,
   userHome: context.userHome,
   hookPort: context.hookPort,
+  baseBranchPort: context.baseBranchPort,
   operationWaitClock: context.operationWaitClock,
   slashCommandsWaitMs: context.slashCommandsWaitMs,
   terminalSpawner: context.terminalSpawner,
+  simulatorPorts: context.simulatorPorts,
+  recoverCheckouts: context.recoverCheckouts,
   ...serverConfiguration(context),
   database: openDatabaseOf(context),
 });
@@ -100,6 +105,7 @@ type ServerConfiguration = Pick<
   | 'pluginOAuth'
   | 'pluginClock'
   | 'watchPlugins'
+  | 'acceptLinkedDevPlugins'
   | 'discoveryName'
 >;
 
@@ -134,10 +140,14 @@ function whereAndWhat(
 
 function pluginFlowOptions(
   context: ServerConfiguration,
-): Pick<ServerConfiguration, 'pluginOAuth' | 'pluginClock' | 'watchPlugins'> {
+): Pick<
+  ServerConfiguration,
+  'pluginOAuth' | 'pluginClock' | 'watchPlugins' | 'acceptLinkedDevPlugins'
+> {
   return {
     pluginOAuth: context.pluginOAuth,
     pluginClock: context.pluginClock,
     watchPlugins: context.watchPlugins,
+    acceptLinkedDevPlugins: context.acceptLinkedDevPlugins,
   };
 }

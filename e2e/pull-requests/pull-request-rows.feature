@@ -8,3 +8,17 @@ Feature: A Session's pull requests from the real GitHub Plugin appear in the Wor
     And a Session named "Review four pull requests"
     And the Session has the four fixture pull requests attached
     Then the Workbench shows 3 pull request rows
+
+  @web-only
+  Scenario Outline: Revisiting a Session shows its pull requests before the Server answers again
+    Given a wide Frame with delayable pull request refreshes
+    And a Session named "<session>"
+    And the Session has the four fixture pull requests attached
+    Then the Workbench shows <rows> pull request rows
+    When I visit three other Sessions
+    And I reopen "<session>" while its pull request refresh is delayed
+    Then the revisited Workbench first shows <rows> pull request rows
+
+    Examples:
+      | session                   | rows |
+      | Review four pull requests | 3    |

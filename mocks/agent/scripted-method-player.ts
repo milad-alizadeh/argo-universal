@@ -4,7 +4,7 @@ import type {
   AgentRequestParamsByMethod,
   AgentRequestResponsesByMethod,
   JsonRpcId,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   responseSessionId,
   completeResponse,

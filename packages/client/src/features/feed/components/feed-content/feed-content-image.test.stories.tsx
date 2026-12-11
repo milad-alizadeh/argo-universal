@@ -44,9 +44,12 @@ function opensAgentImage(viewportWidth: number, agent: MockAgent): Story {
     },
     play: async ({ canvas, userEvent }) => {
       await settleLayout(viewportWidth);
-      await userEvent.click(
-        canvas.getByRole('button', { name: 'Open image, 32×32' }),
+      const thumbnail = { name: 'Open image, 32×32' };
+
+      await waitFor(() =>
+        expect(canvas.getByRole('button', thumbnail)).toBeEnabled(),
       );
+      await userEvent.click(canvas.getByRole('button', thumbnail));
       const dialog = await within(document.body).findByRole('dialog');
       await waitFor(() => expect(dialog).toBeVisible());
       await expect(

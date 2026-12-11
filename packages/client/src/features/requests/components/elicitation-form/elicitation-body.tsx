@@ -29,19 +29,17 @@ type ViewProps = { view: ElicitationView };
 export const cancel = (view: ElicitationView): void =>
   view.props.onAnswer({ action: 'cancel' });
 
-// The header, then the rows, which inset themselves; only the header pads on a phone. In the Composer's tray the rows scroll only once they pass the tray's cap, between the header and the actions.
+// The tray scrolls its rows once they outgrow the space between the header and actions.
 export function ElicitationBody({
   view,
-  fill = false,
+  inset = false,
   scroll,
-}: ViewProps & { fill?: boolean; scroll?: boolean }): ReactElement {
+}: ViewProps & { inset?: boolean; scroll?: boolean }): ReactElement {
   const wide = useContentWide();
 
   return (
-    <View
-      className={cn(bodyClassName(wide, fill), pointerEvents(view.inactive))}
-    >
-      <BodyHeader view={view} />
+    <View className={cn(bodyClassName(wide), pointerEvents(view.inactive))}>
+      <BodyHeader view={view} inset={inset} />
       <BodyRows rows={view.rows} scroll={scroll} />
     </View>
   );
@@ -75,18 +73,21 @@ const smallestCap = 280;
 const useRowsCap = (): number =>
   Math.max(smallestCap, Math.round(useWindowDimensions().height / 2));
 
-function bodyClassName(wide: boolean, fill: boolean): string {
-  return cn('gap-3 pt-1 ios:pt-9', wide && 'px-3 pt-3', fill && 'flex-1');
+function bodyClassName(wide: boolean): string {
+  return cn('gap-3 pt-1 ios:pt-9', wide && 'px-3 pt-3');
 }
 
 const pointerEvents = (inactive: boolean): string =>
   inactive ? 'pointer-events-none' : 'pointer-events-auto';
 
-function BodyHeader({ view }: ViewProps): ReactElement {
+function BodyHeader({
+  view,
+  inset,
+}: ViewProps & { inset: boolean }): ReactElement {
   const wide = useContentWide();
 
   return (
-    <View className={cn(!wide && 'px-4')}>
+    <View className={cn(!wide && !inset && 'px-4')}>
       <ElicitationHeader
         {...view.header}
         inactive={view.inactive}

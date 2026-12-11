@@ -1,74 +1,141 @@
-import type { Subagent } from '@repo/contracts';
+import type { Subagent, Workflow } from '@repo/contracts';
 import { Text } from '@repo/kit/primitives/content/text';
 import { useClock } from '@repo/kit/use-clock';
-import { useId, type ReactElement } from 'react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { subagentRoleMark } from '../../../lib/product/subagents/subagent-role';
+import type { StackedSummaryIcon } from '../../../lib/product/stacked-summary';
+import {
+  subagentRoleMark,
+  workflowMark,
+  workflowMarkDescriptor,
+} from '../../../lib/product/subagents/subagent-role';
 import { subagentSupporting } from './subagent-list/subagent-format';
-import type { SubagentListProps } from './subagent-list/subagent-list-types';
+import {
+  agentEntries,
+  entryIsActive,
+  entryKey,
+  type AgentEntry,
+  type SubagentListProps,
+} from './subagent-list/subagent-list-types';
 import { SubagentMark } from './subagent-list/subagent-mark';
+import {
+  workflowIsRunning,
+  workflowSupporting,
+} from './subagent-list/workflow-format';
+import { WorkflowMark } from './subagent-list/workflow-row';
 import { activePreview } from './workbench-preview';
 import { WorkbenchShowMore } from './workbench-show-more';
 
 type OpenAgent = (agent: Subagent) => void;
 
-type Props = SubagentListProps & { onOpen: OpenAgent };
+// A Subagent row opens its Feed; a workflow row opens the Agents list, where its agents nest.
+type Props = SubagentListProps & {
+  onOpen: OpenAgent;
+  onOpenWorkflow: () => void;
+};
 
-type RowProps = { agent: Subagent; now: number; onOpen: OpenAgent };
-
-// An Agent the card draws as a row; the idle ones it counts in its footer.
-export const isWorking = (agent: Subagent): boolean => agent.state !== 'idle';
+type RowProps = {
+  title: string;
+  supporting: string;
+  mark: ReactNode;
+  onOpen: () => void;
+};
 
 export function WorkbenchAgents(props: Props): ReactElement {
-  const { rows } = activePreview(props.subagents, isWorking);
+  const { rows } = activePreview(agentEntries(props), entryIsActive);
   const now = useClock(rows.length > 0, props.now);
 
-  const row = (agent: Subagent): ReactElement => (
-    <AgentRow key={agent.sessionId} {...{ agent, now, onOpen: props.onOpen }} />
-  );
+  const row = (entry: AgentEntry): ReactElement =>
+    entry.kind === 'workflow' ? (
+      <WorkflowCardRow
+        key={entryKey(entry)}
+        workflow={entry.workflow}
+        now={now}
+        onOpen={props.onOpenWorkflow}
+      />
+    ) : (
+      <AgentRow
+        key={entryKey(entry)}
+        title={entry.subagent.title}
+        supporting={subagentSupporting(entry.subagent, now)}
+        mark={<SubagentMark subagent={entry.subagent} />}
+        onOpen={() => props.onOpen(entry.subagent)}
+      />
+    );
 
   return <View>{rows.map(row)}</View>;
 }
 
-// The footer of the Agents card: the Agents it left out, absent when every one is a row.
+const settledMark = (entry: AgentEntry): StackedSummaryIcon =>
+  entry.kind === 'workflow'
+    ? workflowMark
+    : subagentRoleMark(entry.subagent.role);
+
+// The footer of the Agents card: the Agents and workflows it left out, absent when every one is a row.
 export function WorkbenchMoreAgents({
-  subagents,
   onOpen,
-}: Pick<SubagentListProps, 'subagents'> & {
+  ...list
+}: Pick<SubagentListProps, 'subagents' | 'workflows'> & {
   onOpen: () => void;
 }): ReactElement | null {
-  const { more, done } = activePreview(subagents, isWorking);
+  const entries = agentEntries(list);
+  const { more, done } = activePreview(entries, entryIsActive);
 
-  const icons = subagents
-    .filter((agent) => !isWorking(agent))
-    .map((agent) => subagentRoleMark(agent.role));
+  const icons = entries
+    .filter((entry) => !entryIsActive(entry))
+    .map(settledMark);
 
   return <WorkbenchShowMore {...{ more, done, icons, onOpen }} />;
 }
 
+function WorkflowCardRow({
+  workflow,
+  now,
+  onOpen,
+}: {
+  workflow: Workflow;
+  now: number;
+  onOpen: () => void;
+}): ReactElement {
+  return (
+    <AgentRow
+      title={workflow.name}
+      supporting={workflowSupporting(workflow, now)}
+      mark={
+        <WorkflowMark
+          mark={workflowMarkDescriptor(workflowIsRunning(workflow))}
+        />
+      }
+      onOpen={onOpen}
+    />
+  );
+}
+
 const rowPressable = (
-  { agent, onOpen }: RowProps,
-  hint: string,
+  { title, supporting, onOpen }: RowProps,
   descriptionId: string,
 ) =>
   ({
     role: 'button',
-    accessibilityLabel: `Open ${agent.title}`,
-    accessibilityHint: hint,
+    accessibilityLabel: `Open ${title}`,
+    accessibilityHint: supporting,
     'aria-describedby': descriptionId,
-    onPress: () => onOpen(agent),
+    onPress: onOpen,
     className:
       'flex-row items-start gap-2 rounded-control px-1 py-2 web:hover:bg-hover',
   }) as const;
 
 function AgentRow(props: RowProps): ReactElement {
   const descriptionId = useId();
-  const supporting = subagentSupporting(props.agent, props.now);
 
   return (
-    <Pressable {...rowPressable(props, supporting, descriptionId)}>
-      <SubagentMark subagent={props.agent} />
-      <AgentText title={props.agent.title} {...{ supporting, descriptionId }} />
+    <Pressable {...rowPressable(props, descriptionId)}>
+      {props.mark}
+      <AgentText
+        title={props.title}
+        supporting={props.supporting}
+        descriptionId={descriptionId}
+      />
     </Pressable>
   );
 }

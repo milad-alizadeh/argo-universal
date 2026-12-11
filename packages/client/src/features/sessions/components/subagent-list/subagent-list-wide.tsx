@@ -6,8 +6,15 @@ import type { JSX } from 'react';
 import { Pressable, View } from 'react-native';
 import { workListSections } from '../work-list-sections';
 import { subagentSupporting } from './subagent-format';
-import type { SubagentListProps } from './subagent-list-types';
+import {
+  agentEntries,
+  entryIsActive,
+  entryKey,
+  type AgentEntry,
+  type SubagentListProps,
+} from './subagent-list-types';
 import { SubagentMark } from './subagent-mark';
+import { WorkflowRow } from './workflow-row';
 
 type WideProps = SubagentListProps & { now: number };
 
@@ -60,17 +67,20 @@ function WideRow({ subagent, onSelect, now }: RowProps): JSX.Element {
 
 // Static sections share the Inspector's scroll viewport.
 export function WideSubagentList(props: WideProps): JSX.Element {
-  const row = (subagent: Subagent): JSX.Element => (
-    <WideRow key={subagent.sessionId} {...props} subagent={subagent} />
-  );
+  const row = (entry: AgentEntry): JSX.Element =>
+    entry.kind === 'workflow' ? (
+      <WorkflowRow
+        key={entryKey(entry)}
+        workflow={entry.workflow}
+        now={props.now}
+      />
+    ) : (
+      <WideRow key={entryKey(entry)} {...props} subagent={entry.subagent} />
+    );
 
   return (
     <View className="p-2" accessibilityLabel="Agents">
-      {workListSections(
-        props.subagents,
-        (agent) => agent.state !== 'idle',
-        row,
-      )}
+      {workListSections(agentEntries(props), entryIsActive, row)}
     </View>
   );
 }

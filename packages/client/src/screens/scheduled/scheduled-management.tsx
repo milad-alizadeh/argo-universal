@@ -1,13 +1,12 @@
 import type { ProjectSchedule } from '@repo/contracts/operations';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
-import { useState } from 'react';
 import {
   useManageProjectSchedule,
   useRunProjectSchedule,
 } from '#features/project-schedules';
 import type { ScheduleRowAction } from './scheduled-list-view';
 
-type ScheduleOverlay =
+export type ScheduleOverlay =
   | { type: 'create' }
   | { type: 'edit' | 'delete'; schedule: ProjectSchedule };
 
@@ -20,11 +19,16 @@ type ScheduleManagement = {
   saving: boolean;
 };
 
+// The open overlay is held by the caller, so New Schedule in the heading can open it on the chosen Server's list.
+export type ScheduleOverlayState = [
+  overlay: ScheduleOverlay | undefined,
+  setOverlay: (overlay: ScheduleOverlay | undefined) => void,
+];
+
 export function useScheduleManagement(
+  [overlay, setOverlay]: ScheduleOverlayState,
   onDeleted?: (schedule: ProjectSchedule) => void,
 ): ScheduleManagement {
-  const [overlay, setOverlay] = useState<ScheduleOverlay>();
-
   const run = useRunSchedule();
 
   const mutation = useManageProjectSchedule(() => {

@@ -1,3 +1,4 @@
+import type { SessionPullRequestSummary } from '@repo/contracts';
 import type { PluginInstruction } from '@repo/contracts/operations/control';
 import type {
   HookEventName,
@@ -9,7 +10,13 @@ import {
   type DeclaredItems,
   type DeclaredItemsInput,
 } from '@repo/contracts/plugins/declared-slots';
+import {
+  currentDraftState,
+  draftPageAt,
+  draftStateKey,
+} from '@repo/contracts/plugins/drafts';
 import type { Json, JsonObject } from '@repo/contracts/plugins/hook-protocol';
+import type { PageAddress } from '@repo/contracts/plugins/page-address';
 import {
   hooksEvent,
   rendersSlot,
@@ -29,11 +36,13 @@ import {
   type SlotItemsInput,
 } from '@repo/contracts/plugins/wire';
 import type { RpcConnection } from '../rpc';
-import { discoverWithAccounts } from './accounts/removed-plugins';
+import type { BaseBranchSession, SessionPullRequestContext } from '../sessions';
+import { discoverPlugins } from './discovery/loader';
 import { startsWithServer } from './discovery/plugin-contributions';
 import { callerOf } from './hooks/hook-rules';
 import { LocatedCache } from './located-cache';
 import {
+  applyDev,
   applyEnabled,
   applyStatus,
   locatePlugin,
@@ -43,8 +52,10 @@ import {
 } from './located-plugins';
 import { pluginInstructions } from './plugin-instructions';
 import { startOrderedPlugins } from './plugin-order';
+import { readBaseBranch } from './slots/base-branch';
 import { declaredItems } from './slots/declared-items';
 import { renderSlot } from './slots/render-slot';
+import { readSessionPullRequests } from './slots/session-pull-requests';
 import { slotItemsFor } from './slots/slot-streams';
 
 export type { PluginServiceDeps } from './located-plugins';
@@ -63,10 +74,11 @@ export class PluginService {
   }
 
   async list(): Promise<PluginList> {
-    const result = await discoverWithAccounts(this.deps);
+    const result = await discoverPlugins(this.deps);
 
     applyEnabled(result, this.deps.pluginSettings);
     applyStatus(result, this.deps.pluginRuntime);
+    applyDev(result, this.deps.dev);
 
     return result;
   }
@@ -78,6 +90,27 @@ export class PluginService {
 
   async declared(input: DeclaredItemsInput): Promise<DeclaredItems> {
     return declaredItems(await this.list(), input);
+  }
+
+  // A state the manifest does not declare has no Loader answer. The Draft explains it in the page.
+  async missingDraftState({
+    pluginId,
+    path,
+    pageState,
+  }: PageAddress): Promise<string | null> {
+    if (!this.deps.dev || typeof pageState[draftStateKey] !== 'string')
+      return null;
+
+    const { plugin } = await locatePlugin(this.deps, pluginId);
+    const page = draftPageAt(plugin.manifest.contributes.drafts, path);
+
+    if (!page) return null;
+
+    const state = currentDraftState(page.states, pageState);
+
+    return page.states.includes(state)
+      ? null
+      : `Draft state ${state} is not declared.`;
   }
 
   async activate(pluginId: string): Promise<PluginStatus> {
@@ -126,6 +159,18 @@ export class PluginService {
     );
 
     return hooks.run({ ...started, exempt }, name, event);
+  }
+
+  // The branch a Plugin names for the Session's work to merge into; its Changes are compared against it (ADR-0052).
+  baseBranch(session: BaseBranchSession): Promise<string | null> {
+    return readBaseBranch(this.deps, session);
+  }
+
+  // Primary pull request summary per Session from Plugins filling the Changes Slot (ADR-0052).
+  public sessionPullRequests(
+    contexts: readonly SessionPullRequestContext[],
+  ): Promise<Map<string, SessionPullRequestSummary>> {
+    return readSessionPullRequests(this.deps, contexts);
   }
 
   slotItems(

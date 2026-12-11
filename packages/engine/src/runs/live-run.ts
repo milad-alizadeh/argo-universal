@@ -47,7 +47,7 @@ export class LiveRun {
   public get screen(): TerminalRecording['screen'] {
     return this.recording.screen;
   }
-  private output = '';
+  private outputMatch?: Promise<void>;
   public constructor(input: LiveRunInput) {
     this.terminal = input.recording.process;
     this.currentRecord = { ...input.record, pid: this.terminal.pid ?? null };
@@ -141,15 +141,44 @@ export class LiveRun {
   }
 
   public watchOutput(changed: () => void): void {
+    const { ready } = this.configuration;
+
+    if (!ready || !('pattern' in ready)) {
+      this.recording.watchOutput(changed);
+
+      return;
+    }
+
+    const pattern = new RegExp(ready.pattern, 'u');
+    const matched = Promise.withResolvers<void>();
+    this.outputMatch = matched.promise;
+
+    let output = '';
+    let readyFromOutput = false;
+
+    // Register the matcher before the process replays output it wrote during launch.
     this.recording.watchOutput(changed, (data) => {
-      this.output = (this.output + data).slice(-memoryCharacters);
+      if (readyFromOutput) return;
+
+      const next = output + data;
+
+      if (!pattern.test(stripVTControlCharacters(next))) {
+        output = next.slice(-memoryCharacters);
+
+        return;
+      }
+
+      readyFromOutput = true;
+      output = '';
+      matched.resolve();
     });
   }
+
+  public whenOutputMatches(): Promise<void> | undefined {
+    return this.outputMatch;
+  }
+
   public flushed(): Promise<void> {
     return this.recording.flushed();
-  }
-  // Whether the output so far matches the pattern the Run Configuration is ready by.
-  public matches(pattern: RegExp): boolean {
-    return pattern.test(stripVTControlCharacters(this.output));
   }
 }

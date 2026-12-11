@@ -55,7 +55,9 @@ function useChildSource(
     (
       rows: Parameters<typeof toSubagentFeedView>[0],
       snapshot: Parameters<typeof toSubagentFeedView>[1],
-    ) => toSubagentFeedView(rows, snapshot, subagent.parentSessionId),
+    ) => ({
+      view: toSubagentFeedView(rows, snapshot, subagent.parentSessionId),
+    }),
     [subagent.parentSessionId],
   );
 
@@ -90,14 +92,10 @@ const loaded = (source: Source): source is LoadedSource =>
 
 function childPaging(
   source: Source,
-): Pick<
-  ChildFeed,
-  'loadingOlder' | 'hasOlder' | 'historyCursor' | 'onStartReached'
-> {
+): Pick<ChildFeed, 'loadingOlder' | 'hasOlder' | 'onStartReached'> {
   return {
     loadingOlder: source.loadingOlder,
     hasOlder: source.hasOlder,
-    historyCursor: source.historyCursor,
     onStartReached: () => void source.loadOlder(),
   };
 }

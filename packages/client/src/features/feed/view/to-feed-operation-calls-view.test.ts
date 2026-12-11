@@ -9,7 +9,9 @@ import { operationFeedRowId } from '@repo/contracts/operations';
 import { expect, it } from 'vitest';
 import { recordedAcpContent } from '../../../lib/product/acp-feed-content.mocks';
 import { call } from './feed-row-facts.mocks';
+import { mcpToolIdentity } from './mcp-tool-call';
 import type { OperationParams } from './operation-call';
+import { recordedClaudeOperationIdentity } from './operation-call.mocks';
 import { toFeedView } from './to-feed-view';
 
 const { snapshot } = recordedAcpContent('agent-1');
@@ -102,6 +104,19 @@ it.each([
   ).toEqual([engineIds]);
 });
 
+it('pairs the stored Claude MCP name with the Engine Operation', () => {
+  const params = { ...first, server: 'remote-server' };
+
+  const agent = {
+    ...agentCall(1, params, 1),
+    ...recordedClaudeOperationIdentity,
+  };
+
+  const engine = engineCall(1, params, 2);
+
+  expect(calledRowIds([agent, engine])).toEqual([[engine.id]]);
+});
+
 it('matches params whatever their key order', () => {
   expect(
     calledRowIds([
@@ -148,4 +163,21 @@ it('folds each Engine row into one Agent call, not several', () => {
       engineCall(1, params, 3),
     ]),
   ).toEqual([[agentCall(2, params, 2).id, operationFeedRowId('call-1')]]);
+});
+
+it('keeps the Agent’s MCP identity on the displayed Engine row', () => {
+  const { items } = toFeedView(
+    [agentCall(1, first, 1), engineCall(1, first, 2)],
+    snapshot,
+  );
+
+  const item = items[0];
+  const tool = item?.type === 'group' ? item.items[0] : item;
+
+  expect(tool?.type).toBe('tool_call');
+
+  if (tool?.type !== 'tool_call') return;
+
+  expect(tool.row.id).toBe(engineIds[0]);
+  expect(mcpToolIdentity(tool.row)).toBe(`${server}: operation_run`);
 });

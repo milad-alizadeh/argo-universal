@@ -24,10 +24,10 @@ Feature: Sections
     And focus returns to the Settings rail tile
 
     Examples:
-      | control |
-      | Escape  |
-      | Close   |
-      | the dim |
+      | control                 |
+      | Escape                  |
+      | the dim                 |
+      | the accessible backdrop |
 
   Scenario: Reopening Settings shows its last page
     Given a wide Frame
@@ -48,3 +48,14 @@ Feature: Sections
     Given a phone Frame
     When I open an address no page answers
     Then the phone Frame shows Not found
+
+  @smoke
+  Scenario: The band restores New Session without an unhandled navigation reset
+    Given a wide Frame
+    Then the wide Frame shows no Session beside the Sessions list
+    When I open a New Session
+    And I press Back in the band
+    Then the wide Frame shows no Session beside the Sessions list
+    When I press Forward in the band
+    Then New Session is open
+    And the App reported no unhandled navigation reset

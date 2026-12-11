@@ -10,7 +10,7 @@ const delegatedAgent = identities.find(
 export const delegatedTitle = 'Review delegated work';
 
 // The fixture uses the supplied CLI and Session token, discovering its Project through the public Operation.
-const delegate = `
+const delegate = (paired: boolean): string => `
 const { spawnSync } = require('node:child_process');
 const execute = args => {
   const result = spawnSync('argo', args, {encoding:'utf8'});
@@ -26,9 +26,13 @@ const run = (id, params) => {
   if (response.value.status !== 'settled') throw new Error('Operation did not settle');
   return response.value.result;
 };
-const project = run('project.list', {}).find(project => project.inScope);
-if (!project) throw new Error('No calling Project');
+const paired = ${JSON.stringify(paired)};
+const server = paired ? run('server.listPaired', {})[0]?.id : undefined;
+if (paired && !server) throw new Error('No paired Server');
+const project = run('project.list', { server }).find(project => paired || project.inScope);
+if (!project) throw new Error('No destination Project');
 console.log(JSON.stringify(run('session.new', {
+  server,
   projectId: project.id,
   agent: ${JSON.stringify(delegatedAgent)},
   checkout: {type:'main'},
@@ -37,11 +41,11 @@ console.log(JSON.stringify(run('session.new', {
 })));
 `;
 
-export const delegationSteps: ScriptedStep[] = [
+const steps = (paired: boolean): ScriptedStep[] => [
   {
     type: 'terminal',
     toolCallId: 'start-session',
-    request: { command: process.execPath, args: ['-e', delegate] },
+    request: { command: process.execPath, args: ['-e', delegate(paired)] },
     completion: 'wait-for-exit',
     requiredExitCode: 0,
   },
@@ -53,3 +57,7 @@ export const delegationSteps: ScriptedStep[] = [
     },
   },
 ];
+
+export const delegationSteps = steps(false);
+
+export const pairedDelegationSteps = steps(true);

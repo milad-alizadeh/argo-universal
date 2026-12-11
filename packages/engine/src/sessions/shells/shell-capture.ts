@@ -1,7 +1,7 @@
 import type {
   CreateTerminalRequest,
   TerminalExitStatus,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ShellRecord } from '@repo/contracts';
 import { terminalOutputBlob, type TerminalOutputBlob } from '../../blob';
 import {
@@ -63,6 +63,10 @@ export class ShellCapture {
     const { command, cwd, description = null } = this.input;
 
     return { command, cwd, description, startedAt: this.startedAt };
+  }
+  // Reports the record again, for what is read beside it, such as whether it can be stopped.
+  public report(): void {
+    this.enqueue(() => this.save());
   }
   public end(
     status: ShellRecord['status'],

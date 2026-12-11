@@ -1,4 +1,4 @@
-import type { RequestPermissionResponse } from '@agentclientprotocol/sdk';
+import type { RequestPermissionResponse } from '@agentclientprotocol/sdk/unstable';
 import { permissionOptions, type PendingPermission } from '@repo/contracts';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import { expect, onTestFinished } from 'vitest';

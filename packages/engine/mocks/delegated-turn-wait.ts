@@ -1,7 +1,7 @@
 import type {
   PromptRequest,
   TerminalOutputResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { onTestFinished } from 'vitest';
 import { startAcpEngine } from './acp-engine';
 import { TestOperationWaitClock } from './operation-wait-clock';

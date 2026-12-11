@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import type { FeedSubscribeOutput, SessionUpdate } from '@repo/contracts';
 import { feedRow, turn } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
@@ -12,6 +12,7 @@ import {
   type ConversationAgentReply,
 } from './conversation-agent';
 import { offer } from './conversation-engine';
+import { plain } from './plain-feed';
 
 export type { ConversationAgentReply } from './conversation-agent';
 
@@ -23,6 +24,8 @@ type ConversationWorkOptions = {
   steering?: boolean | 'refused';
   // How long the call may pass without speech before it ends by itself, in milliseconds.
   idleMs?: number;
+  // How long the call stays alive while its App reconnects, in milliseconds.
+  reconnectGraceMs?: number;
   // The Session is opened with no Prompt, so it has no Turns when the call starts.
   turnless?: boolean;
 };
@@ -134,9 +137,11 @@ export class ConversationWork {
     const controller = new AbortController();
     const after = fromStart ? { epoch: 0, revision: 0 } : null;
 
-    const events = await this.host
-      .createCaller({ signal: controller.signal })
-      .feed.subscribe({ sessionId: this.sessionId, after });
+    const events = await plain(
+      this.host
+        .createCaller({ signal: controller.signal })
+        .feed.subscribe({ sessionId: this.sessionId, after }),
+    );
 
     return collect(events, ends, controller);
   }
@@ -178,6 +183,7 @@ function playOf(
     ...scenarioOf(replies, { prompts, provider }),
     ...steeringScenario(steered, options.steering),
     voiceIdleMs: options.idleMs,
+    voiceReconnectGraceMs: options.reconnectGraceMs,
   };
 
   return { provider, prompts, steered: steered.promise, scenario };

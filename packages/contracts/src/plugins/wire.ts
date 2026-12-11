@@ -21,6 +21,8 @@ export {
   sessionChangesSlotId,
   sessionRowSlotId,
   linkMarkSlotId,
+  sessionComparisonSlotId,
+  SessionComparisonItem,
   LinkMarkItem,
   slotItemsListLimit,
   slotRegistry,

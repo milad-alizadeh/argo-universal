@@ -48,9 +48,15 @@ export function launchElectron(
   input: ElectronInput,
   server: DesktopServer,
 ): Promise<ElectronApplication> {
+  // The Linux CI display has no supported GPU. Skia needs WebGL to draw Charts.
+  const graphicsFlags =
+    process.platform === 'linux' && process.env.CI
+      ? ['--use-gl=angle', '--use-angle=swiftshader']
+      : [];
+
   return electron.launch({
     executablePath: electronPath,
-    args: [server.launchDirectory],
+    args: [...graphicsFlags, server.launchDirectory],
     env: electronEnvironment(input, server),
   });
 }

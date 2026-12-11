@@ -1,4 +1,8 @@
-import { ListTreeContext, type TreeRow } from '@repo/kit/list-tree';
+import {
+  ListTreeContext,
+  sameTreeRow,
+  type TreeRow,
+} from '@repo/kit/list-tree';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import type * as React from 'react';
 import { memo, useCallback } from 'react';
@@ -9,7 +13,6 @@ import {
   type ProjectHeadingProps,
 } from '../project-heading/project-heading';
 import { SessionRow, type SessionRowProps } from '../session-row/session-row';
-import { useDrawnRow } from './sessions-list-drawn-rows';
 import {
   emptyRowClassName,
   headingClassName,
@@ -29,14 +32,15 @@ export type SessionListRowProps = Pick<
   SessionRowProps,
   | 'session'
   | 'logo'
+  | 'logoMotion'
   | 'selected'
   | 'age'
-  | 'layout'
   | 'plugins'
   | 'onOpenPluginPage'
   | 'onSelect'
   | 'onRename'
   | 'onArchive'
+  | 'onUnarchive'
 > & {
   tree?: TreeRow;
   // Fades the row in as it mounts.
@@ -52,14 +56,34 @@ const rowSurface = (
   ...rowFade(animate),
 });
 
+type RowValues = Omit<SessionListRowProps, 'tree'>;
+
+// Whether a row's props other than its tree place are the same ones: the same names, each holding the same value.
+function sameOtherProps(before: RowValues, after: RowValues): boolean {
+  const kept = new Map(Object.entries(after));
+  const entries = Object.entries(before);
+
+  return (
+    entries.length === kept.size &&
+    entries.every(
+      ([key, value]) => kept.has(key) && Object.is(value, kept.get(key)),
+    )
+  );
+}
+
+// The list builds every row's place in the tree again whenever it draws, so a row redraws for its place only when the lane it draws changes.
+const sameRow = (
+  { tree: placeBefore, ...before }: SessionListRowProps,
+  { tree: placeAfter, ...after }: SessionListRowProps,
+): boolean =>
+  sameTreeRow(placeBefore, placeAfter) && sameOtherProps(before, after);
+
 // Each row is held in a container of its own, so the space between rows is the container's: web rows sit 2 apart, flat; a phone's cards and grouped rows space themselves.
 export const SessionListRow = memo(function SessionListRow({
   animate,
   closing,
   ...props
 }: SessionListRowProps) {
-  useDrawnRow(props.session.sessionId);
-
   return (
     <Animated.View
       {...rowSurface(animate)}
@@ -68,7 +92,7 @@ export const SessionListRow = memo(function SessionListRow({
       <SessionTreeRow {...props} />
     </Animated.View>
   );
-});
+}, sameRow);
 
 export interface ProjectListHeadingProps {
   id: string;
@@ -77,7 +101,7 @@ export interface ProjectListHeadingProps {
   collapsed: boolean;
   onToggle: (id: string) => void;
   onNewSession?: (projectId: string) => void;
-  onProjectSettings?: (projectName: string) => void;
+  onProjectSettings?: (projectName: string, projectId: string) => void;
 }
 
 function useProjectAction(
@@ -98,10 +122,17 @@ function useHeadingActions(props: ProjectListHeadingProps): HeadingActions {
   const { id, onToggle } = props;
   const toggle = useCallback(() => onToggle(id), [id, onToggle]);
 
+  const { name, projectId, onProjectSettings } = props;
+
+  const settings = useCallback(
+    () => onProjectSettings?.(name, projectId),
+    [name, projectId, onProjectSettings],
+  );
+
   return {
     onToggle: toggle,
     onAdd: useProjectAction(props.onNewSession, props.projectId),
-    onProjectSettings: useProjectAction(props.onProjectSettings, props.name),
+    onProjectSettings: onProjectSettings ? settings : undefined,
   };
 }
 

@@ -1,5 +1,4 @@
 import type { PluginList, PluginManifest } from '@repo/contracts/plugins';
-import type { PluginAccounts } from './accounts/plugin-accounts';
 import { discoverPlugins, type PluginsDeps } from './discovery/loader';
 import type { LocatedCache } from './located-cache';
 import { locationFor } from './runtime/location-for';
@@ -19,11 +18,6 @@ export type ServiceSettings = Pick<
   'enabled' | 'setEnabled' | 'values' | 'change'
 >;
 
-export type ServiceAccounts = Pick<
-  PluginAccounts,
-  'list' | 'grants' | 'removePlugin'
->;
-
 // Discovery reads from disk each time unless the Server hands it a cache.
 export type CachedDeps = PluginsDeps & { located?: LocatedCache };
 
@@ -31,8 +25,9 @@ export type CachedDeps = PluginsDeps & { located?: LocatedCache };
 export type LocateDeps = CachedDeps & { pluginSettings: ServiceSettings };
 
 export type PluginServiceDeps = LocateDeps & {
-  pluginAccounts: ServiceAccounts;
   pluginRuntime: PluginRuntime;
+  // True while the Server watches Plugin sources, so every Plugin it lists is a dev Plugin (ADR-0057).
+  dev?: boolean;
 };
 
 export function applyEnabled(
@@ -41,6 +36,13 @@ export function applyEnabled(
 ): void {
   for (const plugin of result.plugins)
     plugin.enabled = settings.enabled(plugin.manifest.id);
+}
+
+// A dev Server lists its Plugins as dev; any other leaves the mark off, as a Plugin never says it.
+export function applyDev(result: PluginList, dev: boolean | undefined): void {
+  if (dev !== true) return;
+
+  for (const plugin of result.plugins) plugin.dev = true;
 }
 
 export function applyStatus(result: PluginList, runtime: PluginRuntime): void {

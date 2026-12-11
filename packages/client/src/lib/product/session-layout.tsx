@@ -1,36 +1,45 @@
 import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
+import { type VoiceGlowProps } from '@repo/kit/primitives/status/voice-glow';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { type ReactNode, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type LayoutChangeEvent, Platform, View } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   type GlassCover,
-  GlassCoverProvider,
+  ComposerCoverProvider,
+  ComposerFeedBlur,
   composerOverlap,
   useGlassBarSpace,
   useGlassComposer,
   useGlassCover,
 } from './composer-cover';
+import { ComposerCardBlur, useComposerCardBounds } from './composer-feed-blur';
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
 import { GlassComposer } from './glass-composer';
 import { KeyboardAvoidingContent, Screen } from './screen/screen';
-import { SessionBarRow } from './session-bar-row';
 import { ComposerColumn, sessionSurface } from './session-column';
+import {
+  SessionFeed,
+  glassSessionFade,
+  useOverlapSessionFade,
+} from './session-feed-fade';
 import {
   filledClass,
   SessionFillProvider,
   useSessionFill,
 } from './session-fill';
+import { PhoneSessionGlow, SessionGlow } from './session-voice-glow';
 
 export interface SessionLayoutProps {
   // Draws nothing itself: the Session's Screen header is the band's on a wide window and the stack's on a phone, and what this holds only claims the band's Workbench.
   header: ReactNode;
-  // One line under the header, the Plugins' Session bar; it stays put while the Feed scrolls. A page with a Workbench draws none: the lines are its cards.
-  bar?: ReactNode;
   // Full pane width, so it scrolls from anywhere in the pane; its rows sit in SessionColumns.
   feed: ReactNode;
   composer: ReactNode;
+  // Present while the Session's Conversation is open.
+  conversation?: Pick<VoiceGlowProps, 'level'>;
   // Under the Composer at full pane width, such as a sign-in terminal; a phone presents it as a sheet.
   panel?: ReactNode;
   // Files dropped anywhere on the pane below the header, Composer included, attach to the draft; without it, nothing accepts them.
@@ -39,11 +48,38 @@ export interface SessionLayoutProps {
 
 // One Session in one container on one surface: the header at the top, the Composer pinned to the bottom, and the Feed filling and scrolling between them.
 export function SessionLayout(props: SessionLayoutProps): React.JSX.Element {
+  const showGlow = useGlowVisible(props.conversation !== undefined);
+
   return useGlassComposer() ? (
-    <GlassComposerLayout {...props} />
+    <GlassComposerLayout {...props} showGlow={showGlow} />
   ) : (
-    <OverlapComposerLayout {...props} />
+    <OverlapComposerLayout {...props} showGlow={showGlow} />
   );
+}
+
+const ios = Platform.OS === 'ios';
+
+const android = Platform.OS === 'android';
+
+type ComposerLayoutProps = SessionLayoutProps & { showGlow: boolean };
+
+// Keep the glow mounted through its exit animation.
+const glowExitMs = 500;
+
+function useGlowVisible(active: boolean): boolean {
+  const [held, setHeld] = useState(active);
+
+  if (active && !held) setHeld(true);
+
+  useEffect(() => {
+    if (active || !held) return;
+
+    const release = setTimeout(() => setHeld(false), glowExitMs);
+
+    return (): void => clearTimeout(release);
+  }, [active, held]);
+
+  return active || held;
 }
 
 const overlapComposerStyle = { marginTop: -composerOverlap };
@@ -54,31 +90,61 @@ const overlapSurface = cn(sessionSurface, 'wide:bg-transparent');
 const bottomEdge = ['bottom'] as const;
 
 // The Composer overlaps the Feed's end, where the Feed fades out.
-function OverlapComposerLayout(props: SessionLayoutProps): React.JSX.Element {
+function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
+  const { bottom } = useSafeAreaInsets();
+  const [composerHeight, setComposerHeight] = useState(composerOverlap);
+
+  const measure = (event: LayoutChangeEvent): void =>
+    setComposerHeight(event.nativeEvent.layout.height);
+
   return (
     <Screen
       testID="session-layout"
-      edges={bottomEdge}
+      edges={android ? [] : bottomEdge}
       className={overlapSurface}
+      background={
+        props.showGlow &&
+        Platform.OS === 'web' && (
+          <SessionGlow
+            conversation={props.conversation}
+            cover={composerHeight + bottom}
+          />
+        )
+      }
     >
       {props.header}
-      <SessionBarRow>{props.bar}</SessionBarRow>
-      <OverlapContent {...props} />
+      <OverlapContent
+        {...props}
+        bottom={bottom}
+        composerHeight={composerHeight}
+        onComposerLayout={measure}
+      />
     </Screen>
   );
 }
 
+type OverlapPaneProps = ComposerLayoutProps & {
+  bottom: number;
+  composerHeight: number;
+  onComposerLayout: (event: LayoutChangeEvent) => void;
+};
+
 // A filled Composer hides the Feed and takes its height; the Feed stays mounted, so it keeps its place.
-function OverlapContent(props: SessionLayoutProps): React.JSX.Element {
+function OverlapContent(props: OverlapPaneProps): React.JSX.Element {
   const [filled, setFilled] = useState(false);
   const fill = useMemo(() => ({ filled, setFilled }), [filled]);
+  const keyboardOpen = useKeyboardState((state) => state.isVisible);
   // The Screen holds the bottom safe area clear, and the keyboard opens over it.
-  const { bottom } = useSafeAreaInsets();
 
   return (
     <SessionFillProvider value={fill}>
-      <KeyboardAvoidingContent inset={bottom}>
-        <OverlapPane {...props} />
+      <KeyboardAvoidingContent inset={android ? 0 : props.bottom}>
+        <ComposerCoverProvider cover={composerOverlap}>
+          <OverlapPane
+            {...props}
+            bottom={android && keyboardOpen ? 0 : props.bottom}
+          />
+        </ComposerCoverProvider>
         {props.panel}
       </KeyboardAvoidingContent>
     </SessionFillProvider>
@@ -86,16 +152,40 @@ function OverlapContent(props: SessionLayoutProps): React.JSX.Element {
 }
 
 // The Feed and the Composer, one drop target for files.
-function OverlapPane(props: SessionLayoutProps): React.JSX.Element {
+function OverlapPane(props: OverlapPaneProps): React.JSX.Element {
   const { filled } = useSessionFill();
+
+  const fade = useOverlapSessionFade(
+    props.conversation !== undefined,
+    props.composerHeight,
+    props.bottom,
+  );
 
   return (
     <FileDropPane
-      feed={props.feed}
+      feed={<SessionFeed fade={fade}>{props.feed}</SessionFeed>}
       hideFeed={filled}
       onDropFiles={props.onDropFiles}
     >
-      <OverlapComposer>{props.composer}</OverlapComposer>
+      {ios && props.showGlow && (
+        <PhoneSessionGlow
+          conversation={props.conversation}
+          cover={props.composerHeight}
+          keyboardInset={props.bottom}
+        />
+      )}
+      {android && props.showGlow && (
+        <PhoneSessionGlow
+          conversation={props.conversation}
+          cover={props.composerHeight}
+        />
+      )}
+      <OverlapComposer
+        onLayout={props.onComposerLayout}
+        bottomPadding={android ? props.bottom : 0}
+      >
+        {props.composer}
+      </OverlapComposer>
     </FileDropPane>
   );
 }
@@ -106,7 +196,11 @@ function OverlapPane(props: SessionLayoutProps): React.JSX.Element {
  */
 const composerBottomGap = 'web:pb-4 wide:pb-4';
 
-function OverlapComposer(props: { children: ReactNode }): React.JSX.Element {
+function OverlapComposer(props: {
+  children: ReactNode;
+  onLayout: (event: LayoutChangeEvent) => void;
+  bottomPadding: number;
+}): React.JSX.Element {
   const { filled } = useSessionFill();
 
   return (
@@ -116,65 +210,104 @@ function OverlapComposer(props: { children: ReactNode }): React.JSX.Element {
         composerBottomGap,
         filled && `${filledClass} pt-4`,
       )}
-      style={filled ? undefined : overlapComposerStyle}
+      onLayout={props.onLayout}
+      style={[
+        filled ? undefined : overlapComposerStyle,
+        props.bottomPadding > 0
+          ? { paddingBottom: props.bottomPadding }
+          : undefined,
+      ]}
     >
       <ComposerColumn fill={filled}>{props.children}</ComposerColumn>
     </View>
   );
 }
 
-// A Session bar already sits below the floating header, so the stage starts under both.
-function useStageTop(bar: ReactNode): number {
-  const headerHeight = useFloatingHeaderHeight();
-
-  return bar ? 0 : headerHeight;
-}
-
-// The Feed runs to the screen's bottom edge behind the glass Composer, which keeps the stock glass bars' space below it until the keyboard opens.
-function GlassComposerLayout(props: SessionLayoutProps): React.JSX.Element {
-  const top = useStageTop(props.bar);
+// The glow reaches the screen edge while keyboard-controller resizes the Feed and Composer above it.
+function GlassComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
+  const top = useFloatingHeaderHeight();
+  const glass = useGlassCover(useGlassBarSpace());
 
   return (
-    <Screen testID="session-layout" edges={[]} className={sessionSurface}>
+    <Screen
+      testID="session-layout"
+      edges={[]}
+      className={sessionSurface}
+      background={
+        !ios &&
+        props.showGlow && (
+          <SessionGlow conversation={props.conversation} cover={glass.cover} />
+        )
+      }
+    >
       {props.header}
-      <SessionBarRow>{props.bar}</SessionBarRow>
       <KeyboardAvoidingContent>
-        <GlassComposerStage {...props} top={top} />
+        <GlassComposerStage {...props} top={top} glass={glass} />
         {props.panel}
       </KeyboardAvoidingContent>
     </Screen>
   );
 }
 
-type SessionStageProps = Pick<SessionLayoutProps, 'feed' | 'composer'> & {
-  // How far down the stage a floating header still reaches.
-  top: number;
-};
+const composerBlurStyle = {
+  position: 'absolute',
+  top: '50%',
+  bottom: 0,
+  left: 0,
+  right: 0,
+} as const;
 
-function StageComposer(
-  props: SessionStageProps & { glass: GlassCover },
-): React.JSX.Element {
-  return (
-    <GlassComposer
-      top={props.top}
-      measure={props.glass.measureComposer}
-      onLayout={props.glass.onComposerLayout}
-    >
-      {props.composer}
-    </GlassComposer>
-  );
-}
+const conversationBlurStyle = {
+  ...composerBlurStyle,
+  top: 0,
+  bottom: '50%',
+} as const;
 
 // Its own box, so the Composer laid over its end stays above the keyboard's padding.
-function GlassComposerStage(props: SessionStageProps): React.JSX.Element {
-  const glass = useGlassCover(useGlassBarSpace());
+function GlassComposerStage(
+  props: ComposerLayoutProps & { glass: GlassCover; top: number },
+): React.JSX.Element {
+  const { bounds, attachStage, measure, attach, reportComposer } =
+    useComposerCardBounds(props.glass.onComposerLayout);
+
+  const fade = glassSessionFade(bounds, props.conversation !== undefined);
 
   return (
-    <View className="relative min-h-0 flex-1">
-      <GlassCoverProvider cover={glass.cover}>
-        {props.feed}
-        <StageComposer {...props} glass={glass} />
-      </GlassCoverProvider>
+    <View
+      ref={attachStage}
+      onLayout={() => measure()}
+      className="relative min-h-0 flex-1"
+    >
+      <ComposerCoverProvider cover={props.glass.cover}>
+        <ComposerFeedBlur.Provider
+          value={
+            ios && props.composer != null ? (
+              <ComposerCardBlur
+                ref={attach}
+                measure={measure}
+                style={
+                  props.conversation ? conversationBlurStyle : composerBlurStyle
+                }
+              />
+            ) : null
+          }
+        >
+          <SessionFeed fade={fade}>{props.feed}</SessionFeed>
+          {ios && props.showGlow && (
+            <PhoneSessionGlow
+              conversation={props.conversation}
+              cover={props.glass.cover}
+            />
+          )}
+          <GlassComposer
+            top={props.top}
+            measure={props.glass.measureComposer}
+            onLayout={reportComposer}
+          >
+            {props.composer}
+          </GlassComposer>
+        </ComposerFeedBlur.Provider>
+      </ComposerCoverProvider>
     </View>
   );
 }

@@ -1,11 +1,10 @@
-import type { NotificationEvent } from '@repo/contracts';
 import { expect, it } from 'vitest';
-import { startEngineTestHost } from '#mocks/engine';
 import {
   type NotificationApp,
   connectNotificationApp,
+  startNotificationEngine,
 } from '#mocks/notification-app';
-import { defaultAttentionLeaseMs, defaultLifetimeMs } from './options';
+import { defaultAttentionLeaseMs } from './options';
 
 interface ManualClock {
   now: () => number;
@@ -24,7 +23,7 @@ async function startTimed(): Promise<{
 }> {
   const clock = manualClock();
 
-  const host = await startEngineTestHost({
+  const host = await startNotificationEngine({
     notificationOptions: { now: clock.now, retryMs: 10 },
   });
 
@@ -54,40 +53,4 @@ it('stops suppressing a Session once its attention lease has run out', async () 
     kind: 'turn_ended',
     sessionId: 'session-1',
   });
-});
-
-async function startWithUnacknowledgedEvent(): Promise<{
-  app: NotificationApp;
-  clock: ManualClock;
-  event: NotificationEvent;
-}> {
-  const { clock, url } = await startTimed();
-  const app = connectNotificationApp(url);
-  await app.ready;
-  await endTurn(app, 'Expire me');
-  const event = app.notifications[0];
-
-  if (!event) throw new Error('Expected a notification');
-
-  return { app, clock, event };
-}
-
-it('redelivers an unacknowledged event 1 ms before its lifetime is over', async () => {
-  const { app, clock, event } = await startWithUnacknowledgedEvent();
-
-  clock.advance(defaultLifetimeMs - 1);
-
-  await expect.poll(() => app.notifications.length).toBe(2);
-  expect(app.notifications[1]).toEqual(event);
-});
-
-it('expires an unacknowledged event once its lifetime is over', async () => {
-  const { app, clock, event } = await startWithUnacknowledgedEvent();
-
-  clock.advance(defaultLifetimeMs);
-  await endTurn(app, 'Sweep');
-
-  expect(
-    await app.client.notifications.acknowledge.mutate({ id: event.id }),
-  ).toBe(false);
 });

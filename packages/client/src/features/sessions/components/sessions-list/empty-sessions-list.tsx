@@ -7,7 +7,7 @@ import type { SessionsListProps } from './sessions-list-props';
 
 type EmptySessionsListProps = Pick<
   SessionsListProps,
-  'query' | 'view' | 'onStartSession'
+  'query' | 'view' | 'onStartSession' | 'serverUnavailable'
 >;
 
 interface EmptyCopy {
@@ -58,6 +58,10 @@ function noMatchingSession({
 function emptyStateProps(
   props: EmptySessionsListProps,
 ): Pick<EmptyStateProps, 'icon' | 'title' | 'description' | 'action'> {
+  if (props.serverUnavailable) {
+    return { icon: 'computer', title: 'Server unavailable' };
+  }
+
   const searched = Boolean(props.query);
 
   return {

@@ -23,3 +23,17 @@ Feature: Archive a Session
     Given a wide Frame
     When I start a Session named "Check the live list" that waits for input
     Then the Session "Check the live list" offers Rename but not Archive
+
+  Scenario Outline: Undo offers to resume the Schedule paused by archive
+    Given a Session named "Check the live list"
+    And the Session has an active Schedule and a manually paused Schedule
+    When <archive>
+    And I undo the archive
+    Then both Schedules are paused and Resume is offered
+    When I resume the Schedule after Undo
+    Then only the manually paused Schedule stays paused
+
+    Examples:
+      | archive                                                  |
+      | I archive the Session "Check the live list" from its row |
+      | I archive the open Session from its header               |

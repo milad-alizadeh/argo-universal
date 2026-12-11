@@ -1,16 +1,12 @@
-import {
-  useContext,
-  isValidElement,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useContext, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { TextClassContext } from '#primitives/content/text';
 import { Svg } from '#primitives/visual';
 import { ListTileContext } from '../../../list-context';
-import { useCompactRows } from '../../../list-look-context';
+import { useListLook } from '../../../list-look-context';
 import { hasBadge, ItemBadge } from '../../../row-badge';
 import { StatusMarkHidden } from '../../../status-mark-context';
+import { isKitElement } from '../../../typed-children';
 import { cn } from '../../../utils';
 import { CompactContent, ItemContent, trailsTitle } from './list-item-content';
 import { Accessory, Control, Leading } from './list-item-parts';
@@ -30,7 +26,7 @@ export function ItemContentSlots(props: DrawingProps): ReactElement {
 }
 
 function RowContentSlots(props: DrawingProps): ReactElement {
-  const compact = useCompactRows(props.sidebar);
+  const compact = useListLook().compact;
 
   return (
     <TextClassContext value={undefined}>
@@ -116,5 +112,5 @@ function mediaFrameClass(media: ReactNode): string {
 }
 
 function isArtwork(media: ReactNode): boolean {
-  return isValidElement(media) && media.type === Svg;
+  return isKitElement(media, Svg);
 }

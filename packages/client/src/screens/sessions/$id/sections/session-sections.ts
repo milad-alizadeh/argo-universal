@@ -25,6 +25,11 @@ import {
   type SessionSection,
 } from './session-section';
 import { shellsSection } from './shells-section';
+import {
+  simulatorsCard,
+  simulatorSection,
+  simulatorTabKey,
+} from './simulator-section';
 
 // Argo's own Sections, in the order the Workbench stacks them by default.
 const builtInSections: readonly SessionSection[] = [
@@ -57,16 +62,18 @@ export const offeredSections = (
   cards: readonly SessionPluginCard[] = [],
 ): string[] => [
   ...offeredKeys(builtInSections, items),
+  ...(items.simulator ? [simulatorTabKey] : []),
   ...(items.runNames ?? []).map(runTabKey),
   ...(items.terminalIds ?? []).map(shellTabKey),
   ...cards.map((card) => pluginCardKey(card.pluginId, card.card.id)),
 ];
 
 export const sectionOf = (
-  content: Pick<SessionInspectorContent, 'pluginCards' | 'runs'>,
+  content: Pick<SessionInspectorContent, 'pluginCards' | 'runs' | 'simulator'>,
   key: string,
 ): SessionSection | undefined =>
   sessionSections(content).find((section) => section.key === key) ??
+  simulatorSection(content.simulator, key) ??
   terminalSection(content.runs, key);
 
 export const sectionTab = (
@@ -116,7 +123,12 @@ export const sessionWorkbench = (
   sections: [
     ...sessionSections(content).flatMap((section) => [
       ...workbenchCard(content, panels, section),
-      ...(section === shellsSection ? runsCard(content.runs, panels) : []),
+      ...(section === shellsSection
+        ? [
+            ...runsCard(content.runs, panels),
+            ...simulatorsCard(content.simulator, panels),
+          ]
+        : []),
     ]),
     ...sessionBarCards(bar),
   ],

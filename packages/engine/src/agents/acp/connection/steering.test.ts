@@ -1,24 +1,31 @@
 import { expect, it } from 'vitest';
 import { supportsSteering } from './steering';
 
-const codexAdapter = '@agentclientprotocol/codex-acp';
-
 it.each([
-  [codexAdapter, '2.4.0', true],
-  [codexAdapter, '2.6.0', true],
-  [codexAdapter, '2.3.0', false],
-  ['@agentclientprotocol/claude-agent-acp', '0.97.0', true],
-  ['claude-agent-acp', '0.96.0', false],
-  ['unknown', '99.0.0', false],
-  [codexAdapter, 'invalid', false],
-] as const)('negotiates safe steering for %s %s', (name, version, expected) => {
+  ['@agentclientprotocol/codex-acp', '2.4.0'],
+  ['@agentclientprotocol/claude-agent-acp', '0.97.0'],
+  ['cursor', '2026.12.04'],
+  ['unknown', '0.0.1'],
+] as const)(
+  'enables steering for any agent advertising the capability (%s %s)',
+  (name, version) => {
+    expect(
+      supportsSteering({
+        protocolVersion: 1,
+        agentInfo: { name, version },
+        _meta: { steering: { supported: true } },
+      }),
+    ).toBe(true);
+  },
+);
+
+it('enables steering when agentInfo is omitted but capability is advertised', () => {
   expect(
     supportsSteering({
       protocolVersion: 1,
-      agentInfo: { name, version },
       _meta: { steering: { supported: true } },
     }),
-  ).toBe(expected);
+  ).toBe(true);
 });
 
 it.each([undefined, {}, { steering: { supported: false } }])(
@@ -27,7 +34,7 @@ it.each([undefined, {}, { steering: { supported: false } }])(
     expect(
       supportsSteering({
         protocolVersion: 1,
-        agentInfo: { name: codexAdapter, version: '2.4.0' },
+        agentInfo: { name: '@agentclientprotocol/codex-acp', version: '2.4.0' },
         _meta,
       }),
     ).toBe(false);

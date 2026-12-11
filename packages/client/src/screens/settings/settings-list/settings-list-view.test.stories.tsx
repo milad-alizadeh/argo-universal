@@ -18,6 +18,10 @@ import {
 import { SettingsListView } from './settings-list-view';
 import { pairedSettings } from './settings-list-view-fixtures';
 
+const notificationsName = /^Notifications(?:,|$)/;
+
+const current = 'aria-current';
+
 const meta = { ...settingsListTestMeta, title: 'Tests/Screens/Settings' };
 
 export default meta;
@@ -68,7 +72,7 @@ export const ChildSelectionAndAttention: Story = {
         expect(
           canvas
             .getByRole('link', { name: /^Projects(?:,|$)/ })
-            .getAttribute('aria-current'),
+            .getAttribute(current),
         ).toBe(width === 390 ? null : 'page'),
       );
       await expect(
@@ -123,8 +127,37 @@ export const APairedServerHasNoDevicesAndNamesThisDevice: Story = {
     );
     await expect(canvas.queryByRole('link', { name: /^Devices/ })).toBeNull();
     await expect(
+      await canvas.findByRole('heading', { name: 'This Device' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Appearance' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: notificationsName }),
+    ).toBeVisible();
+    await expect(
       canvas.getAllByRole('heading').map((heading) => heading.textContent),
     ).toEqual(['Workspace', 'Account', 'Connection', 'This Device']);
+  },
+};
+
+// A paired Device's Notifications link opens its page and is the selected row while that page shows.
+export const APairedNotificationsLinkOpensAndMarksItsPage: Story = {
+  args: { ...pairedSettings, selectedPath: '/settings/notifications' },
+  beforeEach: () => settleLayout('wide'),
+  play: async ({ canvas, args, userEvent }) => {
+    const link = await canvas.findByRole('link', {
+      name: notificationsName,
+    });
+
+    await expect(link).toHaveAttribute(current, 'page');
+    await expect(
+      canvas.getByRole('link', { name: /^Servers(?:,|$)/ }),
+    ).not.toHaveAttribute(current);
+
+    await userEvent.click(link);
+
+    await expect(args.onSelect).toHaveBeenCalledWith('/settings/notifications');
   },
 };
 
@@ -147,7 +180,7 @@ export const FramedSidebarGutters: Story = {
 
     const other = await canvas.findByRole('link', { name: /^Agents(?:,|$)/ });
 
-    await expect(selected).toHaveAttribute('aria-current', 'page');
+    await expect(selected).toHaveAttribute(current, 'page');
     const divider = canvas.getByRole('separator', { name: 'Resize sidebar' });
     const initialWidth = pane.getBoundingClientRect().width;
 

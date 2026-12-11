@@ -28,7 +28,7 @@ it.each([
   expect(SessionBarItem.safeParse(item).success).toBe(false);
 });
 
-it('accepts multiple lines per Plugin and Session, with one line on the phone strip', () => {
+it('accepts multiple lines per Plugin and Session', () => {
   expect(slotRegistry.find(({ id }) => id === sessionBarSlotId)).toMatchObject({
     content: {
       key: 'sessionId',

@@ -110,8 +110,9 @@ it(
     expect(moved).not.toHaveProperty('checks');
 
     // Nothing can be read after a restart: each is listed as it was last read and says so, and no Checks are made up.
-    await restart(run);
-    run.github.failWith.status = 502;
+    await restart(run, () => {
+      run.github.failWith.status = 502;
+    });
 
     expect(await listed(run)).toMatchObject({
       changes: [{ head: newHead, stale: 'failed' }, { stale: 'failed' }],

@@ -11,69 +11,55 @@ import {
 } from '@repo/contracts/plugins/plugin-operations';
 import { isArgoMcpServer } from '@repo/contracts/product-identity';
 import { z } from 'zod';
+import { mcpToolCall } from './mcp-tool-call';
 
 export interface OperationPresentation {
   label: string;
   icon: IconName;
 }
 
-// An operation_run call that names no Operation, such as one the Agent sent before loading its schema.
-const untargetedRun = 'operations.run';
+const genericArgoOperation: OperationPresentation = {
+  label: 'Argo Operation',
+  icon: 'tool',
+};
 
 const presentations = new Map<string, OperationPresentation>([
   ...Object.entries(operations),
   [discoveryOperation.id, discoveryOperation],
-  ['operations.wait', { label: 'Wait for Operation', icon: 'clock' }],
-  [untargetedRun, { label: 'Run Operation', icon: 'tool' }],
 ]);
 
-const RunTarget = z.union([
-  z.object({ id: z.string() }).transform(({ id }) => id),
-  z.object({ waitId: z.string() }).transform(() => 'operations.wait'),
-]);
-
-const WrappedTarget = z
-  .object({ arguments: RunTarget })
-  .transform(({ arguments: target }) => target);
-
-const Target = z.union([RunTarget, WrappedTarget]).catch(untargetedRun);
+const ExactTarget = z.object({ id: z.string() });
 
 const McpTool = z.enum(['operation_run', 'operation_list']);
-
-const McpInput = z.object({
-  server: z.string(),
-  tool: McpTool,
-  arguments: z.unknown(),
-});
 
 function mcpCall(
   row: ToolCallUpdate,
 ): { tool: z.infer<typeof McpTool>; arguments: unknown } | undefined {
-  const wrapped = McpInput.safeParse(row.rawInput).data;
+  const call = mcpToolCall(row);
 
-  return wrapped ? argoCall(wrapped) : bareCall(row);
-}
+  if (call && !isArgoMcpServer(call.server)) return undefined;
+  const tool = McpTool.safeParse(call?.tool ?? row.name).data;
 
-function argoCall(
-  input: z.infer<typeof McpInput>,
-): z.infer<typeof McpInput> | undefined {
-  return isArgoMcpServer(input.server) ? input : undefined;
-}
-
-function bareCall(row: ToolCallUpdate): ReturnType<typeof mcpCall> {
-  const tool = McpTool.safeParse(row.name).data;
-
-  return tool && allowsBareCall(row.title, tool)
-    ? { tool, arguments: row.rawInput }
+  return tool
+    ? { tool, arguments: call ? call.arguments : row.rawInput }
     : undefined;
 }
 
-function allowsBareCall(title: string, tool: string): boolean {
-  const suffix = `: ${tool}`;
+// A paired Engine row can describe an Agent call while the ACP title stays available in its details.
+const presentedOperations = new WeakMap<
+  ToolCallUpdate,
+  OperationPresentation
+>();
 
-  return (
-    !title.endsWith(suffix) || isArgoMcpServer(title.slice(0, -suffix.length))
-  );
+export function withOperationPresentation(
+  row: ToolCallUpdate,
+  presentation: OperationPresentation,
+): ToolCallUpdate {
+  const next = { ...row };
+
+  presentedOperations.set(next, presentation);
+
+  return next;
 }
 
 const identities = new WeakMap<ToolCallUpdate, { id: string | undefined }>();
@@ -117,21 +103,64 @@ export function agentOperationCall(
     : undefined;
 }
 
+export function isOperationDiscovery(row: ToolCallUpdate): boolean {
+  return (
+    row.name === discoveryOperation.id ||
+    mcpCall(row)?.tool === 'operation_list'
+  );
+}
+
+export function argoMcpOperationId(row: ToolCallUpdate): string | undefined {
+  const call = mcpCall(row);
+
+  return call && ExactTarget.safeParse(call.arguments).data?.id;
+}
+
 function operationIdentity(row: ToolCallUpdate): string | undefined {
   const call = mcpCall(row);
 
-  if (!call) return row.name;
+  if (call) return argoMcpOperationId(row);
 
-  return call.tool === 'operation_list'
-    ? discoveryOperation.id
-    : Target.parse(call.arguments);
+  return mcpToolCall(row) ? undefined : (discoveryTarget(row) ?? row.name);
 }
 
 export function operationPresentation(
   row: ToolCallUpdate,
 ): OperationPresentation | undefined {
   return (
-    recordedOperation(row) ?? presentations.get(calledOperation(row) ?? '')
+    presentedOperations.get(row) ??
+    recordedOperation(row) ??
+    presentations.get(calledOperation(row) ?? '') ??
+    (mcpCall(row) ? genericArgoOperation : undefined)
+  );
+}
+
+export function discoveryTarget(row: ToolCallUpdate): string | undefined {
+  return isEngineRow(row) && row.name === discoveryOperation.id
+    ? ExactTarget.safeParse(row.rawInput).data?.id
+    : undefined;
+}
+
+const DiscoveryResult = z.array(
+  z.object({ id: z.string(), label: z.string() }),
+);
+
+function discoveredOperation(
+  row: ToolCallUpdate,
+): OperationPresentation | undefined {
+  const id = discoveryTarget(row);
+
+  if (id === undefined) return undefined;
+
+  const result = DiscoveryResult.safeParse(row.rawOutput).data?.find(
+    (item) => item.id === id,
+  );
+
+  return (
+    presentations.get(id) ??
+    (result
+      ? { label: result.label, icon: discoveryOperation.icon }
+      : genericArgoOperation)
   );
 }
 
@@ -140,10 +169,10 @@ export function recordedOperation(
 ): OperationPresentation | undefined {
   const icon = recordedIcon(row) ?? legacyPluginIcon(row);
 
-  return icon ? { label: row.title, icon } : undefined;
+  return icon ? { label: row.title, icon } : discoveredOperation(row);
 }
 
-export const recordedIcon = (row: ToolCallUpdate): IconName | undefined =>
+const recordedIcon = (row: ToolCallUpdate): IconName | undefined =>
   row._meta?.argo?.operationIcon;
 
 function legacyPluginIcon(row: ToolCallUpdate): IconName | undefined {
@@ -152,7 +181,7 @@ function legacyPluginIcon(row: ToolCallUpdate): IconName | undefined {
   return isPluginOperation(row.name) ? defaultPluginOperationIcon : undefined;
 }
 
-function isPluginOperation(name?: string): boolean {
+export function isPluginOperation(name?: string): boolean {
   const id = name ?? '';
 
   return !presentations.has(id) && splitPluginOperationId(id) !== null;

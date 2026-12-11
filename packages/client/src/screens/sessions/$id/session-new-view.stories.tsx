@@ -1,6 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { SessionNewView } from './session-new-view';
-import { readyNewSession, startingNewSession } from './session-new-view.mocks';
+import {
+  readyNewSession,
+  startingNewSession,
+  startingSlowlyNewSession,
+} from './session-new-view.mocks';
 
 const meta = {
   title: 'Screens/Sessions/New Session',
@@ -21,6 +25,11 @@ export const Ready: Story = { args: { state: 'ready', ...readyNewSession } };
 // The first prompt is sent: a Feed takes the empty page's place while the Session opens.
 export const Starting: Story = {
   args: { state: 'ready', ...readyNewSession, ...startingNewSession },
+};
+
+// The start has run long: the Feed says the Session is still starting, and the one button is Stop, which gives the prompt back.
+export const StartingSlowly: Story = {
+  args: { state: 'ready', ...readyNewSession, ...startingSlowlyNewSession },
 };
 
 export const Loading: Story = { args: { state: 'loading' } };

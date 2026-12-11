@@ -4,6 +4,7 @@ import {
   registryCache,
   blob,
   feedRow,
+  pluginDraft,
   pluginState,
   pluginAccount,
   pluginAccountGrant,
@@ -12,6 +13,7 @@ import {
   run,
   session,
   shell,
+  workflow,
   turn,
 } from '@repo/db/schema';
 import { createSelectSchema } from 'drizzle-orm/zod';
@@ -32,6 +34,10 @@ export const agentServerColumns = createSelectSchema(agentServers);
 export const registryCacheColumns = createSelectSchema(registryCache);
 
 export const shellColumns = createSelectSchema(shell);
+
+export const pluginDraftColumns = createSelectSchema(pluginDraft);
+
+export const workflowColumns = createSelectSchema(workflow);
 
 export const runColumns = createSelectSchema(run);
 

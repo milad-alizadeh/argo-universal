@@ -1,40 +1,41 @@
 import {
   AppProviders,
+  AppServerListeners,
   ChartPreviewDocument,
   isChartPreviewDocument,
-  DesktopConversationProvider,
   PortalProvider,
   NavigationProvider,
   type DesktopBridge,
+  DeviceNotificationsContext,
+  SessionBadge,
   SymbolImagesProvider,
   Toaster,
-  useConnection,
   useRestoredThemeChoice,
-  useShowsServer,
+  useTextSizeKeys,
 } from '@repo/client';
 import '../../global.css';
-import { registerDevMenuItems } from 'expo-dev-client';
-import { router, Stack } from 'expo-router';
+import { registerDevMenuItems, setToolsButtonVisible } from 'expo-dev-client';
+import { router, useUnstableGlobalHref } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import type * as React from 'react';
-import type { ComponentProps } from 'react';
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useUniwind, withUniwind } from 'uniwind';
+import { DevScreenAwake } from '@/lib/dev-screen-awake';
 import { watchFontScale } from '@/lib/font-scale-watch';
-import { pairLinkEnabled } from '@/lib/pair-link';
 import { holdPhonesInPortrait } from '@/lib/phone-orientation';
 import { useNavigationTheme } from '@/lib/theme';
-import { useWindowBackground } from '@/lib/window-background';
-import { appRoutes, reachableRoutes } from '@/navigation/reachable-routes';
 import {
-  pushedScreen,
-  rootScreenLayout,
-  useHeaderTint,
-} from '@/navigation/section-stack';
+  VoiceGlowBenchmark,
+  voiceGlowBenchmarkMode,
+} from '@/lib/voice-glow-benchmark';
+import { useWindowBackground } from '@/lib/window-background';
+import { useAppNotifications } from '@/navigation/phone-notifications';
+import { RootNavigationHost } from '@/navigation/root-navigation-host';
+import { sessionRelaunch } from '@/navigation/session-relaunch';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -43,10 +44,13 @@ export {
 
 // The dev menu exists only in native development builds; on web it throws.
 if (__DEV__ && Platform.OS !== 'web') {
+  // Expo draws its iOS shortcut in a window above the app, including modals.
+  if (Platform.OS === 'ios') setToolsButtonVisible(false);
+
   void registerDevMenuItems([
     {
       name: 'Open Storybook',
-      callback: (): void => router.push('/(dev)/storybook'),
+      callback: (): void => router.push('/storybook'),
       shouldCollapse: true,
     },
   ]);
@@ -78,10 +82,16 @@ const RootView = withUniwind(GestureHandlerRootView);
 
 export default function RootLayout(): React.JSX.Element {
   if (isChartPreviewDocument()) return <ChartPreviewDocument />;
+  const benchmarkMode = voiceGlowBenchmarkMode();
+
+  if (benchmarkMode) return <VoiceGlowBenchmark mode={benchmarkMode} />;
 
   return (
     // The phone drawer's gestures need this root; it sits on the content surface, as the window does.
     <RootView className="flex-1 bg-content">
+      {__DEV__ && (Platform.OS === 'ios' || Platform.OS === 'android') && (
+        <DevScreenAwake />
+      )}
       {/* Screens follow the keyboard frame by frame through this. */}
       <KeyboardProvider>
         <SymbolImagesProvider render={renderSymbolImage}>
@@ -97,13 +107,11 @@ function RestoredApp(): React.JSX.Element | null {
   if (!useRestoredThemeChoice()) return null;
 
   return (
-    <AppProviders serverUrl={serverUrl}>
-      <DesktopConversationProvider
-        desktop={globalThis.window?.argo !== undefined}
-      >
-        <ShownServerSignal />
-        <ThemedApp />
-      </DesktopConversationProvider>
+    <AppProviders
+      serverUrl={serverUrl}
+      conversation={{ desktop: globalThis.window?.argo !== undefined }}
+    >
+      <ThemedApp />
     </AppProviders>
   );
 }
@@ -111,6 +119,7 @@ function RestoredApp(): React.JSX.Element | null {
 function ThemedApp(): React.JSX.Element {
   const { theme } = useUniwind();
   useWindowBackground();
+  useTextSizeKeys();
 
   return (
     <ThemeProvider value={useNavigationTheme()}>
@@ -124,71 +133,25 @@ function ThemedApp(): React.JSX.Element {
 }
 
 function RootNavigator(): React.JSX.Element {
+  const notifications = useAppNotifications();
+
   return (
     <NavigationProvider>
-      <RootStack />
+      <DeviceNotificationsContext value={notifications}>
+        <RootNavigationHost />
+        {Platform.OS === 'ios' && <SessionRelaunchRecorder />}
+        <SessionBadge />
+        <AppServerListeners />
+      </DeviceNotificationsContext>
     </NavigationProvider>
   );
 }
 
-const storybookScreen = {
-  name: '(dev)/storybook',
-  options: { fullScreenGestureEnabled: false },
-} satisfies ComponentProps<typeof Stack.Screen>;
-
-// Storybook stays outside the Frame.
-function RootStack(): React.JSX.Element {
-  const headerTintColor = useHeaderTint();
-
-  return (
-    <Stack
-      screenOptions={{ headerShown: false, headerTintColor }}
-      screenLayout={rootScreenLayout}
-    >
-      {guardedScreens(useShowsServer())}
-      <Stack.Screen {...storybookScreen} />
-    </Stack>
-  );
-}
-
-/*
- * A phone or tablet that holds no Server can reach only Pairing, and pairing one opens the App on it; unpairing the
- * last one brings Pairing back (#2388). The desktop and web Apps always hold their own Server.
- *
- * Each guard names where it sends a closed route. Without one, expo-router picks the first open route in file order,
- * and `(dev)/storybook` sorts before `pair`, so a dev build with no Server opened on Storybook.
- */
-const guardedScreens = (showsServer: boolean): React.JSX.Element[] => {
-  const reachable = reachableRoutes({ showsServer, pairLink: pairLinkEnabled });
-  const reachesApp = reachable.includes(appRoutes[0]);
-  const reachesPairing = reachable.includes('pair');
-
-  return [
-    <Stack.Protected key="app" guard={reachesApp} redirectTo="/pair">
-      <Stack.Screen name="(frame)" />
-      <Stack.Screen {...pushedScreen} />
-      <Stack.Screen name="open/[...link]" />
-    </Stack.Protected>,
-    <Stack.Protected key="pair" guard={reachesPairing} redirectTo="/">
-      <Stack.Screen name="pair" />
-    </Stack.Protected>,
-  ];
-};
-
-function ShownServerSignal(): React.JSX.Element | null {
-  return useShowsServer() ? <ForegroundSignal /> : null;
-}
-
-// Coming to the foreground lets a waiting reconnect attempt go at once.
-function ForegroundSignal(): null {
-  const connection = useConnection();
+function SessionRelaunchRecorder(): null {
+  const href = useUnstableGlobalHref();
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') connection.foreground();
-    });
-
-    return (): void => subscription.remove();
-  }, [connection]);
+    if (href) void sessionRelaunch.remember(href).catch(() => {});
+  }, [href]);
 
   return null;
 }

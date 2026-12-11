@@ -19,7 +19,9 @@ import {
 const wideOnly = (wide: boolean, row: SettingsRow): SettingsRow[] =>
   wide ? [row] : [];
 
-const notificationsRow = (props: SettingsListViewProps): SettingsRow => ({
+export const notificationsRow = (
+  props: SettingsListViewProps,
+): SettingsRow => ({
   label: 'Notifications',
   icon: 'notifications',
   href: '/settings/notifications',
@@ -37,10 +39,13 @@ const connectionRows = (
   serversRow(props),
   connectionRow(props),
   ...wideOnly(wide && !props.paired, devicesRow(props)),
-  ...wideOnly(wide, notificationsRow(props)),
+  ...wideOnly(
+    !props.paired && (wide || props.notificationsState !== undefined),
+    notificationsRow(props),
+  ),
 ];
 
-// The pages in three groups; a phone leaves out Devices and Notifications.
+// The pages in three groups; a phone leaves out Devices.
 function pageGroups(
   props: SettingsListViewProps,
   wide: boolean,
@@ -77,6 +82,15 @@ export const settingsRows = (
   props: SettingsListViewProps,
   wide: boolean,
 ): SettingsRow[] => settingsGroups(props, wide).flatMap((group) => group.rows);
+
+/*
+ * Every page the wide list can open. A paired Device's Notifications is not among the page rows: its list draws it
+ * beside Appearance, as a link under This Device, so it is added here to be opened and marked selected.
+ */
+export const openablePages = (props: SettingsListViewProps): SettingsRow[] => [
+  ...settingsRows(props, true),
+  ...(props.paired ? [notificationsRow(props)] : []),
+];
 
 const workspaceRows = (props: SettingsListViewProps): SettingsRow[] => [
   projectsRow(props),

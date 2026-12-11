@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import { useListLook } from '../../../list-look-context';
+import type { ReactElement, ReactNode } from 'react';
 import {
   childTree,
   ListTreeContext,
@@ -12,19 +6,13 @@ import {
   type TreeRow,
 } from '../../../list-tree';
 
-type ParentRow = TreeRow & { parent: NonNullable<TreeRow['parent']> };
-
 const topRow: TreeRow = { depth: 0, through: [], last: true };
 
-// This row's place as a parent, under whichever row holds it; a flat drawing never folds it.
-function useParentRow(): ParentRow {
-  const [open, setOpen] = useState(true);
-  const { treeDrawn: drawn } = useListLook();
+// This row's place as a parent, under whichever row holds it: its children's rail starts in its own lane.
+function useParentRow(): TreeRow {
   const above = useTreeRow() ?? topRow;
-  const toggle = useCallback(() => setOpen((current) => !current), []);
 
-  // It folds only itself, so its toggle needs no key.
-  return { ...above, parent: { open: open || !drawn, key: '', toggle } };
+  return { ...above, startsRail: true };
 }
 
 function ChildRows(props: {
@@ -45,7 +33,7 @@ function ChildRows(props: {
 
 /*
  * A row that still holds its child ListItems, where no List lifted them out, such as a data List's rendered row: it
- * draws them after itself and folds them with its own chevron, open at first.
+ * draws them after itself, always open.
  */
 export function NestingItem(props: {
   row: ReactElement;
@@ -56,7 +44,7 @@ export function NestingItem(props: {
   return (
     <>
       <ListTreeContext value={tree}>{props.row}</ListTreeContext>
-      {tree.parent.open ? <ChildRows tree={tree} rows={props.rows} /> : null}
+      <ChildRows tree={tree} rows={props.rows} />
     </>
   );
 }

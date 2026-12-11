@@ -1,7 +1,7 @@
 import type {
   CreateElicitationRequest,
   RequestPermissionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { describe, expect, it } from 'vitest';
 import {
   toPendingElicitation,

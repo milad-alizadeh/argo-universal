@@ -35,8 +35,14 @@ function Segment(props: SegmentProps): ReactElement {
   );
 }
 
-function SegmentLabel({ option, value }: SegmentProps): ReactElement {
-  const labelClass = segmentLabelClass(option.value === value);
+function SegmentLabel({
+  option,
+  value,
+  sizing: size,
+}: SegmentProps): ReactElement {
+  const labelClass = segmentLabelClass(
+    !option.detail && option.value === value,
+  );
 
   return (
     <Text
@@ -44,11 +50,23 @@ function SegmentLabel({ option, value }: SegmentProps): ReactElement {
       selectable={false}
       numberOfLines={1}
       className={labelClass}
+      tone={option.detail ? 'muted' : undefined}
+      style={optionFont(size)}
     >
       {option.label}
+      {option.detail && (
+        <Text role="badge" tone="warning">
+          {' '}
+          {option.detail}
+        </Text>
+      )}
     </Text>
   );
 }
+
+const optionFont = (
+  size: SegmentedControlProps['sizing'],
+): { fontSize: number } | undefined => (size ? { fontSize: 13 } : undefined);
 
 const segmentLabelClass = (selected: boolean): string | undefined =>
   selected ? 'text-segment-selected-foreground' : undefined;
@@ -63,7 +81,7 @@ const segmentProps = (
   tabIndex: tabStop(props) ? 0 : -1,
   onClick: () => props.onValueChange(props.option.value),
   onKeyDown: moveSegment,
-  className: segmentClass(props.option.value === props.value),
+  className: segmentClass(props.option.value === props.value, props.sizing),
 });
 
 function tabStop(props: SegmentProps): boolean {
@@ -81,9 +99,14 @@ const trackClass = (disabled?: boolean): string =>
     disabled && 'opacity-50',
   );
 
-const segmentClass = (selected: boolean): string =>
+const segmentClass = (
+  selected: boolean,
+  sizing: SegmentedControlProps['sizing'],
+): string =>
   cn(
-    'flex-1 cursor-pointer rounded-md border-0 px-3 py-1 outline-none disabled:cursor-default',
+    'cursor-pointer rounded-md border-0 py-1 outline-none disabled:cursor-default',
+    sizing ? 'px-1.5' : 'px-3',
+    sizing === 'intrinsic' ? 'grow basis-auto' : 'flex-1',
     selected
       ? 'bg-card dark:bg-tertiary segment-selected'
       : 'bg-transparent enabled:hover:bg-hover enabled:active:bg-pressed',

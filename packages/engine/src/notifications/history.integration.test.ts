@@ -3,8 +3,10 @@ import { scenarios } from '@repo/mocks/agent/scenarios';
 import { expect, it } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
-import { startEngineTestHost } from '#mocks/engine';
-import { connectNotificationApp } from '#mocks/notification-app';
+import {
+  connectNotificationApp,
+  startNotificationEngine,
+} from '#mocks/notification-app';
 import {
   seedNotificationHistory,
   movingSessionId,
@@ -33,7 +35,7 @@ it('notifies for the parent Turn without a second notification for its Subagent'
 });
 
 it('does not infer events from populated history or archive restoration', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   seedNotificationHistory(host.database);
   await host.caller.session.archive({ sessionId: movingSessionId });
   const app = connectNotificationApp(host.url);
@@ -52,7 +54,7 @@ it('does not infer events from populated history or archive restoration', async 
 });
 
 it('reconnects to a restarted Engine as the same Server without replaying history', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const app = connectNotificationApp(host.url);
   const original = await app.ready;
   await app.client.session.prompt.mutate({
@@ -63,7 +65,7 @@ it('reconnects to a restarted Engine as the same Server without replaying histor
   const firstId = app.notifications[0]?.id;
   await host.stop();
 
-  const restarted = await startEngineTestHost({
+  const restarted = await startNotificationEngine({
     home: host.home,
     port: Number(new URL(host.url).port),
   });
@@ -85,7 +87,7 @@ it('reconnects to a restarted Engine as the same Server without replaying histor
 const interruptedTurnId = 'interrupted-turn';
 
 it('does not notify for a Turn ending that startup recovery writes', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const app = connectNotificationApp(host.url);
   const original = await app.ready;
   host.database
@@ -98,7 +100,7 @@ it('does not notify for a Turn ending that startup recovery writes', async () =>
     .run();
   await host.stop();
 
-  const restarted = await startEngineTestHost({
+  const restarted = await startNotificationEngine({
     home: host.home,
     port: Number(new URL(host.url).port),
   });

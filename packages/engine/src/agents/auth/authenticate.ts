@@ -23,7 +23,7 @@ type AuthenticationInput = {
   methods: AuthenticationMethod[];
   authenticate: (methodId: string) => Promise<void>;
   drop: () => void;
-  settled: () => void;
+  settled: (outcome: AgentAuthenticateOutput) => void;
   changed: (change: AgentAuthChange) => void;
   launchTerminal?: LaunchLoginTerminal;
 };
@@ -105,7 +105,7 @@ export class ConnectionAuthentication {
     this.pending = undefined;
     this.outcome = outcome;
     this.publish();
-    this.input.settled();
+    this.input.settled(outcome);
   }
   private rememberAttempt(
     method: AuthenticationMethod,
@@ -160,6 +160,12 @@ export class ConnectionAuthentication {
     return (
       this.terminal?.read(cursor) ?? { cursor: 0, output: '', closed: true }
     );
+  }
+  public watchTerminal(
+    cursor: number,
+    signal: AbortSignal,
+  ): AsyncIterable<AgentAuthTerminalFrame> | undefined {
+    return this.terminal?.watch(cursor, signal);
   }
   public inputTerminal(input: AgentAuthTerminalInput): void {
     if (!this.terminal) throw new Error('Sign-in terminal is not running');

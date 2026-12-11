@@ -1,0 +1,33 @@
+buildscript {
+  repositories {
+    mavenCentral()
+  }
+  dependencies {
+    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
+  }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+group = 'expo.modules.argovoiceglow'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.argovoiceglow"
+  buildFeatures {
+    compose true
+  }
+  sourceSets {
+    main.java.srcDir 'vendor/voice-glow-compose/kotlin'
+  }
+}
+
+dependencies {
+  implementation project(':argo-conversation-levels')
+
+  // Match Expo UI's Compose version.
+  implementation 'androidx.compose.foundation:foundation-android:1.12.1'
+  implementation 'androidx.compose.ui:ui-android:1.12.1'
+}

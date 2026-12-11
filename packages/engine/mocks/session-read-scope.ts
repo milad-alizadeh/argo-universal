@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import { startAcpEngine } from './acp-engine';
 import { operationCaller } from './operations';

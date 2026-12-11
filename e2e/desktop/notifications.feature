@@ -77,7 +77,7 @@ Feature: Desktop Session notifications
     Then the Agent replies "The shared fixture completed this Turn."
     And there is no additional desktop notification
 
-  Scenario: A crash notifies while preserving the existing exit Notice
+  Scenario: A crash keeps the exit Notice without a completion alert
     Given a wide Frame
     And the desktop Notification API is recorded
     And Agent 1 exits mid-Turn with stderr
@@ -86,9 +86,9 @@ Feature: Desktop Session notifications
     And I leave the desktop window "hidden"
     And I send the prepared desktop prompt without activating the window
     Then the Feed shows the Agent exit status and stderr
-    And one desktop notification for "Crash in the background" says "Turn ended"
+    And the desktop records 0 notifications saying "Turn ended"
 
-  Scenario: Cancelling a Turn notifies once in the background
+  Scenario: Cancelling a Turn with no Unread reply stays quiet
     Given a wide Frame
     And the desktop Notification API is recorded
     And Agent 1 supplies an unfinished command
@@ -98,7 +98,7 @@ Feature: Desktop Session notifications
     And I send the prepared desktop prompt without activating the window
     And the command is running in the Feed
     And I stop the desktop Turn without activating the window
-    Then one desktop notification for "Run the checks" says "Turn ended"
+    Then the desktop records 0 notifications saying "Turn ended"
 
   Scenario: Successive input requests notify despite an unchanged Session list status
     Given a wide Frame

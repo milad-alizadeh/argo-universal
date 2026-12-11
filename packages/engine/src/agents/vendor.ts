@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 import type { SuggestionModelChoice } from '@repo/contracts';
 import { productCompatibility } from '@repo/contracts/product-identity';
-import { satisfies } from 'semver';
 import type { AccountUsageReader } from './account-usage-protocol';
 import type { AgentLaunch } from './agent-launch';
 import {
@@ -26,8 +25,10 @@ type VendorDefaults = {
   launchEnvironment?: Readonly<Record<string, string>>;
   // Terminal sign-in output that means success before the program exits, by method (Zed `conversation_view.rs`).
   terminalSuccess?: Readonly<Record<string, readonly string[]>>;
-  // The Agent's ACP package names, and the versions of each that take a steering Prompt during a Turn.
-  steering?: { packages: readonly string[]; versions: string };
+  // The Agent's own command line program, which shares its sign-in.
+  cli?: string;
+  // The environment variable whose directory keeps this Agent's account apart from another (ADR-0080).
+  accountDirectory?: string;
   // The model that predicts Follow-up suggestions until the user picks one; a value from the Agent's own model list.
   suggestionModel?: SuggestionModelChoice;
 };
@@ -40,21 +41,17 @@ const vendors = new Map<string, VendorDefaults>([
       terminalSuccess: {
         'claude-login': ['Login successful', 'Type your message'],
       },
-      steering: {
-        packages: ['@agentclientprotocol/claude-agent-acp', 'claude-agent-acp'],
-        versions: '>=0.97.0',
-      },
       // A suggestion costs about a fiftieth of one on the Session's model, with the same quality (#2150).
       suggestionModel: { type: 'model', value: 'haiku' },
+      cli: 'claude',
+      accountDirectory: 'CLAUDE_CONFIG_DIR',
     },
   ],
   [
     vendorRegistryIds.codex,
     {
-      steering: {
-        packages: ['@agentclientprotocol/codex-acp', 'codex-acp'],
-        versions: '>=2.4.0',
-      },
+      cli: 'codex',
+      accountDirectory: 'CODEX_HOME',
     },
   ],
 ]);
@@ -106,25 +103,20 @@ export const terminalSuccessPatterns = (
 ): readonly string[] =>
   defaultsOf(launch.agentId).terminalSuccess?.[methodId] ?? [];
 
+export const accountCliOf = (registryId: string): { cli?: string } => {
+  const { cli } = defaultsOf(registryId);
+
+  return cli ? { cli } : {};
+};
+
+export const accountDirectoryVariable = (
+  registryId: string,
+): string | undefined => defaultsOf(registryId).accountDirectory;
+
 export const defaultSuggestionModel = (
   registryId: string,
 ): SuggestionModelChoice =>
   defaultsOf(registryId).suggestionModel ?? { type: 'session' };
-
-const steeringOf = (packageName: string): VendorDefaults['steering'] =>
-  [...vendors.values()]
-    .map((vendor) => vendor.steering)
-    .find((steering) => steering?.packages.includes(packageName));
-
-export function supportsOwnedSteering(
-  info: { name: string; version: string } | null | undefined,
-): boolean {
-  if (!info) return false;
-
-  const steering = steeringOf(info.name);
-
-  return steering ? satisfies(info.version, steering.versions) : false;
-}
 
 export { vendorUsageLimits } from './vendor-usage-limits';
 
@@ -156,7 +148,7 @@ const accountUsage = new Map<string | undefined, AccountReader>([
 ]);
 
 export function accountUsageOf(
-  launch: AgentLaunch,
+  launch: Pick<AgentLaunch, 'registryId' | 'env'>,
 ): AccountUsageReader | undefined {
   const reader = accountUsage.get(launch.registryId);
 

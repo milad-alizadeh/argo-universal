@@ -1,4 +1,4 @@
 {
   "extends": "@repo/typescript/node.json",
-  "include": ["src", "scripts", "*.mts", "vitest.config.ts"]
+  "include": ["src", "scripts", "smoke", "*.mts", "vitest*.config.ts"]
 }

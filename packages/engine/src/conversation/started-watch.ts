@@ -16,7 +16,7 @@ type Sources = WatchSources & Pick<ConversationSessionWork, 'watchStarted'>;
 
 type Waiting = Pick<
   Extract<SessionHappening, { type: 'started.waiting' }>,
-  'request' | 'what'
+  'request' | 'what' | 'requestId' | 'accepts' | 'choices'
 >;
 
 /*
@@ -35,12 +35,46 @@ const sayable = (text: string): string =>
 const waitingOf = (happening: SessionHappening): Waiting | undefined => {
   switch (happening.type) {
     case 'permission.waiting':
-      return { request: 'permission', what: happening.title };
+      return {
+        request: 'permission',
+        what: happening.title,
+        requestId: happening.requestId,
+        accepts: true,
+        choices: [],
+      };
     case 'elicitation.waiting':
-      return { request: 'elicitation', what: happening.message };
+      return {
+        request: 'elicitation',
+        what: happening.message,
+        requestId: happening.requestId,
+        accepts: happening.accepts,
+        choices: happening.choices,
+      };
     default:
       return undefined;
   }
+};
+
+const settledOf = (happening: SessionHappening): string | undefined =>
+  happening.type === 'permission.settled' ||
+  happening.type === 'elicitation.settled'
+    ? happening.requestId
+    : undefined;
+
+const startedReport = (
+  happening: SessionHappening,
+  sessionId: string,
+  title: string,
+): SessionHappening | undefined => {
+  const waiting = waitingOf(happening);
+
+  if (waiting) return { type: 'started.waiting', sessionId, title, ...waiting };
+
+  const requestId = settledOf(happening);
+
+  return requestId === undefined
+    ? undefined
+    : { type: 'started.settled', sessionId, requestId };
 };
 
 // A Turn the person or its starter stopped is no news to tell.
@@ -59,7 +93,7 @@ class StartedSession {
 
   public constructor(
     sources: WatchSources,
-    sessionId: string,
+    private readonly sessionId: string,
     private readonly listener: Listener,
   ) {
     this.feed = new FeedWatch(sources, {
@@ -86,10 +120,10 @@ class StartedSession {
 
   private heard(happening: SessionHappening): void {
     if (happening.type === 'agent.message') return this.said(happening.text);
-    const waiting = waitingOf(happening);
 
-    if (waiting)
-      this.listener({ type: 'started.waiting', title: this.title, ...waiting });
+    const report = startedReport(happening, this.sessionId, this.title);
+
+    if (report) this.listener(report);
   }
 
   private said(text: string): void {

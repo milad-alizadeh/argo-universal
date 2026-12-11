@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { FeedChange, PlanUpdate, SessionUpdate } from '@repo/contracts';
 import {
   selectUnaddressedPlanRow,

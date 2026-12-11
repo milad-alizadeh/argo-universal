@@ -1,10 +1,9 @@
-import { z } from 'zod';
 import {
   ConversationOptionsChange,
   ConversationSettings,
   ConversationSettingsChange,
 } from '../conversation';
-import { VoiceInstructions } from '../voice';
+import { VoiceInstructions, VoiceListInput } from '../voice';
 import type { OperationDefinition } from './index';
 
 // What the next Conversation is told and runs with (ADR-0064): the App, Agents and the CLI read and change it.
@@ -14,8 +13,8 @@ export const conversationSettingsOperations = {
     icon: 'settings',
     label: 'Read Conversation settings',
     description:
-      'Read Conversation preferences and available voices. Includes enablement, provider, voice, custom voices and instructions.',
-    params: z.strictObject({}).default({}),
+      "Read Conversation preferences and available voices. Includes enablement, provider, the account's voice and spoken language, and instructions.",
+    params: VoiceListInput,
     result: ConversationSettings,
     tier: 'read',
     policy: 'allow',
@@ -26,7 +25,7 @@ export const conversationSettingsOperations = {
     icon: 'settings',
     label: 'Change Conversation settings',
     description:
-      'Turn Conversations on or off, or choose the Conversation provider or the voice the next Conversation uses.',
+      'Turn Conversations on or off, or choose the Conversation provider, the voice or the spoken language the next Conversation uses.',
     params: ConversationSettingsChange,
     result: ConversationSettings,
     tier: 'confirm',

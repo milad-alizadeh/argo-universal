@@ -1,5 +1,7 @@
 # One List and one ListItem, drawn by Argo everywhere
 
+[ADR-0069](0069-the-feed-draws-legend-list-with-only-its-own-props.md) takes the Feed out of this decision: it draws Legend List itself and is not a `List`.
+
 [ADR-0042](0042-field-groups-and-lists-are-separate-kit-components.md) supersedes the `grouped` appearance, the settings wrappers on `ListItem` and Argo drawing settings rows on phones: those are now `FieldGroup` and its rows. ADR-0042 also replaces `Drill` and the Combobox's results with `FieldGroup.Picker` pages. The data-list half stands.
 
 This amends [ADR-0020](0020-argo-owns-its-primitives.md) for lists and rows (Spec 0017 #959). Argo has two list families:
@@ -28,7 +30,7 @@ What the native rows give that Argo's can't match is small:
 - **Appearances, not families.** `List appearance` is one of:
   - `plain`: full-width rows, as iOS's plain List and Material's list.
   - `grouped`: inset sections for settings, forms and sheet pages, as iOS 26 inset-grouped and Material's grouped list.
-  - `cards`: a separate card per item, as the Subagents list on phones. Amended by the owner on 2026-11-02: the Sessions list on phones is `grouped`, one card per Project, in both layouts. Its Regular row ends the title line on the time and the subtitle on the status dot, and keeps its meta line of Change, counts and Plugin items. On the web and desktop Regular stays two lines with every slot, and Compact is the one-line choice.
+  - `cards`: a separate card per item, as the Subagents list on phones. Amended by the owner on 2026-11-02: the Sessions list on phones is `grouped`, one card per Project. The Session row shows the age of a quiet Session and any status mark at the end of the title line. Change, counts and Plugin items appear below the title. On the web and desktop, Sessions use the sidebar row with the title above its metadata.
 
   The slots never change with the appearance. `layout="grid"`, `direction`, `columns` and the list behaviours of Spec 0017 apply to every appearance.
 - **One row anatomy.** Amended by the owner on 2026-10-18 after a council review of the first Paper master. `ListItem` is the only kit component that draws a row, in five lanes:
@@ -42,7 +44,13 @@ What the native rows give that Argo's can't match is small:
 
   `ListItem` takes no layout props. A read-only label and value, such as a field of the Metadata that ADR-0059 later deleted, is `ListItem.Field` (`title`, the value as children, and `valueLabel` for its spoken label). It is kit-only, never on the wire. It copies `LabeledContent`. On iOS, the label takes at most half the row and the value takes the rest, so a long value, such as a line of Pills with `+N`, gets a width that doesn't depend on its content. Android puts the value in `meta`, under the label. Desktop and web stack the label above the value. Amended by the owner on 2026-10-19 (#1059), replacing the kit-only `labelPlacement="beside"` prop added for #1055.
 
-  Amended by the owner on 2026-10-27 (Paper "Issue row"). `List` takes `density`, `regular` by default or `compact`, the same words as `Card`'s. A compact List draws each row as one line, 36 tall, on a wide desktop or web window: `leading` in a 16 lane, then `subtitle` muted and inline before the title (an Issue's number), the title truncating, `meta` after it, then `trailing`. This is the one exception to height following the line count. Phones and narrow windows draw regular rows. The Sessions sidebar uses it too, so the kit-only `sidebar` prop on `ListItem` is now only `true` for a row in a sidebar tile. Rows nest by writing child `ListItem`s inside a `ListItem`, on the wire as well: `ListItem` now takes `ListItem` children. The `List` flattens the tree so every row is its own cell. On a wide desktop or web window each level adds a 16 lane before the content, a parent draws a fold chevron there and its children draw rails, with the last ending in an elbow. The kit owns the fold state: open by default, the chevron toggles it from the pointer or the keyboard and reports it as expanded. Phones draw children flat after their parent, with no indent and no rails. `ListItem` also takes `finished`, for a closed Issue or an archived Session: its title reads muted.
+  Amended by the owner on 2026-10-27 (Paper "Issue row"). `List` takes `density`, `regular` by default or `compact`, the same words as `Card`'s. A compact List draws each row as one line, 36 tall, on a wide desktop or web window: `leading` in a 16 lane, then `subtitle` muted and inline before the title (an Issue's number), the title truncating, `meta` after it, then `trailing`. This is the one exception to height following the line count. Phones and narrow windows draw regular rows. The kit-only `sidebar` prop on `ListItem` is `true` for a row in a sidebar tile. Rows nest by writing child `ListItem`s inside a `ListItem`, on the wire as well: `ListItem` now takes `ListItem` children. The `List` flattens the tree so every row is its own cell. On a wide desktop or web window each level adds a 16 lane before the content, a parent draws a fold chevron there and its children draw rails, with the last ending in an elbow. The kit owns the fold state: open by default, the chevron toggles it from the pointer or the keyboard and reports it as expanded. Phones draw children flat after their parent, with no indent and no rails. `ListItem` also takes `finished`, for a closed Issue or an archived Session: its title reads muted.
+
+  Owner amendment, 2026-12-03. Nested Session rows always show their Started Sessions on every platform. Keep the existing indentation and connector lines wherever the tree is drawn. Session rows have no fold chevron or fold state. A parent Session is just a parent. Collapsing it adds nothing, and the chevrons clutter the list.
+
+  Proposed 2026-12-06, pending Milad's approval: no nested row folds. Every parent `ListItem`, such as a Workflow row in the Agents list, always shows its children, and the kit draws no fold chevron and keeps no fold state. Its rail starts in its own lane, as a parent Session's does. This replaces the fold chevron and the kit's fold state in the 2026-10-27 amendment. Collapsible `List.Section`s still fold.
+
+  Owner amendment, 2026-12-03. The Sessions filter menu no longer offers Compact rows. The density choice did not earn its place. Sessions use one anatomy everywhere, with the title above its metadata. During a Conversation, the waveform occupies the status slot and the live timer appears in the metadata.
 
   `ListItem` has one kit-only node slot, `control`, added for the owner's request of 2026-10-19 that the Effort slider span the full row (#1069). It takes a control such as a Slider and draws it on its own line under the title and value, as wide as the row's content, on every platform. It is a slot for content, not a layout prop, and it is not in the Contracts schema.
 - **Settings rows are thin wrappers, not variants.** There is no `variant` prop. Each wrapper is named after the SwiftUI view it copies, takes `ListItem`'s `title`, `subtitle`, `leading` and `disabled` plus its control's props, and only fills `ListItem`'s lanes, so it cannot draw a row of its own:
@@ -89,3 +97,29 @@ A Composer queue tray is a compact web List at every window width (owner, 2026-1
 - **Settings rows as a `variant` prop on `ListItem`** (`disclosure`, `value`, `choice`, `toggle`, `destructive`), as first accepted. Rejected on review: each variant became its own drawing in Paper (gap 12, centred, no lanes), the props type needs a union whose valid props change per variant, and screens and Plugins had to know where Android moves values, descriptions and destructive actions.
 - **Controls that become rows inside a List,** as a bare SwiftUI `Toggle` in a `Form`. Rejected: one kit component would render two ways depending on its parent, so the Server couldn't check a tree against its schema and Paper couldn't name it 1-to-1. The wrappers keep SwiftUI's names without the context switch.
 - **Drop the grouped look and keep native lists for settings only.** Rejected: settings would still be a second family, and the owner wants one list item that covers settings and content.
+
+## iPad navigation amendment
+
+Owner amendments, 2026-11-23 and 2026-11-24 (#2681). On iPadOS 26 and later, iPadOS draws the split view and Inspector. The sidebar uses a SwiftUI sidebar List with system selection and collapsible sections. The large section title opens the section menu. The App supplies the rows and actions from its existing data. See [ADR-0026](0026-the-ui-kit-names-its-tokens-by-role.md) for the width and platform rules.
+
+Owner amendment, 2026-11-25 (#2681). The iPad Sessions sidebar uses the shared desktop Sessions list and its Session rows. This exception covers Sessions. The native split view, Inspector, Title menu and SwiftUI lists for the other sections retain their existing presentation.
+
+## Proposed Sessions amendment
+
+Pending Milad's approval. The Sessions list shows tabs when the App knows more
+than one Server: one tab per Server and no **All** tab, so one Server's Projects
+are never mixed with another's. **This computer** is selected by default, or the
+first paired Server on a Device that runs none. The App names its own Server
+**This computer** and uses the reported names of paired Servers. Each Server
+tab shows its Connection state and opens a page of that Server's Sessions within
+the list pane. Expo Router's Material Top Tabs draw the bar and animate its active
+indicator on iOS, Android and desktop. Selecting a tab leaves the App looking at
+the same Server. **New Session** in a Server tab switches to that Server before
+opening the form. Individual Sessions open in the Sessions stack.
+
+The tabs show Server names in place of labels on individual rows. A remote
+Session still includes its Server name in the row's accessibility label. Local
+Sessions omit it, as in #2867. The Conversation timer stays on one line with
+tabular digits and a minimum width.
+
+Proposed, pending Milad's approval (#2967, [ADR-0073](0073-the-app-keeps-one-query-cache-keyed-by-server-and-a-page-carries-its-server.md)): a Server tab and **New Session** no longer switch the looked-at Server. Each Server's Sessions list reads that Server through its own Server scope, and a Session row opens the Session's own route, which names its Server.

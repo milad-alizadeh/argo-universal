@@ -18,8 +18,8 @@ export type DialogContentProps = {
   // False while the content holds unsaved input: only its own actions close it.
   dismissible?: boolean;
   showClose?: boolean;
-  // A centred dialog's width: `sm` for short forms and `lg` for wider forms.
-  size?: 'sm' | 'md' | 'lg';
+  // A centred dialog's width: `sm` for short forms and `lg` for wider forms; `fit` hugs its content edge to edge, as a picture.
+  size?: 'sm' | 'md' | 'lg' | 'fit';
   onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 };

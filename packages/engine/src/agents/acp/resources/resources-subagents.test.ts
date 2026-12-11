@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { expect, it, onTestFinished } from 'vitest';
 import {
   createResourceDestination,
@@ -51,10 +51,10 @@ it('routes only associated Subagent updates to their owner and releases the asso
     ],
     first.sessionId,
   );
-  expect(firstUpdates.map((entry) => entry.sessionId)).toEqual([
-    first.sessionId,
-    'child',
-  ]);
+  // The SDK dispatches one message per task, so an update lands after it was sent.
+  await expect
+    .poll(() => firstUpdates.map((entry) => entry.sessionId))
+    .toEqual([first.sessionId, 'child']);
   await process.play(
     [
       {

@@ -1,5 +1,5 @@
 import type { FetchReply } from '@repo/contracts/plugins/argo-calls';
-import { PluginFetchCache } from './plugin-fetch-cache';
+import { PluginFetchCache, type ReplyCounts } from './plugin-fetch-cache';
 import type { Hop } from './plugin-fetch-response';
 
 const okFirst = 200;
@@ -41,6 +41,8 @@ type Service = {
   clock: Clock;
   fetch: (hop: Hop) => Promise<FetchReply>;
   limitedUntil: (since: number) => number | undefined;
+  budgetLeft: () => number | undefined;
+  replyCounts: () => ReplyCounts;
 };
 
 function clockAt(start: number): Clock {
@@ -79,5 +81,7 @@ export function service(): Service {
     },
     fetch: (hop) => cache.fetch(hop, recordTo(state)),
     limitedUntil: (since) => cache.limitedUntil(since),
+    budgetLeft: () => cache.budgetLeft(),
+    replyCounts: () => cache.replyCounts(),
   };
 }

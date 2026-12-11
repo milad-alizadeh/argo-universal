@@ -1,4 +1,7 @@
-import { observedAppSocket } from '@repo/contracts/app-web-socket';
+import {
+  observedAppSocket,
+  type AppSocketClose,
+} from '@repo/contracts/app-web-socket';
 import {
   currentPluginSurface,
   type PluginSurface,
@@ -27,6 +30,10 @@ export function serverHttpUrl(serverUrl: string, path: string): string {
 export interface ChannelTransport {
   WebSocket: typeof WebSocket;
   fetch: typeof fetch;
+  // Reads Blobs and Plugin assets on one channel it keeps, which `fetch` would open for each.
+  media: typeof fetch;
+  // Clears the cached winning address so the next reconnect races every known address (e.g. LAN and Tailscale) in parallel.
+  resetRoute?: () => void;
 }
 
 // The address tRPC writes into a request that goes over a channel. The socket is already open to the one Server, so this names nothing.
@@ -37,9 +44,15 @@ const appSurface = (): PluginSurface => currentPluginSurface(pluginPlatform());
 const appInstanceBytes = 16;
 
 interface ClientOptions {
+  onClose?: (report: AppSocketClose) => void;
+  onProbe?: (probe: () => void) => void;
   surface?: () => PluginSurface;
   channel?: ChannelTransport;
+  keepAlive?: { intervalMs: number; pongTimeoutMs: number };
 }
+
+// A Connection that died without closing, after a Wi-Fi change for example, is noticed promptly (and via NWPathMonitor immediate probes) while 15s keepalives cut cellular radio wakeups 3x and survive brief latency spikes.
+const defaultKeepAlive = { intervalMs: 15_000, pongTimeoutMs: 10_000 };
 
 // `beforeConnect` waits out the retry delay, so foreground and Try again can cut it short.
 const urlAfter =
@@ -53,20 +66,31 @@ const urlAfter =
 function createWebSocketClient(
   serverUrl: string,
   beforeConnect: () => Promise<void>,
-  { surface = appSurface, channel }: ClientOptions,
+  {
+    surface = appSurface,
+    channel,
+    keepAlive = defaultKeepAlive,
+    onClose,
+    onProbe,
+  }: ClientOptions,
 ): ServerClient['webSocketClient'] {
   const appInstance = bytesHex(
     appChannelPlatform.randomBytes(appInstanceBytes),
   );
 
   return trpc.createWSClient({
-    WebSocket: observedAppSocket(channel?.WebSocket ?? WebSocket),
+    WebSocket: observedAppSocket(
+      channel?.WebSocket ?? WebSocket,
+      onClose,
+      onProbe,
+    ),
     url: urlAfter(serverUrl, beforeConnect),
     connectionParams: () => ({
       appInstance,
       pluginSurface: JSON.stringify(surface()),
     }),
     retryDelayMs: () => 0,
+    keepAlive: { enabled: true, ...keepAlive },
   });
 }
 

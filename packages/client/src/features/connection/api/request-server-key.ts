@@ -21,13 +21,33 @@ import { storedPublicKey } from './channel/x25519';
 export async function requestServerKey(
   address: ChannelAddress,
   ticket: string,
-  options: { platform?: ChannelPlatform } = {},
+  options: { platform?: ChannelPlatform; signal?: AbortSignal } = {},
 ): Promise<string> {
+  options.signal?.throwIfAborted();
+
   const platform = options.platform ?? appChannelPlatform;
   const run = startRun(ticket, platform.randomBytes);
   const socket = await platform.openSocket(address);
 
-  return keyOf((await converse(socket, run)).offer);
+  return keyOf((await exchange(socket, run, options.signal)).offer);
+}
+
+async function exchange(
+  socket: ByteSocket,
+  run: DeviceRun,
+  signal?: AbortSignal,
+): Promise<Reading> {
+  const close = (): void => socket.close();
+
+  try {
+    signal?.throwIfAborted();
+    signal?.addEventListener('abort', close, { once: true });
+
+    return await converse(socket, run);
+  } finally {
+    signal?.removeEventListener('abort', close);
+    close();
+  }
 }
 
 // The key the Server offered as the QR would have carried it, or the Server's reason it will not.
@@ -68,7 +88,14 @@ function converse(socket: ByteSocket, run: DeviceRun): Promise<Reading> {
   return new Promise<Reading>((resolve, reject): void => {
     const hearing = new Hearing(socket, run);
 
-    socket.onData = (chunk): void => hearing.hear(chunk);
+    socket.onData = (chunk): void => {
+      try {
+        hearing.hear(chunk);
+      } catch (cause) {
+        reject(cause);
+      }
+    };
+
     socket.onClose = (error): void =>
       hearing.reading
         ? resolve(hearing.reading)

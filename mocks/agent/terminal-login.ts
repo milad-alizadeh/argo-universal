@@ -1,4 +1,4 @@
-import type { AuthMethodTerminal } from '@agentclientprotocol/sdk';
+import type { AuthMethodTerminal } from '@agentclientprotocol/sdk/unstable';
 import { scriptedInitialization } from './scripted-scenario.ts';
 
 const terminalMethod: AuthMethodTerminal & { type: 'terminal' } = {
@@ -12,10 +12,10 @@ export const terminalLogin = {
   initialize: { ...scriptedInitialization, authMethods: [terminalMethod] },
 };
 
-export const runTerminalLoginMock = (): void => {
+export const runTerminalLoginMock = (signedIn: () => void): void => {
   const mode = modes.find(([flag]) => process.argv.includes(flag));
 
-  (mode?.[1] ?? runInteractiveLogin)();
+  (mode?.[1] ?? runInteractiveLogin)(signedIn);
 };
 
 // A sign-in program that ignores hangup and termination: only the process group's escalation stops it.
@@ -25,13 +25,16 @@ const ignoreHangup = (): void => {
   process.stdout.write(`pid ${process.pid}\r\n`);
 };
 
-const runInteractiveLogin = (): void => {
+const runInteractiveLogin = (signedIn: () => void): void => {
   process.stdin.setRawMode(true);
   process.stdout.write(
     'Sign in with your subscription.\r\n\r\n› Continue in your browser\r\n  Cancel\r\n\r\nUse ↑ / ↓ then Enter.\r\n',
   );
   process.stdin.on('data', (input: Buffer) => {
-    if (input.includes(13)) process.exit(0);
+    if (!input.includes(13)) return;
+
+    signedIn();
+    process.exit(0);
   });
 };
 
@@ -42,14 +45,14 @@ const writeAuthPattern = (): void => {
   process.stdin.resume();
 };
 
-const modes: [flag: string, run: () => void][] = [
+const modes: [flag: string, run: (signedIn: () => void) => void][] = [
   ['--auth-fail', () => process.exit(7)],
   ['--auth-pattern', writeAuthPattern],
   [
     '--ignore-hangup',
-    () => {
+    (signedIn) => {
       ignoreHangup();
-      runInteractiveLogin();
+      runInteractiveLogin(signedIn);
     },
   ],
 ];

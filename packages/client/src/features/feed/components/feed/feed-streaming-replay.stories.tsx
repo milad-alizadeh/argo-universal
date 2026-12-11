@@ -11,6 +11,7 @@ import { toFeedView } from '../../view/to-feed-view';
 import { liveHeaderNow, workingHeader } from '../live-header/live-header.mocks';
 import { endings, stoppedTurn } from '../turn-end/turn-end.mocks';
 import { Feed } from './feed';
+import { FirstOverflowReplayFeed } from './feed-first-overflow.mocks';
 import { longSnapshot, longTail } from './feed.mocks';
 import { feedArgs } from './paged-feed.mocks';
 
@@ -23,7 +24,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const history = longTail.slice(-8);
+// The whole recorded Feed, so it fills any screen and follows its end as the answer is written.
+const history = longTail;
 
 const last = history.at(-1);
 
@@ -169,3 +171,7 @@ function StreamingFeed(): React.JSX.Element {
 }
 
 export const StreamingReplay: Story = { render: () => <StreamingFeed /> };
+
+export const FirstOverflowReplay: Story = {
+  render: () => <FirstOverflowReplayFeed />,
+};

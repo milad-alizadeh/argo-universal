@@ -25,15 +25,19 @@ type AcpScenario = ScriptedScenario & { autoExit?: boolean } & Partial<
     Pick<
       EngineInput,
       | 'pluginNetwork'
+      | 'watchPlugins'
       | 'fetchAgents'
       | 'caffeinate'
       | 'operationWaitClock'
       | 'slashCommandsWaitMs'
       | 'argoToolsGraceMs'
       | 'conversationProvider'
+      | 'notificationOptions'
       | 'voiceIdleMs'
+      | 'voiceReconnectGraceMs'
       | 'archiveUndoMs'
       | 'terminalSpawner'
+      | 'simulatorPorts'
     >
   > &
   Pick<
@@ -126,14 +130,18 @@ const caffeinateOf = (scenario: AcpScenario): AcpScenario['caffeinate'] =>
 // Most tests have Agents that send no Slash command list; they must not wait for one.
 const scenarioOptions = (scenario: AcpScenario): EngineTestOptions => ({
   pluginNetwork: scenario.pluginNetwork,
+  watchPlugins: scenario.watchPlugins,
   caffeinate: caffeinateOf(scenario),
   operationWaitClock: scenario.operationWaitClock,
   slashCommandsWaitMs: scenario.slashCommandsWaitMs ?? 0,
   argoToolsGraceMs: scenario.argoToolsGraceMs ?? Number.POSITIVE_INFINITY,
   conversationProvider: conversationProviderOf(scenario),
+  notificationOptions: scenario.notificationOptions,
   voiceIdleMs: scenario.voiceIdleMs,
+  voiceReconnectGraceMs: scenario.voiceReconnectGraceMs,
   archiveUndoMs: scenario.archiveUndoMs,
   terminalSpawner: scenario.terminalSpawner,
+  simulatorPorts: scenario.simulatorPorts,
 });
 
 const fixtureAgents = (

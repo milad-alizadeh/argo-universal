@@ -25,7 +25,7 @@ function useIconSizing(): IconSizing {
   return useContext(IconSizeContext) ?? ambientSizing;
 }
 
-export function useIconSize(size: IconSizeValue | undefined): IconSizeValue {
+export function useIconSize(size?: IconSizeValue): IconSizeValue {
   const sizing = useIconSizing();
 
   return sizing.fixed ? sizing.size : (size ?? sizing.size);

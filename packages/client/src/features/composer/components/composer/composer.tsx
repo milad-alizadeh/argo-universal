@@ -1,8 +1,8 @@
-import { maxBlobUploadMebibytes } from '@repo/contracts';
+import { attachmentLimitMebibytes } from '@repo/contracts';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { filledClass, useSessionFill } from '#lib/product/session-fill';
 import { QueueEditorsProvider } from '../prompt-queue/queue-editors';
 import {
@@ -10,8 +10,8 @@ import {
   useQueueComposer,
 } from '../prompt-queue/use-queue-composer';
 import { ComposerControls } from './composer-card';
-import { oversizedAttachmentIds, sendButtonState } from './composer-conditions';
-import { EdgeTypographySource } from './composer-edge-typography';
+import { oversizedAttachments, sendButtonState } from './composer-conditions';
+import { conversationIsOpenHere } from './composer-edge';
 import { useComposerLayout } from './composer-layout';
 import { ComposerTray } from './composer-tray';
 import { ComposerPhoneTray } from './composer-trays';
@@ -29,13 +29,11 @@ export type { ComposerAttachment } from '../composer-attachment-card/composer-at
 
 export function Composer(props: ComposerProps): React.JSX.Element {
   return (
-    <EdgeTypographySource>
-      <ComposerTypography>
-        <QueueEditorsProvider command={queueCommand(props.promptQueue)}>
-          <ComposerBody {...props} />
-        </QueueEditorsProvider>
-      </ComposerTypography>
-    </EdgeTypographySource>
+    <ComposerTypography>
+      <QueueEditorsProvider command={queueCommand(props.promptQueue)}>
+        <ComposerBody {...props} />
+      </QueueEditorsProvider>
+    </ComposerTypography>
   );
 }
 
@@ -45,11 +43,24 @@ function ComposerBody(input: ComposerProps): React.JSX.Element {
   const layout = useComposerLayout(props, sendState);
   useComposerToasts(props);
 
+  const conversation = props.conversation;
+
+  const announcement = conversationIsOpenHere(conversation)
+    ? conversation.announcement
+    : undefined;
+
   return (
     <View nativeID={layout.composerId} className={useComposerClass()}>
       <ComposerPhoneTray {...layout} />
       <ComposerTray {...layout} />
       <ComposerControls key={props.queueEdit?.id ?? 'draft'} {...layout} />
+      {Platform.OS === 'web' ? (
+        <View aria-live="polite" aria-atomic className="sr-only">
+          {announcement}
+        </View>
+      ) : (
+        announcement
+      )}
     </View>
   );
 }
@@ -62,11 +73,23 @@ function useComposerClass(): string {
   );
 }
 
-const attachmentLimitMessage = `Attachment exceeds ${maxBlobUploadMebibytes} MB.`;
-
 function useComposerToasts(props: ComposerProps): void {
   const { error, errorKey } = props;
-  const key = oversizedAttachmentIds(props).sort().join('\n');
+  const attachments = oversizedAttachments(props.draft.attachments);
+  const first = attachments[0];
+
+  const key = attachments
+    .map(({ id }) => id)
+    .sort()
+    .join('\n');
+
   useErrorToast(error ? { title: error, key: errorKey } : undefined);
-  useErrorToast(key ? { title: attachmentLimitMessage, key } : undefined);
+  useErrorToast(
+    first
+      ? {
+          title: `Attachment exceeds ${attachmentLimitMebibytes(first.mimeType)} MB.`,
+          key,
+        }
+      : undefined,
+  );
 }

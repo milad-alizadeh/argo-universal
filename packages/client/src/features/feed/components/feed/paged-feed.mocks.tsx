@@ -139,14 +139,7 @@ function drawFeed(
   feed: HeldFeed,
   older: Pick<FeedProps, 'loadingOlder' | 'onStartReached'>,
 ): React.JSX.Element {
-  return (
-    <Feed
-      {...props}
-      items={feed.view.items}
-      historyCursor={feed.start}
-      {...older}
-    />
-  );
+  return <Feed {...props} items={feed.view.items} {...older} />;
 }
 
 function useHeldFeed(

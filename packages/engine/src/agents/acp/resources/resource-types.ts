@@ -4,38 +4,39 @@ import type {
   InitializeResponse,
   NewSessionRequest,
   NewSessionResponse,
+  PromptRequest,
   ResumeSessionRequest,
   ResumeSessionResponse,
   SessionId,
   SessionNotification,
   Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch, DeferredAgentLaunch } from '../..';
 import type { LaunchLoginTerminal } from '../..';
+import type { AgentAccounts } from '../../account/agent-accounts';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
-import type { UsageLimits } from '../../usage-limits';
+import type { UsageLimits, UsageLimitsStorage } from '../../usage-limits';
+import type {
+  AccountLaunch,
+  AccountUsageRefresh,
+} from '../../usage-limits/account-refresh';
+import type { AsyncTaskUpdate } from '../connection/async-tasks';
 import type { TerminalRequests } from '../connection/terminal-requests';
 
-// ACP's `systemPrompt` on session/new, resume and load, which the SDK this Engine builds on does not type yet.
-export type AcpSystemPrompt = {
-  mode: 'append';
-  content: [{ type: 'text'; text: string }];
-};
-
-type WithSystemPrompt = { systemPrompt?: AcpSystemPrompt };
-
 export type AcpSessionOpening =
-  | { method: 'session/new'; params: NewSessionRequest & WithSystemPrompt }
+  | { method: 'session/new'; params: NewSessionRequest }
   | {
       method: 'session/resume';
-      params: ResumeSessionRequest & WithSystemPrompt;
+      params: ResumeSessionRequest;
     };
 
 export type AcpSessionDestination = {
   registrationFinished?: Promise<void>;
   terminalRequests?: TerminalRequests;
   update: (notification: SessionNotification) => undefined;
+  // A JetBrains AIR async task update from the Agent, which no ACP update carries (ADR-0016).
+  asyncTask?: (update: AsyncTaskUpdate) => void;
   failed: (cause: unknown) => void;
   requestPermission: ClientRequestHandlersByMethod['session/request_permission'];
   createElicitation: ClientRequestHandlersByMethod['elicitation/create'];
@@ -49,14 +50,23 @@ export type AcpSessionLease = {
   sessionId: SessionId;
   initialization: InitializeResponse;
   steering?: boolean;
-  refreshUsage: (reason: 'open' | 'turn') => void;
+  // Marks a Turn running for its Agent's Usage limits reads; the returned function ends it.
+  trackTurn: () => () => void;
   response: NewSessionResponse | ResumeSessionResponse;
   // A private connection's answer to whether its Agent loaded Argo's tools; a shared one gives none.
   argoTools?: () => ArgoToolsState;
+  // The Argo instructions for an Agent that takes them only in a Prompt, until it accepts one.
+  promptInstructions?: PromptInstructions;
   close: () => Promise<void>;
   // Rethrows a request's failure once a connection closure behind it has reached the Session.
   rejectRequest: (cause: unknown) => Promise<never>;
   readonly released: Promise<void>;
+};
+
+// Adds the Argo instructions to each Prompt until the Agent has accepted one that carried them.
+export type PromptInstructions = {
+  add: (prompt: PromptRequest) => PromptRequest;
+  accepted: () => void;
 };
 
 // What one connection opens; the resources add which kind of connection it runs on.
@@ -85,6 +95,8 @@ export type AcpOpenInput = {
   discardOnClose?: true;
   launch: DeferredAgentLaunch;
   opening: AcpSessionOpening;
+  // The Devices section a system prompt carries after the Argo instructions (ADR-0053).
+  devices?: string;
   destination: AcpSessionDestination;
   signal?: AbortSignal;
 };
@@ -97,6 +109,7 @@ export type AcpProcess = {
 };
 
 export type AcpResourceInput = {
+  runtimeDirectory?: string;
   sessionAccess?: (
     sessionId: string,
     projectId: string,
@@ -104,6 +117,8 @@ export type AcpResourceInput = {
   launchLoginTerminal?: LaunchLoginTerminal;
   launchProcess?: (launch: AgentLaunch) => Promise<AcpProcess>;
   closeTimeoutMs?: number;
+  // Where Usage limits are kept; without it none are kept.
+  usageStorage?: UsageLimitsStorage;
 };
 
 export type AcpResources = {
@@ -115,7 +130,11 @@ export type AcpResources = {
     projectId: string,
   ) => Promise<ConnectionAuthentication> | undefined;
   authChanges: Pick<AuthChanges, 'watch'>;
-  usageLimits: Pick<UsageLimits, 'read' | 'watch'>;
+  accounts: Pick<AgentAccounts, 'read' | 'signOut' | 'switched' | 'watch'>;
+  usageLimits: Pick<UsageLimits, 'read' | 'watch' | 'owner'>;
+  accountUsage: Pick<AccountUsageRefresh, 'refreshNow'>;
+  // The Engine hands over how an Installed Agent's account is reached once its Installed Agents exist.
+  provideAccountLaunch: (launchOf: AccountLaunch) => void;
   dropAgentConnections: (agentId: string) => void;
   isDirectoryInUse: (directory: string) => boolean;
   open: (input: AcpOpenInput) => Promise<AcpSessionLease>;

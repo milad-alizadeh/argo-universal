@@ -3,7 +3,13 @@ import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { skipToken, useMutation } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useCallback, useRef, useState } from 'react';
-import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
+import {
+  type CallFailure,
+  failureMessage,
+  subscriptionFailure,
+  useResubscribeOnReconnect,
+  useTRPC,
+} from '#features/connection';
 import { useScreenFocused } from '#lib/product/navigation/navigation';
 import {
   appendShellOutput,
@@ -26,7 +32,10 @@ function useShellOutput(sessionId: string, shellId: string): ShellOutputStore {
   );
 
   useResubscribeOnReconnect(stream);
-  useShellFailure("Couldn't read Background Task output", stream.error);
+  useShellFailure(
+    "Couldn't read Background Task output",
+    subscriptionFailure(stream),
+  );
 
   return store;
 }
@@ -101,15 +110,13 @@ export function useSessionShells(
 
 function useStopShell(sessionId: string): ShellPanelProps['onStop'] {
   const trpc = useTRPC();
-  const stop = useMutation(trpc.shell.stop.mutationOptions());
-  useShellFailure("Couldn't stop Background Task", stop.error);
+  // Taken apart so the handler stays the same between renders: the mutation's result is a new object each time, while `mutate` is not.
+  const { mutate, error } = useMutation(trpc.shell.stop.mutationOptions());
+  useShellFailure("Couldn't stop Background Task", error);
 
-  return (shell) => stop.mutate({ sessionId, shellId: shell.id });
+  return (shell) => mutate({ sessionId, shellId: shell.id });
 }
 
-function useShellFailure(
-  title: string,
-  error: { message: string } | null,
-): void {
-  useErrorToast(error ? { title, message: error.message } : undefined);
+function useShellFailure(title: string, error: CallFailure | null): void {
+  useErrorToast(error ? { title, message: failureMessage(error) } : undefined);
 }

@@ -25,6 +25,7 @@ function relayAnswering(outcomes: PromptOutcome[]): Answering {
     },
     stop: () => Promise.resolve(false),
     answer: () => Promise.resolve('settled'),
+    answerElicitation: () => Promise.resolve('settled'),
     watch: () => (): void => {},
     notice: (): void => {},
     capture: () => Promise.reject(new Error('No capture in this test')),

@@ -60,17 +60,18 @@ const sentPrompt = (sent: ComposerDraft): UserMessage => ({
   content: sentContent(sent),
 });
 
-// The Feed of a Session still starting: its first prompt as sent, then Working since it was sent.
+// The Feed of a Session still starting: its first prompt as sent, then Working since it was sent, or Still starting once the start runs long.
 export function startingFeed(
   sent: ComposerDraft,
   sentAt: number,
+  slow = false,
 ): StartingFeed {
   const uris = new Map(sent.attachments.map(({ id, uri }) => [id, uri]));
 
   return {
     items: [{ type: 'row', row: sentPrompt(sent) }],
     liveHeader: {
-      text: 'Working',
+      text: slow ? 'Still starting' : 'Working',
       source: { type: 'working' },
       startedAt: sentAt,
     },

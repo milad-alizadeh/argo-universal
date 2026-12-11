@@ -1,5 +1,7 @@
 export * from './acp';
 
+export type { UsageLimitsStorage } from './usage-limits';
+
 export { reportsModelCallContext, promptUsageScope } from './usage-scope';
 
 export { type AgentsRouterDeps, createAgentsRouter } from './router';
@@ -14,7 +16,7 @@ export type { FetchAgents } from './registry/fetch-agents';
 
 export { defaultInstallPorts } from './launch/default-ports';
 
-export { shellEnvironment } from './launch/shell-env';
+export { shellEnvironment } from '@repo/process/login-environment';
 
 export { ensureSpawnHelper } from './auth/terminal-process';
 
@@ -44,6 +46,8 @@ export {
 
 export { readAgentServers } from './servers/agent-servers-sql';
 
+export { accountUsageOf } from './vendor';
+
 export {
   readSuggestionModel,
   readSuggestionModels,
@@ -59,3 +63,5 @@ export {
   syncRegistry,
   type RegistryDeps,
 } from './registry/registry-operations';
+
+export { writeCliLauncher } from './launch/session-launchers';

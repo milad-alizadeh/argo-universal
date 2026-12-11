@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '#kit/utils';
+import { isNativePhone } from '../../../use-size-class/use-size-class';
 
 // A chip or menu trigger keeps its own looks; the kit Button's variants are the schema's (kit-tokens.ts).
 const pressableDefaults = { variant: 'default', size: 'md' } as const;
@@ -72,4 +73,8 @@ export function contentActionClass(props: ActionClassProps): string {
     native && nativeClasses(variants),
     className,
   );
+}
+
+export function nativePhoneTouchTargetClass(): string | undefined {
+  return isNativePhone() ? 'min-h-11 android:min-h-12' : undefined;
 }

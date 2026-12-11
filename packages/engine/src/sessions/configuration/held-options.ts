@@ -1,4 +1,5 @@
 import type { SessionConfigOption } from '@repo/contracts';
+import { resolveConfigValue } from './offered';
 import type { AgentConfigValue } from './values';
 
 const heldBoolean = (
@@ -28,7 +29,7 @@ const heldOption = (
   if (!choice) return option;
 
   return {
-    ...heldValue(option, choice.value),
+    ...heldValue(option, resolveConfigValue(option, choice.value)),
     _meta: {
       ...option._meta,
       argo: { ...option._meta?.argo, heldUntilNextTurn: true },

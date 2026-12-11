@@ -1,9 +1,4 @@
-import type {
-  SessionBranchesOutput,
-  SessionChangesOutput,
-  SessionComparison,
-} from '@repo/contracts';
-import type { FileDiff } from '#features/feed';
+import type { SessionChangesOutput, SessionComparison } from '@repo/contracts';
 
 // A token that is a new object whenever the Checkout may have changed; only its identity is read.
 export type ChangesRevision = object;
@@ -36,29 +31,5 @@ export interface FilesPages {
   loadMore: () => void;
 }
 
-// One page of one file's diff, by its place among the file's pages.
-export interface DiffPageKey {
-  path: string;
-  index: number;
-}
-
-export interface DiffPage {
-  hunks: FileDiff['hunks'];
-  nextCursor: number | null;
-}
-
-/*
- * Where a Session's Changes come from: the Server over tRPC, or an in-memory stand-in in stories. Each member is a
- * hook, called on every draw in the same order.
- */
-export interface ChangesSource {
-  useBranches: (scope: ChangesScope) => Loaded<SessionBranchesOutput>;
-  useFiles: (query: ChangesQuery) => FilesPages;
-  // One read per key, in the keys' order.
-  useDiffPages: (
-    query: ChangesQuery,
-    keys: readonly DiffPageKey[],
-  ) => Loaded<DiffPage>[];
-  // Reloads what is open whenever the scope's revision changes.
-  useRefresh: (scope: ChangesScope) => void;
-}
+// Each page adds a few viewports of lines to its file's row, so an open file mounts a little at a time.
+export const diffLinesPerPage = 80;

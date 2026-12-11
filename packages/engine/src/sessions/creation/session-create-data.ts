@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { session } from '@repo/db/schema';
-import { createCheckout, type Checkout } from '@repo/git';
+import { createCheckout, type CreatedCheckout } from '@repo/git';
 import { eq } from 'drizzle-orm';
 import { titleFromPrompt } from '../../feed';
 import type { NewSessionInput, SessionData } from '../session-data';
@@ -26,15 +26,17 @@ const initialProgress = (): InitialProgress => ({
 
 const dataForCheckout = (
   input: NewSessionInput,
-  checkout: Checkout,
+  { baseBranch, ...checkout }: CreatedCheckout,
 ): SessionData => ({
   ...initialProgress(),
+  checkoutBase: baseBranch,
   kept: input.keep === true,
   sessionId: input.sessionId,
   projectId: input.projectId,
   agent: input.agent,
   vendorSessionId: null,
   checkout,
+  startedFrom: input.startedFrom ?? null,
   configValues: input.configOptions,
   heldConfig: [],
   activityAt: Date.now(),
@@ -89,16 +91,17 @@ function readStarterCheckout(
   return starter;
 }
 
-function borrowedCheckout(input: NewSessionInput): Checkout {
-  const { path, branch } = readStarterCheckout(input);
+// A borrowed Checkout keeps the branch the Session that owns it forked from, so both compare against the same base.
+function borrowedCheckout(input: NewSessionInput): CreatedCheckout {
+  const { path, branch, baseBranch } = readStarterCheckout(input);
 
-  return { path, branch };
+  return { path, branch, baseBranch };
 }
 
 const sessionCheckout = (
   input: NewSessionInput,
   signal?: AbortSignal,
-): Checkout | Promise<Checkout> =>
+): CreatedCheckout | Promise<CreatedCheckout> =>
   input.checkout.type === 'starter'
     ? borrowedCheckout(input)
     : createCheckout(checkoutInput(input, input.checkout), signal);
@@ -120,6 +123,7 @@ const sessionInsertData = (data: SessionData): SessionInsertData => ({
   vendorSessionId: data.vendorSessionId,
   checkoutPath: data.checkout.path,
   checkoutBranch: data.checkout.branch,
+  checkoutBaseBranch: data.checkoutBase,
   configValues: data.configValues,
   heldConfig: data.heldConfig,
   projectionVersion: 1,
@@ -170,6 +174,8 @@ export function toSessionInsert(
       title: titleFromPrompt(input.prompt),
       titleSource: 'prompt',
       startedBySessionId: input.startedBySessionId ?? null,
+      remoteStarterSessionId: input.remoteStarterSessionId ?? null,
+      startedFrom: input.startedFrom ?? null,
     },
     // An independent Schedule has its own saved Checkout choice.
     checkoutChoice:

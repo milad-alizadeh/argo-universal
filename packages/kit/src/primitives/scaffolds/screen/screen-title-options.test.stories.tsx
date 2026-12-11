@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useEffect, useState, type ReactElement } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { settleOverlays } from '#mocks/settle-overlays';
+import { Action } from '#primitives/actions/action';
 import { Text } from '#primitives/content/text';
 import { Screen } from './index';
 import { TitleAndOptionsExample } from './screen-title-options.mocks';
@@ -54,6 +55,45 @@ const titleMenu: Story = {
 export const TitleMenuPhone = atWidth(screenWidths.Phone, titleMenu);
 
 export const TitleMenuWide = atWidth(screenWidths.Wide, titleMenu);
+
+const subtitled = 'Second line';
+
+const noop = (): void => {};
+
+// An Action's subtitle is the row's second line in the title's menu.
+export const TitleMenuRowSubtitle = atWidth(screenWidths.Phone, {
+  render: (): ReactElement => (
+    <Screen
+      title="Group one"
+      titleMenu={[
+        <Action
+          key="one"
+          label="Group one"
+          subtitle={subtitled}
+          selected
+          onPress={noop}
+        />,
+        <Action key="two" label="Group two" selected={false} onPress={noop} />,
+      ]}
+    >
+      <Text>Body</Text>
+    </Screen>
+  ),
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Group one' }));
+
+    const row = await body(context).findByRole('menuitemradio', {
+      checked: true,
+    });
+
+    await expect(row).toHaveTextContent(subtitled);
+    await expect(
+      body(context).getByRole('menuitemradio', { name: 'Group two' }),
+    ).not.toHaveTextContent(subtitled);
+  },
+});
 
 // The title's menu is reached and opened from the keyboard, and Escape gives focus back to it.
 export const TitleMenuKeyboard = atWidth(screenWidths.Wide, {

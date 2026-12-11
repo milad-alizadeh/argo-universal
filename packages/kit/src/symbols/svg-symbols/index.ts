@@ -11,12 +11,13 @@ import { GitPullRequestDraftIcon } from './git-pull-request-draft';
 import { GripIcon } from './grip';
 import type { SvgSymbolProps } from './svg-symbol-frame';
 import { VoiceBarsIcon } from './voice-bars';
+import { WorkflowIcon } from './workflow';
 
 export type { SvgSymbolProps } from './svg-symbol-frame';
 
 /*
  * The icons SF Symbols and Material Symbols cannot draw: git's branches and pull request states, and the web's
- * grouped-row chevron and the voice button's bars. Each is a small react-native-svg component with its own paths, drawn the same on every
+ * grouped-row chevron, the voice button's bars and a workflow's grid. Each is a small react-native-svg component with its own paths, drawn the same on every
  * platform (ADR-0041). `git-symbols.ts` and `list-view-symbols.ts` map Argo icon names to these names.
  */
 export const svgSymbols = {
@@ -31,6 +32,7 @@ export const svgSymbols = {
   'git-pull-request-closed': GitPullRequestClosedIcon,
   'git-pull-request-conflict': GitPullRequestConflictIcon,
   'git-pull-request-draft': GitPullRequestDraftIcon,
+  workflow: WorkflowIcon,
 } as const satisfies Record<
   string,
   (props: SvgSymbolProps) => React.JSX.Element

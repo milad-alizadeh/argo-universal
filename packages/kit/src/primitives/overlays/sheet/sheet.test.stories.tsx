@@ -51,6 +51,24 @@ export const ScreensInDrawer: Story = screensAt(layoutWidths.phone);
 
 export const ScreensInPopover: Story = screensAt(layoutWidths.wide);
 
+export const RootCloseFollowsTheTitle: Story = {
+  beforeEach: (): Promise<void> => settleLayout('phone'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Settings' }));
+    const sheet = within(await body.findByRole('dialog', { name: 'Settings' }));
+    const title = await sheet.findByRole('heading', { name: 'Settings' });
+    const close = sheet.getByRole('button', { name: 'Close' });
+
+    await expect(title.compareDocumentPosition(close)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    await userEvent.click(close);
+    await waitFor(() =>
+      expect(body.queryByRole('dialog', { name: 'Settings' })).toBeNull(),
+    );
+  },
+};
+
 const answerSheet = { name: 'Sheet' };
 
 // A sheet the app opens itself, with no trigger to anchor a popover on.

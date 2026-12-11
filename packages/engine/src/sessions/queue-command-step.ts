@@ -15,7 +15,7 @@ type QueueContext = Pick<
   | 'queueHolds'
   | 'queueHoldConnections'
   | 'dispatchingQueueId'
-> & { input: Pick<SessionContext['input'], 'createId'> };
+> & { input: Pick<SessionContext['input'], 'createId' | 'now'> };
 
 type QueueEvent = Extract<SessionCommand, { type: 'session.queue' }>;
 
@@ -83,7 +83,7 @@ const changeOf = (
     : changePromptQueue(
         context,
         { ...command, sender, queuedId, landed },
-        context.input.createId,
+        context.input,
       );
 
 function acceptQueueCommand(

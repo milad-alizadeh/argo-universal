@@ -1,4 +1,4 @@
-import type { ParamsParser } from '@agentclientprotocol/sdk';
+import type { ParamsParser } from '@agentclientprotocol/sdk/unstable';
 import type { createRejectionCounter } from '@repo/machine-log';
 import type { Schema, ValidateFunction } from 'ajv';
 import type Ajv from 'ajv/dist/core.js';

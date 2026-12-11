@@ -1,16 +1,17 @@
 import type { SentPromptSender, PromptSender } from '@repo/contracts';
+import type { SessionStarter } from './session-starter';
 
 // Who starts native work: the Session that started a new Session, and who sent its Prompt.
 export type SessionOrigin = {
   startedBySessionId: string | null;
   sender: PromptSender;
+  remoteStarterSessionId?: string;
+  // Where a person's start came from; other starters are told by their sender.
+  startedFrom?: SessionStarter;
 };
 
-// A caller's origin, with a new Session's pre-allocated id and the signal that stops its admission.
-export type NativeStartRequest = SessionOrigin & {
-  sessionId?: string;
-  signal?: AbortSignal;
-};
+// A caller's origin, with the signal that stops its admission.
+export type NativeStartRequest = SessionOrigin & { signal?: AbortSignal };
 
 // One Prompt on its way: who sends it, the id it takes, and the caller's budget, which also stops its admission.
 export type PromptSend<Sender extends PromptSender = PromptSender> = {

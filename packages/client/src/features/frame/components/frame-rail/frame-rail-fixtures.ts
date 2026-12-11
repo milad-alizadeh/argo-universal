@@ -25,6 +25,13 @@ export const collapsedRail = {
   sidebarShown: false,
 } satisfies FrameRailFixture;
 
+// Two Sessions need attention and one of them is a task's Unread run, so Sessions and Scheduled each count one.
+export const scheduledAttentionRail = {
+  ...expandedRail,
+  attentionCount: 2,
+  scheduledAttentionCount: 1,
+} satisfies FrameRailFixture;
+
 // A Project whose Plugins add more sections than a short window holds.
 export const manyPluginSectionsRail = {
   ...expandedRail,

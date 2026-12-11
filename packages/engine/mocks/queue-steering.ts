@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import type { QueuedPrompt } from '@repo/contracts';
 import type { ScriptedScenario } from '@repo/mocks/agent/scripted-scenario';
 import { findMachineActor } from '../src/lib/machine-actor';

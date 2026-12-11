@@ -3,6 +3,7 @@ import { type AppServer, ownAppServer, pairedAppServer } from './app-server';
 import {
   forgetKnownServer,
   keepKnownServer,
+  keepKnownServerName,
   keepLookedAtServer,
   loadKnownServers,
   loadLookedAtServer,
@@ -25,6 +26,8 @@ export interface ServersStore {
   look: (id: string) => void;
   // Lists a Server this Device has just paired with, keeps it, and shows it; its Connection opens at once.
   add: (server: KnownServer) => void;
+  // The current name reported by an authenticated paired Server.
+  reportName: (id: string, name: string) => void;
   // Forgets a Server this Device has unpaired from; the App looks at its own Server if it was showing that one. The own Server cannot be removed.
   remove: (id: string) => void;
 }
@@ -40,7 +43,10 @@ class AppServersStore implements ServersStore {
   private snapshot: ServersSnapshot;
   private loading: Promise<void> | undefined;
 
-  public constructor(ownServerUrl: string | undefined) {
+  public constructor(
+    ownServerUrl: string | undefined,
+    private readonly hooks: Required<ServersStoreHooks>,
+  ) {
     this.own = ownServerUrl === undefined ? [] : [ownAppServer(ownServerUrl)];
     this.snapshot = {
       servers: this.own,
@@ -72,6 +78,8 @@ class AppServersStore implements ServersStore {
     const added = pairedAppServer(known);
     const others = this.snapshot.servers.filter(({ id }) => id !== added.id);
 
+    for (const remember of this.hooks.onAdded) remember(known.key);
+
     this.set({
       servers: [...others, added],
       lookingAt: added.id,
@@ -89,6 +97,8 @@ class AppServersStore implements ServersStore {
 
     if (servers.length === this.snapshot.servers.length) return;
 
+    for (const forget of this.hooks.onForgotten) forget(id);
+
     this.set({
       servers,
       lookingAt: shownOrOwn(servers, this.snapshot.lookingAt),
@@ -96,6 +106,20 @@ class AppServersStore implements ServersStore {
     });
     void forgetKnownServer(id);
     void forgetServerHistory(id);
+  };
+
+  public readonly reportName = (id: string, reported: string): void => {
+    const name = reported.trim();
+    const server = this.snapshot.servers.find((entry) => entry.id === id);
+
+    if (!server || server.serverDevice || !name || server.name === name) return;
+
+    const servers = this.snapshot.servers.map((entry) =>
+      entry === server ? { ...entry, name } : entry,
+    );
+
+    this.set({ ...this.snapshot, servers });
+    keepKnownServerName(id, name);
   };
 
   private set(next: ServersSnapshot): void {
@@ -120,8 +144,16 @@ class AppServersStore implements ServersStore {
   }
 }
 
-export const createServersStore = (ownServerUrl?: string): ServersStore =>
-  new AppServersStore(ownServerUrl);
+export interface ServersStoreHooks {
+  onForgotten?: readonly ((serverId: string) => void)[];
+  onAdded?: readonly ((serverId: string) => void)[];
+}
+
+export const createServersStore = (
+  ownServerUrl?: string,
+  // What the App keeps on the Device for a Server is wiped through `onForgotten` when the Server is unpaired or removed, and lifted through `onAdded` when it is paired again.
+  { onForgotten = [], onAdded = [] }: ServersStoreHooks = {},
+): ServersStore => new AppServersStore(ownServerUrl, { onForgotten, onAdded });
 
 /*
  * A Server the App can show: one it holds with somewhere to open a Connection. A paired Server whose address this

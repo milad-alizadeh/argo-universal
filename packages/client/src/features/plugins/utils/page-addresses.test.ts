@@ -78,6 +78,21 @@ it('shows a new Page state only once its address has drawn', async () => {
   expect(stateOf()).toEqual({ query: 'crash' });
 });
 
+it('keeps the rendered rows when a new Page state changes only the Screen title', async () => {
+  const cache = cacheOverMemory();
+  const screen = onScreen(cache, issues);
+
+  await settled();
+  const before = rowsOf(screen.answer());
+  await cache.addresses.change(issues, { query: 'bug' });
+  const edited = onScreen(cache, issues);
+
+  expect(kept(edited.answer()).root.props.title).toBe('bug');
+  expect(rowsOf(edited.answer())[0]).toBe(before[0]);
+  edited.leave();
+  screen.leave();
+});
+
 it('reads the first page again for an empty change, as a pull, and keeps the pages already loaded', async () => {
   const cache = cacheOverMemory();
 
@@ -175,4 +190,22 @@ it('does not draw an address again that is already kept when it is prefetched', 
   await cache.addresses.prefetch(issues);
 
   expect(cache.server.requests).toHaveLength(1);
+});
+
+it('exposes a cold draw failure and draws the tree when the Server recovers', async () => {
+  const cache = cacheOverMemory();
+  cache.server.failing = 'Plugin draw failed';
+  const screen = onScreen(cache, issues);
+
+  await settled();
+  expect(screen.error()?.message).toBe('Plugin draw failed');
+  expect(screen.answer()).toBeUndefined();
+
+  cache.server.failing = undefined;
+  cache.addresses.markStale({ pluginId: 'tracker' });
+
+  await settled();
+  expect(screen.error()).toBeNull();
+  expect(rowsOf(screen.answer())[0]?.props.title).toBe('Row 0');
+  screen.leave();
 });

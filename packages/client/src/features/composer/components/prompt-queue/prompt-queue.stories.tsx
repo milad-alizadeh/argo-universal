@@ -8,7 +8,9 @@ import {
   queuedPrompts,
   singlePrompt,
   steerablePrompts,
+  steerableWithDelegatedResult,
   editingElsewhere,
+  imagePrompts,
 } from './prompt-queue-fixtures';
 import { QueueComposerExample } from './queue-composer.mocks';
 
@@ -43,9 +45,15 @@ export const Queued: Story = {};
 
 export const Attachment: Story = { args: attachmentOnly };
 
+export const Images: Story = { args: imagePrompts };
+
 export const DelegatedResults: Story = { args: delegatedResults };
 
 export const Steerable: Story = { args: steerablePrompts };
+
+export const SteerableWithDelegatedResult: Story = {
+  args: steerableWithDelegatedResult,
+};
 
 export const SingleQueued: Story = { args: singlePrompt };
 

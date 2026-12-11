@@ -1,14 +1,29 @@
-import { QueryClient } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { TRPC } from '#features/connection';
+import {
+  feedKeyPrefix,
+  feedQueryDefaults,
+  snapshotKeyPrefix,
+  snapshotQueryDefaults,
+} from './features/feed/api/feed-query';
+import { treesKey } from './features/plugins/utils/page-keys';
+import { rowAnswerPrefix } from './features/plugins/utils/session-row-cache';
+import { keptForMs } from './kept-for';
+import { serverKey } from './lib/product/server-key';
+
+export const loadingTreesKey = (serverId: string): QueryKey =>
+  serverKey(serverId, 'plugin-loading-tree');
 
 const minuteMs = 60_000,
-  minutesKept = 30;
+  minutesKept = 30,
+  rowAnswerMinutesKept = 5;
 
 const keptFor = minutesKept * minuteMs;
 
-const hoursKept = 24;
+const rowAnswersKeptFor = rowAnswerMinutesKept * minuteMs;
 
 // A Plugin page's tree is asked for again behind the kept one on every visit, so keeping it costs one stale draw and saves the first draw from waiting on a Plugin start and its Loader's reads.
-const pageTreesKeptFor = hoursKept * 60 * minuteMs;
+const pageTreesKeptFor = keptForMs;
 
 /*
  * The Server's own lists: each is what a list screen waits on before it can draw a row, and each changes
@@ -18,21 +33,35 @@ const pageTreesKeptFor = hoursKept * 60 * minuteMs;
  *
  * In memory only: nothing is written to the Device, so a cold start loads from the Server as it always did.
  */
-const keptQueries: readonly (readonly string[])[] = [
-  ['agents', 'servers'],
-  ['agents', 'registry'],
-  ['projects', 'list'],
-  ['system', 'info'],
-];
+const listsFreshFor = 30_000;
 
-// A kept list is still asked for again on every visit; what it keeps is what the reader sees meanwhile.
-export function createQueryClient(): QueryClient {
-  const client = new QueryClient();
+/*
+ * Each kept list is named through the real tRPC proxy, so a renamed procedure cannot leave its key dead (finding 8 of #2685).
+ * A list draws its kept answer while an invalidation or a later visit refreshes it.
+ */
+export function keepServerLists(queryClient: QueryClient, trpc: TRPC): void {
+  for (const key of [
+    trpc.agent.list.pathKey(),
+    trpc.registry.get.pathKey(),
+    trpc.project.list.pathKey(),
+    trpc.session.list.pathKey(),
+    trpc.system.info.pathKey(),
+    trpc.plugin.list.pathKey(),
+    trpc.plugins.declared.pathKey(),
+  ])
+    queryClient.setQueryDefaults(key, {
+      gcTime: keptFor,
+      staleTime: listsFreshFor,
+    });
+}
 
-  for (const path of keptQueries)
-    client.setQueryDefaults([path], { gcTime: keptFor });
+export function keepServerQueries(client: QueryClient, serverId: string): void {
+  client.setQueryDefaults(treesKey(serverId), { gcTime: pageTreesKeptFor });
+  client.setQueryDefaults(rowAnswerPrefix(serverId), {
+    gcTime: rowAnswersKeptFor,
+  });
 
-  client.setQueryDefaults(['pluginPageTree'], { gcTime: pageTreesKeptFor });
-
-  return client;
+  // A Feed is kept current by its subscription, so it is never stale on a clock.
+  client.setQueryDefaults(feedKeyPrefix(serverId), feedQueryDefaults);
+  client.setQueryDefaults(snapshotKeyPrefix(serverId), snapshotQueryDefaults);
 }

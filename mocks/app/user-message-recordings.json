@@ -38,5 +38,40 @@
         }
       ]
     }
+  },
+  {
+    "agent": "agent-1",
+    "recording": "video-prompt",
+    "row": {
+      "id": "9b2c7930-a8ad-4a29-bdeb-fd539394c4a3:user",
+      "sessionId": "ee1096c7-cb6f-4443-82b8-7ad05652f5b9",
+      "position": 0,
+      "revision": 1,
+      "turnId": "9b2c7930-a8ad-4a29-bdeb-fd539394c4a3",
+      "state": "settled",
+      "sessionUpdate": "user_message",
+      "messageId": "9b2c7930-a8ad-4a29-bdeb-fd539394c4a3:user",
+      "content": [
+        {
+          "type": "resource_link",
+          "name": "clip.mp4",
+          "uri": "/blobs/275994446fc6f01af23003c37409d829f140676a92759f6767039ccd7aa09080",
+          "mimeType": "video/mp4",
+          "size": 85765,
+          "blob": {
+            "blobId": "275994446fc6f01af23003c37409d829f140676a92759f6767039ccd7aa09080",
+            "mime": "video/mp4",
+            "bytes": 85765
+          }
+        }
+      ],
+      "_meta": {
+        "argo": {
+          "sender": {
+            "type": "user"
+          }
+        }
+      }
+    }
   }
 ]

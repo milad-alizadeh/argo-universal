@@ -12,12 +12,17 @@ import {
   useCreateProjectSchedule,
   useEditProjectSchedule,
 } from '#features/project-schedules';
+import { useLookAtForNavigation } from '#features/servers';
+import { sessionMissing } from '#features/sessions';
 import { useNavigate } from '#lib/product/navigation/navigation';
+import { useServerScope } from '#lib/product/server-scope';
 import { ScheduleFormView } from './schedule-form-view';
 import { scheduleHref } from './schedule-href';
 import { useScheduleTiming } from './use-schedule-timing';
 
 export type ScheduleContext = { projectId: string; agent: string };
+
+const snapshotRetries = 3;
 
 export function ScheduleFormScreen({
   context,
@@ -61,6 +66,36 @@ export function ScheduleFormScreen({
       }))}
     />
   );
+}
+
+export function SessionScheduleForm({
+  sessionId,
+  onClose,
+}: {
+  sessionId: string;
+  onClose: () => void;
+}): ReactElement {
+  const trpc = useTRPC();
+
+  const session = useQuery(
+    trpc.session.get.queryOptions(
+      { sessionId },
+      {
+        retry: (count, error) =>
+          !sessionMissing(error) && count < snapshotRetries,
+      },
+    ),
+  );
+
+  if (sessionMissing(session.error))
+    return <ScheduleFormScreen onClose={onClose} />;
+
+  if (session.isError)
+    return <FormStatus description="Could not load the selected Session." />;
+
+  if (session.isPending) return <FormStatus description="Loading Session…" />;
+
+  return <ScheduleFormScreen context={session.data} onClose={onClose} />;
 }
 
 function FormStatus({ description }: { description: string }): ReactElement {
@@ -139,10 +174,13 @@ function useSaveSchedule(
   'onSubmit' | 'saving' | 'error'
 > {
   const navigate = useNavigate();
+  const look = useLookAtForNavigation();
+  const { id: serverId } = useServerScope();
 
+  // A Schedule saved from another Server's tab opens on that Server.
   const create = useCreateProjectSchedule((schedule) => {
     onClose();
-    navigate(scheduleHref(schedule));
+    look(serverId, () => navigate(scheduleHref(schedule)));
   });
 
   const edit = useEditProjectSchedule(onClose);
