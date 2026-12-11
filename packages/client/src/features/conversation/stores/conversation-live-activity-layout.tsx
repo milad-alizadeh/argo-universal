@@ -1,9 +1,9 @@
 import {
   Button,
+  Capsule,
   Circle,
   HStack,
   Image,
-  ProgressView,
   Spacer,
   Text,
   VStack,
@@ -11,19 +11,16 @@ import {
 } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
+  Animation,
+  animation,
   background,
   buttonStyle,
-  clipped,
   fixedSize,
   font,
   foregroundStyle,
   frame,
-  labelsHidden,
   lineLimit,
   padding,
-  progressViewStyle,
-  rotationEffect,
-  tint,
 } from '@expo/ui/swift-ui/modifiers';
 import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
 import type * as React from 'react';
@@ -53,63 +50,49 @@ export function conversationLiveActivityLayout(
     inset: 20,
     caption: 12,
     title: 16,
-    waveform: 22,
+    waveform: 20,
     microphone: 22,
     end: 20,
-    compactWaveform: 19,
+    compactWaveform: 17,
     compactMicrophone: 18,
   };
 
   /*
-   * The wave is system timer bars stood upright, half of them rising while the others fall through each sweep the
-   * App hands over. It is the still waveform without a sweep, and on the Always-On display, which runs no animation.
+   * The wave is the system Now Playing waveform's shape, measured from Apple's footage of Music in the Dynamic Island:
+   * six capsules 3 points wide, centred on one line, the tallest 20 points and a resting one a dot. Each update hands
+   * new heights and the system eases every bar to its own. The Always-On display runs no animation, so it shows dots.
    */
   const wave = {
-    thickness: 4,
-    gap: 2,
-    uprightDegrees: -90,
-    bars: [
-      { share: 0.55, risesFirst: true },
-      { share: 1, risesFirst: false },
-      { share: 0.7, risesFirst: true },
-      { share: 0.85, risesFirst: false },
-    ],
+    width: 3,
+    gap: 2.5,
+    bars: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'],
   };
 
-  const bars = (
-    look: Look,
-    size: number,
-    sweep: NonNullable<typeof content.sweep>,
-  ): React.JSX.Element => (
+  const waveform = (look: Look, size: number): React.JSX.Element => (
     <HStack spacing={wave.gap} modifiers={[frame({ height: size })]}>
-      {wave.bars.map(({ share, risesFirst }) => (
-        <ProgressView
-          key={share}
-          timerInterval={{
-            lower: new Date(sweep.from),
-            upper: new Date(sweep.to),
-          }}
-          countsDown={risesFirst === sweep.reversed}
-          modifiers={[
-            progressViewStyle('linear'),
-            tint(look.waveform),
-            labelsHidden(),
-            frame({ width: size * share, height: wave.thickness }),
-            clipped(),
-            rotationEffect(wave.uprightDegrees),
-            frame({ width: wave.thickness, height: size * share }),
-          ]}
-        />
-      ))}
+      {wave.bars.map((name, bar) => {
+        const heard = content.wave[bar] ?? 0;
+        const shown = environment.isLuminanceReduced ? 0 : heard;
+
+        return (
+          <Capsule
+            key={name}
+            modifiers={[
+              foregroundStyle(look.waveform),
+              frame({
+                width: wave.width,
+                height: wave.width + (size - wave.width) * shown,
+              }),
+              animation(
+                Animation.easeInOut({ duration: content.waveStepSeconds }),
+                shown,
+              ),
+            ]}
+          />
+        );
+      })}
     </HStack>
   );
-
-  const waveform = (look: Look, size: number): React.JSX.Element =>
-    content.sweep && !environment.isLuminanceReduced ? (
-      bars(look, size, content.sweep)
-    ) : (
-      <Image systemName="waveform" size={size} color={look.waveform} />
-    );
 
   const microphone = (look: Look, size: number): React.JSX.Element => (
     <Image

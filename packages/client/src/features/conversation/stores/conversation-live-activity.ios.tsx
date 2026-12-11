@@ -13,14 +13,18 @@ import {
   liveActivityPress,
   liveActivityStep,
   liveActivityTokens,
+  stillWave,
   type LiveActivityColors,
   type Adapt,
   type LiveActivityContent,
-  type WaveSweep,
 } from '../utils/conversation-live-activity-content';
 import type { ConversationLiveActivityProps } from './conversation-live-activity';
 import { conversationLiveActivityLayout } from './conversation-live-activity-layout';
-import { runWaveSweeps, waveMoves } from './wave-sweeps';
+import {
+  phoneVoiceLevel,
+  readPhoneLevelsInBackground,
+} from './phone-conversation-environment';
+import { runWaveBars, waveMoves } from './wave-bars';
 
 type Content = LiveActivityContent<ColorValue>;
 
@@ -84,13 +88,23 @@ function useShown(
   return current;
 }
 
-// The sweep the wave is on while it moves, and none once it stops.
-function useWaveSweep(moving: boolean): WaveSweep | undefined {
-  const [sweep, setSweep] = useState<WaveSweep>();
+// The heights of the wave's bars while it moves, read from the call's level, and dots once it stops.
+function useWaveBars(moving: boolean): readonly number[] {
+  const [bars, setBars] = useState(stillWave);
 
-  useEffect(() => (moving ? runWaveSweeps(setSweep) : undefined), [moving]);
+  useEffect(() => {
+    if (!moving) return;
 
-  return sweep;
+    readPhoneLevelsInBackground(true);
+    const stop = runWaveBars(phoneVoiceLevel, setBars);
+
+    return (): void => {
+      stop();
+      readPhoneLevelsInBackground(false);
+    };
+  }, [moving]);
+
+  return bars;
 }
 
 type ShownProps = ConversationLiveActivityProps & {
@@ -107,17 +121,17 @@ function ShownLiveActivity({
 }: ShownProps): null {
   const dark = useThemeColors();
 
-  // A muted call's wave is still, so it runs no sweep and sends no update for one.
-  const sweep = useWaveSweep(waveMoves(conversationId, microphoneMuted));
+  // A muted call's wave rests as dots, so it reads no level and sends no update for one.
+  const wave = useWaveBars(waveMoves(conversationId, microphoneMuted));
 
   const content = useMemo(
     () =>
       liveActivityContent(
-        { conversationId, microphoneMuted, sweep },
+        { conversationId, microphoneMuted, wave },
         { light, dark },
         adapt,
       ),
-    [conversationId, microphoneMuted, sweep, light, dark],
+    [conversationId, microphoneMuted, wave, light, dark],
   );
 
   const current = useShown(active, content);

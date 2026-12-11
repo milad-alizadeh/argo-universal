@@ -8,8 +8,10 @@ import {
   liveActivityPress,
   liveActivityStep,
   liveActivityTokens,
-  nextWaveSweep,
-  waveSweepMs,
+  stillWave,
+  waveBarCount,
+  waveBars,
+  waveStepMs,
   type LiveActivityContent,
 } from './conversation-live-activity-content';
 
@@ -109,28 +111,31 @@ describe("the Conversation Live Activity's content", () => {
     });
   });
 
-  it('hands a live call the sweep its wave is on', () => {
-    const sweep = nextWaveSweep(undefined, 1000);
+  it("hands a live call its wave's heights and how long a step lasts", () => {
+    const wave = waveBars(1, 0);
 
     const live = liveActivityContent(
-      { conversationId: 'c1', microphoneMuted: false, sweep },
+      { conversationId: 'c1', microphoneMuted: false, wave },
       colors,
       pair,
     );
 
-    expect(live?.sweep).toBe(sweep);
+    expect(live?.wave).toBe(wave);
+    expect(live?.waveStepSeconds).toBe(waveStepMs / 1000);
   });
 
-  it('hands a muted call no sweep, so its waveform is still', () => {
-    const sweep = nextWaveSweep(undefined, 1000);
-
+  it("rests a muted call's wave as dots, whatever it hears", () => {
     const muted = liveActivityContent(
-      { conversationId: 'c1', microphoneMuted: true, sweep },
+      { conversationId: 'c1', microphoneMuted: true, wave: waveBars(1, 0) },
       colors,
       pair,
     );
 
-    expect(muted?.sweep).toBeUndefined();
+    expect(muted?.wave).toBe(stillWave);
+  });
+
+  it('rests the wave as dots before the call has a level', () => {
+    expect(contentOf('c1', false)?.wave).toBe(stillWave);
   });
 
   it("sits a muted mic on a wash of the danger colour, stronger on the dark theme's ground", () => {
@@ -187,21 +192,66 @@ describe("the Conversation Live Activity's content", () => {
   });
 });
 
-describe("the wave's sweeps", () => {
-  it('starts each sweep now, for one sweep long', () => {
-    expect(nextWaveSweep(undefined, 1000)).toMatchObject({
-      from: 1000,
-      to: 1000 + waveSweepMs,
-    });
+// Whether each bar stands clearly apart from the one before it.
+const gapsOf = (bars: readonly number[]): boolean[] =>
+  bars.slice(1).map((height, bar) => Math.abs(height - (bars[bar] ?? 0)) > 0.1);
+
+describe("the wave's bars", () => {
+  const steps = Array.from({ length: 40 }, (_, step) => step);
+
+  it('is six bars', () => {
+    expect(waveBars(0.5, 0)).toHaveLength(waveBarCount);
+    expect(waveBarCount).toBe(6);
   });
 
-  it('reverses the bars with every sweep, so the ones that rose fall', () => {
-    const first = nextWaveSweep(undefined, 0);
-    const second = nextWaveSweep(first, waveSweepMs);
-    const third = nextWaveSweep(second, 2 * waveSweepMs);
+  it('rests every bar as a dot when the call is silent', () => {
+    expect(waveBars(0, 3)).toBe(stillWave);
+    expect(waveBars(0.001, 3)).toBe(stillWave);
+    expect(stillWave).toEqual([0, 0, 0, 0, 0, 0]);
+  });
 
-    expect(second.reversed).toBe(!first.reversed);
-    expect(third.reversed).toBe(first.reversed);
+  it('keeps every bar between a dot and full height', () => {
+    for (const step of steps) {
+      for (const height of waveBars(1, step)) {
+        expect(height).toBeGreaterThan(0);
+        expect(height).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('stands a louder call taller, bar for bar', () => {
+    const quiet = waveBars(0.05, 4);
+    const loud = waveBars(0.6, 4);
+
+    for (const [bar, height] of loud.entries())
+      expect(height).toBeGreaterThan(quiet[bar] ?? 1);
+  });
+
+  it('stands neighbours at clearly different heights at most steps', () => {
+    const apart = steps.flatMap((step) => gapsOf(waveBars(1, step)));
+
+    const share = apart.filter(Boolean).length / apart.length;
+
+    expect(share).toBeGreaterThan(0.75);
+  });
+
+  it('moves every bar at every step, each through its own dips and peaks', () => {
+    const heights = steps.map((step) => waveBars(0.6, step));
+    const peak = Math.max(...heights.flat());
+
+    for (let bar = 0; bar < waveBarCount; bar++) {
+      const own = heights.map((bars) => bars[bar] ?? 0);
+
+      for (const [step, height] of own.slice(1).entries())
+        expect(height).not.toBe(own[step]);
+
+      expect(Math.max(...own)).toBeGreaterThan(0.9 * peak);
+      expect(Math.min(...own)).toBeLessThan(0.4 * peak);
+    }
+  });
+
+  it('gives the same heights for the same level and step', () => {
+    expect(waveBars(0.3, 7)).toEqual(waveBars(0.3, 7));
   });
 });
 

@@ -149,26 +149,57 @@ const lockScreenOf = <Color>(
 });
 
 /*
- * One pass of the wave's bars. A Live Activity runs no animation of its own, but the system moves a timer bar between
- * two times by itself, so a sweep names those times and which way the bars go; the next sweep reverses them.
+ * The wave is a row of capsules, each as tall as its share of the call's level. A Live Activity runs no animation of
+ * its own, but the system eases a view from one update's size to the next, so the App hands over new heights every
+ * step and the bars bounce between them.
  */
-export interface WaveSweep {
-  from: number;
-  to: number;
-  reversed: boolean;
+const millisecondsPerSecond = 1000;
+
+export const waveBarCount = 6;
+
+export const waveStepMs = 350;
+
+// Every bar a dot: the wave of a silent, muted or ended call.
+export const stillWave: readonly number[] = Array.from(
+  { length: waveBarCount },
+  () => 0,
+);
+
+// Under this a voice is silence, and the bars rest as dots and send no update.
+const quietest = 0.02;
+
+// How much of the level a bar shows at a dip; a peak shows all of it.
+const dip = 0.25;
+
+// How far through its bounce each bar moves per step, and where it starts: no two alike, so neighbours differ.
+const bounces = [
+  { turn: 0.47, start: 0.1 },
+  { turn: 0.37, start: 0.55 },
+  { turn: 0.43, start: 0.8 },
+  { turn: 0.31, start: 0.3 },
+  { turn: 0.41, start: 0.65 },
+  { turn: 0.35, start: 0.95 },
+];
+
+const hundredths = 100;
+
+// The level as the Session row's Band lifts it, so ordinary speech fills the bars.
+const liftRate = 4;
+
+// Each bar's height at a step, from 0 (a dot) to 1 (full height), for a level from 0 to 1.
+export function waveBars(level: number, step: number): readonly number[] {
+  const loud = 1 - Math.exp(-liftRate * Math.max(0, level));
+
+  if (loud < quietest) return stillWave;
+
+  return bounces.map(({ turn, start }) => {
+    const swing = (1 + Math.sin(2 * Math.PI * (start + turn * step))) / 2;
+
+    return (
+      Math.round(loud * (dip + (1 - dip) * swing) * hundredths) / hundredths
+    );
+  });
 }
-
-export const waveSweepMs = 2000;
-
-// The sweep after `previous`, starting now: the bars that rose fall, and the ones that fell rise.
-export const nextWaveSweep = (
-  previous: WaveSweep | undefined,
-  now: number,
-): WaveSweep => ({
-  from: now,
-  to: now + waveSweepMs,
-  reversed: !(previous?.reversed ?? true),
-});
 
 // Everything the Live Activity draws from: it runs outside the App, so it is handed each surface's look.
 export interface LiveActivityContent<Color> {
@@ -179,22 +210,24 @@ export interface LiveActivityContent<Color> {
   // What the mic button does next, as the Composer's says it.
   microphoneLabel: string;
   title: string;
-  // The wave's current sweep while the call hears the person; none once they mute, and the waveform is still.
-  sweep: WaveSweep | undefined;
+  // Each bar's height, from 0 (a dot) to 1; all dots while the call is silent or muted.
+  wave: readonly number[];
+  // How long the bars take from one update's heights to the next.
+  waveStepSeconds: number;
   island: LiveActivityLook;
   lockScreen: LiveActivityLook<Color>;
 }
 
-// The call the Live Activity is for, whether its microphone is muted, and the sweep its wave is on.
+// The call the Live Activity is for, whether its microphone is muted, and the heights of its wave's bars.
 export interface LiveActivityCall {
   conversationId: string | undefined;
   microphoneMuted: boolean;
-  sweep?: WaveSweep;
+  wave?: readonly number[];
 }
 
 // What to draw for the call, or nothing without a call or before both themes have their colours.
 export function liveActivityContent<Color>(
-  { conversationId, microphoneMuted, sweep }: LiveActivityCall,
+  { conversationId, microphoneMuted, wave }: LiveActivityCall,
   { light, dark }: Partial<Themes>,
   adapt: Adapt<Color>,
 ): LiveActivityContent<Color> | undefined {
@@ -209,7 +242,8 @@ export function liveActivityContent<Color>(
     microphoneSymbol: microphoneMuted ? 'mic.slash.fill' : 'mic.fill',
     microphoneLabel: microphoneMuted ? 'Unmute microphone' : 'Mute microphone',
     title: microphoneMuted ? 'Muted' : 'Conversation',
-    sweep: microphoneMuted ? undefined : sweep,
+    wave: microphoneMuted || !wave ? stillWave : wave,
+    waveStepSeconds: waveStepMs / millisecondsPerSecond,
     island: lookOf(microphoneMuted, islandOf(themes)),
     lockScreen: lookOf(microphoneMuted, lockScreenOf(themes, adapt)),
   };
