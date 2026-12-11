@@ -11,6 +11,7 @@ import { answerYourself } from './grok-greeting';
 import { ScriptedGrokPeer } from './grok-peer';
 import { createGrokProvider, type GrokProvider } from './grok-provider';
 import {
+  grokAppReason,
   grokConnectReason,
   grokLimitMs,
   grokLimitWhy,
@@ -202,11 +203,24 @@ const providerFor = (
   });
 
 describe('the socket and person audio', () => {
-  it('refuses a call without a documented PCM rate', async () => {
+  it('asks an App that sends no rate to be updated', async () => {
     const peer = new ScriptedGrokPeer();
 
     await expect(
       providerFor(peer).start({ offer: 'offer', briefing: 'briefing' }),
+    ).rejects.toThrow(grokAppReason);
+    expect(peer.closed).toBe(true);
+  });
+
+  it('refuses a call at a rate xAI does not document', async () => {
+    const peer = new ScriptedGrokPeer();
+
+    await expect(
+      providerFor(peer).start({
+        offer: 'offer',
+        briefing: 'briefing',
+        sampleRate: 96000,
+      }),
     ).rejects.toThrow(grokRateReason);
     expect(peer.closed).toBe(true);
   });

@@ -300,7 +300,7 @@ public final class ArgoConversationLevelsModule: Module {
     rtcConfig.category = AVAudioSession.Category.playAndRecord.rawValue
     rtcConfig.mode = AVAudioSession.Mode.videoChat.rawValue
     rtcConfig.categoryOptions = options
-    RTCAudioSessionConfiguration.setWebRTCConfiguration(rtcConfig)
+    RTCAudioSessionConfiguration.setWebRTC(rtcConfig)
 
     let rtcSession = RTCAudioSession.sharedInstance()
     rtcSession.lockForConfiguration()

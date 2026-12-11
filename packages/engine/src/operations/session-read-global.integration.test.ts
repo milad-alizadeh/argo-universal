@@ -10,6 +10,9 @@ it('allows discovery and global reads while retaining Plugin secret masking', as
     value: 'fixture-private-read-secret',
   });
 
+  // The Plugin otherwise starts in the background whenever something asks for it, between the two reads.
+  await host.caller.plugin.activate({ pluginId: 'probe' });
+
   for (const id of [
     'registry.get',
     'agent.list',

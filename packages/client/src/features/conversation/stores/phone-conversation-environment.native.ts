@@ -1,4 +1,5 @@
 import {
+  grokVoiceChannel,
   NativeConversationDiagnostic,
   type AppDiagnostic,
 } from '@repo/contracts';
@@ -36,6 +37,14 @@ import {
   recoverPhoneAudioAfterInterruption,
 } from './phone-conversation-audio';
 import { playPhoneCue, releasePhoneCues } from './phone-cue';
+import { countAudioPackets, recordNativeDiagnostic } from './phone-diagnostics';
+import {
+  PhonePcmCall,
+  PhonePcmMicrophone,
+  phonePcmRate,
+  type PcmVoiceNative,
+} from './phone-pcm-voice';
+import { PhoneSamplePlayback } from './phone-sample';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 import { voicePlaybackGain } from './voice-loudness';
 
@@ -69,29 +78,7 @@ const levels = requireOptionalNativeModule<LevelsNative>(
   'ArgoConversationLevels',
 );
 
-const RtpReport = z.object({
-  type: z.enum(['outbound-rtp', 'inbound-rtp']),
-  kind: z.string().optional(),
-  mediaType: z.string().optional(),
-  packetsSent: z.number().int().nonnegative().optional(),
-  packetsReceived: z.number().int().nonnegative().optional(),
-});
-
-function recordNativeDiagnostic(
-  event: z.input<typeof NativeConversationDiagnostic>,
-  record: (event: AppDiagnostic, at: number) => void,
-): void {
-  const parsed = NativeConversationDiagnostic.safeParse(event);
-
-  if (!parsed.success) {
-    console.error('Ignored an invalid native Conversation diagnostic');
-
-    return;
-  }
-
-  const { kind, state, at } = parsed.data;
-  record({ kind, state }, at);
-}
+const pcmVoice = requireOptionalNativeModule<PcmVoiceNative>('ArgoPcmVoice');
 
 const configureNativeAudioSession = (): void => {
   if (levels?.configureConversationAudioSession) {
@@ -163,6 +150,17 @@ class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly releaseAudio = phoneAudioHold.acquire();
   private closed = false;
   private microphoneMuted = false;
+  private readonly pcm = new PhonePcmCall((input, output) => {
+    if (!conversationPartOff('levels'))
+      bands.set({ user: [input], agent: [output] });
+  });
+
+  // The microphone opened at the clock's rate is the PCM one, so the offer reads which call this is from it.
+  public usePcm(): void {}
+
+  public onPlayback(listener: (playback: VoicePlayback) => void): void {
+    this.pcm.onPlayback(listener);
+  }
 
   public observeDiagnostics(
     record: (event: AppDiagnostic, at?: number) => void,
@@ -216,6 +214,9 @@ class PhonePeer implements VoicePeer<PhoneStream> {
   }
 
   public async offer(microphone: Microphone): Promise<string> {
+    if (microphone instanceof PhonePcmMicrophone && pcmVoice)
+      return this.offerPcm(microphone, pcmVoice);
+
     const stream = streamOf(microphone);
 
     for (const track of stream.getTracks())
@@ -244,7 +245,26 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     return offer;
   }
 
-  public replaceMicrophone = microphoneReplacer(this.connection, streamOf);
+  // The glow reads the PCM.
+  private offerPcm(
+    microphone: PhonePcmMicrophone,
+    native: PcmVoiceNative,
+  ): Promise<string> {
+    this.pcm.open(this.connection, microphone, native);
+    bands.set(silentBands);
+
+    return offerWithCandidates(this.connection, {
+      label: grokVoiceChannel,
+      ordered: true,
+      opened: true,
+    });
+  }
+
+  private readonly replaceTrack = microphoneReplacer(this.connection, streamOf);
+
+  public replaceMicrophone = async (microphone: Microphone): Promise<void> => {
+    if (!this.pcm.keeps(microphone)) return this.replaceTrack(microphone);
+  };
 
   public setMicrophoneMuted(muted: boolean): void {
     this.microphoneMuted = muted;
@@ -267,33 +287,11 @@ class PhonePeer implements VoicePeer<PhoneStream> {
 
   public close(): void {
     this.closed = true;
+    this.pcm.stop();
     levels?.stop(this.connection._pcId);
     this.connection.close();
     this.releaseAudio();
   }
-}
-
-function countAudioPackets(
-  reports: Iterable<z.input<typeof RtpReport>>,
-): Extract<AppDiagnostic, { kind: 'rtp' }> | undefined {
-  const counts = { kind: 'rtp' as const, sent: 0, received: 0 };
-  let found = false;
-
-  for (const value of reports) {
-    const parsed = RtpReport.safeParse(value);
-
-    if (!parsed.success || !isAudioRtp(parsed.data)) continue;
-    const { type, packetsSent, packetsReceived } = parsed.data;
-    counts.sent += type === 'outbound-rtp' ? (packetsSent ?? 0) : 0;
-    counts.received += type === 'inbound-rtp' ? (packetsReceived ?? 0) : 0;
-    found ||= packetsSent !== undefined || packetsReceived !== undefined;
-  }
-
-  return found ? counts : undefined;
-}
-
-function isAudioRtp({ kind, mediaType }: z.infer<typeof RtpReport>): boolean {
-  return kind === 'audio' || mediaType === 'audio';
 }
 
 /*
@@ -329,37 +327,43 @@ class PhonePlayback implements VoicePlayback {
   }
 }
 
-// The phone does not play stored greetings yet.
-const noPlayback: VoicePlayback = {
-  stop: () => {},
-  setVolume: () => {},
-  setSpeaker: () => {},
-};
-
 const capturePhoneMicrophone = (): Promise<PhoneStream> =>
   mediaDevices.getUserMedia({ audio: true });
 
+const openPhoneMicrophone = async (
+  sampleRate: number | undefined,
+): Promise<Microphone> => {
+  const releaseAudio = phoneAudioHold.acquire();
+
+  try {
+    if (sampleRate !== undefined && pcmVoice)
+      return await PhonePcmMicrophone.open(pcmVoice, sampleRate, releaseAudio);
+
+    const stream = await openPhoneCapture(
+      setAudioModeAsync,
+      capturePhoneMicrophone,
+      configureNativeAudioSession,
+    );
+
+    return new PhoneMicrophone(stream, releaseAudio);
+  } catch (cause) {
+    releaseAudio();
+
+    throw cause;
+  }
+};
+
+// A phone has one route, so the device is the system's whichever is asked for.
 const environment: ConversationEnvironment<PhoneStream> = {
-  openMicrophone: async () => {
-    const releaseAudio = phoneAudioHold.acquire();
-
-    try {
-      const stream = await openPhoneCapture(
-        setAudioModeAsync,
-        capturePhoneMicrophone,
-        configureNativeAudioSession,
-      );
-
-      return new PhoneMicrophone(stream, releaseAudio);
-    } catch (cause) {
-      releaseAudio();
-
-      throw cause;
-    }
-  },
+  openMicrophone: (_device, sampleRate) => openPhoneMicrophone(sampleRate),
   createPeer: () => new PhonePeer(),
+  // A build made before `argo-pcm-voice` cannot carry Grok voice.
+  ...(pcmVoice && {
+    openPcm: () => ({ sampleRate: phonePcmRate, close: () => {} }),
+  }),
   playVoice: (stream) => new PhonePlayback(stream),
-  playSample: () => noPlayback,
+  playSample: (url) =>
+    new PhoneSamplePlayback(url, configureNativeAudioSession),
   // The phone's own route decides the speaker, as it does for the voice.
   playCue: (cue, _speaker, volume) => playPhoneCue(cue, volume),
   bands,

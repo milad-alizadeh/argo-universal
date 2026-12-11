@@ -2,6 +2,7 @@ import type {
   Microphone,
   ConversationCue,
   ConversationEnvironment,
+  PcmClock,
   VoicePeer,
   VoicePlayback,
 } from '../../src/features/conversation/types/conversation-environment';
@@ -77,7 +78,13 @@ class FakePeer implements VoicePeer {
   public sending: Microphone | undefined;
   // How often the sound sent up was replaced without a new offer.
   public replaced = 0;
+  // The clock a PCM call runs on.
+  public pcm: PcmClock | undefined;
   private listener: ((stream: MediaStream) => void) | undefined;
+
+  public usePcm(clock: PcmClock): void {
+    this.pcm = clock;
+  }
   private failed: (() => void) | undefined;
   private connected: (() => void) | undefined;
 
@@ -147,11 +154,18 @@ export class FakeEnvironment implements ConversationEnvironment {
 
   public constructor(private readonly refuse = false) {}
 
-  public openMicrophone(device: string | null): Promise<Microphone> {
+  // The rate the latest microphone was opened at; undefined for a media-track call.
+  public microphoneRate: number | undefined;
+
+  public openMicrophone(
+    device: string | null,
+    sampleRate?: number,
+  ): Promise<Microphone> {
     if (this.refuses(device)) return Promise.reject(new Error('denied'));
 
     this.microphone = new FakeMicrophone(device);
     this.microphonesOpened += 1;
+    this.microphoneRate = sampleRate;
 
     return Promise.resolve(this.microphone);
   }

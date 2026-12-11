@@ -53,12 +53,15 @@ function useTrailingContent(props: TrailingProps): ReactNode {
   );
 }
 
-// Trailing accessories follow the trailing items and give up their width before the title does.
+/*
+ * Trailing accessories follow the trailing items and give up their width before the title does. They centre on the row,
+ * as the accessory lane after them does, so a row with a subtitle keeps its buttons level with its check.
+ */
 const trailingClass = (accessories: ReactNode, tray: boolean): string =>
   cn(
     'flex-row items-center justify-end gap-1',
     tray ? 'h-6' : 'h-6 wide-type:h-5',
-    accessories === undefined ? 'shrink-0' : 'min-w-0 shrink',
+    accessories === undefined ? 'shrink-0' : 'min-w-0 shrink self-center',
   );
 
 export function Trailing(props: TrailingProps): ReactNode {
