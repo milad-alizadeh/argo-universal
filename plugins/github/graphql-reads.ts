@@ -5,8 +5,8 @@ import { checksPageSize } from './pull-checks';
 
 /*
  * The REST reads GitHub also answers through GraphQL, each as one query: a pull request, the Checks of one commit, its
- * review comments, a repository, the pull requests of one branch, and the signed-in login. A pull request's files stay
- * REST's alone, as GraphQL gives no patch.
+ * review comments, a repository, and the pull requests of one branch. A pull request's files stay REST's alone, as
+ * GraphQL gives no patch.
  * GraphQL has its own rate limit, so while REST's `core` limit is spent these reads still reach GitHub. Each answer is
  * turned back into the REST answer's shape, so the reads that parse it are the same either way.
  */
@@ -29,7 +29,6 @@ const pullQuery = `query($owner: String!, $name: String!, $number: Int!) {
       headRefName headRefOid baseRefName
       headRepository { nameWithOwner }
       baseRepository { nameWithOwner }
-      author { login }
       changedFiles additions deletions
       autoMergeRequest { mergeMethod }
     }
@@ -83,7 +82,6 @@ function restPull(pull: Json): Json {
       ref: valueAt(pull, ['baseRefName']) ?? null,
       repo: named(valueAt(pull, ['baseRepository', 'nameWithOwner'])),
     },
-    user: { login: valueAt(pull, ['author', 'login']) ?? null },
     changed_files: valueAt(pull, ['changedFiles']) ?? null,
     additions: valueAt(pull, ['additions']) ?? null,
     deletions: valueAt(pull, ['deletions']) ?? null,

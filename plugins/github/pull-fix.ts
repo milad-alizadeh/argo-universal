@@ -33,37 +33,17 @@ const isOn = (record?: FixRecord): boolean => record?.enabled === true;
 const stoppedOn = (record: FixRecord | undefined, head: string): boolean =>
   record?.stopHead === head;
 
-const notYours = 'Only pull requests you opened';
-
-// Opened by another account. An author or a signed-in account not known says nothing, so it is never taken for another.
-export const openedByAnother = (
-  { author }: Pick<PullInfo, 'author'>,
-  viewer?: string,
-): boolean =>
-  author !== undefined &&
-  viewer !== undefined &&
-  author.toLowerCase() !== viewer.toLowerCase();
-
-const yoursOf = (
-  record: FixRecord | undefined,
-  head: string,
-): AutomationState => {
-  if (isOn(record)) return { on: true, available: true };
-
-  return stoppedOn(record, head) ? stoppedOf(head) : idle;
-};
-
 /*
- * Auto-fix as the Change offers it: only on a pull request the signed-in account opened, and a stop is told while its
- * commit is the head.
+ * Auto-fix as the Change offers it: available on any attached pull request, and a stop is told while its commit is the
+ * head.
  */
 export function fixOf(
   record: FixRecord | undefined,
-  { pull, viewer }: { pull: PullInfo; viewer?: string },
+  { pull }: { pull: PullInfo },
 ): AutomationState {
-  return openedByAnother(pull, viewer)
-    ? { on: false, available: false, reason: notYours }
-    : yoursOf(record, pull.head);
+  if (isOn(record)) return { on: true, available: true };
+
+  return stoppedOn(record, pull.head) ? stoppedOf(pull.head) : idle;
 }
 
 // What Auto-fix's Watch turn works with: the Sessions it prompts, the record of what it has seen and sent, and its rests.

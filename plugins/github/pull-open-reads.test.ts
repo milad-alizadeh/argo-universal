@@ -8,10 +8,10 @@ import type { PullKey } from './pull-store';
 
 type OpenReadKey = keyof OpenReads;
 
-const openReadKeys = ['autoMerge', 'settings', 'comments', 'viewer'] as const;
+const openReadKeys = ['autoMerge', 'settings', 'comments'] as const;
 
 // Auto-merge comes with the pull request's own record; the rest are reads of their own.
-const askedKeys = ['settings', 'comments', 'viewer'] as const;
+const askedKeys = ['settings', 'comments'] as const;
 
 const link: PullKey = { projectId: 'project', repository: 'o/r', number: 1 };
 
@@ -53,7 +53,6 @@ const sourceOf = (asked: string[], failing: string[] = []): Source => {
     reads: {
       mergeSettings: () => named('settings'),
       comments: () => named('comments'),
-      viewer: () => named('viewer'),
     },
     readState,
   };
@@ -108,7 +107,6 @@ const before: LinkRead<PullKey> = {
   autoMerge: { data: { on: true, nodeId: 'node' } },
   settings: { data: { allowed: true, methods: ['SQUASH'] } },
   comments: { data: [{ id: 1, path: 'a', body: 'b', trusted: true }] },
-  viewer: { data: 'me' },
 };
 
 const dataOf = (read: OpenReads): unknown[] =>
@@ -121,7 +119,6 @@ it('keeps the last good answer of every entry beside a failure', () => {
     autoMerge: { failure },
     settings: { failure },
     comments: { failure },
-    viewer: { failure },
   };
 
   const kept = openOf(before, read);

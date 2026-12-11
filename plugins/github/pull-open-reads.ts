@@ -5,10 +5,9 @@ import type { CommentInfo, CommentsReads } from './pull-comments';
 import type { PullInfo } from './pull-info';
 import { known, withData, type Known } from './pull-known';
 import type { PullKey } from './pull-store';
-import type { ViewerReads } from './pull-viewer';
 
 type Source = {
-  reads: AutomationReads & CommentsReads & ViewerReads;
+  reads: AutomationReads & CommentsReads;
   readState: Argo['queries']['readState'];
 };
 
@@ -30,23 +29,15 @@ const readComments = (
     }),
   );
 
-const readViewer = (
-  { readState, reads }: Source,
-  { projectId }: PullKey,
-): Promise<Known<string>> =>
-  known(() => readState(reads.viewer({ projectId }), { projectId }));
-
 /*
  * What only an Open pull request has, and why: its auto-merge, read with the pull request itself, and its repository's
- * merge settings, since only an Open one
- * can auto-merge; its review comments, which Auto-fix prompts about; and the signed-in account, so Auto-fix can tell
- * whether it opened the pull request. Each answer's type comes from its read, so the compiler checks every name.
+ * merge settings, since only an Open one can auto-merge; and its review comments, which Auto-fix prompts about. Each
+ * answer's type comes from its read, so the compiler checks every name.
  */
 export type OpenReads = {
   autoMerge?: Known<AutoMergeInfo>;
   settings?: Awaited<ReturnType<typeof readSettings>>;
   comments?: Awaited<ReturnType<typeof readComments>>;
-  viewer?: Awaited<ReturnType<typeof readViewer>>;
 };
 
 // A Merged or Closed pull request is never asked.
@@ -57,11 +48,10 @@ export async function readOpenOnly(
 ): Promise<OpenReads> {
   if (pull.stage !== 'open') return {};
 
-  const [settings, comments, viewer] = await Promise.all([
+  const [settings, comments] = await Promise.all([
     readSettings(source, link),
     readComments(source, link),
-    readViewer(source, link),
   ]);
 
-  return { autoMerge: withData(pull.autoMerge), settings, comments, viewer };
+  return { autoMerge: withData(pull.autoMerge), settings, comments };
 }

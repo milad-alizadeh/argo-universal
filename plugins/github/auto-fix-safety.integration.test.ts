@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import {
+  failChecks,
+  failedItem,
   fixCommentPrompt,
   reviewComments,
   texts,
@@ -8,11 +10,13 @@ import {
 import {
   attached,
   automationOf,
+  pullOf12,
   refresh,
   tap as tapAutomation,
 } from './auto-merge-fixture';
 import { sha } from './github-fixture';
-import type { Journey } from './journey-fixture';
+import { archivedSessions } from './journey-archive-fixture';
+import { sessionId, type Journey } from './journey-fixture';
 import { changePull } from './journey-watch-fixture';
 
 const slow = 120_000;
@@ -90,21 +94,43 @@ it(
 );
 
 it(
-  'is unavailable, with why, on a pull request someone else opened',
+  'auto-fixes, auto-merges, and auto-archives a pull request opened by someone else',
   async () => {
     const run = await attached();
 
     changePull(run, 12, { user: { login: 'someone-else' } });
     await refresh(run);
 
-    expect((await automationOf(run)).fix).toEqual({
-      on: false,
-      available: false,
-      reason: 'Only pull requests you opened',
+    expect(await automationOf(run)).toEqual({
+      fix: { on: false, available: true },
+      merge: { on: false, available: true },
+      archive: { on: true, available: true },
     });
-    await expect(tap(run, true)).rejects.toThrow(
-      'Only pull requests you opened can use Auto-fix.',
-    );
+
+    await tap(run, true);
+    expect((await automationOf(run)).fix).toEqual({
+      on: true,
+      available: true,
+    });
+
+    failChecks(run, sha, 'lint');
+    reviewComments(run, { id: 1, ...remark });
+    await watch(run);
+
+    expect(texts(run)).toEqual([
+      fixCommentPrompt(sha, [
+        failedItem('lint'),
+        'Review comment on `src/app.ts` line 14:\n\n  > Rename this.',
+      ]),
+    ]);
+
+    pullOf12(run).mergeable_state = 'clean';
+    await tapAutomation(run, { kind: 'merge', on: true });
+
+    expect(pullOf12(run).merged).toBe(true);
+
+    await watch(run);
+    expect(archivedSessions(run)).toEqual([sessionId]);
   },
   slow,
 );

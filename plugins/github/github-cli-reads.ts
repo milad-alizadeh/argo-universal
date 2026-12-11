@@ -271,12 +271,12 @@ async function accountRead(
 }
 
 /*
- * Every GitHub REST read of the Plugin goes through this one transport: each `GET` of api.github.com, a repository's or
- * the signed-in login's alike, so no read is left on an Account the CLI could stand in for. "Prefer GitHub CLI for
- * reads" makes the CLI's login the first to try; the CLI is also tried, whatever the setting, once the Account's login
- * was refused, and a refusal both gave says why the CLI failed. While GitHub says the CLI's limit is spent, reads skip
- * `gh` and go straight to the Project Account, whose fetch keeps its own rest. GraphQL and writes stay on the Account.
- * A read the Account's REST limit refused is read through GraphQL instead, when GraphQL has it.
+ * Every GitHub REST read of the Plugin goes through this one transport: each `GET` of api.github.com, so no read is
+ * left on an Account the CLI could stand in for. "Prefer GitHub CLI for reads" makes the CLI's login the first to try;
+ * the CLI is also tried, whatever the setting, once the Account's login was refused, and a refusal both gave says why
+ * the CLI failed. While GitHub says the CLI's limit is spent, reads skip `gh` and go straight to the Project Account,
+ * whose fetch keeps its own rest. GraphQL and writes stay on the Account. A read the Account's REST limit refused is
+ * read through GraphQL instead, when GraphQL has it.
  */
 export function githubReadFetch(argo: Source): Fetch {
   const rest: Rest = { until: 0 };

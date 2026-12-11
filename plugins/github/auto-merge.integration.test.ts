@@ -183,3 +183,31 @@ it.each(['clean', 'has_hooks', 'unstable'])(
   },
   slow,
 );
+
+it(
+  'queues auto-merge on a pull request opened by someone else and still refuses drafts',
+  async () => {
+    const run = await attached();
+
+    pullOf12(run).user = { login: 'someone-else' };
+
+    await tap(run, { kind: 'merge', on: true });
+    expect(run.github.autoMergeCalls()).toEqual([
+      {
+        kind: 'enable',
+        pullRequestId,
+        mergeMethod: 'SQUASH',
+      },
+    ]);
+    expect(await mergeOf(run)).toEqual({ on: true, available: true });
+
+    pullOf12(run).draft = true;
+    await refresh(run);
+    expect(await mergeOf(run)).toEqual({
+      on: true,
+      available: false,
+      reason: "Draft pull requests can't auto-merge",
+    });
+  },
+  slow,
+);

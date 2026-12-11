@@ -10,8 +10,8 @@ export type Fresh = {
   changed: () => void;
 };
 
-// One attached pull request as it was last read, with the signed-in account when that is known.
-export type Offered = { link: PullLink; pull: PullInfo; viewer?: string };
+// One attached pull request as it was last read.
+export type Offered = { link: PullLink; pull: PullInfo };
 
 // How an automation is offered on one attached pull request.
 export type Offers = (offered: Offered) => AutomationState;

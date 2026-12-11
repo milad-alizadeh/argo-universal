@@ -5,7 +5,7 @@ import type { PullKey } from './pull-store';
 
 type Read = LinkRead<PullKey>;
 
-// What the record keeps of a pull request only while it is Open: its auto-merge, its repository's merge settings, its review comments and the signed-in account.
+// What the record keeps of a pull request only while it is Open: its auto-merge, its repository's merge settings and its review comments.
 export type OpenKept = OpenReads;
 
 const failureOf = (
@@ -61,20 +61,10 @@ const commentsOf = (
   return comments ? { comments } : {};
 };
 
-const viewerOf = (
-  next: OpenKept['viewer'],
-  before: OpenKept['viewer'],
-): Pick<OpenKept, 'viewer'> => {
-  const viewer = keepOne(next, before);
-
-  return viewer ? { viewer } : {};
-};
-
 const standsOf = (kept: OpenKept, read: Read): OpenKept => ({
   ...autoMergeOf(read.autoMerge, kept.autoMerge),
   ...settingsOf(read.settings, kept.settings),
   ...commentsOf(read.comments, kept.comments),
-  ...viewerOf(read.viewer, kept.viewer),
 });
 
 /*

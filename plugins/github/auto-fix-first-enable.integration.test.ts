@@ -20,13 +20,31 @@ it(
 );
 
 it(
-  'refuses automatic enable on a pull request opened by someone else',
+  'enables Auto-fix automatically on a pull request opened by someone else',
   async () => {
     const run = await attached();
     changePull(run, 12, { user: { login: 'someone-else' } });
 
+    await expect(set(run, firstEnable)).resolves.toMatchObject({ on: true });
+    expect((await automationOf(run)).fix).toEqual({
+      on: true,
+      available: true,
+    });
+  },
+  slow,
+);
+
+it(
+  'still refuses automatic enable when the pull request is not open',
+  async () => {
+    const run = await attached();
+    changePull(run, 12, {
+      user: { login: 'someone-else' },
+      state: 'closed',
+    });
+
     await expect(set(run, firstEnable)).rejects.toThrow(
-      'Only pull requests you opened can use Auto-fix.',
+      'Auto-fix requires an open pull request.',
     );
   },
   slow,
