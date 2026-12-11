@@ -22,6 +22,9 @@ export const providerReason = (
 ): string | undefined =>
   reasonOf(chosenProvider(settingsOf(props))?.availability);
 
+export const providerUsable = (props: ConversationDetailViewProps): boolean =>
+  chosenProvider(settingsOf(props))?.availability.usable === true;
+
 const providerOptions = (
   settings: ConversationSettings,
 ): React.ComponentProps<typeof FieldGroup.Picker>['options'] =>

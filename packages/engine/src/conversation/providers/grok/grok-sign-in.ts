@@ -1,16 +1,26 @@
-import { readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { missingSignIn, type GrokCredential } from './grok-credential';
 import { grokSignInReason, grokUnreadableReason } from './grok-reasons';
 
+const grokHome = (environment: NodeJS.ProcessEnv): string =>
+  environment.GROK_HOME ?? join(homedir(), '.grok');
+
 // The sign-in file Grok Build keeps. GROK_HOME overrides the default folder. Never written here.
 export function grokSignInFile(environment: NodeJS.ProcessEnv): string {
-  const home = environment.GROK_HOME ?? join(homedir(), '.grok');
-
-  return join(home, 'auth.json');
+  return join(grokHome(environment), 'auth.json');
 }
+
+const grokProgram = (environment: NodeJS.ProcessEnv): string => {
+  const bundled = join(grokHome(environment), 'bin', 'grok');
+
+  return existsSync(bundled) ? bundled : 'grok';
+};
+
+const defaultRefreshTimeoutMs = 10_000;
 
 const signedInRecord = z.object({
   key: z.string().min(1),
@@ -103,4 +113,54 @@ export function readGrokSignIn(file: string, now = Date.now()): GrokCredential {
   if (typeof text !== 'string') return text;
 
   return credentialFrom(text, now);
+}
+
+const hasExpiredEntry = (file: string, now: number): boolean => {
+  const text = readSignInText(file);
+
+  if (typeof text !== 'string') return false;
+
+  const parsed = parsedSignIn(text);
+
+  if (parsed === undefined) return false;
+
+  const entries = datedOf(parsed);
+
+  return entries.length > 0 && chosenToken(entries, now) === undefined;
+};
+
+export type GrokSignInRefresh = () => Promise<void>;
+
+// Asks the installed Grok Build CLI to refresh its own sign-in; Argo never reads refresh_token or writes auth.json.
+export function refreshGrokCli(
+  environment: NodeJS.ProcessEnv,
+  timeoutMs = defaultRefreshTimeoutMs,
+): Promise<void> {
+  return new Promise((resolve) => {
+    execFile(
+      grokProgram(environment),
+      ['models'],
+      { env: environment, timeout: timeoutMs },
+      () => resolve(),
+    );
+  });
+}
+
+// Reads the sign-in; when every stored token is expired, asks Grok Build to refresh its own file and reads again.
+export async function readOrRefreshGrokSignIn(
+  file: string,
+  refresh: GrokSignInRefresh,
+  now: () => number = Date.now,
+): Promise<GrokCredential> {
+  const first = readGrokSignIn(file, now());
+
+  if (first.present || !hasExpiredEntry(file, now())) return first;
+
+  try {
+    await refresh();
+  } catch {
+    // Fall through and re-read; an expired or missing sign-in reports signed out.
+  }
+
+  return readGrokSignIn(file, now());
 }

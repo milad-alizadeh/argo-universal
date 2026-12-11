@@ -3,9 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { grokSignInReason, grokUnreadableReason } from './grok-reasons';
-import { readGrokSignIn } from './grok-sign-in';
+import { readGrokSignIn, readOrRefreshGrokSignIn } from './grok-sign-in';
 
 const now = Date.parse('2026-12-09T00:00:00.000Z');
+
+const futureExpiry = '2026-12-10T00:00:00.000Z';
+
+const pastExpiry = '2020-01-01T00:00:00.000Z';
+
+const expiredToken = 'expired-token';
 
 const signInFolder = 'grok-sign-in-';
 
@@ -26,7 +32,7 @@ describe('the Grok Build sign-in', () => {
     const file = fileWith({
       'https://auth.x.ai::one': {
         key: 'test-sign-in-token',
-        expires_at: '2026-12-10T00:00:00.000Z',
+        expires_at: futureExpiry,
         refresh_token: unusedRefresh,
       },
     });
@@ -42,9 +48,9 @@ describe('the Grok Build sign-in', () => {
 
   it('picks the usable entry with the greatest expires_at', () => {
     const file = fileWith({
-      early: { key: 'early-token', expires_at: '2026-12-10T00:00:00.000Z' },
+      early: { key: 'early-token', expires_at: futureExpiry },
       later: { key: 'later-token', expires_at: '2027-01-01T00:00:00.000Z' },
-      expired: { key: 'expired-token', expires_at: '2026-01-01T00:00:00.000Z' },
+      expired: { key: expiredToken, expires_at: '2026-01-01T00:00:00.000Z' },
     });
 
     expect(readGrokSignIn(file, now)).toEqual({
@@ -60,8 +66,8 @@ describe('the Grok Build sign-in', () => {
 
     const expired = fileWith({
       one: {
-        key: 'expired-token',
-        expires_at: '2020-01-01T00:00:00.000Z',
+        key: expiredToken,
+        expires_at: pastExpiry,
         refresh_token: unusedRefresh,
       },
     });
@@ -91,5 +97,79 @@ describe('the Grok Build sign-in', () => {
       reason: grokUnreadableReason,
     });
     expect(readFileSync(corrupt, 'utf8')).toBe('{');
+  });
+
+  it('refreshes an expired sign-in and re-reads the updated token', async () => {
+    const file = fileWith({
+      one: { key: expiredToken, expires_at: pastExpiry },
+    });
+
+    let refreshes = 0;
+
+    const credential = await readOrRefreshGrokSignIn(
+      file,
+      async () => {
+        refreshes += 1;
+        writeFileSync(
+          file,
+          JSON.stringify({
+            one: {
+              key: 'refreshed-token',
+              expires_at: futureExpiry,
+            },
+          }),
+        );
+      },
+      () => now,
+    );
+
+    expect(refreshes).toBe(1);
+    expect(credential).toEqual({ present: true, token: 'refreshed-token' });
+  });
+
+  it('does not refresh when the token is valid, missing, or corrupt', async () => {
+    const valid = fileWith({
+      one: { key: 'valid-token', expires_at: futureExpiry },
+    });
+
+    const missing = join(mkdtempSync(join(tmpdir(), signInFolder)), authFile);
+    const corrupt = join(mkdtempSync(join(tmpdir(), signInFolder)), authFile);
+    writeFileSync(corrupt, '{');
+
+    let refreshes = 0;
+
+    const refresh = async (): Promise<void> => {
+      refreshes += 1;
+    };
+
+    expect(await readOrRefreshGrokSignIn(valid, refresh, () => now)).toEqual({
+      present: true,
+      token: 'valid-token',
+    });
+    expect(await readOrRefreshGrokSignIn(missing, refresh, () => now)).toEqual({
+      present: false,
+      reason: grokSignInReason,
+    });
+    expect(await readOrRefreshGrokSignIn(corrupt, refresh, () => now)).toEqual({
+      present: false,
+      reason: grokUnreadableReason,
+    });
+    expect(refreshes).toBe(0);
+  });
+
+  it('reports signed out when refreshing an expired sign-in fails', async () => {
+    const file = fileWith({
+      one: { key: expiredToken, expires_at: pastExpiry },
+    });
+
+    const credential = await readOrRefreshGrokSignIn(
+      file,
+      async () => {
+        throw new Error('grok not installed');
+      },
+      () => now,
+    );
+
+    expect(credential).toEqual({ present: false, reason: grokSignInReason });
   });
 });
