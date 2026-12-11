@@ -8,6 +8,8 @@ import {
   liveActivityPress,
   liveActivityStep,
   liveActivityTokens,
+  nextWaveSweep,
+  waveSweepMs,
   type LiveActivityContent,
 } from './conversation-live-activity-content';
 
@@ -107,6 +109,30 @@ describe("the Conversation Live Activity's content", () => {
     });
   });
 
+  it('hands a live call the sweep its wave is on', () => {
+    const sweep = nextWaveSweep(undefined, 1000);
+
+    const live = liveActivityContent(
+      { conversationId: 'c1', microphoneMuted: false, sweep },
+      colors,
+      pair,
+    );
+
+    expect(live?.sweep).toBe(sweep);
+  });
+
+  it('hands a muted call no sweep, so its waveform is still', () => {
+    const sweep = nextWaveSweep(undefined, 1000);
+
+    const muted = liveActivityContent(
+      { conversationId: 'c1', microphoneMuted: true, sweep },
+      colors,
+      pair,
+    );
+
+    expect(muted?.sweep).toBeUndefined();
+  });
+
   it("sits a muted mic on a wash of the danger colour, stronger on the dark theme's ground", () => {
     const themes = {
       light: colors.light && { ...colors.light, danger: fn('rgb', 200, 0, 10) },
@@ -158,6 +184,24 @@ describe("the Conversation Live Activity's content", () => {
     expect(
       contentOf('c1', false, { ...colors, dark: undefined }),
     ).toBeUndefined();
+  });
+});
+
+describe("the wave's sweeps", () => {
+  it('starts each sweep now, for one sweep long', () => {
+    expect(nextWaveSweep(undefined, 1000)).toMatchObject({
+      from: 1000,
+      to: 1000 + waveSweepMs,
+    });
+  });
+
+  it('reverses the bars with every sweep, so the ones that rose fall', () => {
+    const first = nextWaveSweep(undefined, 0);
+    const second = nextWaveSweep(first, waveSweepMs);
+    const third = nextWaveSweep(second, 2 * waveSweepMs);
+
+    expect(second.reversed).toBe(!first.reversed);
+    expect(third.reversed).toBe(first.reversed);
   });
 });
 

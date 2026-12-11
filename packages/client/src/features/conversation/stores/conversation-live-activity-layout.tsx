@@ -3,6 +3,7 @@ import {
   Circle,
   HStack,
   Image,
+  ProgressView,
   Spacer,
   Text,
   VStack,
@@ -12,14 +13,19 @@ import {
   accessibilityLabel,
   background,
   buttonStyle,
+  clipped,
   fixedSize,
   font,
   foregroundStyle,
   frame,
+  labelsHidden,
   lineLimit,
   padding,
+  progressViewStyle,
+  rotationEffect,
+  tint,
 } from '@expo/ui/swift-ui/modifiers';
-import type { LiveActivityLayout } from 'expo-widgets';
+import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
 import type * as React from 'react';
 import type { ColorValue } from 'react-native';
 import type {
@@ -37,6 +43,7 @@ type Look = LiveActivityLook<ColorValue>;
  */
 export function conversationLiveActivityLayout(
   content: LiveActivityContent<ColorValue>,
+  environment: LiveActivityEnvironment,
 ): LiveActivityLayout {
   'widget';
 
@@ -53,10 +60,56 @@ export function conversationLiveActivityLayout(
     compactMicrophone: 18,
   };
 
-  // oxlint-disable-next-line unicorn/consistent-function-scoping -- expo-widgets runs this function's source on its own, so its helpers can't move out of it.
-  const waveform = (look: Look, size: number): React.JSX.Element => (
-    <Image systemName="waveform" size={size} color={look.waveform} />
+  /*
+   * The wave is system timer bars stood upright, half of them rising while the others fall through each sweep the
+   * App hands over. It is the still waveform without a sweep, and on the Always-On display, which runs no animation.
+   */
+  const wave = {
+    thickness: 4,
+    gap: 2,
+    uprightDegrees: -90,
+    bars: [
+      { share: 0.55, risesFirst: true },
+      { share: 1, risesFirst: false },
+      { share: 0.7, risesFirst: true },
+      { share: 0.85, risesFirst: false },
+    ],
+  };
+
+  const bars = (
+    look: Look,
+    size: number,
+    sweep: NonNullable<typeof content.sweep>,
+  ): React.JSX.Element => (
+    <HStack spacing={wave.gap} modifiers={[frame({ height: size })]}>
+      {wave.bars.map(({ share, risesFirst }) => (
+        <ProgressView
+          key={share}
+          timerInterval={{
+            lower: new Date(sweep.from),
+            upper: new Date(sweep.to),
+          }}
+          countsDown={risesFirst === sweep.reversed}
+          modifiers={[
+            progressViewStyle('linear'),
+            tint(look.waveform),
+            labelsHidden(),
+            frame({ width: size * share, height: wave.thickness }),
+            clipped(),
+            rotationEffect(wave.uprightDegrees),
+            frame({ width: wave.thickness, height: size * share }),
+          ]}
+        />
+      ))}
+    </HStack>
   );
+
+  const waveform = (look: Look, size: number): React.JSX.Element =>
+    content.sweep && !environment.isLuminanceReduced ? (
+      bars(look, size, content.sweep)
+    ) : (
+      <Image systemName="waveform" size={size} color={look.waveform} />
+    );
 
   const microphone = (look: Look, size: number): React.JSX.Element => (
     <Image

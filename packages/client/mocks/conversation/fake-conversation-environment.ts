@@ -42,6 +42,8 @@ class FakeMicrophone implements Microphone {
 class FakePlayback implements VoicePlayback {
   public stopped = false;
   public volume = 1;
+  // How many times the volume was set, the same value included.
+  public volumeSets = 0;
   // null is the system's speaker.
   public speaker: string | null = null;
 
@@ -51,6 +53,7 @@ class FakePlayback implements VoicePlayback {
 
   public setVolume(volume: number): void {
     this.volume = volume;
+    this.volumeSets += 1;
   }
 
   public setSpeaker(speaker: string | null): void {
