@@ -9,6 +9,7 @@ import { CallListeners } from '../../provider-listeners';
 import { relayWords } from '../../relay-words';
 import { eventsOf, readGrokText, type GrokFrame } from './grok-events';
 import { answerYourself, staysWithVoice } from './grok-greeting';
+import { backgroundTag, lineTag } from './grok-instructions';
 import { pcmReadyMessage } from './grok-pcm';
 import type { GrokPeer } from './grok-peer';
 import {
@@ -30,9 +31,9 @@ const quietStatus = new Set<string>([
 const staySilent =
   'Stay silent. When a line to say arrives, say that line in your own voice and add nothing.';
 
-const lineToSay = (text: string): string => `Line to say: ${text}`;
+const lineToSay = (text: string): string => `${lineTag} ${text}`;
 
-const backgroundNote = (text: string): string => `Background: ${text}`;
+const backgroundNote = (text: string): string => `${backgroundTag} ${text}`;
 
 export type GrokSchedule = (ms: number, fire: () => void) => () => void;
 
@@ -113,10 +114,16 @@ export class GrokCall
 
     if (spoken === 'speak') this.speak = true;
 
-    if (this.pending.size === 0 && this.speak) {
+    if (this.pending.size > 0) return;
+
+    if (this.speak) {
       this.speak = false;
       this.requestResponse();
+
+      return;
     }
+
+    this.flushSpeakQueue();
   }
 
   public tell(
@@ -130,7 +137,8 @@ export class GrokCall
       return;
     }
 
-    if (this.responding || this.responseRequested) {
+    // A line waits while Grok answers, while a tool call is unanswered, or while a requested response has not started.
+    if (this.busy()) {
       this.speakQueue.push(text);
 
       return;
@@ -289,12 +297,18 @@ export class GrokCall
   }
 
   // Speech during an open response drops audio not yet played, until that response ends.
+  // Queued Agent lines stay: they are not played yet, and the person still needs them.
+  // A requested response may be cancelled by this speech and never start, so it no longer holds the queue.
   private interrupt(): void {
     this.waiting.length = 0;
-    this.speakQueue.length = 0;
+    this.responseRequested = false;
     this.peer.dropUnplayed();
 
     if (this.responding) this.dropping = true;
+  }
+
+  private busy(): boolean {
+    return this.responding || this.responseRequested || this.pending.size > 0;
   }
 
   private sendMessage(text: string): void {
@@ -319,8 +333,9 @@ export class GrokCall
     this.send({ type: 'response.create' });
   }
 
+  // One queued line per free moment, so each line gets its own response.
   private flushSpeakQueue(): void {
-    if (this.pending.size > 0) return;
+    if (this.busy()) return;
 
     const next = this.speakQueue.shift();
 

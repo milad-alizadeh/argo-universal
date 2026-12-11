@@ -392,6 +392,87 @@ describe('work handed to the Agent', () => {
     expect(JSON.stringify(messages)).not.toContain(token);
   });
 
+  it('holds a spoken line while Grok is answering and speaks it when that response ends', async () => {
+    server = new FakeGrokRealtime();
+    await server.listen();
+    const call = await providerFor(new ScriptedGrokPeer()).start({
+      offer: 'offer',
+      briefing: 'briefing',
+      sampleRate: 24000,
+    });
+
+    await waitFor(() => (server?.incoming.length ?? 0) > 0);
+    server.incoming.length = 0;
+    server.send({ type: 'response.created' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    call.tell('First line.', 'speak');
+    call.tell('Second line.', 'speak');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(
+      server.incoming.some((message) => message.text.includes('Line to say')),
+    ).toBe(false);
+
+    server.send({ type: 'response.done' });
+    await waitFor(
+      () =>
+        server?.incoming.some((message) =>
+          message.text.includes('First line.'),
+        ) ?? false,
+    );
+    expect(
+      server.incoming.some((message) => message.text.includes('Second line.')),
+    ).toBe(false);
+
+    server.send({ type: 'response.done' });
+    await waitFor(
+      () =>
+        server?.incoming.some((message) =>
+          message.text.includes('Second line.'),
+        ) ?? false,
+    );
+  });
+
+  it('speaks a queued line once the last tool call is answered with a status', async () => {
+    server = new FakeGrokRealtime();
+    await server.listen();
+    const events: ConversationProviderEvent[] = [];
+    const call = await providerFor(new ScriptedGrokPeer()).start({
+      offer: 'offer',
+      briefing: 'briefing',
+      sampleRate: 24000,
+    });
+    call.listen((event) => events.push(event));
+
+    await waitFor(() => (server?.incoming.length ?? 0) > 0);
+    server.incoming.length = 0;
+    server.send({ type: 'response.created' });
+    server.send({
+      type: functionDone,
+      name: 'ask_agent',
+      call_id: 'status',
+      arguments: JSON.stringify({ request: 'continue' }),
+    });
+    await waitFor(() => workCount(events) === 1);
+    call.tell('Queued result.', 'speak');
+    server.send({ type: 'response.done' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(
+      server.incoming.some((message) =>
+        message.text.includes('Queued result.'),
+      ),
+    ).toBe(false);
+
+    call.reply('status', relayWords.started, 'speak');
+    await waitFor(
+      () =>
+        server?.incoming.some((message) =>
+          message.text.includes('Queued result.'),
+        ) ?? false,
+    );
+  });
+
   it('ties a tool call to the person’s turn and does not speak a status reply', async () => {
     server = new FakeGrokRealtime();
     await server.listen();
