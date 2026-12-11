@@ -81,6 +81,18 @@ const feedOf = (
 
 export const runningFeed = feedOf([incoming, ...childRows], liveToolCallHeader);
 
+// Long incoming prompt with an unbroken path, through the real converter, for Inspector overflow checks.
+const longIncomingPrompt =
+  'You are running the **Standards** axis of a two-axis code review on the repository at `/workspace/project/worktrees/30ec09b7fb1d3cc67de7ecf425cac9c98110099090ef102872a1f449347e509b/keen-harbor-ccd029`.\n\nCheck every changed file against the documented coding standards and report only real findings.';
+
+export const longPromptFeed = feedOf(
+  [
+    { ...incoming, content: [{ type: 'text', text: longIncomingPrompt }] },
+    ...childRows,
+  ],
+  liveToolCallHeader,
+);
+
 export const finishedFeed = feedOf([incoming, ...childRows], null);
 
 // The scripted ACP Agent's own reply and parent report, stored by the real Engine.
