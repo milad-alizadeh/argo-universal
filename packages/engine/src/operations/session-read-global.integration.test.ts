@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { runOperation } from '#mocks/operations';
+import { probeEntry } from '#mocks/plugin-settings';
 import { sessionReadScope } from '#mocks/session-read-scope';
 
 it('allows discovery and global reads while retaining Plugin secret masking', async () => {
@@ -8,6 +9,11 @@ it('allows discovery and global reads while retaining Plugin secret masking', as
     pluginId: 'probe',
     key: 'token',
     value: 'fixture-private-read-secret',
+  });
+
+  // A saved setting restarts the Plugin; both reads must see it settled.
+  await vi.waitFor(async () => {
+    expect((await probeEntry(host.caller))?.state).toBe('running');
   });
 
   for (const id of [
