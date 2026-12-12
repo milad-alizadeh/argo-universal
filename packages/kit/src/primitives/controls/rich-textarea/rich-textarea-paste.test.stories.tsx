@@ -71,6 +71,9 @@ export const PastedScriptLinkIsPlainText = pastedFrom(pastedHtml.scriptLink);
 
 export const PastedFromWikipedia = pastedFrom(pastedHtml.wikipedia);
 
+// Code copied line by line lands as one code block, not one block per line.
+export const PastedCodeLinesStayOneBlock = pastedFrom(pastedHtml.perLineCode);
+
 // A pasted external link opens as Argo opens any link, not in the new tab its source page asked for.
 export const PastedLinkDropsItsTarget: Story = {
   play: async ({ canvas, args }) => {
