@@ -9,6 +9,7 @@ import { CallListeners } from '../../provider-listeners';
 import { relayWords } from '../../relay-words';
 import { eventsOf, readGrokText, type GrokFrame } from './grok-events';
 import { answerYourself, staysWithVoice } from './grok-greeting';
+import { backgroundTag, lineTag } from './grok-instructions';
 import { pcmReadyMessage } from './grok-pcm';
 import type { GrokPeer } from './grok-peer';
 import {
@@ -30,7 +31,9 @@ const quietStatus = new Set<string>([
 const staySilent =
   'Stay silent. When a line to say arrives, say that line in your own voice and add nothing.';
 
-const lineToSay = (text: string): string => `Line to say: ${text}`;
+const lineToSay = (text: string): string => `${lineTag} ${text}`;
+
+const backgroundNote = (text: string): string => `${backgroundTag} ${text}`;
 
 export type GrokSchedule = (ms: number, fire: () => void) => () => void;
 
@@ -42,7 +45,7 @@ type GrokOutbound =
         | { type: 'function_call_output'; call_id: string; output: string }
         | {
             type: 'message';
-            role: 'system';
+            role: 'user';
             content: [{ type: 'input_text'; text: string }];
           };
     }
@@ -72,6 +75,7 @@ export class GrokCall
   private readonly schedule: GrokSchedule;
   private readonly waiting: string[] = [];
   private readonly pending = new Set<string>();
+  private readonly speakQueue: string[] = [];
   private readonly voiceText = new Map<string, string>();
   private socket: GrokSocket | undefined;
   private cancelLimit: (() => void) | undefined;
@@ -79,6 +83,7 @@ export class GrokCall
   private ready = false;
   private connected = false;
   private responding = false;
+  private responseRequested = false;
   private dropping = false;
   private speak = false;
   // The person's turn still open, so a tool call is tied to it rather than to the function item.
@@ -109,10 +114,16 @@ export class GrokCall
 
     if (spoken === 'speak') this.speak = true;
 
-    if (this.pending.size === 0 && this.speak) {
+    if (this.pending.size > 0) return;
+
+    if (this.speak) {
       this.speak = false;
-      this.send({ type: 'response.create' });
+      this.requestResponse();
+
+      return;
     }
+
+    this.flushSpeakQueue();
   }
 
   public tell(
@@ -120,22 +131,20 @@ export class GrokCall
     delivery: VoiceDelivery,
     _replay: VoiceReplay = 'rejoin',
   ): void {
-    this.send({
-      type: 'conversation.item.create',
-      item: {
-        type: 'message',
-        role: 'system',
-        content: [
-          {
-            type: 'input_text',
-            text: delivery === 'speak' ? lineToSay(text) : text,
-          },
-        ],
-      },
-    });
+    if (delivery !== 'speak') {
+      this.sendMessage(backgroundNote(text));
 
-    // force_message is a separate text-to-speech voice. The session voice says the line.
-    if (delivery === 'speak') this.send({ type: 'response.create' });
+      return;
+    }
+
+    // A line waits while Grok answers, while a tool call is unanswered, or while a requested response has not started.
+    if (this.busy()) {
+      this.speakQueue.push(text);
+
+      return;
+    }
+
+    this.speakLine(text);
   }
 
   public end(): void {
@@ -192,14 +201,21 @@ export class GrokCall
 
     if (message.type === 'input_audio_buffer.speech_started') this.interrupt();
 
+    this.noteResponse(message);
+  }
+
+  private noteResponse(message: GrokFrame): void {
     if (message.type === 'response.created') {
       this.responding = true;
+      this.responseRequested = false;
       this.dropping = false;
     }
 
     if (message.type === 'response.done') {
       this.responding = false;
+      this.responseRequested = false;
       this.dropping = false;
+      this.flushSpeakQueue();
     }
   }
 
@@ -284,12 +300,52 @@ export class GrokCall
       this.peer.send(message);
   }
 
-  // Speech during an open response drops audio not yet played, until that response ends.
+  /*
+   * Speech during an open response drops audio not yet played, until that response ends.
+   * Queued Agent lines stay: they are not played yet, and the person still needs them.
+   * A requested response may be cancelled by this speech and never start, so it no longer holds the queue.
+   */
   private interrupt(): void {
     this.waiting.length = 0;
+    this.responseRequested = false;
     this.peer.dropUnplayed();
 
     if (this.responding) this.dropping = true;
+  }
+
+  private busy(): boolean {
+    return this.responding || this.responseRequested || this.pending.size > 0;
+  }
+
+  private sendMessage(text: string): void {
+    this.send({
+      type: 'conversation.item.create',
+      item: {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text }],
+      },
+    });
+  }
+
+  private speakLine(text: string): void {
+    this.sendMessage(lineToSay(text));
+    // force_message is a separate text-to-speech voice. The session voice says the line.
+    this.requestResponse();
+  }
+
+  private requestResponse(): void {
+    this.responseRequested = true;
+    this.send({ type: 'response.create' });
+  }
+
+  // One queued line per free moment, so each line gets its own response.
+  private flushSpeakQueue(): void {
+    if (this.busy()) return;
+
+    const next = this.speakQueue.shift();
+
+    if (next !== undefined) this.speakLine(next);
   }
 
   private personAudio(message: string): void {
