@@ -12,7 +12,7 @@ export function draftSender(
   return () => {
     if (state !== 'ready') return;
 
-    playSessionHaptic('send');
+    (props.haptic ?? playSessionHaptic)('send');
     submit(props.draft);
   };
 }

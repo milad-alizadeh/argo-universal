@@ -38,7 +38,7 @@ const watching: EndingWatch = {
 const idle: EndingWatch = { ...watching, running: false };
 
 function feel(steps: [EndingWatch, FeedViewItem[]][]): EndingRead['moment'][] {
-  let seen: EndingRead['seen'] | undefined;
+  let seen: EndingRead['seen'] | null = null;
 
   return steps.map(([watch, items]) => {
     const read = readEnding(seen, watch, items);

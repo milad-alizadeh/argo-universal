@@ -62,12 +62,13 @@ const isNewEnding = (
  * the App was away, is not felt ending when it shows again.
  */
 export function readEnding(
-  seen: SeenEnding | undefined,
+  seen: SeenEnding | null,
   watch: EndingWatch,
   items: readonly FeedViewItem[],
 ): EndingRead {
   const ending = lastEnding(items);
   const watching = watch.shown && watch.running;
+
   const next = {
     sessionId: watch.sessionId,
     newest: Math.max(newestPosition(items), seen?.newest ?? -1),
@@ -99,7 +100,7 @@ export function useTurnEndHaptic(
   watch: EndingWatch,
   items: readonly FeedViewItem[] | undefined,
 ): void {
-  const seen = useRef<SeenEnding | undefined>(undefined);
+  const seen = useRef<SeenEnding | null>(null);
   // Taken apart so the effect runs on what changed, not on each new object.
   const { sessionId, shown, running } = watch;
 

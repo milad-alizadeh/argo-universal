@@ -76,11 +76,7 @@ export function useSessionPage(page: SessionPage): OpenedSession {
   );
 
   const cards = useWorkbenchCards(session, closeCardTab);
-  // In front of the person: focused, the App active, and not a long-press preview.
-  const inFront = usePageShown(page.preview);
-  const seen = useMarkSeen(sources.feed.revision, inFront);
-
-  useFeedTurnEndHaptic(page.sessionId, sources.feed, shown && inFront);
+  const seen = useFeedReading(page, sources.feed, shown);
 
   return {
     props: useSessionViewProps(
@@ -94,20 +90,28 @@ export function useSessionPage(page: SessionPage): OpenedSession {
   };
 }
 
-// Felt only while the Session list shows the page and it is in front of the person.
-function useFeedTurnEndHaptic(
-  sessionId: string,
-  { snapshot, ready, view }: ConnectedFeed['feed'],
-  shown: boolean,
-): void {
+/*
+ * What the reader sees of the Feed: the revision marked seen, and the haptic of a Turn ending, felt only while the
+ * Session list shows the page and it is in front of the person (focused, the App active, not a long-press preview).
+ */
+function useFeedReading(
+  page: SessionPage,
+  feed: ConnectedFeed['feed'],
+  listed: boolean,
+): ReturnType<typeof useMarkSeen> {
+  const inFront = usePageShown(page.preview);
+  const { snapshot, ready, view } = feed;
+
   useTurnEndHaptic(
     {
-      sessionId,
-      shown,
+      sessionId: page.sessionId,
+      shown: listed && inFront,
       running: snapshot ? snapshot.state !== 'idle' : false,
     },
     ready ? view?.items : undefined,
   );
+
+  return useMarkSeen(feed.revision, inFront);
 }
 
 type SessionPageState = SessionPage & {

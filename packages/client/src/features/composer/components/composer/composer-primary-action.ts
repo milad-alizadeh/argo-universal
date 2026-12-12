@@ -68,7 +68,7 @@ const startOf = (
   conversation?.kind === 'start' ? conversation.onStart : undefined;
 
 function stopButtonAction(layout: Pick<SendLayout, 'props'>): IconButtonProps {
-  const { onStopSending, onStop, disabled } = layout.props;
+  const { onStopSending, onStop, disabled, haptic } = layout.props;
 
   return {
     accessibilityLabel: 'Stop',
@@ -79,7 +79,7 @@ function stopButtonAction(layout: Pick<SendLayout, 'props'>): IconButtonProps {
 
       if (!stop) return;
 
-      playSessionHaptic('stop');
+      (haptic ?? playSessionHaptic)('stop');
       stop();
     },
   };

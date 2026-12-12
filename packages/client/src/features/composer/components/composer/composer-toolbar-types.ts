@@ -42,6 +42,7 @@ export type SendLayout = Pick<
     | 'disabled'
     | 'onStop'
     | 'onStopSending'
+    | 'haptic'
     | 'queueWhileRunning'
     | 'configuration'
     | 'queueEdit'
