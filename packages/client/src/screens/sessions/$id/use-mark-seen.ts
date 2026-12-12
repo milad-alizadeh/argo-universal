@@ -46,7 +46,7 @@ export function MarkFeedSeen({
 }
 
 // Only the focused page shows its Feed: not iOS's long-press preview, nor the page Link preloads behind it while the preview is open.
-function usePageShown(preview: boolean): boolean {
+export function usePageShown(preview: boolean): boolean {
   const focused = useScreenFocused();
   const appShown = useAppShown();
 
@@ -58,10 +58,9 @@ interface SeenFeed {
   onAtEndChange: (atEnd: boolean) => void;
 }
 
-// The newest revision the reader has seen while the Feed's end is on screen.
-export function useMarkSeen(revision: number, preview: boolean): SeenFeed {
+// The newest revision the reader has seen while the Feed's end is on screen; `shown` is `usePageShown`'s answer.
+export function useMarkSeen(revision: number, shown: boolean): SeenFeed {
   const [atEnd, setAtEnd] = useState(false);
-  const shown = usePageShown(preview);
 
   return { revision: atEnd && shown ? revision : 0, onAtEndChange: setAtEnd };
 }

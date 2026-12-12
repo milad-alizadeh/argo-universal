@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /*
- * Every Conversation cue is normalized to -16.0 LUFS (true peak <= -1.5 dBTP), matching the +6 dB boosted voice stream
- * and the Settings speaker test chime. At -16.0 LUFS the loudest 400 ms RMS of these short earcons sits around -12.2 dBFS.
+ * Every Conversation cue is raised to -11 LUFS (true peak <= -1.1 dBTP), 5 dB above the +6 dB boosted voice stream so a
+ * cue stands out over it. At -11 LUFS the loudest 400 ms RMS of these short earcons sits around -7.0 dBFS.
  */
-const targetLoudest400MsRmsDbfs = -12.2;
+const targetLoudest400MsRmsDbfs = -7.0;
 
 const matchDb = 1.0;
 
@@ -89,7 +89,7 @@ function peakDbfs(file: string): number {
 }
 
 describe('Conversation cue loudness', () => {
-  it.each(cues)('%s sits at the -16 LUFS target without clipping', (file) => {
+  it.each(cues)('%s sits at the -11 LUFS target without clipping', (file) => {
     const level = loudestDbfs(file);
     const peak = peakDbfs(file);
 

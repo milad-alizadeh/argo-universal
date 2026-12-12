@@ -24,13 +24,14 @@ import { offeredWith, withPluginCards } from './session-plugin-cards';
 import { useSimulatorScreen } from './simulator-screen-page';
 import { useConnectedFeed, type ConnectedFeed } from './use-connected-feed';
 import { useFeedRequests } from './use-feed-requests';
-import { useMarkSeen } from './use-mark-seen';
+import { useMarkSeen, usePageShown } from './use-mark-seen';
 import { useSessionCallout } from './use-session-callout';
 import { useChangedSession } from './use-session-changes';
 import { useSessionLink } from './use-session-link';
 import { useSessionReadOptions } from './use-session-read-options';
 import { useSessionRuns } from './use-session-runs';
 import { useSessionSimulator } from './use-session-simulator';
+import { useTurnEndHaptic } from './use-turn-end-haptic';
 import { useWithSessionBar } from './use-with-session-bar';
 import { useWithSessionPullRequests } from './use-with-session-pull-requests';
 import {
@@ -75,7 +76,7 @@ export function useSessionPage(page: SessionPage): OpenedSession {
   );
 
   const cards = useWorkbenchCards(session, closeCardTab);
-  const seen = useMarkSeen(sources.feed.revision, page.preview);
+  const seen = useFeedReading(page, sources.feed, shown);
 
   return {
     props: useSessionViewProps(
@@ -87,6 +88,30 @@ export function useSessionPage(page: SessionPage): OpenedSession {
     session,
     seenRevision: seen.revision,
   };
+}
+
+/*
+ * What the reader sees of the Feed: the revision marked seen, and the haptic of a Turn ending, felt only while the
+ * Session list shows the page and it is in front of the person (focused, the App active, not a long-press preview).
+ */
+function useFeedReading(
+  page: SessionPage,
+  feed: ConnectedFeed['feed'],
+  listed: boolean,
+): ReturnType<typeof useMarkSeen> {
+  const inFront = usePageShown(page.preview);
+  const { snapshot, ready, view } = feed;
+
+  useTurnEndHaptic(
+    {
+      sessionId: page.sessionId,
+      shown: listed && inFront,
+      running: snapshot ? snapshot.state !== 'idle' : false,
+    },
+    ready ? view?.items : undefined,
+  );
+
+  return useMarkSeen(feed.revision, inFront);
 }
 
 type SessionPageState = SessionPage & {
