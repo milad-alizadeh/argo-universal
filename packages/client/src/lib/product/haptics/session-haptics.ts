@@ -8,7 +8,7 @@ import { type Haptic, playHaptic } from '@repo/kit/haptics';
  */
 export type SessionMoment = 'send' | 'stop' | 'done' | 'cut-short' | 'failed';
 
-export const sessionHaptics: Record<SessionMoment, Haptic> = {
+const sessionHaptics: Record<SessionMoment, Haptic> = {
   send: { ios: { impact: 'light' }, android: 'confirm' },
   stop: { ios: { impact: 'medium' }, android: 'confirm' },
   done: { ios: { notification: 'success' }, android: 'confirm' },
