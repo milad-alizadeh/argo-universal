@@ -2,7 +2,7 @@ import { allToasts, findToast } from '@repo/kit/mocks/find-toast';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
-import { expect, screen, within } from 'storybook/test';
+import { expect, screen, waitFor, within } from 'storybook/test';
 import {
   binaryChanges,
   binaryPath,
@@ -87,9 +87,9 @@ function binaryFile(width: number): Story {
       await expect(screen.queryByText(noLines)).toBeNull();
       await userEvent.click(mark);
       await expect(header).toHaveAttribute('aria-expanded', 'false');
-      await expect(screen.queryByText(cantPreview)).toBeNull();
+      await waitFor(() => expect(screen.queryByText(cantPreview)).toBeNull());
       await userEvent.click(mark);
-      await expect(await screen.findByText(cantPreview)).toBeVisible();
+      await waitFor(() => expect(screen.getByText(cantPreview)).toBeVisible());
     },
   };
 }

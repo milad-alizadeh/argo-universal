@@ -2,7 +2,7 @@ import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { View } from 'react-native';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { recordedFile } from '../../../../../mocks/feed-edit-mock';
 import { DiffView } from './diff-view';
 import { movedDiff } from './diff-view-fixtures';
@@ -76,5 +76,39 @@ export const UnmovedHeaderNamesNoRename: Story = {
     await settleLayout(layoutWidths.wide);
     await expect(canvas.getByRole('button', largeHeader)).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /renamed/ })).toBeNull();
+  },
+};
+
+const longPath =
+  'packages/client/src/features/feed/components/diff-view/diff-file-header.tsx';
+
+export const PhonePathScrollsWithoutToggling: Story = {
+  args: {
+    file: {
+      ...movedDiff.file,
+      operation: 'modify',
+      oldPath: undefined,
+      path: longPath,
+    },
+  },
+  play: async ({ canvas }) => {
+    if (process.env.NODE_ENV !== 'test') return;
+
+    await settleLayout(layoutWidths.phone);
+    const button = canvas.getByRole('button', { name: `Diff for ${longPath}` });
+    const path = canvas.getByLabelText(longPath);
+
+    const name = canvas.getByText('diff-file-header.tsx');
+    const right = (): number => path.getBoundingClientRect().right;
+    await waitFor(() =>
+      expect(name.getBoundingClientRect().right).toBeGreaterThan(right()),
+    );
+    path.scrollLeft = path.scrollWidth;
+    await waitFor(() =>
+      expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(
+        right() + 1,
+      ),
+    );
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
   },
 };

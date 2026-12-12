@@ -93,7 +93,12 @@ export const loadingDiffs = {
   },
 } satisfies ChangesViewProps;
 
-const manyPaths = ['src/app.ts', 'src/list.ts', 'src/row.ts', 'src/cell.ts'];
+const manyPaths = [
+  'packages/client/src/features/changes/components/changes-files/changes-file-list.tsx',
+  'src/list.ts',
+  'src/row.ts',
+  'src/cell.ts',
+];
 
 const changedLines = Array.from({ length: 8 }, (_, index) => ({
   kind: 'added' as const,

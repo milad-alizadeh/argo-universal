@@ -60,7 +60,7 @@ function useSizing(props: SizingProps): Sizing {
   return sizing(props);
 }
 
-// A scroll view whose content fades under its top and bottom edges when more of it lies past them; a horizontal one never fades.
+// A scroll view whose content fades under its top and bottom edges when more of it lies past them; a horizontal one can opt in.
 export function ScrollFadeView({
   className,
   fitContent,

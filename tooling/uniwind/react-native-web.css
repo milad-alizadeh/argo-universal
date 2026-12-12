@@ -381,6 +381,16 @@
     --scroll-fade-bottom-depth 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
+.scroll-fade-horizontal > * {
+  mask-size: 100% 100%;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--scroll-fade-top),
+    black calc(100% - var(--scroll-fade-bottom)),
+    transparent
+  );
+}
 .scroll-fade-gradual {
   --scroll-fade-bottom-midpoint: 0.5;
 }
