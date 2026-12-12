@@ -48,7 +48,11 @@ function ToggleLabel(
           props.compact ? 'w-7' : 'w-3',
         )}
       >
-        <Chevron direction="right" open={props.open} />
+        <Chevron
+          direction="right"
+          open={props.open}
+          beside={props.compact ? 'md' : undefined}
+        />
       </View>
       {props.children}
     </TextClassContext.Provider>
@@ -120,7 +124,11 @@ function OldPathParts(props: {
         fadeSurface="muted"
         {...noTip}
       />
-      <Text selectable={false} aria-hidden>
+      <Text
+        selectable={false}
+        aria-hidden
+        role={props.scroll ? 'code' : undefined}
+      >
         →
       </Text>
     </>
@@ -201,7 +209,7 @@ function FileHeaderRow(props: RowProps): React.JSX.Element {
     >
       <PathToggle {...props} scroll={props.compact} />
       <DeletedPill file={props.file} />
-      <ChangeCounts file={props.file} />
+      <ChangeCounts file={props.file} compact={props.compact} />
       {props.accessory}
       <ViewedMark {...props} compact={props.compact} />
     </View>

@@ -5,6 +5,7 @@ import type { FileDiff } from '../../view/file-diff';
 
 interface ChangeCountProps {
   count: number;
+  compact?: boolean;
   tone: Tone;
   children: ReactNode;
 }
@@ -13,7 +14,11 @@ function ChangeCount(props: ChangeCountProps): React.JSX.Element | null {
   if (props.count <= 0) return null;
 
   return (
-    <Text selectable={false} role="badge" tone={props.tone}>
+    <Text
+      selectable={false}
+      role={props.compact ? 'code' : 'badge'}
+      tone={props.tone}
+    >
       {props.children}
     </Text>
   );
@@ -22,13 +27,19 @@ function ChangeCount(props: ChangeCountProps): React.JSX.Element | null {
 // A file's added and removed line counts; a count of zero is left out.
 type Counted = Pick<FileDiff, 'added' | 'removed'>;
 
-export function ChangeCounts({ file }: { file: Counted }): ReactNode {
+export function ChangeCounts({
+  file,
+  compact,
+}: {
+  file: Counted;
+  compact?: boolean;
+}): ReactNode {
   return (
     <>
-      <ChangeCount count={file.added} tone="success">
+      <ChangeCount compact={compact} count={file.added} tone="success">
         +{file.added}
       </ChangeCount>
-      <ChangeCount count={file.removed} tone="danger">
+      <ChangeCount compact={compact} count={file.removed} tone="danger">
         {`−${file.removed}`}
       </ChangeCount>
     </>
