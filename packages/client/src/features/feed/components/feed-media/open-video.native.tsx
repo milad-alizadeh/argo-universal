@@ -2,12 +2,8 @@ import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type * as React from 'react';
 import { lazy, Suspense } from 'react';
-import { Modal, Platform, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-import { FullScreenClose, useCloseBandHeight } from '../full-screen-close';
+import { View } from 'react-native';
+import { MediaModal } from '../media-modal.native';
 import { HostedPlayerBoundary } from './hosted-player-boundary';
 import type { OpenVideoProps, PlayableVideo } from './open-video-props';
 import { StayAwake } from './stay-awake';
@@ -15,11 +11,8 @@ import { StayAwake } from './stay-awake';
 // The video sites' players come with the WebView library, loaded only when one opens, so a local video never needs it.
 const HostedPlayer = lazy(() => import('./hosted-player'));
 
-// AVKit places its top controls a little closer to the view's edge than Argo's Close.
-const iosPlayerTopGap = 4;
-
 /*
- * The phone's player: the video fills the screen on black with the system's own controls, picture in picture among them.
+ * The phone's player: the video fills the space below the header on black with the system's own controls, picture in picture among them.
  * It is drawn only while open, so the Feed never holds a player, and closing it releases the one it made.
  */
 export function OpenVideo({
@@ -29,38 +22,10 @@ export function OpenVideo({
   onClose,
 }: OpenVideoProps): React.JSX.Element {
   return (
-    <Modal
-      visible={open}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
-      {/* A modal is its own window, so it measures its own safe area. */}
-      <SafeAreaProvider>
-        <View
-          role="dialog"
-          aria-modal
-          aria-label={name}
-          className="flex-1 bg-scrim"
-          onAccessibilityEscape={onClose}
-        >
-          {open && (
-            <>
-              <StayAwake />
-              <Played video={video} name={name} />
-            </>
-          )}
-          <FullScreenClose
-            besideVideoControls={
-              Platform.OS === 'ios' && video.kind === 'file' && video.uri !== ''
-            }
-            onPress={onClose}
-          />
-        </View>
-      </SafeAreaProvider>
-    </Modal>
+    <MediaModal open={open} label={name} onClose={onClose}>
+      <StayAwake />
+      <Played video={video} name={name} />
+    </MediaModal>
   );
 }
 
@@ -97,9 +62,6 @@ function FilePlayer({
   name: string;
 }): React.JSX.Element {
   const player = useVideoPlayer(uri, (created) => created.play());
-  const insets = useSafeAreaInsets();
-  const closeBand = useCloseBandHeight();
-  const top = Platform.OS === 'ios' ? insets.top + iosPlayerTopGap : closeBand;
 
   return (
     <VideoView
@@ -108,7 +70,7 @@ function FilePlayer({
       allowsPictureInPicture
       contentFit="contain"
       accessibilityLabel={name}
-      style={{ flex: 1, marginTop: top }}
+      style={{ flex: 1 }}
     />
   );
 }

@@ -6,24 +6,22 @@ import {
   type ListRenderItem,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Modal,
   Pressable,
   ScrollView,
   useWindowDimensions,
-  View,
 } from 'react-native';
 import type { ImageUrl } from '../hooks/use-blob-uri';
 import { usePageUri } from '../hooks/use-page-uri';
 import { imageLabel, type LabelledImage } from '../view/image-label';
 import { type PageImage, pageImage } from '../view/keyed-image';
-import { FullScreenClose } from './full-screen-close';
+import { MediaModal } from './media-modal.native';
 import type { OpenImagePages, OpenImageProps } from './open-image-props';
 
 // iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
 const maximumZoomScale = 4;
 
 /*
- * The phone's lightbox: the image fills the whole screen on black, as wide or as tall as its shape lets it be.
+ * The phone's lightbox: the image fits below the native header on black, as wide or as tall as its shape lets it be.
  * Opened among other images, it swipes left and right between them a page at a time, as Photos does.
  * A tap on the unzoomed image or the black around it, the close button, Back and the system's escape gesture all close it.
  */
@@ -37,28 +35,13 @@ export function OpenImage({
   const close = (): void => onOpenChange(false);
 
   return (
-    <Modal
-      visible={open}
-      transparent
-      animationType="fade"
-      onRequestClose={close}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
-      <View
-        role="dialog"
-        aria-modal
-        className="flex-1 bg-scrim"
-        onAccessibilityEscape={close}
-      >
-        {pages ? (
-          <ImagePager {...pages} onPress={close} />
-        ) : (
-          <ZoomableImage uri={uri} label={labelOf(image)} onPress={close} />
-        )}
-        <FullScreenClose onPress={close} />
-      </View>
-    </Modal>
+    <MediaModal open={open} onClose={close}>
+      {pages ? (
+        <ImagePager {...pages} onPress={close} />
+      ) : (
+        <ZoomableImage uri={uri} label={labelOf(image)} onPress={close} />
+      )}
+    </MediaModal>
   );
 }
 
@@ -165,12 +148,16 @@ function useTapCloses(close: () => void): TapCloses {
 }
 
 function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
-  const window = useWindowDimensions();
-  const size = { width: window.width, height: window.height };
+  const { width } = useWindowDimensions();
+  const [height, setHeight] = useState(0);
+  const size = { width, height };
   const tap = useTapCloses(props.onPress);
 
   return (
     <ScrollView
+      style={{ width }}
+      contentInsetAdjustmentBehavior="never"
+      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
       maximumZoomScale={maximumZoomScale}
       minimumZoomScale={1}
       centerContent

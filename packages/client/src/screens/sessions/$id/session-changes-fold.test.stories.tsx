@@ -113,11 +113,13 @@ function viewedFolds(width: number): Story {
 
       const mark = await viewedMark(0);
       await expect(mark).toHaveAttribute(checked, 'false');
-      await expect(await screen.findByText(lastAddedLine)).toBeVisible();
+      await waitFor(() =>
+        expect(screen.getByText(lastAddedLine)).toBeVisible(),
+      );
       await userEvent.click(mark);
       await expect(mark).toHaveAttribute(checked, 'true');
       await expect(fileHeader(largeFile)).toHaveAttribute(expanded, 'false');
-      await expect(screen.queryByText(lastAddedLine)).toBeNull();
+      await waitFor(() => expect(screen.queryByText(lastAddedLine)).toBeNull());
 
       if (width === layoutWidths.wide)
         await expect(screen.getByText('1/4 viewed')).toBeVisible();
@@ -125,7 +127,9 @@ function viewedFolds(width: number): Story {
       await userEvent.click(mark);
       await expect(mark).toHaveAttribute(checked, 'false');
       await expect(fileHeader(largeFile)).toHaveAttribute(expanded, 'true');
-      await expect(await screen.findByText(lastAddedLine)).toBeVisible();
+      await waitFor(() =>
+        expect(screen.getByText(lastAddedLine)).toBeVisible(),
+      );
 
       if (width === layoutWidths.wide)
         await expect(screen.getByText('0/4 viewed')).toBeVisible();
@@ -144,7 +148,7 @@ function foldLeavesNoGap(width: number): Story {
       await settleChanges(width);
       await userEvent.click(await findFileHeader(largeFile));
       await expect(fileHeader(largeFile)).toHaveAttribute(expanded, 'false');
-      await expect(screen.queryByText(lastAddedLine)).toBeNull();
+      await waitFor(() => expect(screen.queryByText(lastAddedLine)).toBeNull());
       // The files below move up into view and their diffs load.
       await waitFor(() => expect(diffLines().length).toBeGreaterThan(0));
 
@@ -389,6 +393,8 @@ export const FoldInViewStaysPut: Story = {
     await settleChanges(layoutWidths.wide);
     await userEvent.click(await findFileHeader(largeFile));
 
+    // Measure the second header once the first file has finished closing.
+    await waitFor(() => expect(screen.queryByText(lastAddedLine)).toBeNull());
     const header = await findFileHeader(shortFile);
     const before = topOf(header);
 
@@ -552,6 +558,12 @@ async function assertExpandStaysPut(check: ExpandCheck): Promise<void> {
     delivered = true;
     deliverDiff(check.targetPath);
     await check.settled();
+    // The first lines mount before their reveal has moved the next header.
+    await waitFor(() =>
+      expect(headerTopByLabel(check.belowLabel) ?? 0).toBeGreaterThan(
+        before.below,
+      ),
+    );
     await nextFrames();
   } finally {
     cancelAnimationFrame(frame);
@@ -590,7 +602,9 @@ export const ExpandFirstCollapsedRowStaysPut: Story = {
       belowLabel: labelOf(second),
       press: (element) => userEvent.click(element),
       settled: async () => {
-        await expect(await screen.findByText(lastAddedLine)).toBeVisible();
+        await waitFor(() =>
+          expect(screen.getByText(lastAddedLine)).toBeVisible(),
+        );
       },
     });
   },
