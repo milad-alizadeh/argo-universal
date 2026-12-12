@@ -106,7 +106,7 @@ function useRingOpener({
 }
 
 // Add Agents closes the sheet and then runs, as a Composer popover's actions do.
-function addingAfterClose(
+export function addingAfterClose(
   configuration: ComposerConfigurationProps,
   close: (after?: () => void) => void,
 ): ComposerConfigurationProps {

@@ -46,6 +46,9 @@ const cueRingMs = { start: 950, unmute: 850 } as const;
  */
 const endedCueMs = 1_100;
 
+// A Start pressed this long ago answers no call that connects now: the press's own placing has long given up.
+const pressCueLimitMs = 30_000;
+
 const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
   volume: volume / percent,
   gain: microphoneGain / percent,
@@ -65,8 +68,10 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   // The answered call's voice never reached the provider, by failure or by the limit.
   private unreached = false;
   private connected = false;
-  // The call's connected cue played, so its ended cue plays when it closes.
+  // The call connected with its start cue heard, so its ended cue plays when it closes.
   private cued = false;
+  // When the person pressed Start and heard its cue, so the call that connects from it does not play it again.
+  private pressedAt: number | undefined;
   // Resolves once the ended cue has played and the call's audio has been let go.
   private ending: Promise<void> | undefined;
   private connectLimit: ReturnType<typeof setTimeout> | undefined;
@@ -204,6 +209,12 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     } else if (context) void context.close();
 
     const held = new HeldConversation(microphone, peer, this.sound);
+    const ringing =
+      this.pressedAt === undefined
+        ? 0
+        : this.pressedAt + cueRingMs.start - Date.now();
+
+    if (ringing > 0) held.holdMicrophone(ringing);
 
     peer.onPlayback?.((playback) => {
       playback.setSpeaker(this.devices.speaker);
@@ -246,12 +257,33 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   public unreachedConversationId = (): string | undefined =>
     this.unreached ? this.answeredId : undefined;
 
-  // Plays once, as the call connects, with the microphone silent until the cue has rung out.
+  /*
+   * The press itself is heard: the start cue plays before the microphone opens, and the microphone opened while it
+   * still rings sends silence until it has rung out. A call already running here keeps its own cues.
+   */
+  public cueStarting(): void {
+    if (this.held) return;
+    this.pressedAt = Date.now();
+    this.playCue('start');
+  }
+
+  /*
+   * Marks the call connected, once. A call nobody pressed for, such as one reopened after a lost peer, plays its cue
+   * now, with the microphone silent until it has rung out.
+   */
   public cueConnected(): void {
-    const { held } = this;
+    const { held, pressedAt } = this;
 
     if (!held || this.cued) return;
     this.cued = true;
+    this.pressedAt = undefined;
+
+    if (
+      pressedAt !== undefined &&
+      Date.now() - pressedAt <= pressCueLimitMs
+    )
+      return;
+
     held.holdMicrophone(cueRingMs.start);
     this.playCue('start');
   }
@@ -323,6 +355,9 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   public close(): void {
     const { held, cued } = this;
     this.cued = false;
+
+    // A Start pressed before the microphone opened keeps its press; the call it places still connects from it.
+    if (held) this.pressedAt = undefined;
     this.offerSequence += 1;
     this.held = undefined;
     this.answeredId = undefined;

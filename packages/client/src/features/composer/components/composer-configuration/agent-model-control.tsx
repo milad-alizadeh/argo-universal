@@ -57,7 +57,7 @@ export function ComposerAgentModelControl(
 }
 
 // Hidden until an Agent is chosen, and while neither a model nor an installed Agent can show.
-function nothingToConfigure(
+export function nothingToConfigure(
   configuration: ComposerConfigurationProps,
 ): boolean {
   if (configuration.agent) return false;
@@ -197,6 +197,13 @@ function agentModelLeading(props: TriggerProps): React.JSX.Element | undefined {
 
 // Unlike Configure's Agent row, the trigger shows no id for an Agent that is not installed.
 function triggerLabel({ configuration }: TriggerProps): string {
+  return agentModelLabel(configuration);
+}
+
+// The model's name, else the Agent's, as a trigger or a row's value names the Agent and its model.
+export function agentModelLabel(
+  configuration: ComposerConfigurationProps,
+): string {
   return (
     modelName(selectedChoice(configuration, 'model')) ||
     agentName(configuration.agent) ||

@@ -147,6 +147,12 @@ export const IosConversationReady = phoneConversation(
   conversationReadyComposer,
 );
 
+// The call is connecting: the field shows it is working until the microphone comes out beside End.
+export const IosConversationConnecting = phoneConversation(
+  'ios',
+  conversationConnectingComposer,
+);
+
 export const IosConversationIdle = phoneConversation(
   'ios',
   conversationComposer,
