@@ -45,6 +45,19 @@ describe('the iOS App and Apple Handoff', () => {
   );
 });
 
+describe('the iOS App and a Screen share', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['development', 'preview', 'production'])(
+    'lets a Screen share outlive Argo leaving the foreground in the %s variant',
+    (variant) => {
+      vi.stubEnv('APP_VARIANT', variant === 'production' ? undefined : variant);
+
+      expect(infoPlist()?.UIBackgroundModes).toContain('screen-capture');
+    },
+  );
+});
+
 describe('the iOS app variants', () => {
   afterEach(() => vi.unstubAllEnvs());
 
