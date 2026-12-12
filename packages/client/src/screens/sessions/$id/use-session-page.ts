@@ -22,9 +22,10 @@ import {
 import { withListedTitle } from './session-page-title';
 import { offeredWith, withPluginCards } from './session-plugin-cards';
 import { useSimulatorScreen } from './simulator-screen-page';
+import { useTurnEndHaptic } from './use-turn-end-haptic';
 import { useConnectedFeed, type ConnectedFeed } from './use-connected-feed';
 import { useFeedRequests } from './use-feed-requests';
-import { useMarkSeen } from './use-mark-seen';
+import { useMarkSeen, usePageShown } from './use-mark-seen';
 import { useSessionCallout } from './use-session-callout';
 import { useChangedSession } from './use-session-changes';
 import { useSessionLink } from './use-session-link';
@@ -76,6 +77,17 @@ export function useSessionPage(page: SessionPage): OpenedSession {
 
   const cards = useWorkbenchCards(session, closeCardTab);
   const seen = useMarkSeen(sources.feed.revision, page.preview);
+  const pageShown = usePageShown(page.preview);
+  const { feed } = sources;
+
+  useTurnEndHaptic(
+    {
+      sessionId: page.sessionId,
+      shown: shown && pageShown,
+      running: feed.snapshot ? feed.snapshot.state !== 'idle' : false,
+    },
+    feed.ready ? feed.view?.items : undefined,
+  );
 
   return {
     props: useSessionViewProps(

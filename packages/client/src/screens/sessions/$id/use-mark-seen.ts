@@ -46,7 +46,7 @@ export function MarkFeedSeen({
 }
 
 // Only the focused page shows its Feed: not iOS's long-press preview, nor the page Link preloads behind it while the preview is open.
-function usePageShown(preview: boolean): boolean {
+export function usePageShown(preview: boolean): boolean {
   const focused = useScreenFocused();
   const appShown = useAppShown();
 

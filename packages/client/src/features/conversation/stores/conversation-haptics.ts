@@ -1,4 +1,9 @@
-import { conversationHapticPlayer } from '../utils/conversation-haptics';
+import { playHaptic } from '../../../lib/product/haptics/play-haptic';
+import {
+  type ConversationMoment,
+  conversationHaptics,
+} from '../utils/conversation-haptics';
 
-// A page has no haptics to play.
-export const playConversationHaptic = conversationHapticPlayer(null, 'web');
+// A phone plays a Conversation's haptics through `expo-haptics`; a page has none to play.
+export const playConversationHaptic = (moment: ConversationMoment): void =>
+  playHaptic(conversationHaptics[moment]);

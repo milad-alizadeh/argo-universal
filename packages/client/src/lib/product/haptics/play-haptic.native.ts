@@ -7,13 +7,10 @@ import {
   performAndroidHapticsAsync,
 } from 'expo-haptics';
 import { Platform } from 'react-native';
-import {
-  conversationHapticPlayer,
-  type ConversationHapticEngine,
-} from '../utils/conversation-haptics';
+import { hapticPlayer, type HapticEngine } from './haptic-player';
 
 const impacts: Record<
-  Parameters<ConversationHapticEngine['impact']>[0],
+  Parameters<HapticEngine['impact']>[0],
   ImpactFeedbackStyle
 > = {
   light: ImpactFeedbackStyle.Light,
@@ -24,7 +21,7 @@ const impacts: Record<
 };
 
 const notifications: Record<
-  Parameters<ConversationHapticEngine['notification']>[0],
+  Parameters<HapticEngine['notification']>[0],
   NotificationFeedbackType
 > = {
   success: NotificationFeedbackType.Success,
@@ -36,7 +33,7 @@ const androidHaptics = new Map<string, AndroidHaptics>(
   Object.values(AndroidHaptics).map((haptic) => [haptic, haptic]),
 );
 
-const expoHaptics: ConversationHapticEngine = {
+const expoHaptics: HapticEngine = {
   impact: (style) => impactAsync(impacts[style]),
   notification: (type) => notificationAsync(notifications[type]),
   android: (type) =>
@@ -45,8 +42,5 @@ const expoHaptics: ConversationHapticEngine = {
     ),
 };
 
-// A phone plays a Conversation's haptics through `expo-haptics`.
-export const playConversationHaptic = conversationHapticPlayer(
-  expoHaptics,
-  Platform.OS,
-);
+// A phone plays its haptics through `expo-haptics`.
+export const playHaptic = hapticPlayer(expoHaptics, Platform.OS);

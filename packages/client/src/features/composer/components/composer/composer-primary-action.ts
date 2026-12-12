@@ -1,5 +1,6 @@
 import type { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import type * as React from 'react';
+import { playSessionHaptic } from '../../../../lib/product/haptics/session-haptics';
 import { sendsToQueue } from './composer-conditions';
 import type { SendLayout } from './composer-toolbar-types';
 import type { ComposerConversation } from './composer-types';
@@ -73,7 +74,14 @@ function stopButtonAction(layout: Pick<SendLayout, 'props'>): IconButtonProps {
     accessibilityLabel: 'Stop',
     icon: 'cancelled',
     disabled: onStopSending ? false : disabled,
-    onPress: (): void => (onStopSending ?? onStop)?.(),
+    onPress: (): void => {
+      const stop = onStopSending ?? onStop;
+
+      if (!stop) return;
+
+      playSessionHaptic('stop');
+      stop();
+    },
   };
 }
 
