@@ -58,7 +58,7 @@ function GroupActivities({
       {items.map((activity) => (
         <View
           key={activityKey(activity)}
-          className={cn(touchTarget, touchTarget && 'justify-center')}
+          className={cn('justify-center', touchTarget)}
         >
           {renderActivity(activity)}
         </View>
@@ -112,7 +112,7 @@ export function ToolCallGroup(props: ToolCallGroupProps): React.JSX.Element {
       disabled={visibleActivities(props.group).length === 0}
       trailing={liveHeader ? undefined : trailing}
       aside={groupImageAside(props.group)}
-      rowsBody
+      flushBodyOnPhone
     >
       <GroupBody {...props} />
     </ToolCallDisclosure>

@@ -35,8 +35,8 @@ export interface FeedDisclosureProps extends Omit<
   entryKey?: string;
   // Drawn at the far end of the header row, outside the trigger, so it can take its own taps.
   aside?: ReactNode;
-  // Rows that start the body: on a phone the header's touch target already spaces them, so the body adds no top padding.
-  rowsBody?: boolean;
+  // The body starts under the header with no padding of its own on a phone, where the header's touch target already spaces it.
+  flushBodyOnPhone?: boolean;
   children: ReactNode;
 }
 
@@ -122,8 +122,8 @@ function FeedDisclosureHeaderRow({
 }
 
 export function FeedDisclosure(props: FeedDisclosureProps): React.JSX.Element {
-  const { children, disabled, rowsBody, ...header } = props;
-  const flush = rowsBody && nativePhoneTouchTargetClass();
+  const { children, disabled, flushBodyOnPhone, ...header } = props;
+  const flush = Boolean(flushBodyOnPhone && nativePhoneTouchTargetClass());
   const { bodyKey, ...open } = useDisclosureOpen(props);
 
   return (
