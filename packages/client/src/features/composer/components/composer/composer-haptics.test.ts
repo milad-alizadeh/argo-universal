@@ -1,19 +1,17 @@
+import { playHaptic } from '@repo/kit/haptics';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { composerProps } from '../../../../../mocks/composer-mock';
-import { playSessionHaptic } from '../../../../lib/product/haptics/session-haptics';
+import { sessionHaptics } from '../../../../lib/product/haptics/session-haptics';
 import { draftSender } from './composer-draft-sender';
 import { sendButtonAction } from './composer-primary-action';
 import type { ComposerProps, SendState } from './composer-types';
 
-vi.mock(
-  import('../../../../lib/product/haptics/session-haptics'),
-  async (original) => ({
-    ...(await original()),
-    playSessionHaptic: vi.fn<typeof playSessionHaptic>(),
-  }),
-);
+vi.mock(import('@repo/kit/haptics'), async (original) => ({
+  ...(await original()),
+  playHaptic: vi.fn<typeof playHaptic>(),
+}));
 
-const played = vi.mocked(playSessionHaptic);
+const played = vi.mocked(playHaptic);
 
 beforeEach(() => played.mockClear());
 
@@ -48,13 +46,13 @@ const press = (props: ComposerProps, sendState: SendState): void =>
 describe('Composer haptics', () => {
   it('plays Send as the draft is sent', () => {
     const onSend = vi.fn<ComposerProps['onSend']>(() => {
-      expect(played).toHaveBeenCalledWith('send');
+      expect(played).toHaveBeenCalledWith(sessionHaptics.send);
     });
 
     press(composer({ onSend }), 'ready');
 
     expect(onSend).toHaveBeenCalledOnce();
-    expect(played.mock.calls).toEqual([['send']]);
+    expect(played.mock.calls).toEqual([[sessionHaptics.send]]);
   });
 
   it('plays Send for a steered draft too', () => {
@@ -63,7 +61,7 @@ describe('Composer haptics', () => {
     draftSender(composer({ onSteer }), 'ready', true)();
 
     expect(onSteer).toHaveBeenCalledOnce();
-    expect(played.mock.calls).toEqual([['send']]);
+    expect(played.mock.calls).toEqual([[sessionHaptics.send]]);
   });
 
   it.each<SendState>(['sending', 'blocked'])(
@@ -84,7 +82,7 @@ describe('Composer haptics', () => {
     press(composer({ onStop, running: true }), 'stop');
 
     expect(onStop).toHaveBeenCalledOnce();
-    expect(played.mock.calls).toEqual([['stop']]);
+    expect(played.mock.calls).toEqual([[sessionHaptics.stop]]);
   });
 
   it('plays Stop when it stops a Prompt still sending', () => {
@@ -93,7 +91,7 @@ describe('Composer haptics', () => {
     press(composer({ onStopSending, onStop: undefined }), 'stop');
 
     expect(onStopSending).toHaveBeenCalledOnce();
-    expect(played.mock.calls).toEqual([['stop']]);
+    expect(played.mock.calls).toEqual([[sessionHaptics.stop]]);
   });
 
   it('plays nothing for a Stop with nothing to stop', () => {

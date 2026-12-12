@@ -22,7 +22,6 @@ import {
 import { withListedTitle } from './session-page-title';
 import { offeredWith, withPluginCards } from './session-plugin-cards';
 import { useSimulatorScreen } from './simulator-screen-page';
-import { useTurnEndHaptic } from './use-turn-end-haptic';
 import { useConnectedFeed, type ConnectedFeed } from './use-connected-feed';
 import { useFeedRequests } from './use-feed-requests';
 import { useMarkSeen, usePageShown } from './use-mark-seen';
@@ -32,6 +31,7 @@ import { useSessionLink } from './use-session-link';
 import { useSessionReadOptions } from './use-session-read-options';
 import { useSessionRuns } from './use-session-runs';
 import { useSessionSimulator } from './use-session-simulator';
+import { useTurnEndHaptic } from './use-turn-end-haptic';
 import { useWithSessionBar } from './use-with-session-bar';
 import { useWithSessionPullRequests } from './use-with-session-pull-requests';
 import {
@@ -76,18 +76,11 @@ export function useSessionPage(page: SessionPage): OpenedSession {
   );
 
   const cards = useWorkbenchCards(session, closeCardTab);
-  const seen = useMarkSeen(sources.feed.revision, page.preview);
-  const pageShown = usePageShown(page.preview);
-  const { feed } = sources;
+  // In front of the person: focused, the App active, and not a long-press preview.
+  const inFront = usePageShown(page.preview);
+  const seen = useMarkSeen(sources.feed.revision, inFront);
 
-  useTurnEndHaptic(
-    {
-      sessionId: page.sessionId,
-      shown: shown && pageShown,
-      running: feed.snapshot ? feed.snapshot.state !== 'idle' : false,
-    },
-    feed.ready ? feed.view?.items : undefined,
-  );
+  useFeedTurnEndHaptic(page.sessionId, sources.feed, shown && inFront);
 
   return {
     props: useSessionViewProps(
@@ -99,6 +92,22 @@ export function useSessionPage(page: SessionPage): OpenedSession {
     session,
     seenRevision: seen.revision,
   };
+}
+
+// Felt only while the Session list shows the page and it is in front of the person.
+function useFeedTurnEndHaptic(
+  sessionId: string,
+  { snapshot, ready, view }: ConnectedFeed['feed'],
+  shown: boolean,
+): void {
+  useTurnEndHaptic(
+    {
+      sessionId,
+      shown,
+      running: snapshot ? snapshot.state !== 'idle' : false,
+    },
+    ready ? view?.items : undefined,
+  );
 }
 
 type SessionPageState = SessionPage & {

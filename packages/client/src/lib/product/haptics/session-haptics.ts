@@ -1,6 +1,5 @@
 import type { StopReason } from '@repo/contracts';
-import type { Haptic } from './haptic-player';
-import { playHaptic } from './play-haptic';
+import { type Haptic, playHaptic } from '@repo/kit/haptics';
 
 /*
  * The moments of a Session a phone answers with a haptic (docs/research/chat-haptics.md). Send and Stop are presses, so

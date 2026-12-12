@@ -1,8 +1,4 @@
-import {
-  type Haptic,
-  type HapticEngine,
-  hapticPlayer,
-} from '../../../lib/product/haptics/haptic-player';
+import type { Haptic } from '@repo/kit/haptics';
 
 // The moments of a Conversation a phone answers with a haptic. Interruptions get none: they come often and need no confirmation.
 export type ConversationMoment =
@@ -24,16 +20,4 @@ export const conversationHaptics: Record<ConversationMoment, Haptic> = {
   unmute: { ios: { impact: 'soft' }, android: 'toggle-on' },
   end: { ios: { impact: 'medium' }, android: 'confirm' },
   failed: { ios: { notification: 'error' }, android: 'reject' },
-};
-
-export type ConversationHapticEngine = HapticEngine;
-
-// Plays a Conversation moment's haptic through the App's haptic player.
-export const conversationHapticPlayer = (
-  engine: HapticEngine | null,
-  os: string,
-): ((moment: ConversationMoment) => void) => {
-  const play = hapticPlayer(engine, os);
-
-  return (moment) => play(conversationHaptics[moment]);
 };

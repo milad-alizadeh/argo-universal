@@ -34,7 +34,7 @@ ChatGPT's streaming buzz is the one distinctive pattern, and the 2023 coverage c
 
 ## What Argo plays
 
-From the rules above, not copied from any one app. The table lives in `packages/client/src/lib/product/haptics/session-haptics.ts`, beside the Conversation's.
+From the rules above, not copied from any one app. The table lives in `packages/client/src/lib/product/haptics/session-haptics.ts` and plays through `@repo/kit/haptics`, as the Conversation's does.
 
 | Moment | iOS | Android | Why |
 |---|---|---|---|

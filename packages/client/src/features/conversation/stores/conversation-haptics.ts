@@ -1,4 +1,4 @@
-import { playHaptic } from '../../../lib/product/haptics/play-haptic';
+import { playHaptic } from '@repo/kit/haptics';
 import {
   type ConversationMoment,
   conversationHaptics,

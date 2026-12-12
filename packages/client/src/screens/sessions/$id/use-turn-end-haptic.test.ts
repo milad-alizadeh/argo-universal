@@ -7,11 +7,11 @@ import {
   readEnding,
 } from './use-turn-end-haptic';
 
-const row = (id: string): Notice => ({
+const row = (id: string, position: number): Notice => ({
   id,
   sessionId: 'session-1',
   turnId: `turn-${id}`,
-  position: 1,
+  position,
   revision: 1,
   state: 'settled',
   sessionUpdate: 'notice',
@@ -19,9 +19,13 @@ const row = (id: string): Notice => ({
   title: 'Turn ended',
 });
 
-const ending = (id: string, stopReason: StopReason = 'end_turn'): FeedViewItem => ({
+// An ending named by its letter, which also places it in the Feed: `a` comes first.
+const ending = (
+  id: string,
+  stopReason: StopReason = 'end_turn',
+): FeedViewItem => ({
   type: 'turn_end',
-  row: row(id),
+  row: row(id, id.charCodeAt(0) * 10),
   end: { stopReason, error: null, durationMs: 10 },
 });
 
@@ -33,10 +37,7 @@ const watching: EndingWatch = {
 
 const idle: EndingWatch = { ...watching, running: false };
 
-// Reads the Feed once per step, as the page does on each change, and gives back each read's haptic.
-function feel(
-  steps: [EndingWatch, FeedViewItem[]][],
-): EndingRead['moment'][] {
+function feel(steps: [EndingWatch, FeedViewItem[]][]): EndingRead['moment'][] {
   let seen: EndingRead['seen'] | undefined;
 
   return steps.map(([watch, items]) => {
@@ -126,6 +127,20 @@ describe('Turn ending haptic', () => {
         [idle, [ending('a')]],
       ]),
     ).toEqual([undefined, undefined, undefined, 'done']);
+  });
+
+  it('plays nothing for an older page that brings the first ending in', () => {
+    const work: FeedViewItem = {
+      type: 'row',
+      row: { ...row('z', 2000), sessionUpdate: 'notice' },
+    };
+
+    expect(
+      feel([
+        [watching, [work]],
+        [watching, [ending('a'), work]],
+      ]),
+    ).toEqual([undefined, undefined]);
   });
 
   it('starts again for another Session', () => {

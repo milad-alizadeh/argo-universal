@@ -58,10 +58,9 @@ interface SeenFeed {
   onAtEndChange: (atEnd: boolean) => void;
 }
 
-// The newest revision the reader has seen while the Feed's end is on screen.
-export function useMarkSeen(revision: number, preview: boolean): SeenFeed {
+// The newest revision the reader has seen while the Feed's end is on screen; `shown` is `usePageShown`'s answer.
+export function useMarkSeen(revision: number, shown: boolean): SeenFeed {
   const [atEnd, setAtEnd] = useState(false);
-  const shown = usePageShown(preview);
 
   return { revision: atEnd && shown ? revision : 0, onAtEndChange: setAtEnd };
 }
