@@ -1,13 +1,13 @@
 /*
- * Every Conversation sound aims for -16 LUFS (ITU-R BS.1770 / Apple mobile speech standard, true peak <= -1.5 dBTP).
+ * The Conversation's voice aims for -16 LUFS (ITU-R BS.1770 / Apple mobile speech standard, true peak <= -1.5 dBTP).
  * OpenAI GPT-Live and Grok voice streams sit around -22 to -24 LUFS (-20.7 dBFS loudest 400 ms RMS), so a +6 dB (2x)
- * makeup gain at volume 100 brings spoken output to the same -16 LUFS target as the normalized earcons.
+ * makeup gain at volume 100 brings spoken output to -16 LUFS. The earcons sit 5 dB above it, at -11 LUFS.
  */
 export const voicePlaybackGain = 2;
 
 /*
  * Peak amplitude for the synthesized two-note Settings speaker test chime (880 Hz + 1320 Hz).
- * At 1.0 the chime measures -11.05 LUFS; scaling by 0.565 (-4.96 dB) lands it at -16.0 LUFS to match earcons and voice.
+ * At 1.0 the chime measures -11.05 LUFS; scaling by 0.565 (-4.96 dB) lands it at -16.0 LUFS to match the voice.
  */
 export const chimePeakAmplitude = 0.565;
 
