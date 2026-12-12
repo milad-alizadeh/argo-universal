@@ -34,14 +34,14 @@ function look(
 
   return {
     className: markClass,
-    children: props.value ? (
-      <View className="size-5.5 items-center justify-center rounded-full bg-info">
-        <SecondaryGlyphs>
-          <Icon name="check" size="sm" className="text-content" />
-        </SecondaryGlyphs>
+    children: (
+      <View className="size-5.5 items-center justify-center rounded-full border border-foreground">
+        {props.value && (
+          <SecondaryGlyphs>
+            <Icon name="check" size="sm" />
+          </SecondaryGlyphs>
+        )}
       </View>
-    ) : (
-      <View className="size-5.5 rounded-full border border-muted-foreground" />
     ),
   };
 }
