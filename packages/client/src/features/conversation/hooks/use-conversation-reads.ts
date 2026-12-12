@@ -161,11 +161,18 @@ export function useStartCall(
     const cachedProvider =
       update?.provider === undefined ? status?.provider : update.provider;
 
-    await armPcmIfNeeded(connection, cachedProvider, () =>
-      client.conversation.getSettings.query({}).then((s) => s.provider),
-    );
-
+    // Placed before the provider is read, so the call shows as connecting from the press.
     const placement = placedConversation.place(serverId, sessionId);
+
+    try {
+      await armPcmIfNeeded(connection, cachedProvider, () =>
+        client.conversation.getSettings.query({}).then((s) => s.provider),
+      );
+    } catch (error) {
+      placedConversation.finish(placement);
+      connection.close();
+      throw error;
+    }
 
     return placeCall(placement, connection, {
       ...placing,

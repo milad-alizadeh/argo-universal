@@ -127,7 +127,7 @@ function agentModelTrigger(props: TriggerProps): React.JSX.Element {
   return (
     <ModelNameButton
       configuration={props.configuration}
-      label={triggerLabel(props)}
+      label={agentModelLabel(props.configuration)}
       disabled={props.disabled}
     />
   );
@@ -176,7 +176,7 @@ function agentModelTriggerProps(props: TriggerProps): MenuTriggerProps {
   const { configuration, wide } = props;
 
   return {
-    label: triggerLabel(props),
+    label: agentModelLabel(props.configuration),
     accessibilityLabel: 'Agent and model',
     detail: agentModelEffort(props),
     disabled: props.disabled,
@@ -195,12 +195,7 @@ function agentModelLeading(props: TriggerProps): React.JSX.Element | undefined {
   return <Icon name="agent" />;
 }
 
-// Unlike Configure's Agent row, the trigger shows no id for an Agent that is not installed.
-function triggerLabel({ configuration }: TriggerProps): string {
-  return agentModelLabel(configuration);
-}
-
-// The model's name, else the Agent's, as a trigger or a row's value names the Agent and its model.
+// The model's name, else the Agent's. Unlike Configure's Agent row, it shows no id for an Agent that is not installed.
 export function agentModelLabel(
   configuration: ComposerConfigurationProps,
 ): string {

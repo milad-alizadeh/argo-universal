@@ -209,6 +209,41 @@ describe("a call's cues", () => {
     expect(cuesOf(environment)).toEqual(['start', 'ended', 'start']);
   });
 
+  it('plays start once for a second tap on the same press', () => {
+    const environment = new FakeEnvironment();
+    const connection = createWebRtcConversationConnection(environment);
+
+    connection.cueStarting();
+    connection.cueStarting();
+
+    expect(cuesOf(environment)).toEqual(['start']);
+  });
+
+  it('plays ended when a pressed call closes before it connects, and forgets the press', async () => {
+    const environment = new FakeEnvironment();
+    const connection = createWebRtcConversationConnection(environment);
+    connection.cueStarting();
+
+    connection.close();
+    await connection.createOffer();
+    await connection.accept('v=0 answer', 'conversation-1');
+    connection.cueConnected();
+
+    expect(cuesOf(environment)).toEqual(['start', 'ended', 'start']);
+  });
+
+  it('waits for the last call\'s ended cue before playing the next press\'s start cue', async () => {
+    const { environment, connection } = await connected();
+    connection.cueConnected();
+    connection.close();
+
+    connection.cueStarting();
+    expect(cuesOf(environment)).toEqual(['start', 'ended']);
+    vi.advanceTimersByTime(1_100);
+
+    expect(cuesOf(environment)).toEqual(['start', 'ended', 'start']);
+  });
+
   it('plays nothing when a call that never connected closes', async () => {
     const { environment, connection } = await connected();
 

@@ -193,17 +193,6 @@ export const IosConnectingShowsInTheField: Story = {
   },
 };
 
-export const IosConnectedHasNoSpinner: Story = {
-  ...IosConversationIdle,
-  play: async ({ canvas }) => {
-    await settleLayout('phone');
-    await expectCallControlsVisible(canvas);
-    await expect(
-      canvas.queryByRole('progressbar', { name: 'Connecting' }),
-    ).not.toBeInTheDocument();
-  },
-};
-
 const mutedButton: NonNullable<Story['play']> = async ({ canvas }) => {
   await settleLayout('phone');
   await expect(

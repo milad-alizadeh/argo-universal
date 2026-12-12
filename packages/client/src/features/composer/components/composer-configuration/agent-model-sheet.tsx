@@ -50,11 +50,13 @@ export function AgentModelSheet(props: SheetProps): React.JSX.Element {
         keepPageHeight={Platform.OS === 'android'}
         {...sheetProps(props)}
       >
-        {configurePage(
-          addingAfterClose(props.configuration, after.close),
-          props.context,
-          () => after.close(),
-        )}
+        <Sheet.Screen name="configure" title="Agent and model">
+          <AgentModelPage
+            configuration={props.configuration}
+            context={props.context}
+            close={after.close}
+          />
+        </Sheet.Screen>
       </Sheet>
     </View>
   );
@@ -106,7 +108,7 @@ function useRingOpener({
 }
 
 // Add Agents closes the sheet and then runs, as a Composer popover's actions do.
-export function addingAfterClose(
+function addingAfterClose(
   configuration: ComposerConfigurationProps,
   close: (after?: () => void) => void,
 ): ComposerConfigurationProps {
@@ -120,21 +122,23 @@ export function addingAfterClose(
   };
 }
 
-// Sheet reads the page declaration from its direct children.
-function configurePage(
-  configuration: ComposerConfigurationProps,
-  context: ComposerContext | undefined,
-  close: () => void,
-): React.JSX.Element {
+// Configure's rows as a page of a sheet, whose Model and option rows push their choices on that sheet's stack.
+export function AgentModelPage({
+  configuration,
+  context,
+  close,
+}: {
+  configuration: ComposerConfigurationProps;
+  context: ComposerContext | undefined;
+  close: (after?: () => void) => void;
+}): React.JSX.Element {
   return (
-    <Sheet.Screen name="configure" title="Agent and model">
-      <AgentModelMenu
-        configuration={configuration}
-        wide={false}
-        context={context}
-        close={close}
-      />
-    </Sheet.Screen>
+    <AgentModelMenu
+      configuration={addingAfterClose(configuration, close)}
+      wide={false}
+      context={context}
+      close={() => close()}
+    />
   );
 }
 

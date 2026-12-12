@@ -1,3 +1,4 @@
+import { configurationChoices } from '@repo/contracts';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState, type ReactElement } from 'react';
@@ -14,6 +15,24 @@ const actionsButton = 'Composer actions';
 const startShare = fn();
 
 const chooseOption = fn();
+
+const modelOption = configuration.configOptions.find(
+  (option) => option.category === 'model' && option.type === 'select',
+);
+
+const otherModelChoice =
+  modelOption?.type === 'select'
+    ? configurationChoices(modelOption).find((choice) =>
+        choice.name.includes(otherModel),
+      )
+    : undefined;
+
+if (!modelOption || !otherModelChoice)
+  throw new Error(`Recorded catalog needs a model option with ${otherModel}.`);
+
+const modelConfigId = modelOption.configId;
+
+const otherModelValue = otherModelChoice.value;
 
 function ComposerActions({
   shareable = false,
@@ -77,7 +96,12 @@ function ComposerActions({
 const meta = {
   title: 'Tests/Composer/ActionsSheet',
   component: ComposerActions,
-  beforeEach: (): Promise<void> => settleLayout('phone'),
+  beforeEach: (): Promise<void> => {
+    chooseOption.mockClear();
+    startShare.mockClear();
+
+    return settleLayout('phone');
+  },
 } satisfies Meta<typeof ComposerActions>;
 
 export default meta;
@@ -107,22 +131,30 @@ export const PermissionShowsConfirmedValue: Story = {
 const above = (upper: HTMLElement, lower: HTMLElement): boolean =>
   upper.getBoundingClientRect().bottom <= lower.getBoundingClientRect().top;
 
-// Add holds the camera, files and photos; Agents and Models sits above Permission; the sheet has no Commands row.
-export const AttachmentActions: Story = {
+// Add holds the camera, files and photos in that order, and the sheet has no Commands row.
+export const AddSection: Story = {
   play: async ({ canvas, userEvent }) => {
     const body = within(document.body);
     await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
     const camera = await body.findByRole('button', { name: 'Camera' });
+    const files = body.getByRole('button', { name: 'Files' });
     const photos = body.getByRole('button', { name: 'Photos' });
 
     await expect(body.getByText('Add')).toBeVisible();
-    await expect(camera).toBeVisible();
-    await expect(body.getByRole('button', { name: 'Files' })).toBeVisible();
-    await expect(photos).toBeVisible();
+    await expect(above(camera, files)).toBe(true);
+    await expect(above(files, photos)).toBe(true);
     await expect(
       body.queryByRole('button', { name: 'Commands' }),
     ).not.toBeInTheDocument();
+  },
+};
 
+// Agents and Models sits between Add and Permission.
+export const AgentsAndModelsAbovePermission: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const body = within(document.body);
+    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
+    const photos = await body.findByRole('button', { name: 'Photos' });
     const agents = body.getByRole('link', { name: /Agents and Models/ });
     const permission = body.getByRole('link', { name: /Permission/ });
 
@@ -168,7 +200,9 @@ export const AgentsAndModelsPage: Story = {
     await userEvent.click(
       await body.findByRole('radio', { name: otherModel }),
     );
-    await waitFor(() => expect(chooseOption).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(chooseOption).toHaveBeenCalledWith(modelConfigId, otherModelValue),
+    );
     await expect(body.getAllByRole('dialog')).toHaveLength(1);
   },
 };

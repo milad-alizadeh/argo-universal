@@ -9,8 +9,7 @@ import {
   agentModelLabel,
   nothingToConfigure,
 } from '../composer-configuration/agent-model-control';
-import { AgentModelMenu } from '../composer-configuration/agent-model-menu';
-import { addingAfterClose } from '../composer-configuration/agent-model-sheet';
+import { AgentModelPage } from '../composer-configuration/agent-model-sheet';
 import { useCommitEffortFallback } from '../composer-configuration/configuration-effects';
 import type { ComposerConfigurationProps } from '../composer-configuration/configuration-types';
 import {
@@ -245,12 +244,7 @@ function AgentsAndModels({
   const shown = useOptimisticConfig(configuration);
 
   return (
-    <AgentModelMenu
-      configuration={addingAfterClose(shown, close)}
-      wide={false}
-      context={context}
-      close={() => close()}
-    />
+    <AgentModelPage configuration={shown} context={context} close={close} />
   );
 }
 
