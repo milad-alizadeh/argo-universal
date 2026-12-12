@@ -1,6 +1,7 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
+import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { cn } from '@repo/kit/utils';
 import {
   useContext,
@@ -11,7 +12,6 @@ import {
 import { StyleSheet, View, type ViewProps } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
-import { Spinner } from '@repo/kit/primitives/status/spinner';
 import {
   ComposerAgentModelControl,
   ComposerModeControl,

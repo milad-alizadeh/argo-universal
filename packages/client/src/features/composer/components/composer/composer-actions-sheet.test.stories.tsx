@@ -40,6 +40,7 @@ function ComposerActions({
   shareable?: boolean;
 }): ReactElement {
   const [permission, setPermission] = useState('auto');
+
   // The recorded Agent's options, with this story's own Permission in place of its mode.
   const [options, setOptions] = useState(() =>
     configuration.configOptions.filter((option) => option.category !== 'mode'),
@@ -194,12 +195,8 @@ export const AgentsAndModelsPage: Story = {
         name: new RegExp(`Agents and Models.*${currentModel}`),
       }),
     );
-    await userEvent.click(
-      await body.findByRole('button', { name: /^Model,/ }),
-    );
-    await userEvent.click(
-      await body.findByRole('radio', { name: otherModel }),
-    );
+    await userEvent.click(await body.findByRole('button', { name: /^Model,/ }));
+    await userEvent.click(await body.findByRole('radio', { name: otherModel }));
     await waitFor(() =>
       expect(chooseOption).toHaveBeenCalledWith(modelConfigId, otherModelValue),
     );

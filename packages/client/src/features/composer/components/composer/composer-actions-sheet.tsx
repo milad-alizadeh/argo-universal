@@ -53,25 +53,10 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
   const after = useAfterClose(setOpen);
   const configuration = layout.props.configuration;
+  const { agents, mode, permission } = sheetPages(configuration);
+  const { choose } = usePendingChoices(configuration);
 
   useCommitEffortFallback(configuration);
-
-  const agents =
-    configuration && !nothingToConfigure(configuration)
-      ? configuration
-      : undefined;
-
-  const mode = configuration && selection(configuration, 'mode');
-  const current = configuration && selectedChoice(configuration, 'mode');
-
-  const permission = mode
-    ? {
-        value: configurationLabel(current?.name ?? ''),
-        unrestricted: isDangerous(current),
-      }
-    : undefined;
-
-  const { choose } = usePendingChoices(configuration);
 
   return (
     <Sheet
@@ -81,12 +66,7 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
       onClosed={after.closed}
       contentScrolls
       detents={['medium', 'large']}
-      trigger={
-        <ComposerActionsTrigger
-          inactive={layout.inactive}
-          conversation={layout.conversation}
-        />
-      }
+      trigger={<ComposerActionsTrigger {...layout} />}
     >
       <Sheet.Screen name="actions" title="Composer">
         <ActionGroups
@@ -116,6 +96,32 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
       ) : null}
     </Sheet>
   );
+}
+
+// What the sheet's pages show: Agents and Models where there is an Agent or a model to choose, and the Permission.
+interface SheetPages {
+  agents: ComposerConfigurationProps | undefined;
+  mode: ReturnType<typeof selection> | undefined;
+  permission: PermissionLinkProps | undefined;
+}
+
+function sheetPages(
+  configuration: ComposerConfigurationProps | undefined,
+): SheetPages {
+  if (!configuration)
+    return { agents: undefined, mode: undefined, permission: undefined };
+
+  const mode = selection(configuration, 'mode');
+  const current = selectedChoice(configuration, 'mode');
+
+  return {
+    agents: nothingToConfigure(configuration) ? undefined : configuration,
+    mode,
+    permission: mode && {
+      value: configurationLabel(current?.name ?? ''),
+      unrestricted: isDangerous(current),
+    },
+  };
 }
 
 function ComposerActionsTrigger(props: {

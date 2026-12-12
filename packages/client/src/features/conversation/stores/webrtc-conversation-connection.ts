@@ -24,6 +24,7 @@ import {
   openChosen,
   type HeldSound,
 } from './held-conversation';
+import { PressCue } from './press-cue';
 
 const noLevels: VoiceLevels = { input: 0, output: 0 };
 
@@ -45,9 +46,6 @@ const cueRingMs = { start: 950, unmute: 850 } as const;
  * microphone and peer stay until the file has played. Stopping either one deactivates that session and the cue is silent.
  */
 const endedCueMs = 1_100;
-
-// A Start pressed this long ago answers no call that connects now: the press's own placing has long given up.
-const pressCueLimitMs = 30_000;
 
 const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
   volume: volume / percent,
@@ -71,11 +69,10 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   // The call connected with its start cue heard, so its ended cue plays when it closes.
   private cued = false;
   // When the person pressed Start and heard its cue, so the call that connects from it does not play it again.
-  private pressedAt: number | undefined;
-  // When the ended cue of the last call has finished playing.
-  private endedCueEndsAt = 0;
-  // The start cue waiting for the last call's ended cue to finish.
-  private delayedStartCue: ReturnType<typeof setTimeout> | undefined;
+  private readonly pressCue = new PressCue(() => this.playCue('start'), {
+    ringMs: cueRingMs.start,
+    endedMs: endedCueMs,
+  });
   // Resolves once the ended cue has played and the call's audio has been let go.
   private ending: Promise<void> | undefined;
   private connectLimit: ReturnType<typeof setTimeout> | undefined;
@@ -212,13 +209,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
       this.pcmRate = context.sampleRate;
     } else if (context) void context.close();
 
-    const held = new HeldConversation(microphone, peer, this.sound);
-    const ringing =
-      this.pressedAt === undefined
-        ? 0
-        : this.pressedAt + cueRingMs.start - Date.now();
-
-    if (ringing > 0) held.holdMicrophone(ringing);
+    const held = this.heldAfterPressCue(microphone, peer);
 
     peer.onPlayback?.((playback) => {
       playback.setSpeaker(this.devices.speaker);
@@ -228,6 +219,16 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     held.peer.onVoice((voice) => {
       held.play(this.environment.playVoice(voice, this.devices.speaker));
     });
+
+    return held;
+  }
+
+  private heldAfterPressCue(
+    microphone: Microphone,
+    peer: ConstructorParameters<typeof HeldConversation<Stream>>[1],
+  ): HeldConversation<Stream> {
+    const held = new HeldConversation(microphone, peer, this.sound);
+    this.pressCue.silenceWhileRinging(held);
 
     return held;
   }
@@ -266,26 +267,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
    * still rings sends silence until it has rung out. A call already running here keeps its own cues.
    */
   public cueStarting(): void {
-    if (this.held || this.pressPending()) return;
-
-    // A press while the last call's ended cue still rings plays its start cue once that has finished.
-    const wait = Math.max(0, this.endedCueEndsAt - Date.now());
-    this.pressedAt = Date.now() + wait;
-
-    if (wait === 0) return this.playCue('start');
-
-    this.delayedStartCue = setTimeout(() => {
-      this.delayedStartCue = undefined;
-      this.playCue('start');
-    }, wait);
-  }
-
-  // A press whose call has neither connected nor closed: a second tap is the same press.
-  private pressPending(): boolean {
-    return (
-      this.pressedAt !== undefined &&
-      Date.now() - this.pressedAt <= pressCueLimitMs
-    );
+    if (!this.held) this.pressCue.press();
   }
 
   /*
@@ -296,11 +278,9 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     const { held } = this;
 
     if (!held || this.cued) return;
-    const pressed = this.pressPending();
     this.cued = true;
-    this.pressedAt = undefined;
 
-    if (pressed) return;
+    if (this.pressCue.takeForConnect()) return;
 
     held.holdMicrophone(cueRingMs.start);
     this.playCue('start');
@@ -372,11 +352,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   public close(): void {
     // A pressed call was heard starting, so it is heard ending, connected or not.
-    const pressed = this.pressPending() && !this.delayedStartCue;
-    clearTimeout(this.delayedStartCue);
-    this.delayedStartCue = undefined;
-    this.pressedAt = undefined;
-    this.endCall(pressed);
+    this.endCall(this.pressCue.takeForClose());
   }
 
   // Ends the call held now; the offer's own clean-up keeps the press that placed the next one.
@@ -401,7 +377,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     if (!held) {
       if (cued) {
         this.playCue('ended');
-        this.endedCueEndsAt = Date.now() + endedCueMs;
+        this.pressCue.endedCuePlayed();
       }
 
       return;
@@ -417,7 +393,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     held.setMicrophoneMuted(true);
     held.setSpeakerMuted(true);
     this.playCue('ended');
-    this.endedCueEndsAt = Date.now() + endedCueMs;
+    this.pressCue.endedCuePlayed();
     this.ending = new Promise((resolve) => {
       setTimeout(() => {
         this.ending = undefined;
