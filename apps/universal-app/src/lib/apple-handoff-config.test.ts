@@ -45,6 +45,22 @@ describe('the iOS App and Apple Handoff', () => {
   );
 });
 
+// Without screen-capture, iOS ends a Screen share the moment Argo leaves the foreground (#3248).
+describe('the iOS App and a Screen share in the background', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['development', 'preview', 'production'])(
+    'keeps the screen-capture and audio background modes in the %s variant',
+    (variant) => {
+      vi.stubEnv('APP_VARIANT', variant === 'production' ? undefined : variant);
+
+      expect(infoPlist()?.UIBackgroundModes).toEqual(
+        expect.arrayContaining(['audio', 'screen-capture']),
+      );
+    },
+  );
+});
+
 describe('the iOS app variants', () => {
   afterEach(() => vi.unstubAllEnvs());
 
