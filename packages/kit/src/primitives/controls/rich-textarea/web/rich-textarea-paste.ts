@@ -1,8 +1,11 @@
+import { $isCodeNode, CodeNode } from '@lexical/code';
 import { LinkNode } from '@lexical/link';
 import { ListItemNode } from '@lexical/list';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import {
+  $createLineBreakNode,
   $hasUpdateTag,
+  $isLineBreakNode,
   type ElementNode,
   type LexicalEditor,
   PASTE_TAG,
@@ -111,6 +114,27 @@ function $plainLink(link: LinkNode): void {
 }
 
 /*
+ * Copying code from a browser or editor often puts `font-family: monospace` on each line's `<div>`,
+ * which Lexical imports as a separate CodeNode per line. Merge adjacent pasted CodeNodes into one.
+ */
+function $mergePastedCode(code: CodeNode): void {
+  if (!$hasUpdateTag(PASTE_TAG)) return;
+
+  const previous = code.getPreviousSibling();
+
+  if (!$isCodeNode(previous)) return;
+
+  const children = code.getChildren();
+  const isSingleBreak = children.length === 1 && $isLineBreakNode(children[0]);
+
+  previous.append($createLineBreakNode());
+
+  if (!isSingleBreak) previous.append(...children);
+
+  code.remove();
+}
+
+/*
  * The field holds only what markdown can express. Lexical's HTML import already drops tables and
  * images, since their nodes are not registered; this strips the formatting it keeps.
  */
@@ -122,6 +146,7 @@ export function registerMarkdownOnly(editor: LexicalEditor): () => void {
     editor.registerNodeTransform(QuoteNode, $plainUnindentedBlock),
     editor.registerNodeTransform(ListItemNode, $plainBlock),
     editor.registerNodeTransform(LinkNode, $plainLink),
+    editor.registerNodeTransform(CodeNode, $mergePastedCode),
   ];
 
   return () => {

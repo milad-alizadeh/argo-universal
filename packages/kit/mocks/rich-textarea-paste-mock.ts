@@ -67,6 +67,23 @@ const vsCode: PastedHtml = {
   sent: '```\nconst snake_case = 2 * 3;\nconsole.log(snake_case);\n```',
 };
 
+// A monospace line per <div>, as an editor copies code: each line must paste into the same block.
+const perLineCode: PastedHtml = {
+  source: 'code copied line by line',
+  html: `<meta charset='utf-8'>${[
+    `  outlineStyle: 'solid',`,
+    '  outlineWidth: 0,',
+    `  outlineColor: 'transparent',`,
+  ]
+    .map(
+      (line) =>
+        `<div style="font-family: ui-monospace, Menlo, monospace; white-space: pre;">${line}</div>`,
+    )
+    .join('')}`,
+  plain: `  outlineStyle: 'solid',\n  outlineWidth: 0,\n  outlineColor: 'transparent',`,
+  sent: "```\n  outlineStyle: 'solid',\n  outlineWidth: 0,\n  outlineColor: 'transparent',\n```",
+};
+
 // A link Argo does not follow (only http, https and mailto) keeps its text without the link.
 const scriptLink: PastedHtml = {
   source: 'a link to a script',
@@ -91,4 +108,5 @@ export const pastedHtml = {
   vsCode,
   scriptLink,
   wikipedia,
+  perLineCode,
 };
