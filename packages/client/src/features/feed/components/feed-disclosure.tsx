@@ -1,3 +1,4 @@
+import { nativePhoneTouchTargetClass } from '@repo/kit/primitives/actions/pressable';
 import { Icon, IconSlot } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
@@ -34,6 +35,8 @@ export interface FeedDisclosureProps extends Omit<
   entryKey?: string;
   // Drawn at the far end of the header row, outside the trigger, so it can take its own taps.
   aside?: ReactNode;
+  // Rows that start the body: on a phone the header's touch target already spaces them, so the body adds no top padding.
+  rowsBody?: boolean;
   children: ReactNode;
 }
 
@@ -119,13 +122,14 @@ function FeedDisclosureHeaderRow({
 }
 
 export function FeedDisclosure(props: FeedDisclosureProps): React.JSX.Element {
-  const { children, disabled, ...header } = props;
+  const { children, disabled, rowsBody, ...header } = props;
+  const flush = rowsBody && nativePhoneTouchTargetClass();
   const { bodyKey, ...open } = useDisclosureOpen(props);
 
   return (
     <Collapsible {...open} disabled={disabled} className="w-full">
       <FeedDisclosureHeaderRow {...header} />
-      <CollapsibleContent key={bodyKey} className="pt-2">
+      <CollapsibleContent key={bodyKey} className={cn('pt-2', flush && 'pt-0')}>
         {children}
       </CollapsibleContent>
     </Collapsible>
