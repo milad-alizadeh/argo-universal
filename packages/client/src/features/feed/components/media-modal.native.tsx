@@ -1,5 +1,6 @@
 import type { JSX, ReactNode } from 'react';
-import { Modal, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { MediaFrame, type MediaFrameProps } from './media-frame';
 
 interface MediaModalProps extends Pick<MediaFrameProps, 'title' | 'barHidden'> {
@@ -29,19 +30,22 @@ export function MediaModal({
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View
-        role="dialog"
-        aria-modal
-        aria-label={label}
-        className="flex-1 bg-scrim"
-        onAccessibilityEscape={onClose}
-      >
-        {open && (
-          <MediaFrame title={title} barHidden={barHidden} onClose={onClose}>
-            {children}
-          </MediaFrame>
-        )}
-      </View>
+      {/* A Modal is its own native root, so its gestures need their own Gesture Handler root. */}
+      <GestureHandlerRootView style={StyleSheet.absoluteFill}>
+        <View
+          role="dialog"
+          aria-modal
+          aria-label={label}
+          className="flex-1 bg-scrim"
+          onAccessibilityEscape={onClose}
+        >
+          {open && (
+            <MediaFrame title={title} barHidden={barHidden} onClose={onClose}>
+              {children}
+            </MediaFrame>
+          )}
+        </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
