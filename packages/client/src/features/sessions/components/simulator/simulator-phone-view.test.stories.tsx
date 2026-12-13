@@ -96,11 +96,18 @@ export const PressesTheDevicesHomeFromTheMenu: Story = {
   },
 };
 
-export const HandsBackAndClosesFromTheMenu: Story = {
+export const HandsBackFromTheMenu: Story = {
   args: { simulator: driving },
   play: async ({ args, canvas, userEvent }) => {
     await pickFromMenu(canvas, userEvent, 'Hand back to Agent');
     await expect(args.simulator.onHandBack).toHaveBeenCalledTimes(1);
+  },
+};
+
+// The hidden header's Close moves into the menu.
+export const ClosesFromTheMenu: Story = {
+  args: { simulator: driving },
+  play: async ({ args, canvas, userEvent }) => {
     await pickFromMenu(canvas, userEvent, 'Close');
     await expect(args.onClose).toHaveBeenCalledTimes(1);
   },

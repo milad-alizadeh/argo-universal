@@ -166,7 +166,7 @@ export const simulatorOperations = {
   'simulator.home': {
     id: 'simulator.home',
     label: 'Press Home on Simulator',
-    icon: 'phone',
+    icon: 'home',
     description:
       'Press the device’s Home button, leaving the open app for the Home Screen. Requires Agent control.',
     params: SimulatorSessionParams,

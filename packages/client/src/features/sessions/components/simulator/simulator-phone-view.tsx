@@ -23,7 +23,7 @@ import { useOpenDevice } from './use-open-device';
 const isLive = ({ status }: SessionSimulator): boolean =>
   status.streaming ?? status.phase?.kind === 'live';
 
-// The person drives the live device: the sheet hides its header and every control but the one menu.
+// The person drives the live device: the sheet hides its header and every button but the one menu.
 export const isPersonDriving = (simulator: SessionSimulator): boolean =>
   isLive(simulator) && simulator.status.control === 'person';
 

@@ -1,3 +1,4 @@
+import type { SimulatorDevice } from '@repo/contracts';
 import { useEffect } from 'react';
 import type { SessionSimulator } from './simulator-types';
 
@@ -8,9 +9,7 @@ import type { SessionSimulator } from './simulator-types';
 export function useOpenDevice({
   status,
   onOpen,
-}: Pick<SessionSimulator, 'status' | 'onOpen'>):
-  | SessionSimulator['status']['devices'][number]
-  | undefined {
+}: Pick<SessionSimulator, 'status' | 'onOpen'>): SimulatorDevice | undefined {
   const empty =
     status.available && status.phase === null && status.selected === null;
 

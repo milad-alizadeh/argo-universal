@@ -67,7 +67,7 @@ type Key = { key: { keycode: number } };
 
 type HardwareButton = { button: { button: 'HOME' } };
 
-// One HID event: a press of a touch, or a whole swipe.
+// One HID event: a press of a touch, a key or a hardware button, or a whole swipe.
 type HidEvent =
   | {
       press: { action: Touch | Key | HardwareButton; direction: 'DOWN' | 'UP' };
