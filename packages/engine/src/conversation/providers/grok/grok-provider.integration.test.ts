@@ -386,7 +386,7 @@ describe('work handed to the Agent', () => {
     expect(messages[4]?.item?.role).toBe('user');
     expect(
       server.incoming.some((message) =>
-        message.text.includes('Line to say: Look here.'),
+        message.text.includes('Agent update: Look here.'),
       ),
     ).toBe(true);
     expect(
@@ -519,7 +519,7 @@ describe('a spoken line waits until the call is free', () => {
     call.tell(secondLine, speak);
     await pause(50);
 
-    expect(sentText('Line to say')).toBe(false);
+    expect(sentText('Agent update:')).toBe(false);
 
     server?.send({ type: responseDone });
     await waitFor(() => sentText('First line.'));

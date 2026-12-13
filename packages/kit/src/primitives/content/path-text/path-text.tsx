@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Pressable } from '#primitives/actions/pressable';
 import { Tooltip } from '#primitives/overlays/tooltip';
 import { ScrollFadeView } from '../../../scroll-fade/scroll-fade';
@@ -13,6 +13,7 @@ export interface PathTextProps {
   quiet?: boolean;
   // Compact: the whole path stays on its line and scrolls sideways.
   scroll?: boolean;
+  fadeSurface?: 'muted';
   testID?: string;
   // A parent trigger may own the tooltip while this component still measures truncation.
   showTooltip?: boolean;
@@ -101,16 +102,38 @@ function cutContent(
 }
 
 // One accessible element named by the whole path, as the wide line is: the drawn folder and name are not read apart.
-function ScrollingLine({ path }: PathTextProps): React.JSX.Element {
+function ScrollingLine({
+  path,
+  fadeSurface,
+  onPress,
+}: PathTextProps): React.JSX.Element {
+  // On native, the scroll view can cancel a tap inside its content when a drag begins.
+  const line = <WholePath {...splitPath(path)} />;
+
   return (
     <ScrollFadeView
       horizontal
+      horizontalFade={!!fadeSurface}
+      surfaceClassName={fadeSurface === 'muted' ? 'bg-muted' : undefined}
+      depth={{ top: 32, bottom: 32 }}
+      gradual={{ top: true, bottom: true }}
+      directionalLockEnabled
       accessible
       accessibilityLabel={path}
       showsHorizontalScrollIndicator={false}
       className="flex-1"
     >
-      <WholePath {...splitPath(path)} />
+      {onPress && Platform.OS !== 'web' ? (
+        <Pressable
+          {...unfocusable}
+          onPress={onPress}
+          className="h-11 flex-row items-center"
+        >
+          {line}
+        </Pressable>
+      ) : (
+        line
+      )}
     </ScrollFadeView>
   );
 }

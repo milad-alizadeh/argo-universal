@@ -1,33 +1,31 @@
 import type * as React from 'react';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
   type ListRenderItem,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Modal,
   Pressable,
   ScrollView,
   StatusBar,
   useWindowDimensions,
-  View,
 } from 'react-native';
 import type { ImageUrl } from '../hooks/use-blob-uri';
 import { usePageUri } from '../hooks/use-page-uri';
 import { imageLabel, type LabelledImage } from '../view/image-label';
 import { type PageImage, pageImage } from '../view/keyed-image';
-import { OpenImageHeader, useImageChrome } from './open-image-header';
+import { MediaModal } from './media-modal.native';
 import type { OpenImagePages, OpenImageProps } from './open-image-props';
 
 // iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
 const maximumZoomScale = 4;
 
 /*
- * The phone's image viewer: the image fills the screen, as wide or as tall as its shape lets it be, under a bar with
- * Done and the image's name. A tap on the image hides the bar and the status bar, and the next brings them
- * back. Opened among other images, it swipes left and right between them a page at a time, as Photos does.
- * Done, Back and the system's escape gesture close it.
+ * The phone's lightbox: the image fits below the native header on black, as wide or as tall as its shape lets it be.
+ * The header names the image; a tap on the unzoomed image or the black around it hides the header and the status
+ * bar so the image fills the screen, and the next tap brings them back. Opened among other images, it swipes left
+ * and right between them a page at a time, as Photos does. Close, Back and the system's escape gesture close it.
  */
 export function OpenImage({
   image,
@@ -37,47 +35,29 @@ export function OpenImage({
   pages,
 }: OpenImageProps): React.JSX.Element {
   const close = (): void => onOpenChange(false);
-  const chrome = useImageChrome();
+  const [barHidden, setBarHidden] = useState(false);
+  const toggleBar = useCallback(() => setBarHidden((was) => !was), []);
   const shown = pages ? pageImageAt(pages) : image;
 
   return (
-    <Modal
-      visible={open}
-      transparent
-      animationType="fade"
-      onRequestClose={close}
-      statusBarTranslucent
-      navigationBarTranslucent
+    <MediaModal
+      open={open}
+      title={labelOf(shown)}
+      barHidden={barHidden}
+      onClose={close}
     >
-      <View
-        role="dialog"
-        aria-modal
-        className="flex-1 bg-background"
-        onAccessibilityEscape={close}
-      >
-        <StatusBar hidden={!chrome.shown} animated />
-        {pages ? (
-          <ImagePager {...pages} onPress={chrome.toggle} />
-        ) : (
-          <ZoomableImage
-            uri={uri}
-            label={labelOf(image)}
-            onPress={chrome.toggle}
-          />
-        )}
-        <OpenImageHeader
-          title={labelOf(shown)}
-          shown={chrome.shown}
-          onDone={close}
-        />
-      </View>
-    </Modal>
+      <StatusBar hidden={barHidden} animated />
+      {pages ? (
+        <ImagePager {...pages} onPress={toggleBar} />
+      ) : (
+        <ZoomableImage uri={uri} label={labelOf(image)} onPress={toggleBar} />
+      )}
+    </MediaModal>
   );
 }
 
 const labelOf = (image: LabelledImage): string => imageLabel(image) ?? 'Image';
 
-// The image a swipe has settled on, which names the bar.
 function pageImageAt(pages: OpenImagePages): LabelledImage {
   const page = pages.images[pages.index];
 
@@ -165,12 +145,36 @@ interface ZoomableImageProps {
   onPress: () => void;
 }
 
+// A tap toggles the header only at the image's own size, so a tap while zoomed in leaves the view as it is.
+interface UnzoomedTap {
+  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  onPress: () => void;
+}
+
+function useUnzoomedTap(onTap: () => void): UnzoomedTap {
+  const zoom = useRef(1);
+
+  return {
+    onScroll: (event) => {
+      zoom.current = event.nativeEvent.zoomScale ?? 1;
+    },
+    onPress: () => {
+      if (zoom.current <= 1) onTap();
+    },
+  };
+}
+
 function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
-  const window = useWindowDimensions();
-  const size = { width: window.width, height: window.height };
+  const { width } = useWindowDimensions();
+  const [height, setHeight] = useState(0);
+  const size = { width, height };
+  const tap = useUnzoomedTap(props.onPress);
 
   return (
     <ScrollView
+      style={{ width }}
+      contentInsetAdjustmentBehavior="never"
+      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
       maximumZoomScale={maximumZoomScale}
       minimumZoomScale={1}
       centerContent
@@ -178,8 +182,10 @@ function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
       showsHorizontalScrollIndicator={false}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={size}
+      onScroll={tap.onScroll}
+      scrollEventThrottle={16}
     >
-      <Pressable accessible={false} onPress={props.onPress} style={size}>
+      <Pressable accessible={false} onPress={tap.onPress} style={size}>
         <Image
           source={{ uri: props.uri }}
           resizeMode="contain"

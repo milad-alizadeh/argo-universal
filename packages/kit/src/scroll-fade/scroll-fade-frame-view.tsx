@@ -33,7 +33,7 @@ import {
 
 export interface ScrollFadeFrameProps extends Omit<ScrollFadeOptions, 'depth'> {
   depth: Required<PerEdge<number>>;
-  // Its scroll view scrolls sideways, so nothing fades: only a vertical one does.
+  // The scroll axis also determines which dimension to measure.
   horizontal?: boolean;
   // From useScrollFadeTracking, also wired to the scroll view.
   tracking: ScrollFadeTracking;
@@ -83,7 +83,7 @@ const gradientProps = (
   edge: ScrollFadeEdgeName,
   options: FadeOptions,
 ): ScrollFadeGradientProps => ({
-  edge,
+  edge: options.horizontal ? (edge === 'top' ? 'left' : 'right') : edge,
   className: options.surfaceClassName,
   height: options.depth[edge],
   inset: edgeInset(edge, options.inset),
@@ -109,22 +109,24 @@ function EdgeFade({
 
 // The frame's length along the scroll's axis.
 const measureViewport =
-  (metrics: ScrollFadeMetrics | undefined) =>
+  (metrics: ScrollFadeMetrics | undefined, horizontal?: boolean) =>
   ({ nativeEvent: { layout } }: LayoutChangeEvent): void =>
-    metrics?.viewport.set(layout.height);
+    metrics?.viewport.set(horizontal ? layout.width : layout.height);
 
 // A vertical frame also tells a sheet page whether it starts at the page's top, so the page can scroll it under the header.
 function useFrameLayout(
   metrics: ScrollFadeMetrics | undefined,
+  horizontal?: boolean,
 ): (event: LayoutChangeEvent) => void {
   const claimHeader = useSheetHeaderClaim();
 
   return useCallback(
     (event) => {
-      measureViewport(metrics)(event);
-      claimHeader?.(event);
+      measureViewport(metrics, horizontal)(event);
+
+      if (!horizontal) claimHeader?.(event);
     },
-    [metrics, claimHeader],
+    [metrics, horizontal, claimHeader],
   );
 }
 
@@ -139,15 +141,15 @@ function EdgeFades({
   ));
 }
 
-// Around a scroll view: native draws a gradient in the surface colour over each edge that fades. A horizontal one fades nothing.
+// Around a scroll view: native draws a gradient in the surface colour over each edge that fades.
 export function ScrollFadeFrame(
   props: ScrollFadeFrameProps,
 ): React.JSX.Element {
   const { tracking, className, style, children, ...options } = props;
-  const onLayout = useFrameLayout(tracking.metrics);
+  const onLayout = useFrameLayout(tracking.metrics, options.horizontal);
   const frameClassName = cn('relative', className);
 
-  if (options.horizontal)
+  if (options.horizontal && !options.horizontalFade)
     return (
       <View className={frameClassName} style={style}>
         <OfferColumn>{children}</OfferColumn>

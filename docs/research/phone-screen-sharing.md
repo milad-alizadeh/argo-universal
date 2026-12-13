@@ -76,6 +76,7 @@ Page dates are given where the page has one. Apple and Microsoft docs pages carr
 
 **Open problems from the Apple Developer Forums** (thread 840821, August 2026, Apple DTS replying):
 - Without `screen-capture` the stream ends when the app goes to the background, with `SCStreamError` code -3824 (`missingBackgroundMode`).
+  - In Argo (2026-12-12): #3204 removed `screen-capture` from `UIBackgroundModes` once, as a value Apple did not recognise. A phone Screen share then stopped the moment the person left Argo, and captures fell back to the Mac's desktop (#3248). The mode is back, and `apps/universal-app/src/lib/apple-handoff-config.test.ts` fails if it is dropped.
 - With `screen-capture` in `UIBackgroundModes`, App Store Connect rejected the upload as an "invalid value". Apple DTS said an out-of-date allowlist was "the most likely case" and later that it "should now be resolved". The poster confirmed only that the Info.plist error went away on 2026-08-21, not that -3824 is gone at runtime.
 - Separate reports (secondary: forum posts): `minimumFrameInterval` and `queueDepth` are documented for iOS 27 but marked unavailable in the iOS 27 SDK, so the frame rate cannot be throttled in configuration; and `RPSampleBufferType.audioApp` is deprecated at 27.
 

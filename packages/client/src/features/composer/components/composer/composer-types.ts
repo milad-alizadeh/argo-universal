@@ -9,6 +9,7 @@ import type {
   ElicitationFormProps,
   PermissionRequestProps,
 } from '#features/requests';
+import type { SessionMoment } from '../../../../lib/product/haptics/session-haptics';
 import type { ComposerAttachment } from '../composer-attachment-card/composer-attachment-card';
 import type { ComposerConfigurationProps } from '../composer-configuration/composer-configuration';
 import type { ComposerStatusProps } from '../composer-status/composer-status';
@@ -104,6 +105,8 @@ export interface ComposerProps {
   onStop?: () => void;
   // A sent draft waits on a start that runs long: the one button is Stop, which stops waiting, even while the Composer stands still.
   onStopSending?: () => void;
+  // Plays Send's and Stop's haptics; the phone's own, unless a test listens.
+  haptic?: (moment: SessionMoment) => void;
   configuration?: ComposerConfigurationProps;
   status?: ComposerStatusProps;
   placeholder?: string;

@@ -32,17 +32,27 @@ const toggleClassName = contentActionClass({
 // A tooltip around the toggle hands it the press and hover handlers it opens and closes by.
 type ToggleProps = React.ComponentProps<typeof Pressable> & {
   open: boolean;
+  compact?: boolean;
   children: React.ReactNode;
 };
 
 // The chevron's glyph is a narrow mark in a wider box, so it takes only the mark's width beside the path.
 function ToggleLabel(
-  props: Pick<ToggleProps, 'open' | 'children'>,
+  props: Pick<ToggleProps, 'open' | 'children' | 'compact'>,
 ): React.JSX.Element {
   return (
     <TextClassContext.Provider value="select-none no-underline">
-      <View className="h-6 w-3 items-center justify-center">
-        <Chevron direction="right" open={props.open} />
+      <View
+        className={cn(
+          'h-6 items-center justify-center',
+          props.compact ? 'w-7' : 'w-3',
+        )}
+      >
+        <Chevron
+          direction="right"
+          open={props.open}
+          beside={props.compact ? 'md' : undefined}
+        />
       </View>
       {props.children}
     </TextClassContext.Provider>
@@ -51,12 +61,19 @@ function ToggleLabel(
 
 function FileHeaderToggle({
   open,
+  compact,
   children,
   ...press
 }: ToggleProps): React.JSX.Element {
   return (
-    <Pressable {...press} role="button" className={toggleClassName}>
-      <ToggleLabel open={open}>{children}</ToggleLabel>
+    <Pressable
+      {...press}
+      role="button"
+      className={cn(toggleClassName, compact && 'h-11 sm:h-11')}
+    >
+      <ToggleLabel open={open} compact={compact}>
+        {children}
+      </ToggleLabel>
     </Pressable>
   );
 }
@@ -92,17 +109,26 @@ const movedFrom = (file: FileHeaderProps['file']): string | undefined =>
 // The toggle owns the tooltip; one around the path would nest a button in it.
 const noTip = { showTooltip: false } as const;
 
-// The header's own surface, which a scrolling path fades into at its edges.
-const headerSurface = 'bg-muted';
-
 function OldPathParts(props: {
   path: string;
   scroll?: boolean;
+  onPress?: ToggleProps['onPress'];
 }): React.JSX.Element {
   return (
     <>
-      <PathText path={props.path} quiet scroll={props.scroll} {...noTip} />
-      <Text selectable={false} aria-hidden>
+      <PathText
+        path={props.path}
+        onPress={props.onPress}
+        quiet
+        scroll={props.scroll}
+        fadeSurface="muted"
+        {...noTip}
+      />
+      <Text
+        selectable={false}
+        aria-hidden
+        role={props.scroll ? 'code' : undefined}
+      >
         →
       </Text>
     </>
@@ -113,6 +139,7 @@ function OldPathParts(props: {
 function OldPathArrow(props: {
   path: string;
   scroll?: boolean;
+  onPress?: ToggleProps['onPress'];
 }): React.JSX.Element {
   if (props.scroll) return <OldPathParts {...props} />;
 
@@ -130,9 +157,16 @@ function PathToggle(
   const oldPath = movedFrom(props.file);
 
   return props.scroll ? (
-    <FileHeaderToggle {...toggle}>
-      {oldPath !== undefined && <OldPathArrow path={oldPath} scroll />}
-      <PathText path={props.file.path} scroll />
+    <FileHeaderToggle {...toggle} compact>
+      {oldPath !== undefined && (
+        <OldPathArrow path={oldPath} scroll onPress={toggle.onPress} />
+      )}
+      <PathText
+        path={props.file.path}
+        scroll
+        fadeSurface="muted"
+        onPress={toggle.onPress}
+      />
     </FileHeaderToggle>
   ) : (
     <WidePathToggle {...props} />
@@ -166,11 +200,16 @@ type RowProps = FileHeaderProps & { compact?: boolean };
 function FileHeaderRow(props: RowProps): React.JSX.Element {
   return (
     <View
-      className={cn('flex-row items-center gap-2 px-4 py-2', headerSurface)}
+      className={cn(
+        'flex-row items-center gap-2 px-4',
+        props.compact ? 'min-h-13 py-1' : 'py-2',
+        props.compact && props.onViewedChange && 'pr-2',
+        'bg-muted',
+      )}
     >
       <PathToggle {...props} scroll={props.compact} />
       <DeletedPill file={props.file} />
-      <ChangeCounts file={props.file} />
+      <ChangeCounts file={props.file} compact={props.compact} />
       {props.accessory}
       <ViewedMark {...props} compact={props.compact} />
     </View>

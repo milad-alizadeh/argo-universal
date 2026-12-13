@@ -25,24 +25,25 @@ interface ContentLength {
   onContentSizeChange: (width: number, height: number) => void;
 }
 
-// The content's height: only a vertical scroll view fades.
-function useContentLength(): ContentLength {
+function useContentLength(horizontal: boolean): ContentLength {
   const content = useSharedValue(0);
 
   const onContentSizeChange = useCallback(
-    (_width: number, height: number) => content.set(height),
-    [content],
+    (width: number, height: number) => content.set(horizontal ? width : height),
+    [content, horizontal],
   );
 
   return { content, onContentSizeChange };
 }
 
 // Follows a scroll view's offset on the UI thread, and its content length as it changes, so scrolling never renders React.
-export function useScrollFadeTracking(): Required<ScrollFadeTracking> {
+export function useScrollFadeTracking(
+  horizontal = false,
+): Required<ScrollFadeTracking> {
   const scrollView = useAnimatedRef<ScrollViewInstance>();
   const offset = useScrollOffset(scrollView);
   const viewport = useSharedValue(0);
-  const { content, onContentSizeChange } = useContentLength();
+  const { content, onContentSizeChange } = useContentLength(horizontal);
 
   return {
     attachScrollView: useAttach(scrollView),

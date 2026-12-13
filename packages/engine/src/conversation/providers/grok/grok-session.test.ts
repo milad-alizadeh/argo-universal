@@ -41,7 +41,8 @@ describe('a Grok voice session', () => {
     ).toBe(true);
     expect(session.reasoning).toEqual({ effort: 'none' });
     expect(text).toContain('Say nothing when you hand work over');
-    expect(text).toContain('Line to say:');
+    expect(text).toContain('Agent update:');
+    expect(text).toContain('Briefly summarize it aloud');
     expect(text).not.toContain('The reply is spoken for you');
     expect(text).toContain(
       'Never say you are passing, handing, or sending work to an Agent',

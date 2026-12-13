@@ -108,9 +108,7 @@
       "entry": ["vitest.renders.config.ts"],
       // Peers of @repo/kit's primitives, listed here so the Storybook Vite build resolves them.
       // babel-plugin-react-compiler is named by a string in .storybook/react-compiler.ts, which @vitejs/plugin-react resolves.
-      // @repo/kit is listed so Turborepo hashes the kit into the Storybook tasks; its stories reach the build through the stories globs, not an import.
       "ignoreDependencies": [
-        "@repo/kit",
         "babel-plugin-react-compiler",
         "expo",
         "react-native-gesture-handler",

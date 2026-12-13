@@ -14,8 +14,10 @@ import {
   scrollFadeLayer,
 } from './scroll-fade-options';
 
+type Edge = ScrollFadeEdgeName | 'left' | 'right';
+
 export interface ScrollFadeGradientProps {
-  edge: ScrollFadeEdgeName;
+  edge: Edge;
   // The surface colour the content fades into.
   className?: string;
   // Its depth across the edge: a height at the top or bottom.
@@ -48,22 +50,23 @@ const toEdge = [
 
 // Each edge's stops, top to bottom, and the direction the gradient runs.
 const gradients = {
+  left: { stops: fromEdge, x2: '100%', y2: '0' },
+  right: { stops: toEdge, x2: '100%', y2: '0' },
   top: { stops: fromEdge, x2: '0', y2: '100%' },
   bottom: { stops: toEdge, x2: '0', y2: '100%' },
 } as const;
 
 // The gradient sits against its edge, and the inset fill beyond it.
 const placement = {
+  left: { left: 0, top: 0, bottom: 0, flexDirection: 'row-reverse' },
+  right: { right: 0, top: 0, bottom: 0, flexDirection: 'row' },
   top: { top: 0, left: 0, right: 0, flexDirection: 'column-reverse' },
   bottom: { bottom: 0, left: 0, right: 0, flexDirection: 'column' },
 } as const;
 
 // Its length across the edge.
-interface Across {
-  height: number;
-}
-
-const across = (length: number): Across => ({ height: length });
+const across = (edge: Edge, length: number): ViewStyle =>
+  edge === 'left' || edge === 'right' ? { width: length } : { height: length };
 
 interface FadeSize {
   depth: number;
@@ -89,17 +92,22 @@ const overlay = {
 
 // Laid over the list's edge.
 const overlayProps = (
-  edge: ScrollFadeEdgeName,
+  edge: Edge,
   size: FadeSize,
   style: ScrollFadeGradientProps['style'],
 ): React.ComponentProps<typeof Animated.View> => ({
   ...decorative,
   testID: `scroll-fade-${edge}`,
-  style: [overlay, placement[edge], across(size.depth + size.inset), style],
+  style: [
+    overlay,
+    placement[edge],
+    across(edge, size.depth + size.inset),
+    style,
+  ],
 });
 
 interface FillProps {
-  edge: ScrollFadeEdgeName;
+  edge: Edge;
   color: ColorValue | undefined;
   gradual?: boolean;
 }
@@ -149,7 +157,7 @@ function GradientFill({
   ...fill
 }: FillProps & { depth: number }): React.JSX.Element {
   return (
-    <View style={across(depth)}>
+    <View style={across(fill.edge, depth)}>
       <Svg key={depth} width="100%" height="100%">
         <GradientStops {...fill} />
       </Svg>
@@ -173,7 +181,7 @@ export function ScrollFadeGradient(
         depth={size.depth}
         gradual={props.gradual}
       />
-      <View style={[across(size.inset), { backgroundColor }]} />
+      <View style={[across(edge, size.inset), { backgroundColor }]} />
     </Animated.View>
   );
 }

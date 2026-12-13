@@ -1,7 +1,7 @@
 import type { ScrollViewInstance } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-// Only a vertical scroll view fades, at its top and bottom; a horizontal one never does.
+// Start and end of the scroll axis. On a sideways scroller top maps to left and bottom to right.
 export type ScrollFadeEdgeName = 'top' | 'bottom';
 
 // The edge content has scrolled past once it leaves its start; the frame reads it on the UI thread.
@@ -17,6 +17,8 @@ export type ScrollFadeEdge = 'scrolled' | 'always' | 'never';
 export type PerEdge<T> = Partial<Record<ScrollFadeEdgeName, T>>;
 
 export interface ScrollFadeOptions {
+  // Sideways scrollers opt in so code and horizontal lists keep their unmasked edges.
+  horizontalFade?: boolean;
   // Each edge fades as content scrolls past it unless said otherwise.
   edges?: PerEdge<ScrollFadeEdge>;
   // How deep each edge fades, where the default would not suit.

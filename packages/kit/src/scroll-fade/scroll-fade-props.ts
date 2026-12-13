@@ -152,6 +152,7 @@ interface SplitProps<P> {
 
 // The fade's options apart from the scroll view's own props.
 function splitOptions<P extends ScrollFadeOptions>({
+  horizontalFade,
   edges,
   depth,
   inset,
@@ -159,7 +160,10 @@ function splitOptions<P extends ScrollFadeOptions>({
   surfaceClassName,
   ...rest
 }: P): SplitProps<P> {
-  return { options: { edges, depth, inset, gradual, surfaceClassName }, rest };
+  return {
+    options: { horizontalFade, edges, depth, inset, gradual, surfaceClassName },
+    rest,
+  };
 }
 
 // Splits any scroll view's props into its frame's and its own, and wires the two together so the fade follows the scroll.
@@ -168,7 +172,7 @@ export function useScrollFade<
 >(props: P): ScrollFade<P> {
   const { options, rest } = splitOptions(props);
   const horizontal = Boolean(props.horizontal);
-  const tracking = useScrollFadeTracking();
+  const tracking = useScrollFadeTracking(horizontal);
   const scroll = useScrollProps(rest, tracking);
   const depth = fadeDepth(options.depth);
 

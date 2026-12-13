@@ -9,6 +9,7 @@ import {
   $getRoot,
   $insertNodes,
   type LexicalEditor,
+  PASTE_TAG,
   type TextFormatType,
 } from 'lexical';
 import {
@@ -130,18 +131,37 @@ function $insertHtml(editor: LexicalEditor, document: Document): void {
  * The marks on each text node after HTML is imported into the editor with the web drawing's clean-up
  * registered. happy-dom parses the HTML, since the test runs without a browser.
  */
-export function marksAfterPasting(html: string): TextFormatType[][] {
+/*
+ * The marks on each text node after HTML is imported into the editor with the web drawing's clean-up
+ * registered. happy-dom parses the HTML, since the test runs without a browser.
+ */
+function pastedEditor(html: string): LexicalEditor {
   const editor = headlessEditor();
   const stopCleanUp = registerMarkdownOnly(editor);
   withDOM((window) => {
     const document = new window.DOMParser().parseFromString(html, 'text/html');
-    editor.update(() => $insertHtml(editor, document), { discrete: true });
+    editor.update(() => $insertHtml(editor, document), {
+      discrete: true,
+      tag: PASTE_TAG,
+    });
   });
   stopCleanUp();
 
-  return editor.getEditorState().read(() =>
-    $getRoot()
-      .getAllTextNodes()
-      .map((text) => textFormats.filter((format) => text.hasFormat(format))),
-  );
+  return editor;
+}
+
+// The marks on each text node after HTML is pasted.
+export function marksAfterPasting(html: string): TextFormatType[][] {
+  return pastedEditor(html)
+    .getEditorState()
+    .read(() =>
+      $getRoot()
+        .getAllTextNodes()
+        .map((text) => textFormats.filter((format) => text.hasFormat(format))),
+    );
+}
+
+// The markdown exported after HTML is pasted into the editor.
+export function markdownAfterPasting(html: string): string {
+  return pastedEditor(html).getEditorState().read($exportMarkdown);
 }

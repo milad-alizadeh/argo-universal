@@ -80,6 +80,7 @@ function FadeLayer({
 
   const className = cn(
     'scroll-fade',
+    options.horizontal && 'scroll-fade-horizontal',
     options.gradual?.bottom && 'scroll-fade-gradual',
   );
 
@@ -90,14 +91,14 @@ function FadeLayer({
   );
 }
 
-// Around a scroll view: a horizontal one fades nothing; otherwise CSS fades its content itself at each edge as it scrolls, over whatever lies behind, with pixel distances that stay stable as content grows.
+// Around a scroll view: CSS fades its content itself at each edge as it scrolls, over whatever lies behind, with pixel distances that stay stable as content grows.
 export function ScrollFadeFrame({
   className,
   style,
   children,
   ...options
 }: ScrollFadeFrameProps): React.JSX.Element {
-  if (options.horizontal)
+  if (options.horizontal && !options.horizontalFade)
     return (
       <View className={cn('relative', className)} style={style}>
         <OfferColumn>{children}</OfferColumn>

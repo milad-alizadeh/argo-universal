@@ -9,7 +9,7 @@ import { CallListeners } from '../../provider-listeners';
 import { relayWords } from '../../relay-words';
 import { eventsOf, readGrokText, type GrokFrame } from './grok-events';
 import { answerYourself, staysWithVoice } from './grok-greeting';
-import { backgroundTag, lineTag } from './grok-instructions';
+import { backgroundTag, updateTag } from './grok-instructions';
 import { pcmReadyMessage } from './grok-pcm';
 import type { GrokPeer } from './grok-peer';
 import {
@@ -29,9 +29,9 @@ const quietStatus = new Set<string>([
 ]);
 
 const staySilent =
-  'Stay silent. When a line to say arrives, say that line in your own voice and add nothing.';
+  'Stay silent. When an update arrives, summarize it briefly in your own voice.';
 
-const lineToSay = (text: string): string => `${lineTag} ${text}`;
+const agentUpdate = (text: string): string => `${updateTag} ${text}`;
 
 const backgroundNote = (text: string): string => `${backgroundTag} ${text}`;
 
@@ -329,7 +329,7 @@ export class GrokCall
   }
 
   private speakLine(text: string): void {
-    this.sendMessage(lineToSay(text));
+    this.sendMessage(agentUpdate(text));
     // force_message is a separate text-to-speech voice. The session voice says the line.
     this.requestResponse();
   }
