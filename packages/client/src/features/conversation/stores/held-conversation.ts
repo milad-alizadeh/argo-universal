@@ -1,5 +1,6 @@
 import type {
   VoiceLevels,
+  VoiceSound,
   VoiceSpectrum,
 } from '../types/conversation-connection';
 import {
@@ -33,6 +34,20 @@ export interface HeldSound {
   volume: number;
   gain: number;
 }
+
+const percent = 100;
+
+// The sound the Server sends, in percent, as a call holds it.
+export const heldSoundOf = ({
+  volume,
+  microphoneGain,
+}: VoiceSound): HeldSound => ({
+  volume: volume / percent,
+  gain: microphoneGain / percent,
+});
+
+export const sameHeldSound = (a: HeldSound, b: HeldSound): boolean =>
+  a.volume === b.volume && a.gain === b.gain;
 
 // What one call holds until it is released: the microphone, the peer and the voice's playback.
 export class HeldConversation<Stream = MediaStream> {
