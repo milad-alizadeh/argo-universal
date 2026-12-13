@@ -34,6 +34,7 @@ const simulator = {
   onTakeControl: fn(),
   onHandBack: fn(),
   onType: fn(),
+  onHome: fn(),
   onOpenTerminal: fn(),
   onReconnect: fn(),
   onRebuildNative: fn(),

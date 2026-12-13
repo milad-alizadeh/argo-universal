@@ -1,10 +1,11 @@
 import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
-import { useEffect, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { MetroRunNote, ReconnectingStrip } from './simulator-notice-bar';
 import { SimulatorStage } from './simulator-stage';
 import { SimulatorToolbar } from './simulator-toolbar';
 import type { SessionSimulator } from './simulator-types';
+import { useOpenDevice } from './use-open-device';
 
 // The Session's Simulator: the device chip and actions above one device, with who holds input.
 export function SimulatorView({
@@ -15,17 +16,9 @@ export function SimulatorView({
   compact?: boolean;
 }): ReactElement {
   const headerHeight = useFloatingHeaderHeight();
-  const { onOpen, onSelect, status, metroRun } = simulator;
+  const { onSelect, status, metroRun } = simulator;
   const { phase, selected } = status;
-  const open = status.devices.find(({ udid }) => udid === selected);
-
-  const empty =
-    status.available && status.phase === null && status.selected === null;
-
-  // Showing the Simulator with nothing open opens the device the Server picks.
-  useEffect(() => {
-    if (empty) onOpen();
-  }, [empty, onOpen]);
+  const open = useOpenDevice(simulator);
 
   return (
     <View

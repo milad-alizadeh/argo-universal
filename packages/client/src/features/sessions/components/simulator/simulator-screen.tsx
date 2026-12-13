@@ -1,6 +1,4 @@
-import { cn } from '@repo/kit/utils';
 import {
-  use,
   useEffect,
   useMemo,
   useRef,
@@ -16,10 +14,6 @@ import {
 import { WebView } from 'react-native-webview';
 import { LiveFinger } from './live-finger';
 import { decoderPage, frameScript } from './native-decoder-page';
-import {
-  SimulatorPictureFillContext,
-  type SimulatorPictureFill,
-} from './simulator-picture-fill';
 import type {
   ScreenPoint,
   ScreenTouch,
@@ -34,22 +28,18 @@ const secureOrigin = 'https://argo.invalid';
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
 /*
- * A box of the device's ratio: the largest that fits the room, or as wide as the room however tall that makes it; the
- * room itself until a frame names the ratio.
+ * The largest box of the device's ratio that fits the room, so a device shaped as the room fills it and any other leaves
+ * bars; the room itself until a frame names the ratio.
  */
-function fit(
-  room: Size | undefined,
-  device: Size | undefined,
-  fill: SimulatorPictureFill,
-): Size {
+function fit(room: Size | undefined, device: Size | undefined): Size {
   if (!room) return { width: 1, height: 1 };
 
   if (!device) return room;
 
-  const across = room.width / device.width;
-
-  const scale =
-    fill === 'width' ? across : Math.min(across, room.height / device.height);
+  const scale = Math.min(
+    room.width / device.width,
+    room.height / device.height,
+  );
 
   return { width: device.width * scale, height: device.height * scale };
 }
@@ -125,7 +115,7 @@ function useFinger(
 
 /*
  * The phone's live picture: a web view decodes the device's H264 into a canvas (ADR-0070 has no native decoder), laid out
- * at the device's own ratio, centred in the space it has or as wide as it from its top (`SimulatorPictureFillContext`). A finger over it moves on the device live.
+ * at the device's own ratio, the largest that fits the space it has, centred. A finger over it moves on the device live.
  */
 export function SimulatorScreen({
   listen,
@@ -133,8 +123,7 @@ export function SimulatorScreen({
 }: SimulatorScreenProps): ReactElement {
   const [room, setRoom] = useState<Size>();
   const { web, device, loaded, lost } = useDecodedFrames(listen);
-  const fill = use(SimulatorPictureFillContext);
-  const fitted = fit(room, device, fill);
+  const fitted = fit(room, device);
   const finger = useFinger(fitted, onTouch);
 
   const source = useMemo(
@@ -144,10 +133,7 @@ export function SimulatorScreen({
 
   return (
     <View
-      className={cn(
-        'flex-1 items-center overflow-hidden bg-scrim',
-        fill === 'width' ? 'justify-start' : 'justify-center',
-      )}
+      className="flex-1 items-center justify-center overflow-hidden bg-scrim"
       onLayout={(event: LayoutChangeEvent) => setRoom(event.nativeEvent.layout)}
     >
       <View accessibilityLabel="Simulator screen" style={fitted} {...finger}>

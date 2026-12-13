@@ -163,4 +163,23 @@ export const simulatorOperations = {
     policy: 'allow',
     keywords: [...deviceWords, 'keyboard', 'input', 'text', 'enter'],
   },
+  'simulator.home': {
+    id: 'simulator.home',
+    label: 'Press Home on Simulator',
+    icon: 'home',
+    description:
+      'Press the device’s Home button, leaving the open app for the Home Screen. Requires Agent control.',
+    params: SimulatorSessionParams,
+    result: SimulatorInputResult,
+    tier: 'act',
+    policy: 'allow',
+    keywords: [
+      ...deviceWords,
+      'home',
+      'button',
+      'exit',
+      'leave',
+      'springboard',
+    ],
+  },
 } as const satisfies Record<string, OperationDefinition>;

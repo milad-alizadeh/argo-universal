@@ -12,11 +12,14 @@ export function ScreenNavigation(props: ScreenHeaderPlanned): ReactNode {
 }
 
 function StackHeader(props: ScreenHeaderPlanned): ReactElement {
-  const shown = props.plan.site === 'stack';
+  const immersive = props.immersive === true;
+  const shown = props.plan.site === 'stack' && !immersive;
 
   const options = {
     ...titleOptions(props.title ?? '', shown),
     ...selectionOptions(props.declaration.selection),
+    statusBarHidden: immersive,
+    autoHideHomeIndicator: immersive,
   };
 
   return (

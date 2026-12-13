@@ -86,6 +86,7 @@ export const leasedSimulator: SessionSimulator = {
   onTakeControl: noop,
   onHandBack: noop,
   onType: noop,
+  onHome: noop,
   onOpenTerminal: noop,
   onReconnect: noop,
   onShow: noop,
