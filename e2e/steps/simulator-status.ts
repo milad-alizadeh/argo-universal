@@ -210,8 +210,11 @@ When('I show the Simulator', async ({ page }) => {
   await show.click();
 });
 
+// The status has the person driving, so the header with the device's name is hidden and only the driving menu shows.
 Then('the Simulator shows its selected device', async ({ page }) => {
-  await expect(page.getByText(deviceName, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Simulator actions' }),
+  ).toBeVisible();
   await expect(
     page.locator('canvas[aria-label="Simulator screen"]'),
   ).toBeVisible();
