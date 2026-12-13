@@ -358,6 +358,7 @@ export {
   inOrder,
   SimulatorScreen,
   type SimulatorScreenProps,
+  isPersonDriving,
   SimulatorPhoneView,
   SimulatorView,
   simulatorDeviceMenu,

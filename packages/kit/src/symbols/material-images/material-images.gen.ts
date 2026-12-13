@@ -71,6 +71,7 @@ import material_gpp_maybe from '../assets/material-light/gpp_maybe.xml';
 import material_grid_view from '../assets/material-light/grid_view.xml';
 import material_height from '../assets/material-light/height.xml';
 import material_help from '../assets/material-light/help.xml';
+import material_home from '../assets/material-light/home.xml';
 import material_hourglass from '../assets/material-light/hourglass.xml';
 import material_hub from '../assets/material-light/hub.xml';
 import material_image from '../assets/material-light/image.xml';
@@ -381,6 +382,7 @@ export const materialImages = {
   grid_view: material_grid_view,
   height: material_height,
   help: material_help,
+  home: material_home,
   hourglass: material_hourglass,
   hub: material_hub,
   image: material_image,

@@ -20,6 +20,7 @@ const simulator = {
   onTakeControl: fn(),
   onHandBack: fn(),
   onType: fn(),
+  onHome: fn(),
   onOpenTerminal: fn(),
   onReconnect: fn(),
   renderScreen: (): null => null,
@@ -81,12 +82,23 @@ export const OpensAnEntryAndCloseTakesItAway: Story = {
   },
 };
 
-// Leaving hands input back to the Agent when the person held it, and not when the Agent drove.
+/*
+ * Leaving hands input back to the Agent when the person held it, and not when the Agent drove. While the person drives,
+ * the header is hidden and Close is the driving menu's.
+ */
 export const CloseHandsInputBackOnlyWhenThePersonHeldIt: Story = {
   args: { held: { ...simulator, status: personInControl } },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', showSimulator));
-    await userEvent.click(await canvas.findByRole('button', closeSheet));
+    await expect(canvas.queryByRole('button', closeSheet)).toBeNull();
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Simulator actions' }),
+    );
+
+    const close = await screen.findByRole('menuitem', closeSheet);
+
+    await settleOverlays(close);
+    await userEvent.click(close);
     await waitFor(() => expect(args.held.onHandBack).toHaveBeenCalledTimes(1));
   },
 };

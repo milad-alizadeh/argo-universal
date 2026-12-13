@@ -1440,6 +1440,18 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      home: authenticatedAppProcedure
+        .input(operations['simulator.home'].params)
+        .output(operations['simulator.home'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.home',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
     }),
     terminal: router({
       close: authenticatedAppProcedure

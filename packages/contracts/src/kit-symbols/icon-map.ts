@@ -82,6 +82,8 @@ export const iconSymbols = {
   // A tracker's labels.
   tag: { sf: 'tag', material: 'label' },
   guide: { sf: 'text.book.closed', material: 'import_contacts' },
+  // A device's Home button, which leaves its open app.
+  home: { sf: 'house', material: 'home' },
   heart: { sf: 'heart', sfFilled: 'heart.fill', material: 'favorite' },
   hand: { sf: 'hand.raised', material: 'front_hand' },
   improve: { sf: 'lightbulb', material: 'lightbulb' },

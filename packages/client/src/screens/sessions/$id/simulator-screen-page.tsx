@@ -4,6 +4,7 @@ import { usePushedScreen } from '@repo/kit/pushed-screen';
 import { useRouter } from 'expo-router';
 import type { ReactElement } from 'react';
 import {
+  isPersonDriving,
   SimulatorPhoneView,
   simulatorDeviceMenu,
   type SessionSimulator,
@@ -11,7 +12,8 @@ import {
 
 /*
  * The native header names the open device as its menu's checked row does; the menu switches to another device. Close
- * is the sheet's one way out, since no swipe dismisses it.
+ * is the sheet's one way out, since no swipe dismisses it. While the person drives the device the page goes immersive,
+ * and the view's own menu holds Close.
  */
 function SimulatorPage({
   simulator,
@@ -20,16 +22,16 @@ function SimulatorPage({
 }): ReactElement {
   const { title, menu } = simulatorDeviceMenu(simulator);
   const router = useRouter();
+  const close = (): void => router.back();
 
   return (
     <Screen
       title={title ?? 'Simulator'}
       titleMenu={menu}
-      actions={
-        <Action label="Close" icon="close" onPress={() => router.back()} />
-      }
+      immersive={isPersonDriving(simulator)}
+      actions={<Action label="Close" icon="close" onPress={close} />}
     >
-      <SimulatorPhoneView simulator={simulator} />
+      <SimulatorPhoneView simulator={simulator} onClose={close} />
     </Screen>
   );
 }

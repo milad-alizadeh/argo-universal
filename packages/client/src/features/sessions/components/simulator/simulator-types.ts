@@ -30,6 +30,8 @@ export interface SessionSimulator {
   onHandBack: () => void;
   // Types on the open device's keyboard. A newline is Return and a backspace is Delete.
   onType: (text: string) => void;
+  // Presses the open device's Home button, which leaves the app for the Home Screen.
+  onHome: () => void;
   // Focuses the failed Run's existing Terminal.
   onOpenTerminal: (runName: string) => void;
   // Shows the Simulator where the App opens it: its Inspector tab, or a phone's own Simulator view. The page supplies it.
