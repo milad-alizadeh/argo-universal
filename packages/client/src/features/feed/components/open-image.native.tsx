@@ -6,11 +6,16 @@ import {
   type ListRenderItem,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Pressable,
   ScrollView,
   StatusBar,
   useWindowDimensions,
+  View,
 } from 'react-native';
+import {
+  GestureDetector,
+  type TapGesture,
+  useTapGesture,
+} from 'react-native-gesture-handler';
 import type { ImageUrl } from '../hooks/use-blob-uri';
 import { usePageUri } from '../hooks/use-page-uri';
 import { imageLabel, type LabelledImage } from '../view/image-label';
@@ -46,7 +51,7 @@ export function OpenImage({
       barHidden={barHidden}
       onClose={close}
     >
-      <StatusBar hidden={barHidden} animated />
+      <StatusBar hidden={barHidden} barStyle="light-content" animated />
       {pages ? (
         <ImagePager {...pages} onPress={toggleBar} />
       ) : (
@@ -145,22 +150,30 @@ interface ZoomableImageProps {
   onPress: () => void;
 }
 
-// A tap toggles the header only at the image's own size, so a tap while zoomed in leaves the view as it is.
+/*
+ * A tap toggles the header only at the image's own size, so a tap while zoomed in leaves the view as it is.
+ * It is Gesture Handler's tap: the zooming ScrollView takes a Pressable's touch before it can press.
+ */
 interface UnzoomedTap {
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  onPress: () => void;
+  gesture: TapGesture;
 }
 
 function useUnzoomedTap(onTap: () => void): UnzoomedTap {
   const zoom = useRef(1);
 
+  const gesture = useTapGesture({
+    runOnJS: true,
+    onActivate: () => {
+      if (zoom.current <= 1) onTap();
+    },
+  });
+
   return {
     onScroll: (event) => {
       zoom.current = event.nativeEvent.zoomScale ?? 1;
     },
-    onPress: () => {
-      if (zoom.current <= 1) onTap();
-    },
+    gesture,
   };
 }
 
@@ -185,14 +198,16 @@ function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
       onScroll={tap.onScroll}
       scrollEventThrottle={16}
     >
-      <Pressable accessible={false} onPress={tap.onPress} style={size}>
-        <Image
-          source={{ uri: props.uri }}
-          resizeMode="contain"
-          accessibilityLabel={props.label}
-          style={size}
-        />
-      </Pressable>
+      <GestureDetector gesture={tap.gesture}>
+        <View style={size}>
+          <Image
+            source={{ uri: props.uri }}
+            resizeMode="contain"
+            accessibilityLabel={props.label}
+            style={size}
+          />
+        </View>
+      </GestureDetector>
     </ScrollView>
   );
 }
