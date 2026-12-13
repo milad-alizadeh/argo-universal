@@ -119,6 +119,20 @@ async function openNewTerminalFromHeader(
 
 const firstShell = 'Shell 1';
 
+type PhoneContext = Parameters<NonNullable<Story['play']>>[0];
+
+// A phone opens a new Terminal from the Workbench sheet's Runs page; its header has no Terminal menu.
+async function openNewPhoneTerminal(context: PhoneContext): Promise<void> {
+  const sheet = await openWorkbench(context);
+  const row = sheet.getByRole('link', { name: /^Manage Runs/ });
+
+  await settleOverlays(row);
+  await context.userEvent.click(row);
+  await context.userEvent.click(
+    await sheet.findByRole('button', { name: newTerminal }),
+  );
+}
+
 const reopenFirstShell = 'Open Shell 1';
 
 export const OpensFromHeaderAndInspectorAndClosesEachShellIndependently: Story =
@@ -300,7 +314,7 @@ export const OpensFullScreenFromThePhoneRunsSheet: Story = {
 export const ReopensAHiddenPhoneShellFromItsRow: Story = {
   ...phone,
   play: async (context) => {
-    await openNewTerminalFromHeader(context.canvas, context.userEvent);
+    await openNewPhoneTerminal(context);
     await context.userEvent.click(
       await context.canvas.findByRole('button', { name: hideTerminal }),
     );
@@ -324,10 +338,19 @@ export const ReopensAHiddenPhoneShellFromItsRow: Story = {
   },
 };
 
-export const OpensThePhoneTerminalFromTheHeader: Story = {
+// The header offers no Terminal menu on a phone, only Hide Terminal while one is shown.
+export const HidesThePhoneTerminalFromTheHeader: Story = {
   ...phone,
-  play: async ({ canvas, userEvent }) => {
-    await openNewTerminalFromHeader(canvas, userEvent);
+  play: async (context) => {
+    const { canvas } = context;
+
+    await expect(
+      await canvas.findByRole('button', { name: 'Workbench' }),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole('button', { name: terminalIcon }),
+    ).toBeNull();
+    await openNewPhoneTerminal(context);
     await expect(
       await canvas.findByRole('button', { name: new RegExp(firstShell) }),
     ).toBeVisible();
@@ -339,8 +362,10 @@ export const OpensThePhoneTerminalFromTheHeader: Story = {
 
 export const SwitchesTerminalsFromThePhonePicker: Story = {
   ...phone,
-  play: async ({ canvas, userEvent }) => {
-    await openNewTerminalFromHeader(canvas, userEvent);
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+
+    await openNewPhoneTerminal(context);
 
     const picker = await canvas.findByRole('button', {
       name: new RegExp(firstShell),
@@ -365,8 +390,8 @@ export const SwitchesTerminalsFromThePhonePicker: Story = {
       canvas.queryByRole('button', { name: /^Terminal, / }),
     ).toBeNull();
     await expect(
-      await canvas.findByRole('button', { name: showTerminal }),
-    ).toBeVisible();
+      canvas.queryByRole('button', { name: showTerminal }),
+    ).toBeNull();
   },
 };
 

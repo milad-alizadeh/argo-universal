@@ -129,6 +129,21 @@ function usePlacing(serverId: string, resumeFeed: () => void): Placing {
   };
 }
 
+// A provider that cannot be read ends the placement it was read for, as a failed offer does.
+async function armOrRelease(
+  placement: ConversationPlacement,
+  connection: ConversationConnection,
+  arm: () => Promise<void>,
+): Promise<void> {
+  try {
+    await arm();
+  } catch (error) {
+    placedConversation.finish(placement);
+    connection.close();
+    throw error;
+  }
+}
+
 /*
  * Starting a call in a Session: the call is placed at once, so its status, glow and End show on the frame the person
  * pressed, and the microphone, the offer and the Server's start follow; then the page's Feed resumes.
@@ -161,11 +176,14 @@ export function useStartCall(
     const cachedProvider =
       update?.provider === undefined ? status?.provider : update.provider;
 
-    await armPcmIfNeeded(connection, cachedProvider, () =>
-      client.conversation.getSettings.query({}).then((s) => s.provider),
-    );
-
+    // Placed before the provider is read, so the call shows as connecting from the press.
     const placement = placedConversation.place(serverId, sessionId);
+
+    await armOrRelease(placement, connection, () =>
+      armPcmIfNeeded(connection, cachedProvider, () =>
+        client.conversation.getSettings.query({}).then((s) => s.provider),
+      ),
+    );
 
     return placeCall(placement, connection, {
       ...placing,

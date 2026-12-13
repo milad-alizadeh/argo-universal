@@ -52,7 +52,7 @@ function sharedGeometry(width: number): Story {
     beforeEach: () => settleLayout(width),
     play: async ({ canvas }) => {
       await expectFlatControls(canvas);
-      await expectMaterialPolicy(canvas, width === 390);
+      await expectMaterialPolicy(canvas);
 
       if (width !== 390) {
         const usage = canvas.getByRole('button', { name: 'Usage' });
@@ -112,17 +112,16 @@ const glassControls = [agentsLabel, tasksLabel];
 
 const plainControls = [modelLabel, 'Mode', 'Context window'];
 
-// A phone floats the Plan above the card as glass; a wide window draws it as the tray's own row, never a pill.
-const materialGroups = (compact: boolean): [string[], string[]] =>
-  compact
-    ? [[...glassControls, 'Todos'], plainControls]
-    : [glassControls, [...plainControls, 'Todos']];
+// The Plan is the tray's own row on every width, never a glass pill.
+const materialGroups: [string[], string[]] = [
+  glassControls,
+  [...plainControls, 'Todos'],
+];
 
 async function expectMaterialPolicy(
   canvas: ReturnType<typeof within>,
-  compact: boolean,
 ): Promise<void> {
-  const [glass, plain] = materialGroups(compact);
+  const [glass, plain] = materialGroups;
 
   for (const name of glass)
     await waitFor(() =>

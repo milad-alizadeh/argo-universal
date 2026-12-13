@@ -50,6 +50,12 @@ export class FakeConversationConnection implements ConversationConnection {
   // How often the call was marked connected with its cue.
   public cuedConnected = 0;
 
+  public cuedStarting = 0;
+
+  public cueStarting(): void {
+    this.cuedStarting += 1;
+  }
+
   public cueConnected(): void {
     this.cuedConnected += 1;
   }

@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -8,6 +8,7 @@ import {
   type NativeSyntheticEvent,
   Pressable,
   ScrollView,
+  StatusBar,
   useWindowDimensions,
 } from 'react-native';
 import type { ImageUrl } from '../hooks/use-blob-uri';
@@ -22,8 +23,9 @@ const maximumZoomScale = 4;
 
 /*
  * The phone's lightbox: the image fits below the native header on black, as wide or as tall as its shape lets it be.
- * Opened among other images, it swipes left and right between them a page at a time, as Photos does.
- * A tap on the unzoomed image or the black around it, the close button, Back and the system's escape gesture all close it.
+ * The header names the image; a tap on the unzoomed image or the black around it hides the header and the status
+ * bar so the image fills the screen, and the next tap brings them back. Opened among other images, it swipes left
+ * and right between them a page at a time, as Photos does. Close, Back and the system's escape gesture close it.
  */
 export function OpenImage({
   image,
@@ -33,19 +35,34 @@ export function OpenImage({
   pages,
 }: OpenImageProps): React.JSX.Element {
   const close = (): void => onOpenChange(false);
+  const [barHidden, setBarHidden] = useState(false);
+  const toggleBar = useCallback(() => setBarHidden((was) => !was), []);
+  const shown = pages ? pageImageAt(pages) : image;
 
   return (
-    <MediaModal open={open} onClose={close}>
+    <MediaModal
+      open={open}
+      title={labelOf(shown)}
+      barHidden={barHidden}
+      onClose={close}
+    >
+      <StatusBar hidden={barHidden} animated />
       {pages ? (
-        <ImagePager {...pages} onPress={close} />
+        <ImagePager {...pages} onPress={toggleBar} />
       ) : (
-        <ZoomableImage uri={uri} label={labelOf(image)} onPress={close} />
+        <ZoomableImage uri={uri} label={labelOf(image)} onPress={toggleBar} />
       )}
     </MediaModal>
   );
 }
 
 const labelOf = (image: LabelledImage): string => imageLabel(image) ?? 'Image';
+
+function pageImageAt(pages: OpenImagePages): LabelledImage {
+  const page = pages.images[pages.index];
+
+  return page ? pageImage(page) : { blob: {} };
+}
 
 interface ImagePagerProps extends OpenImagePages {
   onPress: () => void;
@@ -128,13 +145,13 @@ interface ZoomableImageProps {
   onPress: () => void;
 }
 
-// A tap closes the lightbox only at the image's own size, so a tap while zoomed in does not lose the place.
-interface TapCloses {
+// A tap toggles the header only at the image's own size, so a tap while zoomed in leaves the view as it is.
+interface UnzoomedTap {
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onPress: () => void;
 }
 
-function useTapCloses(close: () => void): TapCloses {
+function useUnzoomedTap(onTap: () => void): UnzoomedTap {
   const zoom = useRef(1);
 
   return {
@@ -142,7 +159,7 @@ function useTapCloses(close: () => void): TapCloses {
       zoom.current = event.nativeEvent.zoomScale ?? 1;
     },
     onPress: () => {
-      if (zoom.current <= 1) close();
+      if (zoom.current <= 1) onTap();
     },
   };
 }
@@ -151,7 +168,7 @@ function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
   const { width } = useWindowDimensions();
   const [height, setHeight] = useState(0);
   const size = { width, height };
-  const tap = useTapCloses(props.onPress);
+  const tap = useUnzoomedTap(props.onPress);
 
   return (
     <ScrollView

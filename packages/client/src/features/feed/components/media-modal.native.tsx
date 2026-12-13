@@ -1,8 +1,8 @@
 import type { JSX, ReactNode } from 'react';
 import { Modal, View } from 'react-native';
-import { MediaFrame } from './media-frame';
+import { MediaFrame, type MediaFrameProps } from './media-frame';
 
-interface MediaModalProps {
+interface MediaModalProps extends Pick<MediaFrameProps, 'title' | 'barHidden'> {
   open: boolean;
   onClose: () => void;
   onShow?: () => void;
@@ -13,6 +13,8 @@ interface MediaModalProps {
 export function MediaModal({
   open,
   label,
+  title,
+  barHidden,
   onClose,
   onShow,
   children,
@@ -34,7 +36,11 @@ export function MediaModal({
         className="flex-1 bg-scrim"
         onAccessibilityEscape={onClose}
       >
-        {open && <MediaFrame onClose={onClose}>{children}</MediaFrame>}
+        {open && (
+          <MediaFrame title={title} barHidden={barHidden} onClose={onClose}>
+            {children}
+          </MediaFrame>
+        )}
       </View>
     </Modal>
   );

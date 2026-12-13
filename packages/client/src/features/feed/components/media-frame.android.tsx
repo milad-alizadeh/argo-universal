@@ -5,11 +5,13 @@ import type { MediaFrameProps } from './media-frame';
 // Android dialogs live outside the activity's fragment stack.
 export function MediaFrame({
   children,
+  title,
+  barHidden = false,
   onClose,
 }: MediaFrameProps): JSX.Element {
   return (
     <>
-      <MediaAppBar onClose={onClose} />
+      {!barHidden && <MediaAppBar title={title} onClose={onClose} />}
       {children}
     </>
   );

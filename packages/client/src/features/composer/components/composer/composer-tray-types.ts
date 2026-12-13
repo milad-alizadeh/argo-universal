@@ -13,8 +13,6 @@ export type LivePlanLayout = Pick<ComposerLayout, 'inactive'> & {
 
 export type PlanLayout = WrittenPlanLayout & LivePlanLayout;
 
-export type TopTrayLayout = PlanLayout & Pick<ComposerLayout, 'wide'>;
-
 export type StatusLayout = Pick<ComposerLayout, 'inactive'> & {
   props: Pick<ComposerProps, 'status'>;
 };

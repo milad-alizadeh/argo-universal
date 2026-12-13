@@ -20,7 +20,7 @@ const spinnerProps = {
   colorClassName: 'accent-muted-foreground wide:accent-foreground',
 } as const;
 
-export function StepIndicator({ entry }: { entry: PlanEntry }): JSX.Element {
+function StepIndicator({ entry }: { entry: PlanEntry }): JSX.Element {
   if (entry.status === 'in_progress')
     return (
       <IconSpinner

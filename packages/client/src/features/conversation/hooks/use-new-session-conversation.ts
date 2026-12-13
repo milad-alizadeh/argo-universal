@@ -24,7 +24,11 @@ function useActions(
   const { id: serverId } = useServerScope();
 
   return {
-    start: () => openForCall((sessionId) => void start(sessionId)),
+    // The press is heard at once, before the Session it opens exists.
+    start: () => {
+      connection?.cueStarting();
+      openForCall((sessionId) => void start(sessionId));
+    },
     open: (target) => navigate(sessionHref(target, serverId)),
   };
 }

@@ -1,9 +1,15 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
+import type { ComposerContext } from '../../utils/status';
+import { nothingToConfigure } from '../composer-configuration/agent-model-control';
+import { useAgentModelSections } from '../composer-configuration/agent-model-menu';
+import { addingAfterClose } from '../composer-configuration/agent-model-sheet';
+import { useCommitEffortFallback } from '../composer-configuration/configuration-effects';
+import type { ComposerConfigurationProps } from '../composer-configuration/configuration-types';
 import {
   configurationLabel,
   isDangerous,
@@ -11,16 +17,22 @@ import {
   selection,
 } from '../composer-configuration/configuration-values';
 import { ModeContents } from '../composer-configuration/mode-choices';
+import { useOptimisticConfig } from '../composer-configuration/use-optimistic-config';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
+import { ContextField } from '../composer-status/context-field';
 import { screenShareChoice } from './composer-attach-choices';
 import { composerFieldControlSize } from './composer-control-sizes';
-import {
-  slashCommandsChoice,
-  type AttachChoice,
-} from './composer-slash-commands-choice';
+import type { AttachChoice } from './composer-slash-commands-choice';
 import type { AttachLayout } from './composer-toolbar-types';
 
 const permissionPage = 'mode';
+
+const agentsTitle = 'Agent and model';
+
+type ActionsSheetLayout = AttachLayout & {
+  conversation?: boolean;
+  context?: ComposerContext;
+};
 
 const composerActionsButton = {
   icon: 'add',
@@ -30,23 +42,19 @@ const composerActionsButton = {
   accessibilityLabel: 'Composer actions',
 } as const;
 
-export function ComposerActionsSheet(
-  layout: AttachLayout & { conversation?: boolean },
-): ReactElement {
+/*
+ * The phone's plus button: Add (Camera, Files, Photos and Share screen), then the Agent and model rows (the Agent,
+ * Model, the Agent's other choices, Effort, its switches and Permission), then Context. Their choices open as pages
+ * on the sheet's own stack, so nothing needs a second sheet.
+ */
+export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
   const after = useAfterClose(setOpen);
   const configuration = layout.props.configuration;
-  const mode = configuration && selection(configuration, 'mode');
-  const current = configuration && selectedChoice(configuration, 'mode');
-
-  const permission = mode
-    ? {
-        value: configurationLabel(current?.name ?? ''),
-        unrestricted: isDangerous(current),
-      }
-    : undefined;
-
+  const { agents, mode, permission } = sheetPages(configuration);
   const { choose } = usePendingChoices(configuration);
+
+  useCommitEffortFallback(configuration);
 
   return (
     <Sheet
@@ -56,19 +64,24 @@ export function ComposerActionsSheet(
       onClosed={after.closed}
       contentScrolls
       detents={['medium', 'large']}
-      trigger={
-        <ComposerActionsTrigger
-          inactive={layout.inactive}
-          conversation={layout.conversation}
-        />
-      }
+      trigger={<ComposerActionsTrigger {...layout} />}
     >
       <Sheet.Screen name="actions" title="Composer">
-        <ActionGroups
-          layout={layout}
-          close={after.close}
-          permission={permission}
-        />
+        {agents ? (
+          <ConfiguredActionGroups
+            configuration={agents}
+            layout={layout}
+            close={after.close}
+            permission={permission}
+          />
+        ) : (
+          <ActionGroups
+            layout={layout}
+            close={after.close}
+            permission={permission}
+            agents={[]}
+          />
+        )}
       </Sheet.Screen>
       {configuration && mode ? (
         <Sheet.Screen name={permissionPage} title="Mode">
@@ -81,6 +94,32 @@ export function ComposerActionsSheet(
       ) : null}
     </Sheet>
   );
+}
+
+// What the sheet shows: the Agent and model rows where there is an Agent or a model to choose, and the Permission.
+interface SheetPages {
+  agents: ComposerConfigurationProps | undefined;
+  mode: ReturnType<typeof selection> | undefined;
+  permission: PermissionLinkProps | undefined;
+}
+
+function sheetPages(
+  configuration: ComposerConfigurationProps | undefined,
+): SheetPages {
+  if (!configuration)
+    return { agents: undefined, mode: undefined, permission: undefined };
+
+  const mode = selection(configuration, 'mode');
+  const current = selectedChoice(configuration, 'mode');
+
+  return {
+    agents: nothingToConfigure(configuration) ? undefined : configuration,
+    mode,
+    permission: mode && {
+      value: configurationLabel(current?.name ?? ''),
+      unrestricted: isDangerous(current),
+    },
+  };
 }
 
 function ComposerActionsTrigger(props: {
@@ -109,56 +148,98 @@ function ComposerActionsTrigger(props: {
 }
 
 interface ActionGroupsProps {
-  layout: AttachLayout;
+  layout: ActionsSheetLayout;
   close: ReturnType<typeof useAfterClose>['close'];
   permission: PermissionLinkProps | undefined;
+  // The Agent and model sections, where there is an Agent or a model to choose.
+  agents: ReactNode[];
+  status?: ReactNode;
+}
+
+type ConfiguredProps = Omit<ActionGroupsProps, 'agents' | 'status'> & {
+  configuration: ComposerConfigurationProps;
+};
+
+// Configure's sections need the Agent's settings, so they are read only where there are some.
+function ConfiguredActionGroups({
+  configuration,
+  ...props
+}: ConfiguredProps): ReactElement {
+  const shown = useOptimisticConfig(configuration);
+
+  const agents = useAgentModelSections(
+    addingAfterClose(shown, props.close),
+    agentsTitle,
+    props.permission && (
+      <PermissionLink key="permission" {...props.permission} />
+    ),
+  );
+
+  // Permission is a row of the Agent and model section here, so it is not drawn again below.
+  return (
+    <ActionGroups
+      {...props}
+      permission={undefined}
+      agents={agents}
+      status={shown.status}
+    />
+  );
 }
 
 function ActionGroups({
   layout,
   close,
   permission,
+  agents,
+  status,
 }: ActionGroupsProps): ReactElement {
-  const { props } = layout;
-  const commands = slashCommandsChoice(layout);
-
   return (
-    <FieldGroup>
-      <AttachSection layout={layout} close={close} />
-      {permission !== undefined && (
-        <FieldGroup.Section>
-          <PermissionLink {...permission} />
-        </FieldGroup.Section>
-      )}
-      <FieldGroup.Section>
-        <Action
-          title={commands.label}
-          icon={commands.icon}
-          run={commands.onPress}
-          close={close}
-        />
-        {layout.wide && (
-          <Action
-            title="Goal"
-            icon="goal"
-            run={props.onCreateGoal}
-            close={close}
-          />
+    <>
+      <FieldGroup>
+        {addSection({ layout, close })}
+        {agents}
+        {permission !== undefined && (
+          <FieldGroup.Section>
+            <PermissionLink {...permission} />
+          </FieldGroup.Section>
         )}
-      </FieldGroup.Section>
-      <ScreenShareSection layout={layout} close={close} />
-    </FieldGroup>
+        {layout.context && agents.length > 0 && (
+          <FieldGroup.Section title="Context">
+            <ContextField
+              context={layout.context}
+              close={() => close()}
+              labelled={false}
+            />
+          </FieldGroup.Section>
+        )}
+        {layout.wide && (
+          <FieldGroup.Section>
+            <Action
+              title="Goal"
+              icon="goal"
+              run={layout.props.onCreateGoal}
+              close={close}
+            />
+          </FieldGroup.Section>
+        )}
+      </FieldGroup>
+      {status}
+    </>
   );
 }
 
-function AttachSection({
-  layout,
-  close,
-}: Omit<ActionGroupsProps, 'permission'>): ReactElement {
+type SectionProps = Pick<ActionGroupsProps, 'layout' | 'close'>;
+
+/*
+ * What a message can carry: the camera, files and photos, and the screen where the Device can share it. A call, not a
+ * component: the FieldGroup finds its sections by element type, and wraps anything else in a card of its own.
+ */
+function addSection({ layout, close }: SectionProps): ReactElement {
   const { props } = layout;
+  const [share] = screenShareChoice(props);
 
   return (
-    <FieldGroup.Section>
+    <FieldGroup.Section key="add" title="Add">
       <Action
         title="Camera"
         icon="camera"
@@ -166,7 +247,7 @@ function AttachSection({
         close={close}
       />
       <Action
-        title="Add files"
+        title="Files"
         icon="folder"
         run={
           props.onAttachFiles ??
@@ -180,6 +261,14 @@ function AttachSection({
         run={props.onAttachImages}
         close={close}
       />
+      {share && (
+        <Action
+          title={share.label}
+          icon={share.icon}
+          run={share.onPress}
+          close={close}
+        />
+      )}
     </FieldGroup.Section>
   );
 }
@@ -206,27 +295,6 @@ function Action({
   );
 }
 
-// Where the Device can share its screen: the system asks each time a share starts, and the same row stops it.
-function ScreenShareSection({
-  layout,
-  close,
-}: Omit<ActionGroupsProps, 'permission'>): ReactElement | null {
-  const [choice] = screenShareChoice(layout.props);
-
-  if (!choice) return null;
-
-  return (
-    <FieldGroup.Section>
-      <FieldGroup.Link
-        title={choice.label}
-        leading={choice.icon}
-        action
-        onPress={() => close(choice.onPress)}
-      />
-    </FieldGroup.Section>
-  );
-}
-
 interface PermissionLinkProps {
   value: string;
   unrestricted: boolean;
@@ -236,19 +304,31 @@ function PermissionLink({
   value,
   unrestricted,
 }: PermissionLinkProps): ReactElement {
-  const sheet = useSheet();
-
   return (
-    <FieldGroup.Link
+    <PageLink
       title="Permission"
       leading="rules"
       value={value}
+      page={permissionPage}
       status={
         unrestricted
           ? { label: 'Unrestricted access', tone: 'danger' }
           : undefined
       }
-      onPress={() => sheet.push(permissionPage)}
     />
   );
+}
+
+type LinkProps = ComponentProps<typeof FieldGroup.Link>;
+
+// A row that opens one of this sheet's pages.
+function PageLink({
+  page,
+  ...row
+}: Pick<LinkProps, 'title' | 'leading' | 'value' | 'status'> & {
+  page: string;
+}): ReactElement {
+  const sheet = useSheet();
+
+  return <FieldGroup.Link {...row} onPress={() => sheet.push(page)} />;
 }

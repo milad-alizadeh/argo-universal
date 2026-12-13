@@ -35,12 +35,13 @@ export function phoneStatusControls(agent: AgentServer): Story {
         canvas.queryByRole('button', { name: 'Checkout' }),
       ).not.toBeInTheDocument();
       await expect(canvas.getByRole('button', { name: 'Todos' })).toBeVisible();
+      // Subagents and Background Tasks live in the Workbench, so the phone's tray has no pill for them.
       await expect(
-        canvas.getByRole('button', { name: subagentCountLabel }),
-      ).toBeVisible();
+        canvas.queryByRole('button', { name: subagentCountLabel }),
+      ).not.toBeInTheDocument();
       await expect(
-        canvas.getByRole('button', { name: 'Background Tasks: 1' }),
-      ).toBeVisible();
+        canvas.queryByRole('button', { name: 'Background Tasks: 1' }),
+      ).not.toBeInTheDocument();
     },
   };
 }

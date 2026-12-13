@@ -6,12 +6,18 @@ import { ScreenStack, ScreenStackItem } from 'react-native-screens';
 
 export interface MediaFrameProps {
   children: ReactNode;
+  // The media's name, drawn as the bar's title.
+  title?: string;
+  // Hides the bar so the media fills the screen.
+  barHidden?: boolean;
   onClose: () => void;
 }
 
 // The navigation bar owns Close and reserves space above the media.
 export function MediaFrame({
   children,
+  title = '',
+  barHidden = false,
   onClose,
 }: MediaFrameProps): JSX.Element {
   const backgroundColor = usePrimitiveColor('text-scrim');
@@ -24,12 +30,14 @@ export function MediaFrame({
         activityState={2}
         style={StyleSheet.absoluteFill}
         headerConfig={{
-          title: '',
+          title,
+          hidden: barHidden,
           hideBackButton: true,
           hideShadow: true,
           translucent: false,
           backgroundColor,
           color,
+          titleColor: color,
           experimental_userInterfaceStyle: 'dark',
           headerRightBarButtonItems: [
             {

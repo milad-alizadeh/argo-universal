@@ -40,10 +40,15 @@ function useFieldMaxHeight(props: RichTextareaProps): number | undefined {
 
   return props.scrollWithParent || lineHeight === undefined
     ? undefined
-    : (props.maxLines ?? maximumVisibleLines) *
-        lineHeight *
-        Math.max(1, fontScale);
+    : visibleLines(props) * lineHeight * Math.max(1, fontScale);
 }
+
+/*
+ * An empty field holds one line. iOS keeps a multiline field's height when its text is cleared from code, as a
+ * send does, so without the cap the Composer stayed as tall as the draft it had just sent.
+ */
+const visibleLines = (props: RichTextareaProps): number =>
+  props.value ? (props.maxLines ?? maximumVisibleLines) : 1;
 
 // What the text field takes: the drawing's own props stay out of it.
 const textFieldProps = ({

@@ -242,7 +242,7 @@ function simulatorsGroup(
 ): WorkbenchGroup[] {
   const open = openSimulators(simulator);
 
-  if (!open) return [];
+  if (!open) return simulatorFallback(simulator);
 
   return [
     {
@@ -257,6 +257,28 @@ function simulatorsGroup(
     },
   ];
 }
+
+/*
+ * A Simulator the Server offers but has not leased to this Session yet still opens from here: a phone's header has no
+ * Simulator icon, so the Workbench is its only way in.
+ */
+function simulatorFallback(
+  simulator: SessionSimulator | undefined,
+): WorkbenchGroup[] {
+  const show = simulator?.onShow;
+
+  if (!simulator?.status.available || !show) return [];
+
+  return [
+    {
+      key: workbenchSimulatorsKey,
+      title: simulatorsCardTitle,
+      rows: [{ key: 'simulator', label: openSimulatorLabel, navigate: show }],
+    },
+  ];
+}
+
+const openSimulatorLabel = 'Open Simulator';
 
 type Schedules = NonNullable<SessionInspectorContent['schedules']>;
 

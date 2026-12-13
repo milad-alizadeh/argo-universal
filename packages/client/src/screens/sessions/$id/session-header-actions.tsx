@@ -37,30 +37,35 @@ function moreEntries(
   ];
 }
 
-// The Session's ⋯ holds Session actions and the Plugins' menu actions.
+// The Session's ⋯ holds the Session actions and the Plugins' menu actions directly, with no menu inside it.
 function moreAction(
   menu: SessionMenu | undefined,
   plugins: readonly SessionPluginAction[],
-  workbench: (() => void) | undefined,
 ): React.JSX.Element[] {
   const entries = moreEntries(menu, plugins);
 
-  if (!workbench && !entries.length) return [];
+  if (!entries.length) return [];
 
   return [
     <Action key="more" label="More" icon="more">
-      {workbench && (
-        <Action.Section key="workbench">
-          <Action
-            key="open"
-            label="Workbench"
-            icon="workbench"
-            onPress={workbench}
-          />
-        </Action.Section>
-      )}
       {entries}
     </Action>,
+  ];
+}
+
+// The Workbench icon opens the Workbench sheet, which holds the Simulators, Runs and Terminals.
+function workbenchAction(
+  workbench: (() => void) | undefined,
+): React.JSX.Element[] {
+  if (!workbench) return [];
+
+  return [
+    <Action
+      key="workbench"
+      label="Workbench"
+      icon="workbench"
+      onPress={workbench}
+    />,
   ];
 }
 
@@ -84,18 +89,20 @@ export function sessionTitleBarActions(
 
 interface CompactSessionActions {
   workbench?: () => void;
-  terminal?: readonly React.JSX.Element[];
+  // Argo's own icons before the Workbench's, such as Hide Terminal while a Terminal is shown.
+  beside?: readonly React.JSX.Element[];
 }
 
-// The phone has one menu, with Workbench above the Session and Plugin Actions.
+// The phone's header: the Plugins' icons, the Workbench icon and ⋯ with the Session and Plugin Actions.
 export function sessionHeaderActions(
   menu: SessionMenu | undefined,
   plugins: SessionPluginActions,
-  { workbench, terminal }: CompactSessionActions = {},
+  { workbench, beside = [] }: CompactSessionActions = {},
 ): React.JSX.Element[] {
   return [
     ...plugins.beside.map(pluginAction),
-    ...(terminal ?? []),
-    ...moreAction(menu, plugins.menu, workbench),
+    ...beside,
+    ...workbenchAction(workbench),
+    ...moreAction(menu, plugins.menu),
   ];
 }

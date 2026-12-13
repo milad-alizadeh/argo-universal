@@ -5,7 +5,6 @@ import type * as React from 'react';
 import { useMemo } from 'react';
 import {
   type SessionPanels,
-  type SessionPanelsState,
   type SessionPluginActions,
 } from '#features/sessions';
 import {
@@ -61,14 +60,6 @@ export function SessionPageHeader({
 
 type OpenProps = Extract<SessionHeaderPage, { state: 'open' }>;
 
-// A phone's view is shown only while its sheet is allowed, which a blur dismisses.
-const terminalState = (
-  props: OpenProps,
-  compact: boolean,
-  panels: SessionPanels,
-): SessionPanelsState =>
-  compact && props.phoneVisible === false ? { tabs: [] } : panels.state;
-
 // Every Terminal to open, then New Terminal: what the icon offers while no Terminal is open.
 function terminalChoices(
   props: OpenProps,
@@ -116,18 +107,12 @@ function terminalChoices(
 }
 
 // The Terminal icon shows or hides the Terminal view, and offers the Terminals and New Terminal while none is open.
-function terminalActions(
-  props: SessionHeaderPage,
-  compact: boolean,
-): React.JSX.Element[] {
+function terminalActions(props: SessionHeaderPage): React.JSX.Element[] {
   if (props.state !== 'open' || !props.inspectorPanels) return [];
 
   const panels = props.inspectorPanels;
 
-  const entry = terminalEntry(
-    props.runs,
-    terminalState(props, compact, panels),
-  );
+  const entry = terminalEntry(props.runs, panels.state);
 
   if (entry.kind === 'choose') {
     const choices = terminalChoices(props, panels);
@@ -162,32 +147,28 @@ function terminalActions(
   ];
 }
 
-// The Simulator icon shows or hides the device preview; on a phone it opens the Simulator's own screen. A Checkout with no app and no device has nothing to toggle.
-function simulatorActions(
-  props: SessionHeaderPage,
-  compact: boolean,
-): React.JSX.Element[] {
+/*
+ * While a Terminal takes the Feed's place on a phone, its icon hides it again. Opening one is the Workbench sheet's,
+ * so the icon is not there otherwise. A blurred phone shows no Terminal, so it offers nothing to hide.
+ */
+function phoneTerminalHide(props: SessionHeaderPage): React.JSX.Element[] {
+  if (props.state !== 'open' || !props.inspectorPanels) return [];
+
+  if (props.phoneVisible === false) return [];
+
+  const entry = terminalEntry(props.runs, props.inspectorPanels.state);
+
+  return entry.kind === 'hide' ? terminalActions(props) : [];
+}
+
+// The Simulator icon shows or hides the device preview. A Checkout with no app and no device has nothing to toggle.
+function simulatorActions(props: SessionHeaderPage): React.JSX.Element[] {
   if (props.state !== 'open' || !props.inspectorPanels) return [];
 
   if (!props.simulator?.status.available) return [];
 
   const panels = props.inspectorPanels;
-
-  // A phone pushes the Simulator as a screen of its own, which Back leaves, so there is nothing to toggle.
-  if (compact && props.onShowSimulator)
-    return [
-      <Action
-        key="simulator"
-        label="Show Simulator"
-        icon="phone"
-        onPress={props.onShowSimulator}
-      />,
-    ];
-
-  const live =
-    compact && props.phoneVisible === false ? undefined : panels.state.shown;
-
-  const shown = live === simulatorTabKey;
+  const shown = panels.state.shown === simulatorTabKey;
 
   return [
     <Action
@@ -206,17 +187,14 @@ const menuOf = (
   | Extract<SessionHeaderPage, { state: 'open' }>['header']['menu']
   | undefined => (props.state === 'open' ? props.header.menu : undefined);
 
-// A phone keeps the Session's actions under ⋯ in its stack header.
+// A phone's stack header: the Workbench icon, whose sheet holds the Simulators, Runs and Terminals, then ⋯.
 function compactHeader(props: SessionHeaderPage): React.JSX.Element {
   return (
     <ScreenStackHeader
       title={sessionPageTitle(props)}
       actions={sessionHeaderActions(menuOf(props), pluginActionsOf(props), {
         workbench: props.state === 'open' ? props.onOpenWorkbench : undefined,
-        terminal: [
-          ...simulatorActions(props, true),
-          ...terminalActions(props, true),
-        ],
+        beside: phoneTerminalHide(props),
       })}
     />
   );
@@ -235,7 +213,7 @@ function wideHeader(
   const { titleMenu, actions } = sessionTitleBarActions(
     menuOf(props),
     pluginActionsOf(props),
-    [...simulatorActions(props, false), ...terminalActions(props, false)],
+    [...simulatorActions(props), ...terminalActions(props)],
   );
 
   return (

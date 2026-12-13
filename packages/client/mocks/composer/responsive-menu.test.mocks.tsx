@@ -36,25 +36,17 @@ export async function expectResponsiveFooter({
   card: Element;
   width: number;
 }): Promise<void> {
-  if (width < wideBreakpoint()) {
-    const subagents = canvas.getByRole('button', {
-      name: subagentCountLabel,
-    });
+  // Subagents and Background Tasks live in the Workbench, so neither layout's Composer has a pill for them.
+  await expect(
+    canvas.queryByRole('button', { name: subagentCountLabel }),
+  ).not.toBeInTheDocument();
+  await expect(
+    canvas.queryByRole('button', { name: 'Background Tasks: 1' }),
+  ).not.toBeInTheDocument();
 
-    await expect(
-      canvas.getByRole('button', { name: 'Background Tasks: 1' }),
-    ).toBeVisible();
-    await expect(subagents).toBeVisible();
-    await expectPhoneFooter({ canvas, card });
-  } else {
-    await expect(
-      canvas.queryByRole('button', { name: subagentCountLabel }),
-    ).not.toBeInTheDocument();
-    await expect(
-      canvas.queryByRole('button', { name: 'Background Tasks: 1' }),
-    ).not.toBeInTheDocument();
-    await expectWideFooter({ canvas });
-  }
+  await (width < wideBreakpoint()
+    ? expectPhoneFooter({ canvas, card })
+    : expectWideFooter({ canvas }));
 }
 
 /*

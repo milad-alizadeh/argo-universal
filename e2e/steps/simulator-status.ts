@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { expect, test } from '../fixtures';
 import type { Owner } from '../owner';
 import { Given, Then, When } from './fixtures';
-import { reloadApp } from './frame';
+import { openPhoneWorkbench, reloadApp } from './frame';
 import { openSession } from './session-switching';
 import { framesMatching } from './web-socket-frames';
 
@@ -19,7 +19,8 @@ type SimulatorSkin = NonNullable<
 
 type TouchResult = Awaited<ReturnType<SimulatorClient['tap']['mutate']>>;
 
-const showSimulatorButton = { name: 'Show Simulator' };
+// These scenarios run in a phone Frame, whose header opens the Simulator through the Workbench sheet.
+const workbenchButton = { name: 'Workbench', exact: true };
 
 const deviceName = 'Preview iPhone';
 
@@ -204,10 +205,12 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 When('I show the Simulator', async ({ page }) => {
-  const show = page.getByRole('button', showSimulatorButton);
-
-  await expect(show).toBeVisible();
-  await show.click();
+  await expect(page.getByRole('button', workbenchButton)).toBeVisible();
+  await openPhoneWorkbench(page);
+  await page
+    .getByRole('dialog', { name: 'Workbench' })
+    .getByRole('link', { name: /^Open Simulator/ })
+    .click();
 });
 
 Then('the Simulator shows its selected device', async ({ page }) => {
@@ -234,7 +237,7 @@ When(
   'I revisit {string} with the Simulator status held',
   async ({ page }, title: string) => {
     await page.goBack();
-    await expect(page.getByRole('button', showSimulatorButton)).toBeVisible();
+    await expect(page.getByRole('button', workbenchButton)).toBeVisible();
     // Leaving the Simulator hands input back to the Agent once; the held revisit counts from zero.
     await expect.poll(() => prepared(page).inputs).toBe(1);
     prepared(page).inputs = 0;
@@ -245,7 +248,7 @@ When(
 When(
   'I reopen {string} from the Feed with Simulator status held',
   async ({ page }, title: string) => {
-    await expect(page.getByRole('button', showSimulatorButton)).toBeVisible();
+    await expect(page.getByRole('button', workbenchButton)).toBeVisible();
     await revisitWithStatusHeld(page, title);
   },
 );

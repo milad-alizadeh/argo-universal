@@ -1,4 +1,4 @@
-import { settleLayout, wideBreakpoint } from '@repo/kit/mocks/story-layout';
+import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { waitFor, expect, within } from 'storybook/test';
 import { Composer } from '../../src/features/composer/components/composer/composer';
 import { composerProps, composerTodosDone } from '../composer-mock';
@@ -22,22 +22,12 @@ export function todosDone(width: number): Story {
       const plan = canvas.getByRole('button', { name: 'Todos' });
       await expect(plan).toBeVisible();
 
-      if (width >= wideBreakpoint()) {
-        await expect(plan).toHaveTextContent('Todos 3/3');
-        await userEvent.click(plan);
-        await waitFor(() => expect(canvas.getByText(planTitle)).toBeVisible());
-      } else {
-        await expect(within(plan).getByText('3/3')).toBeVisible();
-        await expect(plan).not.toHaveTextContent('Todos');
-        await userEvent.click(plan);
-        await waitFor(() => expect(overlay.getByText(planTitle)).toBeVisible());
-        const sheet = within(overlay.getByRole('dialog', { name: 'Todos' }));
-        await expect(
-          sheet.getAllByRole('heading', { name: 'Todos' }),
-        ).toHaveLength(1);
-        await expect(sheet.queryByText('3 of 3 done')).not.toBeInTheDocument();
-        await expect(sheet.queryByRole('progressbar')).not.toBeInTheDocument();
-      }
+      // Every width shows the tray's row, its icon and count with no "Todos" word, and opens the steps under it.
+      await expect(plan).toHaveTextContent('3/3');
+      await expect(plan).not.toHaveTextContent('Todos');
+      await userEvent.click(plan);
+      await waitFor(() => expect(canvas.getByText(planTitle)).toBeVisible());
+      await expect(overlay.queryByRole('dialog')).not.toBeInTheDocument();
 
       await expect(
         overlay.queryByRole('progressbar', { name: /in progress$/ }),
