@@ -15,12 +15,14 @@ const meta = {
     onToggle: { control: false },
     onAdd: { control: false },
     onProjectSettings: { control: false },
+    onRemove: { control: false },
   },
   args: {
     ...expandedProject,
     onToggle: action('toggle Project'),
     onAdd: action('add to Project'),
     onProjectSettings: action('Project settings'),
+    onRemove: action('remove Project'),
   },
   // The heading opens and closes on its own, from the state the story starts in.
   render: function HeadingPreview(args): React.JSX.Element {
@@ -45,7 +47,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// An open folder over the Project's Sessions; a wide window draws New Session and Project settings beside the name.
+// An open folder over the Project's Sessions; a wide window draws New Session and Project settings beside the name, and keeps Remove Project in the overflow menu.
 export const Expanded: Story = { args: expandedProject };
 
 // Closed: the folder shuts and the Project's Sessions are hidden.
