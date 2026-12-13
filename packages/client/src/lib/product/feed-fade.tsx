@@ -10,7 +10,7 @@ import {
 import { sessionSurface } from './session-column';
 
 // How far the Feed fades out under the header: Paper's mask over the Feed column.
-const headerFadeDepth = 56;
+export const headerFadeDepth = 56;
 
 // iOS 26's glass header shades the Feed scrolled under it; every other header is solid, so the Feed fades out below it.
 const topFade = (wide: boolean): ScrollFadeEdge =>
