@@ -57,6 +57,5 @@ export {
 
 export {
   RemoveProjectAlert,
-  type RemoveProjectAlertProps,
   removeProjectCopy,
 } from './components/remove-project/remove-project-alert';

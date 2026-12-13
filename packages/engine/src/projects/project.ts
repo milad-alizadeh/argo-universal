@@ -97,7 +97,7 @@ async function readStoredCheckoutChoice(
   return { type: 'worktree', baseBranch };
 }
 
-export function readStoredProjectById(
+function readStoredProjectById(
   database: Database,
   projectId: ProjectsBranchesInput['projectId'],
 ): StoredProject {
