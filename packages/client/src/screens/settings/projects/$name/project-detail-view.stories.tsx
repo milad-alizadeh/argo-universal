@@ -27,12 +27,14 @@ const meta = {
     accounts: { control: false },
     newSessions: { control: false },
     runSettings: { control: false },
+    onRemove: { control: false },
   },
   parameters: { screenPreview: true },
   args: {
     name: worktreeProject.name,
     project: { status: 'loaded', project: worktreeProject },
     onBack: action('back'),
+    onRemove: action('remove Project'),
     newSessions: {
       branches: newSessionBranches,
       onCheckoutChoiceChange: action('checkout choice'),

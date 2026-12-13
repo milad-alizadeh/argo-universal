@@ -1,7 +1,7 @@
 import type { Database } from '@repo/db';
 import { project } from '@repo/db/schema';
-import { isNull } from 'drizzle-orm';
 import type { WriterActorRef } from '../storage';
+import { listedProject } from './listed-project';
 import { forgetProjectOrigins } from './plugin-projects';
 
 const watchers = new WeakMap<Database, Set<() => void>>();
@@ -67,7 +67,7 @@ function projectIds(database: Database): string {
     database
       .select({ id: project.id })
       .from(project)
-      .where(isNull(project.removedAt))
+      .where(listedProject)
       .orderBy(project.id)
       .all(),
   );

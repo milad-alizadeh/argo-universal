@@ -2,27 +2,19 @@ import type { Database } from '@repo/db';
 import { project, session } from '@repo/db/schema';
 import { and, eq, isNull } from 'drizzle-orm';
 import { notifyProjectChanges } from './changes';
-import { readStoredProjectById } from './project';
 
-// The Project's Sessions that still need archiving: a child is archived with its parent.
-export function readActiveProjectSessionIds(
+type ActiveSession = { id: string; parentSessionId: string | null };
+
+// Every unarchived Session of the Project, children among them: each must be idle before any is archived.
+export function readActiveProjectSessions(
   database: Database,
   projectId: string,
-): string[] {
-  readStoredProjectById(database, projectId);
-
+): ActiveSession[] {
   return database
-    .select({ id: session.id })
+    .select({ id: session.id, parentSessionId: session.parentSessionId })
     .from(session)
-    .where(
-      and(
-        eq(session.projectId, projectId),
-        isNull(session.archivedAt),
-        isNull(session.parentSessionId),
-      ),
-    )
-    .all()
-    .map(({ id }) => id);
+    .where(and(eq(session.projectId, projectId), isNull(session.archivedAt)))
+    .all();
 }
 
 // The row stays, so its archived Sessions keep their Project and adding the folder again restores it.

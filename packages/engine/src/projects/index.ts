@@ -1,6 +1,8 @@
 export {
   isFolder,
+  readListedProjectPath,
   readProjectCheckoutChoice,
+  requireListedProject,
   readProjectPath,
   readProjectPaths,
   readProjects,
@@ -23,5 +25,5 @@ export { updateProject } from './update-project';
 
 export {
   markProjectRemoved,
-  readActiveProjectSessionIds,
+  readActiveProjectSessions,
 } from './remove-project';

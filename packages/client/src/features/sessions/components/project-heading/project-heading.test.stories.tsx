@@ -100,8 +100,8 @@ export const WithoutHandlers: Story = {
   },
 };
 
-// Remove Project is a danger Action: below a wide window it is the menu's last item, and a wide window keeps it in the overflow menu rather than as a button.
-export const RemoveProject: Story = {
+// Remove Project is a danger Action: below a wide window it is the context menu's last item.
+export const RemoveProjectLastInMenu: Story = {
   args: { onRemove },
   beforeEach: () => settleLayout('phone'),
   play: async ({ canvas }) => {
@@ -112,9 +112,25 @@ export const RemoveProject: Story = {
     );
 
     await expect(items.at(-1)).toHaveAccessibleName(removeProject.name);
-    await userEvent.click(body.getByRole('menuitem', removeProject));
+  },
+};
+
+export const RemoveProjectAsks: Story = {
+  args: { onRemove },
+  beforeEach: () => settleLayout('phone'),
+  play: async ({ canvas }) => {
+    await openMenu(await canvas.findByRole('button', heading));
+    await userEvent.click(await body.findByRole('menuitem', removeProject));
     await expect(onRemove).toHaveBeenCalledOnce();
-    await settleLayout('wide');
+  },
+};
+
+// A wide window keeps a danger Action out of the heading's buttons.
+export const RemoveProjectIsNoWideButton: Story = {
+  args: { onRemove },
+  beforeEach: () => settleLayout('wide'),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('button', button(newSession));
     await expect(
       canvas.queryByRole('button', button(removeProject)),
     ).toBeNull();

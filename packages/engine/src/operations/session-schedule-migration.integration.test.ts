@@ -2,7 +2,6 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { migrationsFolder, openDatabase } from '@repo/db';
-import { project } from '@repo/db/schema';
 import { expect, it, onTestFinished } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
 
@@ -34,11 +33,10 @@ function legacyStore(): LegacyScheduleStore {
   const nextAt = Date.now() + 3_600_000;
 
   try {
-    database
-      .insert(project)
-      .values({ id: 'project-1', name: 'Project', path: home })
-      .run();
     // Raw SQL, as the store is at the legacy schema, not today's.
+    database.$client
+      .prepare('INSERT INTO project (id, name, path) VALUES (?, ?, ?)')
+      .run('project-1', 'Project', home);
     database.$client
       .prepare(
         'INSERT INTO session (id, project_id, agent, checkout_path, projection_version) VALUES (?, ?, ?, ?, ?)',

@@ -10,7 +10,7 @@ import { projectSchedule as legacyTable, session } from '@repo/db/schema';
 import { TRPCError } from '@trpc/server';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
-import { readProjectPath } from '../projects';
+import { readListedProjectPath } from '../projects';
 import { startSessionCreation } from './creation/session-creation';
 import { readScheduleHistory } from './project-schedule-history';
 import {
@@ -80,7 +80,7 @@ export class ProjectSchedules {
       return { nextAt };
     }
 
-    readProjectPath(this.sources.database, projectId);
+    readListedProjectPath(this.sources.database, projectId);
 
     return { nextAt: firstOccurrence(cadence, Date.now()) };
   }

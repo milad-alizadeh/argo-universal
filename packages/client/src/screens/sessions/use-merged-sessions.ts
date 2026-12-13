@@ -186,10 +186,10 @@ function unarchiveOnServers(id: string, latest: Latest): void {
 // Asks the Server that holds the Project, which draws its own alert.
 function removeProjectOnServer(
   name: string,
-  key: string,
+  projectKey: string,
   latest: Latest,
 ): void {
-  const owner = latest.projectOf(key);
+  const owner = latest.projectOf(projectKey);
 
   if (!owner) return;
 
@@ -250,8 +250,8 @@ function useServerActions(
       onArchive: (id) => archiveOnServers([id], latest.current),
       onUnarchive: (id) => unarchiveOnServers(id, latest.current),
       onArchiveMany: (ids) => archiveOnServers(ids, latest.current),
-      onRemoveProject: (name, key) =>
-        removeProjectOnServer(name, key, latest.current),
+      onRemoveProject: (name, projectKey) =>
+        removeProjectOnServer(name, projectKey, latest.current),
       onRowsDrawn: (ids) => {
         drawnRows.current = ids;
 

@@ -8,7 +8,11 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireInstalledAgent } from '../agents';
 import { titleFromPrompt } from '../feed';
-import { isFolder, listProjectBranches, readProjectPath } from '../projects';
+import {
+  isFolder,
+  listProjectBranches,
+  readListedProjectPath,
+} from '../projects';
 import { nextProjectScheduleAt } from './project-schedule-timing';
 import {
   cadenceOf,
@@ -206,7 +210,7 @@ async function resolveCheckout(
   sources: SessionHandlerSources,
   { checkout, projectId }: ProjectScheduleInput,
 ): Promise<ProjectSchedule['checkout']> {
-  const path = readProjectPath(sources.database, projectId);
+  const path = readListedProjectPath(sources.database, projectId);
 
   if (!(await isFolder(path))) {
     throw new TRPCError({

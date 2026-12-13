@@ -18,8 +18,9 @@ import {
 } from '@repo/git';
 import type { createRejectionCounter } from '@repo/machine-log';
 import { TRPCError } from '@trpc/server';
-import { eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { notifyProjectChanges } from './changes';
+import { listedProject } from './listed-project';
 
 // One git common directory is one Project, whichever of its checkouts registered it.
 function readProjectIdentity(
@@ -113,6 +114,25 @@ export function readStoredProjectById(
   });
 }
 
+export function requireListedProject(
+  database: Database,
+  projectId: ProjectsBranchesInput['projectId'],
+): StoredProject {
+  const stored = readStoredProjectById(database, projectId);
+
+  if (stored.removedAt === null) return stored;
+  throw new TRPCError({
+    code: 'NOT_FOUND',
+    message: `Project ${projectId} was removed`,
+  });
+}
+
+// The folder of a Project that takes new work: a new Session or a new Schedule.
+export const readListedProjectPath = (
+  database: Database,
+  projectId: ProjectsBranchesInput['projectId'],
+): string => requireListedProject(database, projectId).path;
+
 export const readProjectPath = (
   database: Database,
   projectId: ProjectsBranchesInput['projectId'],
@@ -180,7 +200,7 @@ export async function readProjectCheckoutChoice(
   database: Database,
   projectId: ProjectsBranchesInput['projectId'],
 ): Promise<ProjectCheckoutChoice> {
-  const { path, checkoutChoice } = readStoredProjectById(database, projectId);
+  const { path, checkoutChoice } = requireListedProject(database, projectId);
 
   return ProjectCheckoutChoice.parse(
     (await isFolder(path))
@@ -212,7 +232,7 @@ export function readProjects(
     database
       .select()
       .from(project)
-      .where(isNull(project.removedAt))
+      .where(listedProject)
       .all()
       .map((storedProject): Promise<ProjectInfo> =>
         readStoredProject(storedProject, rejections),
@@ -225,6 +245,6 @@ export const readProjectPaths = (database: Database): string[] =>
   database
     .select({ path: project.path })
     .from(project)
-    .where(isNull(project.removedAt))
+    .where(listedProject)
     .all()
     .map(({ path }) => path);
