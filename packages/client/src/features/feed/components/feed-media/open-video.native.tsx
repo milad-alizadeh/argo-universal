@@ -19,7 +19,9 @@ export function OpenVideo({
   video,
   onClose,
 }: OpenVideoProps): React.JSX.Element | null {
-  return open ? <VideoModal name={name} video={video} onClose={onClose} /> : null;
+  return open ? (
+    <VideoModal name={name} video={video} onClose={onClose} />
+  ) : null;
 }
 
 function VideoModal({
