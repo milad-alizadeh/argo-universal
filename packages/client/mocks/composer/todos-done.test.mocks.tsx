@@ -23,7 +23,9 @@ export function todosDone(width: number): Story {
       await expect(plan).toBeVisible();
 
       // Every width shows the tray's row and opens the steps under it.
-      await expect(plan).toHaveTextContent('Todos 3/3');
+      // The row starts with its icon and the count, with no "Todos" word.
+      await expect(plan).toHaveTextContent('3/3');
+      await expect(plan).not.toHaveTextContent('Todos');
       await userEvent.click(plan);
       await waitFor(() => expect(canvas.getByText(planTitle)).toBeVisible());
       await expect(overlay.queryByRole('dialog')).not.toBeInTheDocument();

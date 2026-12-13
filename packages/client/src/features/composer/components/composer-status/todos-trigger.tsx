@@ -81,7 +81,7 @@ function TodosRowProgress({
   return (
     <View className="shrink-0 select-none web:whitespace-nowrap">
       <Text role="control" selectable={false} numberOfLines={1}>
-        {`Todos ${todosProgressLabel(entries)}`}
+        {todosProgressLabel(entries)}
       </Text>
     </View>
   );
