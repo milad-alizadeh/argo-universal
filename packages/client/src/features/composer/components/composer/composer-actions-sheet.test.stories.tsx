@@ -34,6 +34,8 @@ const modelConfigId = modelOption.configId;
 
 const otherModelValue = otherModelChoice.value;
 
+const modelRow = /^Model,/;
+
 function ComposerActions({
   shareable = false,
 }: {
@@ -150,17 +152,19 @@ export const AddSection: Story = {
   },
 };
 
-// Agents and Models sits between Add and Permission.
-export const AgentsAndModelsAbovePermission: Story = {
+// The Agent and model rows sit in the sheet itself, under their header, between Add and Permission.
+export const AgentAndModelAbovePermission: Story = {
   play: async ({ canvas, userEvent }) => {
     const body = within(document.body);
     await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
     const photos = await body.findByRole('button', { name: 'Photos' });
-    const agents = body.getByRole('link', { name: /Agents and Models/ });
+    const header = body.getByText('Agent and model');
+    const model = body.getByRole('button', { name: modelRow });
     const permission = body.getByRole('link', { name: /Permission/ });
 
-    await expect(above(photos, agents)).toBe(true);
-    await expect(above(agents, permission)).toBe(true);
+    await expect(above(photos, header)).toBe(true);
+    await expect(above(header, model)).toBe(true);
+    await expect(above(model, permission)).toBe(true);
   },
 };
 
@@ -176,26 +180,25 @@ export const ShareScreen: Story = {
       above(body.getByRole('button', { name: 'Photos' }), share),
     ).toBe(true);
     await expect(
-      above(share, body.getByRole('link', { name: /Agents and Models/ })),
+      above(share, body.getByRole('button', { name: modelRow })),
     ).toBe(true);
     await userEvent.click(share);
     await waitFor(() => expect(startShare).toHaveBeenCalledOnce());
   },
 };
 
-// Agents and Models opens on the same sheet, and its Model row pushes the models beside it there.
-export const AgentsAndModelsPage: Story = {
+// The Model row pushes the models beside it on the same sheet.
+export const ModelPage: Story = {
   play: async ({ canvas, userEvent }) => {
     const body = within(document.body);
     const open = canvas.getByRole('button', { name: actionsButton });
 
     await userEvent.click(open);
     await userEvent.click(
-      await body.findByRole('link', {
-        name: new RegExp(`Agents and Models.*${currentModel}`),
+      await body.findByRole('button', {
+        name: new RegExp(`^Model,.*${currentModel}`),
       }),
     );
-    await userEvent.click(await body.findByRole('button', { name: /^Model,/ }));
     await userEvent.click(await body.findByRole('radio', { name: otherModel }));
     await waitFor(() =>
       expect(chooseOption).toHaveBeenCalledWith(modelConfigId, otherModelValue),

@@ -7,23 +7,14 @@ type WorkbenchInteraction = Pick<
   'canvas' | 'userEvent'
 >;
 
-async function openSessionMenu({
+// A phone's header carries the Workbench as an icon of its own, beside ⋯.
+export async function openWorkbench({
   canvas,
   userEvent,
 }: WorkbenchInteraction): Promise<ReturnType<typeof within>> {
-  await userEvent.click(await canvas.findByRole('button', { name: 'More' }));
+  const workbench = await canvas.findByRole('button', { name: 'Workbench' });
 
-  return within(await screen.findByRole('menu'));
-}
-
-export async function openWorkbench(
-  interaction: WorkbenchInteraction,
-): Promise<ReturnType<typeof within>> {
-  const menu = await openSessionMenu(interaction);
-  const workbench = menu.getByRole('menuitem', { name: 'Workbench' });
-
-  await settleOverlays(workbench);
-  await interaction.userEvent.click(workbench);
+  await userEvent.click(workbench);
 
   const sheet = await screen.findByRole('dialog', { name: 'Workbench' });
 

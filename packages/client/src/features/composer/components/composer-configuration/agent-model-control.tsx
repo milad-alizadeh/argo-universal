@@ -196,9 +196,7 @@ function agentModelLeading(props: TriggerProps): React.JSX.Element | undefined {
 }
 
 // The model's name, else the Agent's. Unlike Configure's Agent row, it shows no id for an Agent that is not installed.
-export function agentModelLabel(
-  configuration: ComposerConfigurationProps,
-): string {
+function agentModelLabel(configuration: ComposerConfigurationProps): string {
   return (
     modelName(selectedChoice(configuration, 'model')) ||
     agentName(configuration.agent) ||

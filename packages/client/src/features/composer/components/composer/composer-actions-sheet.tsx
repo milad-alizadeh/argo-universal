@@ -1,15 +1,13 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
-import type { ComponentProps, ReactElement } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
 import type { ComposerContext } from '../../utils/status';
-import {
-  agentModelLabel,
-  nothingToConfigure,
-} from '../composer-configuration/agent-model-control';
-import { AgentModelPage } from '../composer-configuration/agent-model-sheet';
+import { nothingToConfigure } from '../composer-configuration/agent-model-control';
+import { useAgentModelSections } from '../composer-configuration/agent-model-menu';
+import { addingAfterClose } from '../composer-configuration/agent-model-sheet';
 import { useCommitEffortFallback } from '../composer-configuration/configuration-effects';
 import type { ComposerConfigurationProps } from '../composer-configuration/configuration-types';
 import {
@@ -21,6 +19,7 @@ import {
 import { ModeContents } from '../composer-configuration/mode-choices';
 import { useOptimisticConfig } from '../composer-configuration/use-optimistic-config';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
+import { ContextField } from '../composer-status/context-field';
 import { screenShareChoice } from './composer-attach-choices';
 import { composerFieldControlSize } from './composer-control-sizes';
 import type { AttachChoice } from './composer-slash-commands-choice';
@@ -28,9 +27,7 @@ import type { AttachLayout } from './composer-toolbar-types';
 
 const permissionPage = 'mode';
 
-const agentsPage = 'agents';
-
-const agentsTitle = 'Agents and Models';
+const agentsTitle = 'Agent and model';
 
 type ActionsSheetLayout = AttachLayout & {
   conversation?: boolean;
@@ -46,8 +43,9 @@ const composerActionsButton = {
 } as const;
 
 /*
- * The phone's plus button: Add (Camera, Files, Photos and Share screen), then Agents and Models and Permission, each
- * opening its page on the sheet's own stack, so the Agent, its model and their options are chosen without a second sheet.
+ * The phone's plus button: Add (Camera, Files, Photos and Share screen), then the Agent and model rows (the Agent,
+ * Model, the Agent's other choices, Effort and its switches) and Permission. Their choices open as pages on the sheet's
+ * own stack, so nothing needs a second sheet.
  */
 export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
@@ -69,22 +67,22 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
       trigger={<ComposerActionsTrigger {...layout} />}
     >
       <Sheet.Screen name="actions" title="Composer">
-        <ActionGroups
-          layout={layout}
-          close={after.close}
-          permission={permission}
-          agents={agents && agentModelLabel(agents)}
-        />
-      </Sheet.Screen>
-      {agents ? (
-        <Sheet.Screen name={agentsPage} title={agentsTitle}>
-          <AgentsAndModels
+        {agents ? (
+          <ConfiguredActionGroups
             configuration={agents}
-            context={layout.context}
+            layout={layout}
             close={after.close}
+            permission={permission}
           />
-        </Sheet.Screen>
-      ) : null}
+        ) : (
+          <ActionGroups
+            layout={layout}
+            close={after.close}
+            permission={permission}
+            agents={[]}
+          />
+        )}
+      </Sheet.Screen>
       {configuration && mode ? (
         <Sheet.Screen name={permissionPage} title="Mode">
           <ModeContents
@@ -98,7 +96,7 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
   );
 }
 
-// What the sheet's pages show: Agents and Models where there is an Agent or a model to choose, and the Permission.
+// What the sheet shows: the Agent and model rows where there is an Agent or a model to choose, and the Permission.
 interface SheetPages {
   agents: ComposerConfigurationProps | undefined;
   mode: ReturnType<typeof selection> | undefined;
@@ -150,11 +148,31 @@ function ComposerActionsTrigger(props: {
 }
 
 interface ActionGroupsProps {
-  layout: AttachLayout;
+  layout: ActionsSheetLayout;
   close: ReturnType<typeof useAfterClose>['close'];
   permission: PermissionLinkProps | undefined;
-  // The chosen model or Agent, where there is an Agent or a model to choose.
-  agents: string | undefined;
+  // The Agent and model sections, where there is an Agent or a model to choose.
+  agents: ReactNode[];
+  status?: ReactNode;
+}
+
+type ConfiguredProps = Omit<ActionGroupsProps, 'agents' | 'status'> & {
+  configuration: ComposerConfigurationProps;
+};
+
+// Configure's sections need the Agent's settings, so they are read only where there are some.
+function ConfiguredActionGroups({
+  configuration,
+  ...props
+}: ConfiguredProps): ReactElement {
+  const shown = useOptimisticConfig(configuration);
+
+  const agents = useAgentModelSections(
+    addingAfterClose(shown, props.close),
+    agentsTitle,
+  );
+
+  return <ActionGroups {...props} agents={agents} status={shown.status} />;
 }
 
 function ActionGroups({
@@ -162,36 +180,36 @@ function ActionGroups({
   close,
   permission,
   agents,
+  status,
 }: ActionGroupsProps): ReactElement {
   return (
-    <FieldGroup>
-      <AddSection layout={layout} close={close} />
-      {agents !== undefined && (
-        <FieldGroup.Section>
-          <PageLink
-            title={agentsTitle}
-            leading="agent"
-            value={agents}
-            page={agentsPage}
-          />
-        </FieldGroup.Section>
-      )}
-      {permission !== undefined && (
-        <FieldGroup.Section>
-          <PermissionLink {...permission} />
-        </FieldGroup.Section>
-      )}
-      {layout.wide && (
-        <FieldGroup.Section>
-          <Action
-            title="Goal"
-            icon="goal"
-            run={layout.props.onCreateGoal}
-            close={close}
-          />
-        </FieldGroup.Section>
-      )}
-    </FieldGroup>
+    <>
+      <FieldGroup>
+        <AddSection layout={layout} close={close} />
+        {agents}
+        {layout.context && agents.length > 0 && (
+          <FieldGroup.Section>
+            <ContextField context={layout.context} close={() => close()} />
+          </FieldGroup.Section>
+        )}
+        {permission !== undefined && (
+          <FieldGroup.Section>
+            <PermissionLink {...permission} />
+          </FieldGroup.Section>
+        )}
+        {layout.wide && (
+          <FieldGroup.Section>
+            <Action
+              title="Goal"
+              icon="goal"
+              run={layout.props.onCreateGoal}
+              close={close}
+            />
+          </FieldGroup.Section>
+        )}
+      </FieldGroup>
+      {status}
+    </>
   );
 }
 
@@ -234,23 +252,6 @@ function AddSection({ layout, close }: SectionProps): ReactElement {
         />
       )}
     </FieldGroup.Section>
-  );
-}
-
-// The Agent, its model and their options, as Configure shows them, with their choices pushed beside on this sheet.
-function AgentsAndModels({
-  configuration,
-  context,
-  close,
-}: {
-  configuration: ComposerConfigurationProps;
-  context: ComposerContext | undefined;
-  close: ActionGroupsProps['close'];
-}): ReactElement {
-  const shown = useOptimisticConfig(configuration);
-
-  return (
-    <AgentModelPage configuration={shown} context={context} close={close} />
   );
 }
 

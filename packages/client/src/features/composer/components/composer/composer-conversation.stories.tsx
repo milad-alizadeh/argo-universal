@@ -3,7 +3,10 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { SessionLayout } from '#lib/product/session-layout';
+import { fn } from 'storybook/test';
 import { composerProps } from '../../../../../mocks/composer-mock';
+import { queuedPrompts } from '../prompt-queue/prompt-queue-fixtures';
+import { useQueueExample } from '../prompt-queue/queue-example.mocks';
 import { Composer } from './composer';
 import {
   edgeConnectingComposer,
@@ -152,6 +155,29 @@ export const IosConversationConnecting = phoneConversation(
   'ios',
   conversationConnectingComposer,
 );
+
+function IosTrayPreview(args: React.ComponentProps<typeof Composer>): React.JSX.Element {
+  const queue = useQueueExample({
+    ...queuedPrompts,
+    command: fn(async () => {}),
+  });
+
+  return (
+    <ConversationComposerPreview value="ios">
+      {meta.render({
+        ...args,
+        promptQueue: queue,
+        screenShare: { sharing: true, active: true, onStop: fn() },
+      })}
+    </ConversationComposerPreview>
+  );
+}
+
+// The phone's top tray: the pills, the Queued Prompts and a callout in one tray above the field.
+export const IosConversationTray: Story = {
+  args: conversationReadyComposer,
+  render: (props) => <IosTrayPreview {...props} />,
+};
 
 export const IosConversationIdle = phoneConversation(
   'ios',

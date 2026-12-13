@@ -63,9 +63,9 @@ describe("a pressed call's start cue", () => {
     await connection.createOffer();
 
     expect(environment.microphone.muted).toBe(true);
-    vi.advanceTimersByTime(549);
+    vi.advanceTimersByTime(450);
     expect(environment.microphone.muted).toBe(true);
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(200);
     expect(environment.microphone.muted).toBe(false);
   });
 

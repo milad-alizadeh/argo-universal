@@ -6,6 +6,7 @@ import { TrayCheckout } from './composer-tray-checkout';
 import {
   composerBottomTrayTuckClass,
   composerTrayClass,
+  composerTrayRowClass,
 } from './composer-tray-class';
 import type {
   BottomTrayLayout,
@@ -15,8 +16,9 @@ import type {
 } from './composer-tray-types';
 
 export {
-  ComposerPhoneTray,
+  ComposerPhonePills,
   ComposerPlans,
+  hasPhonePills,
   hasTrayPlan,
 } from './composer-top-tray';
 
@@ -28,9 +30,6 @@ export function ComposerBottomTray(
   return <ComposerWideStatus {...layout} />;
 }
 
-// A pill's hairline border sits inside its padding, so 5px puts its icon on the Plan's 16px edge.
-const statusRowClass =
-  'h-composer-tray-row flex-row items-center pl-1.25 pr-1.5 gap-1';
 
 const statusTrayClass = cn(
   composerTrayClass,
@@ -45,7 +44,7 @@ function ComposerWideStatus(
 
   return (
     <View testID="composer-status-tray" className={statusTrayClass}>
-      <View className={statusRowClass}>
+      <View className={composerTrayRowClass}>
         <ComposerTrayStatus {...layout} />
         {/* The Checkout's name gives up its width first, so the status controls keep theirs. */}
         <View className="flex-1" />

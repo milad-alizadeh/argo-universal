@@ -8,7 +8,13 @@ import { glassMaterial } from '@repo/kit/primitives/content/liquid-glass';
  * Each tray tucks under the card, so it is inset by the card's corner radius: any less and its side and hairline
  * show in the card's rounded corner. The web card is `rounded-2xl` (18px), a native one `rounded-sheet` (28px).
  */
-export const composerTrayClass = `self-stretch mx-7 web:mx-4.5 web:z-2 bg-tray shadow-tray ${glassMaterial.fill} ${glassMaterial.edge} ${glassMaterial.frost}`;
+export const composerTrayFrameClass = 'self-stretch mx-7 web:mx-4.5 web:z-2';
+
+export const composerTrayClass = `${composerTrayFrameClass} bg-tray shadow-tray ${glassMaterial.fill} ${glassMaterial.edge} ${glassMaterial.frost}`;
+
+// A tray's row of pills: the status tray's on a wide window, the top tray's on a phone.
+export const composerTrayRowClass =
+  'h-composer-tray-row flex-row items-center pl-1.25 pr-1.5 gap-1';
 
 /*
  * Each tray tucks 12px under the card, so its side and hairline never show in the card's rounded corner. The web's
