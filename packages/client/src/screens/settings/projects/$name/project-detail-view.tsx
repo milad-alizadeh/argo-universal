@@ -41,6 +41,8 @@ export interface ProjectDetailViewProps {
   // What changes where this Project's Sessions start and what archiving them does; omitted until the page can save one.
   newSessions?: ProjectNewSessionsControls;
   runSettings?: ProjectRunSettingsControls;
+  // Asks before removing the Project from Argo; omitted until the page can remove one.
+  onRemove?: () => void;
 }
 
 type BodyProps = Pick<
@@ -53,6 +55,7 @@ type BodyProps = Pick<
   | 'accounts'
   | 'newSessions'
   | 'runSettings'
+  | 'onRemove'
 >;
 
 type SectionsProps = Pick<
@@ -63,6 +66,7 @@ type SectionsProps = Pick<
   | 'accounts'
   | 'newSessions'
   | 'runSettings'
+  | 'onRemove'
 > & {
   project: ProjectInfo;
 };
@@ -126,7 +130,7 @@ function ProjectSections(props: SectionsProps): React.JSX.Element {
       {newSessionsSections(project, props.newSessions)}
       {runSettings}
       {pluginSections(pluginItems, props.onOpenPluginPage)}
-      {removeSection()}
+      {removeSection(props.onRemove)}
     </FieldGroup>
   );
 }

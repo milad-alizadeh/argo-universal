@@ -1052,6 +1052,18 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      remove: authenticatedAppProcedure
+        .input(operations['project.remove'].params)
+        .output(operations['project.remove'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'project.remove',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       listBranches: publicProcedure
         .input(operations['project.listBranches'].params)
         .output(operations['project.listBranches'].result)

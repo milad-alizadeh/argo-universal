@@ -8,6 +8,10 @@ const onAdd = fn();
 
 const onProjectSettings = fn();
 
+const onRemove = fn();
+
+const removeProject = { name: 'Remove Project' };
+
 const newSession = { name: 'New Session' };
 
 const projectSettings = { name: 'Project settings' };
@@ -26,6 +30,7 @@ const meta = {
   beforeEach: (): void => {
     onAdd.mockClear();
     onProjectSettings.mockClear();
+    onRemove.mockClear();
   },
 } satisfies Meta<typeof ProjectHeading>;
 
@@ -92,5 +97,42 @@ export const WithoutHandlers: Story = {
     await settleLayout('phone');
     await openMenu(target);
     await expect(body.queryByRole('menu')).toBeNull();
+  },
+};
+
+// Remove Project is a danger Action: below a wide window it is the context menu's last item.
+export const RemoveProjectLastInMenu: Story = {
+  args: { onRemove },
+  beforeEach: () => settleLayout('phone'),
+  play: async ({ canvas }) => {
+    await openMenu(await canvas.findByRole('button', heading));
+
+    const items = within(await body.findByRole('menu')).getAllByRole(
+      'menuitem',
+    );
+
+    await expect(items.at(-1)).toHaveAccessibleName(removeProject.name);
+  },
+};
+
+export const RemoveProjectAsks: Story = {
+  args: { onRemove },
+  beforeEach: () => settleLayout('phone'),
+  play: async ({ canvas }) => {
+    await openMenu(await canvas.findByRole('button', heading));
+    await userEvent.click(await body.findByRole('menuitem', removeProject));
+    await expect(onRemove).toHaveBeenCalledOnce();
+  },
+};
+
+// A wide window keeps a danger Action out of the heading's buttons.
+export const RemoveProjectIsNoWideButton: Story = {
+  args: { onRemove },
+  beforeEach: () => settleLayout('wide'),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('button', button(newSession));
+    await expect(
+      canvas.queryByRole('button', button(removeProject)),
+    ).toBeNull();
   },
 };

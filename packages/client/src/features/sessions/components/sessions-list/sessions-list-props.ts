@@ -44,4 +44,6 @@ export interface SessionsListProps {
   onArchiveMany?: (sessionIds: readonly string[]) => void;
   onNewSession?: (projectId: string) => void;
   onProjectSettings?: (projectName: string, projectId: string) => void;
+  // Asks before removing a Project from Argo, from its heading's menu.
+  onRemoveProject?: (projectName: string, projectId: string) => void;
 }

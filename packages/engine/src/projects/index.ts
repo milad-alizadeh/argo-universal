@@ -1,6 +1,8 @@
 export {
   isFolder,
+  readListedProjectPath,
   readProjectCheckoutChoice,
+  requireListedProject,
   readProjectPath,
   readProjectPaths,
   readProjects,
@@ -20,3 +22,8 @@ export { listProjectBranches } from './branches';
 export { addProject, cloneProject, createProject } from './add-project';
 
 export { updateProject } from './update-project';
+
+export {
+  markProjectRemoved,
+  readActiveProjectSessions,
+} from './remove-project';

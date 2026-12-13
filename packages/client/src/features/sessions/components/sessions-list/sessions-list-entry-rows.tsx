@@ -24,12 +24,12 @@ import {
 
 type HeadingContext = Pick<
   ProjectListHeadingProps,
-  'onNewSession' | 'onProjectSettings'
+  'onNewSession' | 'onProjectSettings' | 'onRemoveProject'
 > &
   CollapsedProjects;
 
 function useHeadingContext(
-  { onNewSession, onProjectSettings }: SessionsListProps,
+  { onNewSession, onProjectSettings, onRemoveProject }: SessionsListProps,
   { collapsed, closing, toggleProject }: CollapsedProjects,
 ): HeadingContext {
   return useMemo(
@@ -39,8 +39,16 @@ function useHeadingContext(
       toggleProject,
       onNewSession,
       onProjectSettings,
+      onRemoveProject,
     }),
-    [collapsed, closing, toggleProject, onNewSession, onProjectSettings],
+    [
+      collapsed,
+      closing,
+      toggleProject,
+      onNewSession,
+      onProjectSettings,
+      onRemoveProject,
+    ],
   );
 }
 

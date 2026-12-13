@@ -48,3 +48,14 @@ export {
   newLinePlaceholder,
   useEnvironmentSection,
 } from './components/environment-section';
+
+export {
+  type RemovableProject,
+  type RemoveProject,
+  useRemoveProject,
+} from './hooks/use-remove-project';
+
+export {
+  RemoveProjectAlert,
+  removeProjectCopy,
+} from './components/remove-project/remove-project-alert';

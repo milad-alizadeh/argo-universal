@@ -50,6 +50,8 @@ export interface SessionListViewProps {
   onNewSession: () => void;
   onNewSessionInProject: (projectId: string) => void;
   onProjectSettings: (projectName: string, projectId: string) => void;
+  // Asks the Project's Server before removing it from Argo.
+  onRemoveProject?: (projectName: string, projectId: string) => void;
   onLoadMore: () => void;
   onRefresh?: () => Promise<void>;
   // Desktop and the web: the Sessions chosen in selection mode; a phone has no selection mode.

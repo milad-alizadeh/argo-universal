@@ -20,6 +20,7 @@ import type { createRejectionCounter } from '@repo/machine-log';
 import { TRPCError } from '@trpc/server';
 import { eq } from 'drizzle-orm';
 import { notifyProjectChanges } from './changes';
+import { listedProject } from './listed-project';
 
 // One git common directory is one Project, whichever of its checkouts registered it.
 function readProjectIdentity(
@@ -43,10 +44,14 @@ function storeProject(database: Database, repository: Repository): string {
   const { mainCheckout } = repository;
   const metadata = { path: mainCheckout, name: basename(mainCheckout) };
 
+  // Adding a removed Project's folder again lists it once more, with its archived Sessions.
   database
     .insert(project)
     .values({ id, ...metadata })
-    .onConflictDoUpdate({ target: project.id, set: metadata })
+    .onConflictDoUpdate({
+      target: project.id,
+      set: { ...metadata, removedAt: null },
+    })
     .run();
 
   return id;
@@ -92,7 +97,7 @@ async function readStoredCheckoutChoice(
   return { type: 'worktree', baseBranch };
 }
 
-export function readStoredProjectById(
+function readStoredProjectById(
   database: Database,
   projectId: ProjectsBranchesInput['projectId'],
 ): StoredProject {
@@ -108,6 +113,25 @@ export function readStoredProjectById(
     message: `No Project ${projectId}`,
   });
 }
+
+export function requireListedProject(
+  database: Database,
+  projectId: ProjectsBranchesInput['projectId'],
+): StoredProject {
+  const stored = readStoredProjectById(database, projectId);
+
+  if (stored.removedAt === null) return stored;
+  throw new TRPCError({
+    code: 'NOT_FOUND',
+    message: `Project ${projectId} was removed`,
+  });
+}
+
+// The folder of a Project that takes new work: a new Session or a new Schedule.
+export const readListedProjectPath = (
+  database: Database,
+  projectId: ProjectsBranchesInput['projectId'],
+): string => requireListedProject(database, projectId).path;
 
 export const readProjectPath = (
   database: Database,
@@ -155,7 +179,7 @@ const readFolderCheckoutChoice = (
 async function readProjectDetail({
   path,
   checkoutChoice,
-}: StoredProject): Promise<ProjectDetail> {
+}: Pick<StoredProject, 'path' | 'checkoutChoice'>): Promise<ProjectDetail> {
   if (!(await isFolder(path)))
     return {
       checkoutChoice: checkoutChoice ?? { type: 'main' },
@@ -176,7 +200,7 @@ export async function readProjectCheckoutChoice(
   database: Database,
   projectId: ProjectsBranchesInput['projectId'],
 ): Promise<ProjectCheckoutChoice> {
-  const { path, checkoutChoice } = readStoredProjectById(database, projectId);
+  const { path, checkoutChoice } = requireListedProject(database, projectId);
 
   return ProjectCheckoutChoice.parse(
     (await isFolder(path))
@@ -186,7 +210,7 @@ export async function readProjectCheckoutChoice(
 }
 
 export async function readStoredProject(
-  storedProject: StoredProject,
+  { removedAt: _removedAt, ...storedProject }: StoredProject,
   rejections: Rejections,
 ): Promise<ProjectInfo> {
   const detail = await readProjectDetail(storedProject);
@@ -208,6 +232,7 @@ export function readProjects(
     database
       .select()
       .from(project)
+      .where(listedProject)
       .all()
       .map((storedProject): Promise<ProjectInfo> =>
         readStoredProject(storedProject, rejections),
@@ -215,10 +240,11 @@ export function readProjects(
   );
 }
 
-// Every registered Project's folder: what any Plugin may read (ADR-0030).
+// Every listed Project's folder: what any Plugin may read (ADR-0030).
 export const readProjectPaths = (database: Database): string[] =>
   database
     .select({ path: project.path })
     .from(project)
+    .where(listedProject)
     .all()
     .map(({ path }) => path);

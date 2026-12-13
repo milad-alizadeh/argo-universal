@@ -4,7 +4,7 @@ import { project } from '@repo/db/schema';
 import { TRPCError } from '@trpc/server';
 import { eq } from 'drizzle-orm';
 import { listProjectBranches } from './branches';
-import { readStoredProject, readStoredProjectById } from './project';
+import { readStoredProject, requireListedProject } from './project';
 
 type StoredProject = typeof project.$inferSelect;
 
@@ -39,7 +39,7 @@ export async function updateProject(
   rejections: Parameters<typeof readStoredProject>[1],
   { projectId, ...changes }: ProjectUpdateInput,
 ): Promise<ProjectInfo> {
-  const updated = { ...readStoredProjectById(database, projectId), ...changes };
+  const updated = { ...requireListedProject(database, projectId), ...changes };
 
   if (changes.checkoutChoice?.type === 'worktree')
     await refuseUnknownBranch(

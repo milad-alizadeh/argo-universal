@@ -1,7 +1,11 @@
 import type { ProjectInfo } from '@repo/contracts';
 import type * as React from 'react';
 import { usePluginOpener, useProjectDetailsItems } from '#features/plugins';
-import { useProjects } from '#features/settings';
+import {
+  RemoveProjectAlert,
+  useProjects,
+  useRemoveProject,
+} from '#features/settings';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import {
   type ProjectDetailViewProps,
@@ -77,15 +81,20 @@ function LoadedProjectDetail(props: LoadedProps): React.JSX.Element {
   const { detail, project } = props;
   const onOpenPluginPage = useOpenProjectPluginPage(project.id);
   const newSessions = useProjectNewSessions(project);
+  const remove = useRemoveProject(detail.onBack);
 
   return (
-    <ProjectDetailView
-      {...detail}
-      project={{ status: 'loaded', project: newSessions.project }}
-      newSessions={newSessions.controls}
-      runSettings={useProjectRunSettings(project)}
-      pluginItems={useProjectDetailsItems(project.id)}
-      onOpenPluginPage={onOpenPluginPage}
-    />
+    <>
+      <ProjectDetailView
+        {...detail}
+        project={{ status: 'loaded', project: newSessions.project }}
+        newSessions={newSessions.controls}
+        runSettings={useProjectRunSettings(project)}
+        pluginItems={useProjectDetailsItems(project.id)}
+        onOpenPluginPage={onOpenPluginPage}
+        onRemove={() => remove.onRemove(project)}
+      />
+      <RemoveProjectAlert {...remove.alert} />
+    </>
   );
 }

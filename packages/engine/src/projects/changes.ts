@@ -1,6 +1,7 @@
 import type { Database } from '@repo/db';
 import { project } from '@repo/db/schema';
 import type { WriterActorRef } from '../storage';
+import { listedProject } from './listed-project';
 import { forgetProjectOrigins } from './plugin-projects';
 
 const watchers = new WeakMap<Database, Set<() => void>>();
@@ -63,7 +64,12 @@ class ProjectMembership {
 
 function projectIds(database: Database): string {
   return JSON.stringify(
-    database.select({ id: project.id }).from(project).orderBy(project.id).all(),
+    database
+      .select({ id: project.id })
+      .from(project)
+      .where(listedProject)
+      .orderBy(project.id)
+      .all(),
   );
 }
 

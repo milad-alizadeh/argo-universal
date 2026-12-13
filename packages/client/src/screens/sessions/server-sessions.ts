@@ -1,5 +1,6 @@
 import type { AgentServer } from '@repo/contracts';
 import type { QueryProgress, SessionsListPlugins } from '#features/sessions';
+import type { RemovableProject } from '#features/settings';
 import type { SessionListViewProps } from './session-list-view';
 import type { SessionPages } from './use-session-pages';
 
@@ -27,4 +28,6 @@ export interface ServerSessions {
   onRename: (sessionId: string) => void;
   onArchiveMany: (sessionIds: readonly string[]) => void;
   onUnarchive: (sessionId: string) => void;
+  // Asks before removing one of this Server's Projects from Argo.
+  onRemoveProject: (project: RemovableProject) => void;
 }
