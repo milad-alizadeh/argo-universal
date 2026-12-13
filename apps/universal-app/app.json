@@ -56,6 +56,7 @@
       "expo-dev-client",
       "expo-notifications",
       "expo-widgets",
+      ["expo-video", { "supportsPictureInPicture": true }],
       [
         "expo-camera",
         {

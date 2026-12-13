@@ -5,6 +5,7 @@ import { MediaFrame } from './media-frame';
 interface MediaModalProps {
   open: boolean;
   onClose: () => void;
+  onShow?: () => void;
   label?: string;
   children: ReactNode;
 }
@@ -13,6 +14,7 @@ export function MediaModal({
   open,
   label,
   onClose,
+  onShow,
   children,
 }: MediaModalProps): JSX.Element {
   return (
@@ -20,6 +22,7 @@ export function MediaModal({
       visible={open}
       transparent
       animationType="fade"
+      onShow={onShow}
       onRequestClose={onClose}
       statusBarTranslucent
       navigationBarTranslucent
