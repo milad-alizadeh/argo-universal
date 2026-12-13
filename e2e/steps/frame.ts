@@ -16,12 +16,9 @@ export const wideFrame = 'wide-frame';
 export const onPhone = (page: Page): boolean =>
   (page.viewportSize()?.width ?? 0) <= phone.width;
 
+// A phone's Session header carries the Workbench as an icon of its own, beside ⋯.
 export async function openPhoneWorkbench(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page
-    .getByRole('menu')
-    .getByRole('menuitem', { name: 'Workbench', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Workbench', exact: true }).click();
 }
 
 const isBlank = (page: Page): boolean => page.url() === 'about:blank';
