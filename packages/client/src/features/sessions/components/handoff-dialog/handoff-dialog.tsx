@@ -1,9 +1,7 @@
 import { Button } from '@repo/kit/primitives/actions/button';
 import { AgentLogo } from '@repo/kit/primitives/content/agent-logo';
-import { Icon, IconSlot } from '@repo/kit/primitives/content/icon';
+import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
-import { List } from '@repo/kit/primitives/lists/list';
-import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { useCentresOverlays } from '@repo/kit/primitives/overlays/centred-overlay';
 import {
   Dialog,
@@ -14,8 +12,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@repo/kit/primitives/overlays/dialog';
+import { ProgressBar } from '@repo/kit/primitives/status/progress-bar';
+import { SelectedCheck } from '@repo/kit/primitives/status/selected-check';
+import { cn } from '@repo/kit/utils';
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   type AgentStanding,
   canTakeHandoff,
@@ -71,19 +72,19 @@ const selectedAgent = ({
 }: HandoffDialogProps): HandoffAgent | undefined =>
   agents.find(({ id }) => id === selected);
 
-// Called, not rendered: the List reads its sections off the `List.Section` elements it is given.
+// One row per Installed Agent: logo, name and usage on a line, the usage bar under them, the check in a fixed slot.
 function AgentChoices(props: HandoffDialogProps): ReactElement {
   return (
-    <List accessibilityLabel={copy.agents}>
-      <List.Section
-        title={copy.agents}
-        selectionMode="single"
-        selection={props.selected ? [props.selected] : []}
-        onSelectionChange={([next]) => next && props.onSelect(next)}
-      >
-        {props.agents.map(agentRow)}
-      </List.Section>
-    </List>
+    <View role="radiogroup" accessibilityLabel={copy.agents} className="gap-1">
+      {props.agents.map((agent) => (
+        <AgentRow
+          key={agent.id}
+          agent={agent}
+          selected={agent.id === props.selected}
+          onSelect={props.onSelect}
+        />
+      ))}
+    </View>
   );
 }
 
@@ -96,41 +97,64 @@ function usageText({ exhausted, usedPercent, resets }: AgentStanding): string {
   return usedPercent === undefined ? 'Usage unknown' : `${usedPercent}% used`;
 }
 
-type UsageBar = { value: number; tone: 'warning' | 'neutral' };
+function UsageBar({ standing }: { standing: AgentStanding }): ReactElement {
+  if (standing.usedPercent === undefined) return <View className="h-1" />;
 
-const usageBar = ({
-  exhausted,
-  usedPercent,
-}: AgentStanding): UsageBar | undefined =>
-  usedPercent === undefined
-    ? undefined
-    : {
-        value: usedPercent / fullPercent,
-        tone: exhausted ? 'warning' : 'neutral',
-      };
-
-const agentLogo = ({ icon, name }: HandoffAgent): ReactElement => (
-  <IconSlot size={{ compact: 'sm', wide: 'md' }}>
-    <AgentLogo
-      logo={icon ?? ''}
-      label={name}
-      size={{ compact: 'sm', wide: 'md' }}
+  return (
+    <ProgressBar
+      value={standing.usedPercent / fullPercent}
+      tone={standing.exhausted ? 'warning' : 'neutral'}
+      accessibilityLabel={usageText(standing)}
     />
-  </IconSlot>
-);
+  );
+}
 
-const agentRow = (agent: HandoffAgent): ReactElement => (
-  <ListItem
-    key={agent.id}
-    id={agent.id}
-    title={agentTitle(agent)}
-    value={usageText(agent.standing)}
-    accessibilityLabel={`${agentTitle(agent)}, ${usageText(agent.standing)}`}
-    leading={agentLogo(agent)}
-    progress={usageBar(agent.standing)}
-    disabled={!canTakeHandoff(agent)}
-  />
-);
+const rowClass = (selected: boolean, disabled: boolean): string =>
+  cn(
+    'flex-row items-start gap-3 rounded-lg px-3 py-2.5 web:outline-none',
+    selected ? 'bg-muted' : 'web:hover:bg-muted/60 web:focus-visible:bg-muted/60',
+    disabled && 'opacity-50',
+  );
+
+type AgentRowProps = {
+  agent: HandoffAgent;
+  selected: boolean;
+  onSelect: (agent: string) => void;
+};
+
+function AgentRow({ agent, selected, onSelect }: AgentRowProps): ReactElement {
+  const disabled = !canTakeHandoff(agent);
+
+  return (
+    <Pressable
+      role="radio"
+      aria-checked={selected}
+      aria-disabled={disabled}
+      disabled={disabled}
+      accessibilityLabel={`${agentTitle(agent)}, ${usageText(agent.standing)}`}
+      onPress={() => onSelect(agent.id)}
+      className={rowClass(selected, disabled)}
+    >
+      <View className="h-6 justify-center wide-type:h-5">
+        <AgentLogo logo={agent.icon ?? ''} label={agent.name} size="md" />
+      </View>
+      <View className="min-w-0 flex-1 gap-1.5">
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="min-w-0 shrink">
+            <Text numberOfLines={1}>{agentTitle(agent)}</Text>
+          </View>
+          <Text numberOfLines={1} tone="muted">
+            {usageText(agent.standing)}
+          </Text>
+        </View>
+        <UsageBar standing={agent.standing} />
+      </View>
+      <View className="h-6 w-4 items-center justify-center wide-type:h-5">
+        {selected && <SelectedCheck />}
+      </View>
+    </Pressable>
+  );
+}
 
 /*
  * What the new Agent reads, said before it starts: a summary costs the Session's own Agent one Turn; the whole

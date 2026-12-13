@@ -1,6 +1,5 @@
 import { Button } from '@repo/kit/primitives/actions/button';
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
 import { NoticeMessage } from '../feed-notice/notice-message';
 
 export interface LimitReachedNoticeProps {
@@ -39,27 +38,27 @@ export function LimitReachedNotice(
   const { suggested, onHandoff } = props;
 
   return (
-    <View className="gap-2.5">
-      <NoticeMessage
-        severity="warning"
-        title={noticeTitle(props)}
-        description={noticeDescription(props)}
-      />
-      <View className="flex-row flex-wrap gap-2 pl-6">
-        {suggested && (
+    <NoticeMessage
+      severity="warning"
+      title={noticeTitle(props)}
+      description={noticeDescription(props)}
+      actions={
+        <>
+          {suggested && (
+            <Button
+              size="sm"
+              label={`Continue with ${suggested.name}`}
+              onPress={() => onHandoff(suggested.id)}
+            />
+          )}
           <Button
             size="sm"
-            label={`Continue with ${suggested.name}`}
-            onPress={() => onHandoff(suggested.id)}
+            variant="secondary"
+            label={suggested ? 'Other Agent…' : 'Choose an Agent…'}
+            onPress={() => onHandoff()}
           />
-        )}
-        <Button
-          size="sm"
-          variant="secondary"
-          label={suggested ? 'Other Agent…' : 'Choose an Agent…'}
-          onPress={() => onHandoff()}
-        />
-      </View>
-    </View>
+        </>
+      }
+    />
   );
 }
