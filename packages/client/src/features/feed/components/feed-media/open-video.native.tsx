@@ -1,8 +1,8 @@
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type * as React from 'react';
-import { lazy, Suspense } from 'react';
-import { View } from 'react-native';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { MediaModal } from '../media-modal.native';
 import { HostedPlayerBoundary } from './hosted-player-boundary';
 import type { OpenVideoProps, PlayableVideo } from './open-video-props';
@@ -11,20 +11,37 @@ import { StayAwake } from './stay-awake';
 // The video sites' players come with the WebView library, loaded only when one opens, so a local video never needs it.
 const HostedPlayer = lazy(() => import('./hosted-player'));
 
-/*
- * The phone's player: the video fills the space below the header on black with the system's own controls, picture in picture among them.
- * It is drawn only while open, so the Feed never holds a player, and closing it releases the one it made.
- */
+const isAndroid = Platform.OS === 'android';
+
 export function OpenVideo({
   open,
   name,
   video,
   onClose,
-}: OpenVideoProps): React.JSX.Element {
+}: OpenVideoProps): React.JSX.Element | null {
+  return open ? <VideoModal name={name} video={video} onClose={onClose} /> : null;
+}
+
+function VideoModal({
+  name,
+  video,
+  onClose,
+}: Omit<OpenVideoProps, 'open'>): React.JSX.Element {
+  const [isModalShown, setModalShown] = useState(false);
+
   return (
-    <MediaModal open={open} label={name} onClose={onClose}>
+    <MediaModal
+      open
+      label={name}
+      onClose={onClose}
+      onShow={() => setModalShown(true)}
+    >
       <StayAwake />
-      <Played video={video} name={name} />
+      {isModalShown ? (
+        <Played video={video} name={name} onClose={onClose} />
+      ) : (
+        <Waiting />
+      )}
     </MediaModal>
   );
 }
@@ -32,9 +49,11 @@ export function OpenVideo({
 function Played({
   video,
   name,
+  onClose,
 }: {
   video: PlayableVideo;
   name: string;
+  onClose: () => void;
 }): React.JSX.Element {
   if (video.kind === 'embed')
     return (
@@ -49,7 +68,7 @@ function Played({
   return video.uri === '' ? (
     <Waiting />
   ) : (
-    <FilePlayer uri={video.uri} name={name} />
+    <FilePlayer uri={video.uri} name={name} onClose={onClose} />
   );
 }
 
@@ -57,17 +76,52 @@ function Played({
 function FilePlayer({
   uri,
   name,
+  onClose,
 }: {
   uri: string;
   name: string;
+  onClose: () => void;
 }): React.JSX.Element {
   const player = useVideoPlayer(uri, (created) => created.play());
+  const view = useRef<VideoView>(null);
+  const requestedFullscreen = useRef(false);
+  const fullscreen = useRef(false);
+  const pictureInPicture = useRef(false);
+
+  // Android needs the video surface attached before moving it to the fullscreen Activity.
+  const enterFullscreen = (): void => {
+    if (requestedFullscreen.current || !view.current) return;
+    requestedFullscreen.current = true;
+    // The shared media header can close the inline player if fullscreen fails.
+    void view.current.enterFullscreen().catch(() => {});
+  };
 
   return (
     <VideoView
+      ref={view}
       player={player}
       nativeControls
       allowsPictureInPicture
+      startsPictureInPictureAutomatically={isAndroid}
+      fullscreenOptions={{ enable: true, keepFullscreenOnPiPStop: 'always' }}
+      onLayout={isAndroid ? undefined : enterFullscreen}
+      onFirstFrameRender={isAndroid ? enterFullscreen : undefined}
+      onFullscreenEnter={() => {
+        fullscreen.current = true;
+      }}
+      onFullscreenExit={() => {
+        fullscreen.current = false;
+
+        if (!pictureInPicture.current) onClose();
+      }}
+      onPictureInPictureStart={() => {
+        pictureInPicture.current = true;
+      }}
+      onPictureInPictureStop={() => {
+        pictureInPicture.current = false;
+
+        if (!fullscreen.current) onClose();
+      }}
       contentFit="contain"
       accessibilityLabel={name}
       style={{ flex: 1 }}
