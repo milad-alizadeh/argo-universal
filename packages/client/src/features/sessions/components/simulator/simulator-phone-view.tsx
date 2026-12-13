@@ -8,11 +8,12 @@ import {
 } from '@repo/kit/primitives/overlays/menu';
 import {
   useRef,
+  useState,
   type ComponentRef,
   type ReactElement,
   type RefObject,
 } from 'react';
-import { TextInput, View } from 'react-native';
+import { TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardInput, useKeyboardHeight } from './simulator-keyboard';
 import { ReconnectingStrip } from './simulator-notice-bar';
@@ -33,12 +34,21 @@ interface KeyboardToggle {
   onPress: () => void;
 }
 
-// The keyboard's circle, as tall as the control's full-width Button beside it.
-const keyboardButton = {
-  diameter: 52,
-  hitSize: 52,
-  material: 'dark-glass',
-} as const;
+// The keyboard circle's size until the Button beside it has been measured.
+const keyboardDiameter = 52;
+
+/*
+ * The Button's height differs by platform (SwiftUI's large control, Compose's, the web's), so the keyboard's circle
+ * takes the height the Button was drawn at, and the two always match.
+ */
+function useButtonHeight(): [number, (event: LayoutChangeEvent) => void] {
+  const [height, setHeight] = useState(keyboardDiameter);
+
+  return [
+    height,
+    ({ nativeEvent }) => setHeight(Math.round(nativeEvent.layout.height)),
+  ];
+}
 
 // Take control fills the row beside the keyboard's circle, which closes the keyboard again.
 function Controls({
@@ -48,9 +58,11 @@ function Controls({
   simulator: SessionSimulator;
   keyboard: KeyboardToggle;
 }): ReactElement {
+  const [height, onButtonLayout] = useButtonHeight();
+
   return (
     <View className="flex-row items-center gap-3 px-4">
-      <View className="min-w-0 flex-1">
+      <View className="min-w-0 flex-1" onLayout={onButtonLayout}>
         <Button
           label="Take control"
           icon="hand"
@@ -62,7 +74,11 @@ function Controls({
         accessibilityLabel="Keyboard"
         icon="keyboard"
         size="sm"
-        insetCircle={keyboardButton}
+        insetCircle={{
+          diameter: height,
+          hitSize: height,
+          material: 'dark-glass',
+        }}
         onPress={keyboard.onPress}
       />
     </View>
