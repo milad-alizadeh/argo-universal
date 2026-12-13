@@ -11,75 +11,75 @@ import { feedRow } from '@repo/db/schema';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { type FeedDeps, readFeedRows, storedFeedColumns } from '../feed';
 
-type ConversationSources = Pick<FeedDeps, 'findFeed' | 'findWriter'> & {
+type TranscriptSources = Pick<FeedDeps, 'findFeed' | 'findWriter'> & {
   database: Database;
 };
 
-type ConversationRow =
+type TranscriptRow =
   | UserMessage
   | PromptMessage
   | AgentMessage
   | ToolCallUpdate;
 
-const conversationKinds = [
+const transcriptKinds = [
   'user_message',
   'prompt_message',
   'agent_message',
   'tool_call_update',
-] as const satisfies readonly ConversationRow['sessionUpdate'][];
+] as const satisfies readonly TranscriptRow['sessionUpdate'][];
 
-const kinds: ReadonlySet<string> = new Set(conversationKinds);
+const kinds: ReadonlySet<string> = new Set(transcriptKinds);
 
-const isConversationRow = (row: SessionUpdate): row is ConversationRow =>
+const isTranscriptRow = (row: SessionUpdate): row is TranscriptRow =>
   kinds.has(row.sessionUpdate);
 
 /*
- * The conversation as another Agent reads it when the Session's own Agent cannot write a summary: the person's Prompts,
+ * The Session as another Agent reads it when the Session's own Agent cannot write a summary: the person's Prompts,
  * Prompts other senders sent, the Agent's messages, and one line per Tool call. Thoughts and Tool output are left out,
  * so it stays readable and as small as the history allows.
  */
-export function conversationDocument(
-  sources: ConversationSources,
+export function transcriptDocument(
+  sources: TranscriptSources,
   sessionId: string,
   title: string,
 ): string {
-  const rows = conversationRows(sources, sessionId);
+  const rows = transcriptRows(sources, sessionId);
 
   return [
-    `# Conversation: ${title}`,
+    `# Transcript: ${title}`,
     '',
-    'The Agent that held this Session could not run another Turn, so Argo wrote its conversation from the Feed. Continue the work it describes in this Checkout. Tool calls are listed by title only; read the files for their current state.',
+    'The Agent that held this Session could not run another Turn, so Argo wrote this transcript of it from the Feed. Continue the work it describes in this Checkout. Tool calls are listed by title only; read the files for their current state.',
     '',
     ...rows.flatMap(entry),
   ].join('\n');
 }
 
-function conversationRows(
-  sources: ConversationSources,
+function transcriptRows(
+  sources: TranscriptSources,
   sessionId: string,
-): ConversationRow[] {
+): TranscriptRow[] {
   const stored = sources.database
     .select(storedFeedColumns)
     .from(feedRow)
     .where(
       and(
         eq(feedRow.sessionId, sessionId),
-        inArray(feedRow.sessionUpdate, [...conversationKinds]),
+        inArray(feedRow.sessionUpdate, [...transcriptKinds]),
       ),
     )
     .orderBy(asc(feedRow.position))
     .all();
 
-  // A row that no longer reads is left out: the rest of the conversation is still worth handing over.
+  // A row that no longer reads is left out: the rest of the transcript is still worth handing over.
   const { rows } = readFeedRows(sources, sessionId, {
     stored,
-    keep: isConversationRow,
+    keep: isTranscriptRow,
   });
 
   return rows.toSorted((first, second) => first.position - second.position);
 }
 
-function entry(row: ConversationRow): string[] {
+function entry(row: TranscriptRow): string[] {
   switch (row.sessionUpdate) {
     case 'user_message':
       return message('Person', row.content);

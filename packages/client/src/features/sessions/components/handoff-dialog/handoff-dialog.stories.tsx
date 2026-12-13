@@ -5,6 +5,7 @@ import {
   handingOff,
   limitReached,
   noAgentLeft,
+  turnRunning,
   summaryHandover,
 } from './handoff-dialog-fixtures';
 
@@ -14,6 +15,7 @@ const meta = {
   argTypes: {
     open: { control: 'boolean' },
     pending: { control: 'boolean' },
+    turnRunning: { control: 'boolean' },
     agents: { control: false },
     source: { control: false },
     onSelect: { control: false },
@@ -35,11 +37,13 @@ type Story = StoryObj<typeof meta>;
 // The Session's Agent writes a summary, and the chosen Agent continues from it.
 export const SummaryHandover: Story = { args: summaryHandover };
 
-// The Session's Agent is out of credit: its row is disabled, and the warning names the cost of the whole conversation.
+// The Session's Agent is out of credit: its row is disabled, and the warning names the cost of reading the whole Session.
 export const LimitReached: Story = { args: limitReached };
 
 // No Agent has credit, so Handoff stays disabled.
 export const NoAgentLeft: Story = { args: noAgentLeft };
+
+export const TurnRunning: Story = { args: turnRunning };
 
 // The summary Turn runs: Handoff is disabled until the new Session opens.
 export const HandingOff: Story = { args: handingOff };

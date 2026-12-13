@@ -1,5 +1,9 @@
 import type { AgentServer, HandoffHandover, UsageLimit } from '@repo/contracts';
-import { limitResetLabel, usageLimitRows } from './usage-limit-rows';
+import {
+  fullPercent,
+  limitResetLabel,
+  usageLimitRows,
+} from './usage-limit-rows';
 
 // How much of an Agent's plan is left, as the Handoff dialog and the Feed's limit Notice say it.
 export interface AgentStanding {
@@ -12,9 +16,6 @@ export interface AgentStanding {
   // When the spent limit, or else the most used one, resets: "Resets in 2h 14m".
   resets?: string;
 }
-
-// A spent limit reads as all of it used.
-const fullPercent = 100;
 
 const spentNow = (limit: UsageLimit, now: Date): boolean =>
   limit.capacity === 'exhausted' &&
@@ -47,7 +48,7 @@ export interface HandoffAgent extends Pick<
 
 // What the new Agent reads: a summary needs the Session's own Agent to run one more Turn.
 export const handoffHandover = (source: AgentStanding): HandoffHandover =>
-  source.exhausted ? 'conversation' : 'summary';
+  source.exhausted ? 'transcript' : 'summary';
 
 // An Agent that is out of credit cannot take the work.
 export const canTakeHandoff = (agent: HandoffAgent): boolean =>

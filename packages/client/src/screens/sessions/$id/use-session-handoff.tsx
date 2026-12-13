@@ -2,7 +2,14 @@ import type { AgentServer, SessionHandoffInput } from '@repo/contracts';
 import { errorToast } from '@repo/kit/error-toast';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
 import { useMutation, useQueries } from '@tanstack/react-query';
-import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import {
+  type Dispatch,
+  type ReactElement,
+  type SetStateAction,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react';
 import {
   loadedAgents,
   useInstalledAgents,
@@ -17,6 +24,7 @@ import {
   handoffHandover,
   type HandoffAgent,
   initialHandoffAgent,
+  isTurnActive,
   type SessionMenu,
 } from '#features/sessions';
 import { sessionHref } from '#lib/product/navigation/navigation';
@@ -36,17 +44,26 @@ export interface SessionHandoff {
 
 type DialogState = { open: boolean; asked?: string; picked?: string };
 
-// Each Installed Agent with what is left of its plan, read from the same cache the Composer's Usage follows.
-function useHandoffAgents(current: string | undefined): HandoffAgent[] {
+/*
+ * Each Installed Agent with what is left of its plan, read from the same cache the Composer's Usage follows. The
+ * other Agents are read only once the dialog opens or the Session's own Agent is spent, so an ordinary page reads
+ * no usage beyond its own.
+ */
+function useHandoffAgents(
+  current: string | undefined,
+  dialogOpen: boolean,
+): HandoffAgent[] {
   const trpc = useTRPC();
   const agents = loadedAgents(useInstalledAgents());
   // Follows the Session's own Agent, so the Feed's Notice goes when its limit resets.
-  const { now } = useUsageLimits(current ? { agent: current } : undefined);
+  const own = useUsageLimits(current ? { agent: current } : undefined);
+  const others = dialogOpen || agentStanding(own.limits, own.now).exhausted;
 
   const reads = useQueries({
-    queries: agents.map(({ id }) =>
-      trpc.agents.usageLimits.queryOptions({ agent: id }),
-    ),
+    queries: agents.map(({ id }) => ({
+      ...trpc.agents.usageLimits.queryOptions({ agent: id }),
+      enabled: others || id === current,
+    })),
   });
 
   return agents.map(({ id, name, icon }, index) => ({
@@ -54,7 +71,7 @@ function useHandoffAgents(current: string | undefined): HandoffAgent[] {
     name,
     icon,
     current: id === current,
-    standing: agentStanding(reads[index]?.data?.limits ?? [], now),
+    standing: agentStanding(reads[index]?.data?.limits ?? [], own.now),
   }));
 }
 
@@ -65,16 +82,17 @@ const sessionAgent = (
 
 /*
  * Handoff… from the Session menu, the Composer's Usage detail and the Feed's limit Notice opens one dialog. The
- * Session's own Agent writes a summary when it can run a Turn; when it is out of credit, Argo hands over the whole
- * conversation, and the dialog says what that costs.
+ * Session's own Agent writes a summary when it can run a Turn; when its limit is spent, Argo hands over a transcript
+ * of the whole Session, and the dialog says what that costs.
  */
 export function useSessionHandoff(
   sessionId: string,
   props: SessionDetailViewProps,
 ): SessionHandoff {
   const source = sessionAgent(props);
-  const agents = useHandoffAgents(source?.id);
-  const dialog = useHandoffDialog(sessionId, agents);
+  const [state, setState] = useState<DialogState>({ open: false });
+  const agents = useHandoffAgents(source?.id, state.open);
+  const dialog = useHandoffDialog(sessionId, agents, [state, setState]);
   const limitReached = limitNotice(dialog.own, agents, dialog.open);
 
   // The page props are drawn afresh each time, so their decoration is too.
@@ -88,6 +106,7 @@ export function useSessionHandoff(
       <HandoffDialog
         {...dialog.props}
         agents={agents}
+        turnRunning={turnRunning(props)}
         source={{
           name: source?.name ?? 'This Agent',
           standing: dialog.own?.standing ?? notSpent,
@@ -109,20 +128,26 @@ type HandoffDialogState = {
   >;
 };
 
+// A summary Turn would wait behind a running one, so the dialog holds Handoff until the Turn ends.
+const turnRunning = (props: SessionDetailViewProps): boolean =>
+  props.state === 'open' &&
+  props.header.menu !== undefined &&
+  isTurnActive(props.header.menu.status);
+
 // Which Agent is chosen, and the Handoff it starts: a summary while the Session's own Agent has credit.
 function useHandoffDialog(
   sessionId: string,
   agents: readonly HandoffAgent[],
+  [state, setState]: [DialogState, Dispatch<SetStateAction<DialogState>>],
 ): HandoffDialogState {
-  const [state, setState] = useState<DialogState>({ open: false });
-  const close = useCallback((): void => setState({ open: false }), []);
+  const close = useCallback((): void => setState({ open: false }), [setState]);
   const mutation = useHandoffMutation(close);
   const own = agents.find(({ current }) => current);
   const selected = state.picked ?? initialHandoffAgent(agents, state.asked);
 
   const open = useCallback(
     (asked?: string): void => setState({ open: true, asked }),
-    [],
+    [setState],
   );
 
   const menu = useMemo(

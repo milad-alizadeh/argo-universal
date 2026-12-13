@@ -13,7 +13,7 @@ const minutesInHour = 60;
 
 const hoursInDay = 24;
 
-const fullPercent = 100;
+export const fullPercent = 100;
 
 const windowOrder: Record<NonNullable<UsageLimit['window']>, number> = {
   five_hour: 0,

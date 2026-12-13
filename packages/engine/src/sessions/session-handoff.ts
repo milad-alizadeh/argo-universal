@@ -9,7 +9,7 @@ import { TRPCError } from '@trpc/server';
 import { waitFor } from 'xstate';
 import { requireInstalledAgent } from '../agents';
 import { startSessionCreation } from './creation/session-creation';
-import { conversationDocument } from './handoff-conversation';
+import { transcriptDocument } from './handoff-transcript';
 import { sessionOrigin, userOrigin } from './prompt-sender';
 import { requireWritableSession } from './session-command';
 import { writeSessionNotice } from './session-notice';
@@ -48,7 +48,7 @@ export async function handoffSession(
   try {
     return await continueInNewSession(sources, { ...source, agent }, input);
   } catch (cause) {
-    noticeHandoffFailed(sources, input.sessionId);
+    await noticeHandoffFailed(sources, input.sessionId).catch(() => {});
     throw cause;
   }
 }
@@ -114,28 +114,27 @@ const noticeContinued = (
     },
   });
 
-function noticeHandoffFailed(sources: HandoffSources, sessionId: string): void {
-  sources.findFeed(sessionId)?.send({
-    type: 'feed.change',
-    turnId: null,
-    change: {
-      type: 'upsert',
-      update: {
-        id: sources.createId(),
-        sessionUpdate: 'notice',
-        state: 'settled',
-        severity: 'warning',
-        title: 'Handoff failed',
-        description: 'The handoff could not be completed.',
-      },
+// The Session keeps working when its Handoff fails, so it says so in its Feed.
+const noticeHandoffFailed = (
+  sources: HandoffSources,
+  sessionId: string,
+): Promise<void> =>
+  writeSessionNotice(sources, {
+    sessionId,
+    notice: {
+      id: sources.createId(),
+      sessionUpdate: 'notice',
+      state: 'settled',
+      severity: 'warning',
+      title: 'Handoff failed',
+      description: 'The handoff could not be completed.',
     },
   });
-}
 
 const handoffPrompt = (handover: HandoffHandover, path: string): string =>
   handover === 'summary'
     ? `Read the handoff document at ${JSON.stringify(path)} and continue the work it describes.`
-    : `Read the conversation at ${JSON.stringify(path)} and continue the work it describes.`;
+    : `Read the transcript at ${JSON.stringify(path)} and continue the work it describes.`;
 
 async function generateHandoff(
   sources: HandoffSources,
@@ -146,14 +145,14 @@ async function generateHandoff(
 
   const path = join(
     directory,
-    `${handover === 'summary' ? 'handoff' : 'conversation'}.md`,
+    `${handover === 'summary' ? 'handoff' : 'transcript'}.md`,
   );
 
   try {
     const startedFrom =
       handover === 'summary'
         ? await runHandoffTurn(sources, source.sessionId, path)
-        : await writeConversation(sources, source, path);
+        : await writeTranscript(sources, source, path);
 
     const document = await lstat(path).catch(() => null);
 
@@ -168,12 +167,12 @@ async function generateHandoff(
 }
 
 // Written by Argo from the Feed, with no Turn, so it works for an Agent that is out of credit.
-async function writeConversation(
+async function writeTranscript(
   sources: HandoffSources,
   { sessionId, title }: HandoffSource,
   path: string,
 ): Promise<SessionStarter | null> {
-  await writeFile(path, conversationDocument(sources, sessionId, title));
+  await writeFile(path, transcriptDocument(sources, sessionId, title));
 
   const row = readSessionRow(
     { database: sources.database, writer: sources.findWriter() },

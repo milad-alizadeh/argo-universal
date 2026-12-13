@@ -13,7 +13,7 @@ import {
   missingArgoToolsNotice,
   unrecognisedNotice,
   conversationFailedNotice,
-  continuedNotice,
+  continuedInNewSession,
   warningNotice,
 } from './feed-notice-fixtures';
 
@@ -43,7 +43,7 @@ export const ConversationFailed: Story = { args: conversationFailedNotice };
 export const ArgoToolsMissing: Story = { args: missingArgoToolsNotice };
 
 // A Handoff left this Session: the row opens the one that continues it.
-export const ContinuedInNewSession: Story = { args: continuedNotice };
+export const ContinuedInNewSession: Story = { args: continuedInNewSession };
 
 export const Warning: Story = { args: warningNotice };
 

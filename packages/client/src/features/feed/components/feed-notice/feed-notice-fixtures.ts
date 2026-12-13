@@ -111,7 +111,7 @@ export const SkippedWhileWaiting = skippedSchedule(
 );
 
 // A Handoff's row in the Session it left: it opens the new Session.
-export const continuedNotice = {
+export const continuedInNewSession = {
   row: {
     ...noticeOf('info'),
     title: 'Continued in a new Session',

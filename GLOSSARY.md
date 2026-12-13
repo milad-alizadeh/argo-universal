@@ -325,7 +325,7 @@ One limit on the plan an Agent is signed in with, such as Claude's 5-hour or wee
 _Avoid_: Quota, rate limit, plan limit, subscription usage
 
 **Handoff**:
-Continuing a Session's work in a fresh Session, on the same Agent or another Installed Agent, in the same Checkout. The new Session is a Started Session of the old one, and the old Session's Feed gains a row that opens it. When the old Session's Agent can still run a Turn, it writes a summary and the new Agent reads that; when its Usage limit is spent, Argo writes the whole conversation from the Feed instead, which uses more of the new Agent's limit. Opened from the Session menu, the Composer's Usage detail, or the Feed's Notice when a limit is reached.
+Continuing a Session's work in a fresh Session, on the same Agent or another Installed Agent, in the same Checkout. The new Session is a Started Session of the old one, and the old Session's Feed gains a row that opens it. When the old Session's Agent can still run a Turn, it writes a summary and the new Agent reads that; when its Usage limit is spent, Argo writes a transcript of the whole Session from the Feed instead, which uses more of the new Agent's limit. Opened from the Session menu, the Composer's Usage detail, or the Feed's Notice when a limit is reached.
 _Avoid_: Switch provider, transfer, fork, Apple Handoff
 
 **Started Session**:

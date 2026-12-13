@@ -45,7 +45,7 @@ export const sessionOperations = {
     label: 'Handoff Session',
     icon: 'arrow-right',
     description:
-      "Continue a Session in a fresh Session in the same Checkout, on its own Agent or another Installed Agent. With the `summary` handover the Session's Agent writes a handoff document first; with `conversation`, for an Agent out of credit, Argo writes the whole conversation from the Feed, which the new Agent reads at a higher token cost.",
+      "Continue a Session in a fresh Session in the same Checkout, on its own Agent or another Installed Agent. With the `summary` handover the Session's Agent writes a handoff document first; with `transcript`, for an Agent whose Usage limit is spent, Argo writes a transcript of the whole Session from the Feed, which the new Agent reads at a higher token cost.",
     params: SessionHandoffInput,
     result: SessionNewOutput,
     tier: 'act',

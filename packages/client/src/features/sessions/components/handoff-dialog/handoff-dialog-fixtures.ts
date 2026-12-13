@@ -3,7 +3,7 @@ import type { HandoffDialogProps } from './handoff-dialog';
 
 type HandoffState = Pick<
   HandoffDialogProps,
-  'open' | 'agents' | 'selected' | 'source' | 'pending'
+  'open' | 'agents' | 'selected' | 'source' | 'pending' | 'turnRunning'
 >;
 
 const fresh: AgentStanding = {
@@ -40,7 +40,7 @@ export const summaryHandover = {
   pending: false,
 } satisfies HandoffState;
 
-// The Session's own Agent is out of credit: the new Agent reads the whole conversation, and the dialog warns of the cost.
+// The Session's own Agent is out of credit: the new Agent reads a transcript of the whole Session, and the dialog warns of the cost.
 export const limitReached = {
   ...summaryHandover,
   agents: [
@@ -56,6 +56,12 @@ export const noAgentLeft = {
   ...limitReached,
   agents: [agent('Atlas', spent, true), agent('Nova', spent)],
   selected: undefined,
+} satisfies HandoffState;
+
+// A Turn runs in the Session: Handoff waits for it to end.
+export const turnRunning = {
+  ...summaryHandover,
+  turnRunning: true,
 } satisfies HandoffState;
 
 export const handingOff = {

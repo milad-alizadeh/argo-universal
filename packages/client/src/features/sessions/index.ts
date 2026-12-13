@@ -178,7 +178,11 @@ export {
   type SessionHeaderStatus,
 } from './components/session-header-props';
 
-export { sessionActions, type SessionMenu } from './components/session-actions';
+export {
+  isTurnActive,
+  sessionActions,
+  type SessionMenu,
+} from './components/session-actions';
 
 export {
   type DeclaredHeaderAction,

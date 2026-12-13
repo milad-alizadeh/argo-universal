@@ -22,6 +22,7 @@ import {
   handoffHandover,
   type HandoffAgent,
 } from '../../utils/handoff-agents';
+import { fullPercent } from '../../utils/usage-limit-rows';
 
 export type HandoffDialogProps = {
   open: boolean;
@@ -31,8 +32,10 @@ export type HandoffDialogProps = {
   selected?: string;
   // The Session's own Agent: whether it can still write a summary decides what the new Agent reads.
   source: { name: string; standing: AgentStanding };
-  // The Handoff is running: a summary Turn, or the conversation being written.
+  // The Handoff is running: a summary Turn, or the transcript being written.
   pending: boolean;
+  // A Turn runs in the Session, so Handoff waits for it to end.
+  turnRunning?: boolean;
   onSelect: (agent: string) => void;
   onHandoff: () => void;
   // Cancel, Escape, the backdrop or a swipe.
@@ -93,8 +96,6 @@ function usageText({ exhausted, usedPercent, resets }: AgentStanding): string {
   return usedPercent === undefined ? 'Usage unknown' : `${usedPercent}% used`;
 }
 
-const fullPercent = 100;
-
 type UsageBar = { value: number; tone: 'warning' | 'neutral' };
 
 const usageBar = ({
@@ -133,12 +134,19 @@ const agentRow = (agent: HandoffAgent): ReactElement => (
 
 /*
  * What the new Agent reads, said before it starts: a summary costs the Session's own Agent one Turn; the whole
- * conversation, for an Agent out of credit, costs the new Agent more of its limit.
+ * Session, for an Agent whose limit is spent, costs the new Agent more of its limit.
  */
 function Handover(props: HandoffDialogProps): ReactElement | null {
   const target = selectedAgent(props);
 
   if (!target) return null;
+
+  if (props.turnRunning)
+    return (
+      <HandoverLine icon="warning" tone="warning">
+        <Text>{turnRunningText}</Text>
+      </HandoverLine>
+    );
 
   const { name: source } = props.source;
 
@@ -155,18 +163,19 @@ function Handover(props: HandoffDialogProps): ReactElement | null {
 
   return (
     <HandoverLine icon="warning" tone="warning">
-      <Text
-        role={'heading'}
-      >{`${target.name} reads the whole conversation`}</Text>
+      <Text role={'heading'}>{`${target.name} reads the whole Session`}</Text>
       <Text tone="muted">
-        {conversationCost(source, target.name, props.source.standing.resets)}
+        {transcriptCost(source, target.name, props.source.standing.resets)}
       </Text>
     </HandoverLine>
   );
 }
 
 // "Claude can't write a summary until its limit resets in 2h 14m. …"
-function conversationCost(
+const turnRunningText =
+  'A Turn is running. Stop it or wait for it to end before handing off.';
+
+function transcriptCost(
   source: string,
   target: string,
   resets: string | undefined,
@@ -175,7 +184,7 @@ function conversationCost(
     ? `until its limit ${resets.toLowerCase()}`
     : 'while its limit is spent';
 
-  return `${source} can't write a summary ${until}. Reading the whole conversation uses more of ${target}'s limit.`;
+  return `${source} can't write a summary ${until}. Reading the whole Session uses more of ${target}'s limit.`;
 }
 
 function HandoverLine({
@@ -211,7 +220,7 @@ function Actions(props: HandoffDialogProps): ReactElement {
       <Button
         fullWidth={narrow}
         label={target ? `Handoff to ${target.name}` : 'Handoff'}
-        disabled={!target || props.pending}
+        disabled={!target || props.pending || props.turnRunning}
         onPress={props.onHandoff}
       />
     </DialogFooter>

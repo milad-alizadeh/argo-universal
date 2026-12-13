@@ -65,9 +65,12 @@ it('reads an Agent that reported nothing as having credit, its usage unknown', (
   expect(agentStanding([], now)).toEqual({ exhausted: false });
 });
 
-it('hands over a summary while the Session’s Agent can run a Turn, else the whole conversation', () => {
+it('hands over a summary while the Session’s Agent can run a Turn', () => {
   expect(handoffHandover(fresh)).toBe('summary');
-  expect(handoffHandover(spent)).toBe('conversation');
+});
+
+it('hands over a transcript of the whole Session once its Agent’s limit is spent', () => {
+  expect(handoffHandover(spent)).toBe('transcript');
 });
 
 it('opens on the first other Agent with credit', () => {
@@ -84,6 +87,9 @@ it('opens on the Agent asked for when it has credit', () => {
   const agents = [agent('own', fresh, true), agent('other', fresh)];
 
   expect(initialHandoffAgent(agents, 'own')).toBe('own');
+});
+
+it('opens on no Agent when the one asked for is out of credit and none other has any', () => {
   expect(initialHandoffAgent([agent('other', spent)], 'other')).toBeUndefined();
 });
 

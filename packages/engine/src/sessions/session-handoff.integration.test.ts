@@ -111,7 +111,7 @@ it('reports a missing Handoff document in the source Feed', async () => {
   ]);
 });
 
-it('hands the whole conversation to another Agent without a Turn on the source Agent', async () => {
+it('hands a transcript of the whole Session to another Agent without a Turn on the source Agent', async () => {
   const requests: PromptRequest[] = [];
 
   const host = await startAcpEngine({
@@ -119,7 +119,7 @@ it('hands the whole conversation to another Agent without a Turn on the source A
     otherAgents: ['other'],
     responses: {
       'session/prompt': [
-        { prompt: 'Read the conversation', requests },
+        { prompt: 'Read the transcript', requests },
         {
           requests,
           steps: [
@@ -152,7 +152,7 @@ it('hands the whole conversation to another Agent without a Turn on the source A
   const next = await host.caller.session.handoff({
     ...source,
     agent: 'other',
-    handover: 'conversation',
+    handover: 'transcript',
   });
 
   await waitForAcpSessionIdle(host, next.sessionId);
@@ -161,7 +161,7 @@ it('hands the whole conversation to another Agent without a Turn on the source A
     [
       {
         type: 'text',
-        text: expect.stringMatching(/^Read the conversation at /),
+        text: expect.stringMatching(/^Read the transcript at /),
       },
     ],
   ]);
@@ -170,10 +170,10 @@ it('hands the whole conversation to another Agent without a Turn on the source A
 
   onTestFinished(() => rm(dirname(path), { recursive: true, force: true }));
 
-  const conversation = await readFile(path, 'utf8');
+  const transcript = await readFile(path, 'utf8');
 
-  expect(conversation).toContain('Fix the flaky test');
-  expect(conversation).toContain('The flaky test is fixed.');
+  expect(transcript).toContain('Fix the flaky test');
+  expect(transcript).toContain('The flaky test is fixed.');
 
   const [{ checkout }, fresh] = await Promise.all([
     host.caller.session.get(source),
