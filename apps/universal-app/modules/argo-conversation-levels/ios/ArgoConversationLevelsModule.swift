@@ -26,6 +26,8 @@ public final class ArgoConversationLevelsModule: Module {
   private var reading: (peer: Int, stop: () -> Void)?
   private var diagnosticEvents: ConversationDiagnosticEvents?
   private var routeObserver: NSObjectProtocol?
+  // The Live Activity's wave follows the call outside the App, so while one is shown the reads go on in the background. Read on `queue`.
+  private var readsInBackground = false
 
   // The voice's volume is what the person chose for the voice, which libwebrtc folds into the voice's level.
   private let latest = OSAllocatedUnfairLock(
@@ -123,6 +125,17 @@ public final class ArgoConversationLevelsModule: Module {
           self.latest.withLock { $0.voiceVolume = volume }
         }
       }
+    }
+
+    // The latest reading as JavaScript reads it for the Live Activity: the microphone, then the voice.
+    Function("latestLevels") { () -> [Double] in
+      let levels = self.latestLevels
+      return [levels.input, levels.output]
+    }
+
+    // Takes effect the next time the App leaves the foreground; a reading already paused stays paused until it returns.
+    Function("setReadsInBackground") { (reads: Bool) in
+      self.queue.async { self.readsInBackground = reads }
     }
 
     // A stop for a connection that is not the one being read leaves the reading alone.
@@ -240,7 +253,8 @@ public final class ArgoConversationLevelsModule: Module {
         tokens.forEach(NotificationCenter.default.removeObserver)
       })
 
-    let pauseAll = {
+    let pauseAll = { [weak self] in
+      if self?.readsInBackground == true { return }
       poll.pause()
       suspendTimer()
     }

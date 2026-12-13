@@ -72,6 +72,10 @@ interface LevelsNative {
   deactivateAudioSession?: () => void;
   // Configures WebRTC + platform audio session for loudspeaker routing (when no headphones are connected) and haptics.
   configureConversationAudioSession?: () => void;
+  // Missing from native builds made before it; the microphone's latest level, then the voice's.
+  latestLevels?: () => [number, number];
+  // Missing from native builds made before it; their levels rest while the App is in the background.
+  setReadsInBackground?: (reads: boolean) => void;
 }
 
 const levels = requireOptionalNativeModule<LevelsNative>(
@@ -105,6 +109,15 @@ const phoneAudioHold = new ConversationAudioHold((isCurrent) => {
     );
   }
 });
+
+// The louder of the call's two voices right now, from 0 to 1, as the Live Activity's wave reads it.
+export const phoneVoiceLevel = (): number =>
+  Math.max(0, ...(levels?.latestLevels?.() ?? []));
+
+// The Live Activity is drawn outside the App, so its wave needs the levels read while the App is in the background.
+export const readPhoneLevelsInBackground = (reads: boolean): void => {
+  levels?.setReadsInBackground?.(reads);
+};
 
 const silentBands: VoiceBands = { user: [0], agent: [0] };
 

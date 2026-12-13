@@ -21,14 +21,14 @@ import {
 import { ConversationMuteStore } from './conversation-mute-store';
 import {
   HeldConversation,
+  heldSoundOf,
   openChosen,
+  sameHeldSound,
   type HeldSound,
 } from './held-conversation';
 import { PressCue } from './press-cue';
 
 const noLevels: VoiceLevels = { input: 0, output: 0 };
-
-const percent = 100;
 
 // Media normally reaches the provider within two seconds of the answer. Past this, the network is blocking it.
 const voiceConnectLimitMs = 10_000;
@@ -46,11 +46,6 @@ const cueRingMs = { start: 1_000, unmute: 850 } as const;
  * microphone and peer stay until the file has played. Stopping either one deactivates that session and the cue is silent.
  */
 const endedCueMs = 1_100;
-
-const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
-  volume: volume / percent,
-  gain: microphoneGain / percent,
-});
 
 /*
  * The App's side of a call on a browser or Electron page: the microphone goes up and the voice comes down.
@@ -314,8 +309,13 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     await this.held?.follow(previous, choice, this.environment);
   }
 
+  // The Server repeats the sound with every update of a call, so only a changed one reaches the tracks.
   public setSound(sound: VoiceSound): void {
-    this.sound = heldSoundOf(sound);
+    const next = heldSoundOf(sound);
+
+    if (sameHeldSound(next, this.sound)) return;
+
+    this.sound = next;
     void this.held?.setSound(this.sound);
     this.previews.setSound(this.sound);
   }

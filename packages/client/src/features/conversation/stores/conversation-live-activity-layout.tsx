@@ -1,5 +1,6 @@
 import {
   Button,
+  Capsule,
   Circle,
   HStack,
   Image,
@@ -10,6 +11,8 @@ import {
 } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
+  Animation,
+  animation,
   background,
   buttonStyle,
   fixedSize,
@@ -19,7 +22,7 @@ import {
   lineLimit,
   padding,
 } from '@expo/ui/swift-ui/modifiers';
-import type { LiveActivityLayout } from 'expo-widgets';
+import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
 import type * as React from 'react';
 import type { ColorValue } from 'react-native';
 import type {
@@ -37,6 +40,7 @@ type Look = LiveActivityLook<ColorValue>;
  */
 export function conversationLiveActivityLayout(
   content: LiveActivityContent<ColorValue>,
+  environment: LiveActivityEnvironment,
 ): LiveActivityLayout {
   'widget';
 
@@ -46,16 +50,48 @@ export function conversationLiveActivityLayout(
     inset: 20,
     caption: 12,
     title: 16,
-    waveform: 22,
+    waveform: 20,
     microphone: 22,
     end: 20,
-    compactWaveform: 19,
+    compactWaveform: 17,
     compactMicrophone: 18,
   };
 
-  // oxlint-disable-next-line unicorn/consistent-function-scoping -- expo-widgets runs this function's source on its own, so its helpers can't move out of it.
+  /*
+   * The wave is the system Now Playing waveform's shape, measured from Apple's footage of Music in the Dynamic Island:
+   * six capsules 3 points wide, centred on one line, the tallest 20 points and a resting one a dot. Each update hands
+   * new heights and the system eases every bar to its own. The Always-On display runs no animation, so it shows dots.
+   */
+  const wave = {
+    width: 3,
+    gap: 2.5,
+    bars: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'],
+  };
+
   const waveform = (look: Look, size: number): React.JSX.Element => (
-    <Image systemName="waveform" size={size} color={look.waveform} />
+    <HStack spacing={wave.gap} modifiers={[frame({ height: size })]}>
+      {wave.bars.map((name, bar) => {
+        const heard = content.wave[bar] ?? 0;
+        const shown = environment.isLuminanceReduced ? 0 : heard;
+
+        return (
+          <Capsule
+            key={name}
+            modifiers={[
+              foregroundStyle(look.waveform),
+              frame({
+                width: wave.width,
+                height: wave.width + (size - wave.width) * shown,
+              }),
+              animation(
+                Animation.easeInOut({ duration: content.waveStepSeconds }),
+                shown,
+              ),
+            ]}
+          />
+        );
+      })}
+    </HStack>
   );
 
   const microphone = (look: Look, size: number): React.JSX.Element => (
