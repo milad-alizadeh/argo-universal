@@ -11,12 +11,11 @@ import {
   useScrollFadeList,
 } from '@repo/kit/scroll-fade/scroll-fade-list';
 import { useScrollEndGap } from '@repo/kit/scroll-surface';
-import { useWide } from '@repo/kit/use-wide/use-wide';
 import type * as React from 'react';
 import { type RefObject, useCallback } from 'react';
 import { Platform, View } from 'react-native';
 import { useFeedEndClearance } from '#lib/product/composer-cover';
-import { headerFadeDepth, useFeedFade } from '#lib/product/feed-fade';
+import { useFeedFade, useFeedTopGap } from '#lib/product/feed-fade';
 import { SessionColumn } from '#lib/product/session-column';
 import { feedRowViewability } from '../feed-row-visibility';
 import {
@@ -158,14 +157,6 @@ function endFollowing(
 
 // SessionColumn owns each row's side gutter, and the footer clears the Composer, so the content adds neither.
 const contentStyle = { paddingBottom: 0 } as const;
-
-// The Feed's first row starts this far below the header on a phone (FeedStart's `pt-4`).
-const firstRowGap = 16;
-
-// How far below the header a Prompt rests: clear of the header's fade where there is one, else at the first row's gap.
-function useFeedTopGap(): number {
-  return useWide() ? headerFadeDepth : firstRowGap;
-}
 
 // The Feed's rows start a little below the header. The line saying older rows are loading takes no height, so showing it never moves them.
 function FeedStart({ loading }: { loading: boolean }): React.JSX.Element {

@@ -10,8 +10,7 @@ import { Feed } from './feed';
 import { longSnapshot } from './feed.mocks';
 import { feedArgs } from './paged-feed.mocks';
 
-export const replayParagraph = (index: number): string =>
-  `Paragraph ${index} of it.`;
+const replayParagraph = (index: number): string => `Paragraph ${index} of it.`;
 
 const agent = recordedAgentMessage('agent-1', 'edit-and-command');
 
