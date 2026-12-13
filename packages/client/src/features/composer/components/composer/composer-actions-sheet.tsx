@@ -44,8 +44,8 @@ const composerActionsButton = {
 
 /*
  * The phone's plus button: Add (Camera, Files, Photos and Share screen), then the Agent and model rows (the Agent,
- * Model, the Agent's other choices, Effort and its switches) and Permission. Their choices open as pages on the sheet's
- * own stack, so nothing needs a second sheet.
+ * Model, the Agent's other choices, Effort, its switches and Permission), then Context. Their choices open as pages
+ * on the sheet's own stack, so nothing needs a second sheet.
  */
 export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
@@ -170,9 +170,20 @@ function ConfiguredActionGroups({
   const agents = useAgentModelSections(
     addingAfterClose(shown, props.close),
     agentsTitle,
+    props.permission && (
+      <PermissionLink key="permission" {...props.permission} />
+    ),
   );
 
-  return <ActionGroups {...props} agents={agents} status={shown.status} />;
+  // Permission is a row of the Agent and model section here, so it is not drawn again below.
+  return (
+    <ActionGroups
+      {...props}
+      permission={undefined}
+      agents={agents}
+      status={shown.status}
+    />
+  );
 }
 
 function ActionGroups({
@@ -187,14 +198,14 @@ function ActionGroups({
       <FieldGroup>
         <AddSection layout={layout} close={close} />
         {agents}
-        {layout.context && agents.length > 0 && (
-          <FieldGroup.Section>
-            <ContextField context={layout.context} close={() => close()} />
-          </FieldGroup.Section>
-        )}
         {permission !== undefined && (
           <FieldGroup.Section>
             <PermissionLink {...permission} />
+          </FieldGroup.Section>
+        )}
+        {layout.context && agents.length > 0 && (
+          <FieldGroup.Section title="Context">
+            <ContextField context={layout.context} close={() => close()} />
           </FieldGroup.Section>
         )}
         {layout.wide && (

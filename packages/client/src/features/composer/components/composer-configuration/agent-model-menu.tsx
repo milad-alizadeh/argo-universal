@@ -36,6 +36,8 @@ interface ContentsProps extends MenuProps {
 interface SectionsProps extends ContentsProps {
   // A header over the rows, which then keep Effort and the switches in the one section, as in the plus sheet.
   title?: string;
+  // Rows of the caller's own after Configure's, in the same section, such as the plus sheet's Permission.
+  trailing?: ReactNode;
 }
 
 interface SectionProps extends SectionsProps {
@@ -84,8 +86,9 @@ export function AgentModelMenu(props: ContentsProps): ReactElement {
 export function useAgentModelSections(
   configuration: ComposerConfigurationProps,
   title: string,
+  trailing?: ReactNode,
 ): ReactNode[] {
-  return useMenuSections({ configuration, wide: false, title });
+  return useMenuSections({ configuration, wide: false, title, trailing });
 }
 
 function useMenuSections(props: SectionsProps): ReactNode[] {
@@ -114,6 +117,7 @@ function menuSections(props: SectionProps): ReactNode[] {
       agent: agentRow(props.configuration, props.picking),
       wide: oneSection,
       title: props.title,
+      trailing: props.trailing,
     });
 
   const tuning = tuningRows(props.configuration);
@@ -148,6 +152,7 @@ function choicesSection(props: SectionProps, tuning: ReactNode): ReactElement {
         configurationPicker({ configuration, option, title: option.name }),
       )}
       {tuning}
+      {props.trailing}
     </FieldGroup.Section>
   );
 }

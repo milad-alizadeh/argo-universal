@@ -152,7 +152,7 @@ export const AddSection: Story = {
   },
 };
 
-// The Agent and model rows sit in the sheet itself, under their header, between Add and Permission.
+// The Agent and model rows sit in the sheet itself, under their header, after Add and with Permission last.
 export const AgentAndModelAbovePermission: Story = {
   play: async ({ canvas, userEvent }) => {
     const body = within(document.body);

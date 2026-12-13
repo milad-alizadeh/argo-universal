@@ -28,7 +28,7 @@ export function ContextSection({
   const nearlyFull = fullness > nearlyFullPercent;
 
   return (
-    <View className="gap-2 py-1">
+    <View className="gap-3 py-2">
       <ContextSummary
         context={context}
         percent={percent}
@@ -106,9 +106,10 @@ function ContextNote({
   );
 }
 
+// The actions stand apart from the meter above them, with the same gap between them as around them.
 function ContextActions({ context, close }: ContextSectionProps): JSX.Element {
   return (
-    <View className="flex-row gap-2">
+    <View className="flex-row gap-3 pt-1">
       <View className="min-w-0 flex-1">
         <Button
           fullWidth
