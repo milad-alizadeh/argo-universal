@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   FlatList,
   Image,
@@ -9,6 +9,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  StatusBar,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -16,16 +17,17 @@ import type { ImageUrl } from '../hooks/use-blob-uri';
 import { usePageUri } from '../hooks/use-page-uri';
 import { imageLabel, type LabelledImage } from '../view/image-label';
 import { type PageImage, pageImage } from '../view/keyed-image';
-import { FullScreenClose } from './full-screen-close';
+import { OpenImageHeader, useImageChrome } from './open-image-header';
 import type { OpenImagePages, OpenImageProps } from './open-image-props';
 
 // iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
 const maximumZoomScale = 4;
 
 /*
- * The phone's lightbox: the image fills the whole screen on black, as wide or as tall as its shape lets it be.
- * Opened among other images, it swipes left and right between them a page at a time, as Photos does.
- * A tap on the unzoomed image or the black around it, the close button, Back and the system's escape gesture all close it.
+ * The phone's image viewer: the image fills the screen, as wide or as tall as its shape lets it be, under a bar with
+ * Done and the image's name. A tap on the image hides the bar and the status bar, and the next brings them
+ * back. Opened among other images, it swipes left and right between them a page at a time, as Photos does.
+ * Done, Back and the system's escape gesture close it.
  */
 export function OpenImage({
   image,
@@ -35,6 +37,8 @@ export function OpenImage({
   pages,
 }: OpenImageProps): React.JSX.Element {
   const close = (): void => onOpenChange(false);
+  const chrome = useImageChrome();
+  const shown = pages ? pageImageAt(pages) : image;
 
   return (
     <Modal
@@ -48,21 +52,37 @@ export function OpenImage({
       <View
         role="dialog"
         aria-modal
-        className="flex-1 bg-scrim"
+        className="flex-1 bg-background"
         onAccessibilityEscape={close}
       >
+        <StatusBar hidden={!chrome.shown} animated />
         {pages ? (
-          <ImagePager {...pages} onPress={close} />
+          <ImagePager {...pages} onPress={chrome.toggle} />
         ) : (
-          <ZoomableImage uri={uri} label={labelOf(image)} onPress={close} />
+          <ZoomableImage
+            uri={uri}
+            label={labelOf(image)}
+            onPress={chrome.toggle}
+          />
         )}
-        <FullScreenClose onPress={close} />
+        <OpenImageHeader
+          title={labelOf(shown)}
+          shown={chrome.shown}
+          onDone={close}
+        />
       </View>
     </Modal>
   );
 }
 
 const labelOf = (image: LabelledImage): string => imageLabel(image) ?? 'Image';
+
+// The image a swipe has settled on, which names the bar.
+function pageImageAt(pages: OpenImagePages): LabelledImage {
+  const page = pages.images[pages.index];
+
+  return page ? pageImage(page) : { blob: {} };
+}
 
 interface ImagePagerProps extends OpenImagePages {
   onPress: () => void;
@@ -145,29 +165,9 @@ interface ZoomableImageProps {
   onPress: () => void;
 }
 
-// A tap closes the lightbox only at the image's own size, so a tap while zoomed in does not lose the place.
-interface TapCloses {
-  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  onPress: () => void;
-}
-
-function useTapCloses(close: () => void): TapCloses {
-  const zoom = useRef(1);
-
-  return {
-    onScroll: (event) => {
-      zoom.current = event.nativeEvent.zoomScale ?? 1;
-    },
-    onPress: () => {
-      if (zoom.current <= 1) close();
-    },
-  };
-}
-
 function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
   const window = useWindowDimensions();
   const size = { width: window.width, height: window.height };
-  const tap = useTapCloses(props.onPress);
 
   return (
     <ScrollView
@@ -178,10 +178,8 @@ function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
       showsHorizontalScrollIndicator={false}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={size}
-      onScroll={tap.onScroll}
-      scrollEventThrottle={16}
     >
-      <Pressable accessible={false} onPress={tap.onPress} style={size}>
+      <Pressable accessible={false} onPress={props.onPress} style={size}>
         <Image
           source={{ uri: props.uri }}
           resizeMode="contain"
