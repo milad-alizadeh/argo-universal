@@ -196,7 +196,7 @@ function ActionGroups({
   return (
     <>
       <FieldGroup>
-        <AddSection layout={layout} close={close} />
+        {addSection({ layout, close })}
         {agents}
         {permission !== undefined && (
           <FieldGroup.Section>
@@ -226,13 +226,16 @@ function ActionGroups({
 
 type SectionProps = Pick<ActionGroupsProps, 'layout' | 'close'>;
 
-// What a message can carry: the camera, files and photos, and the screen where the Device can share it.
-function AddSection({ layout, close }: SectionProps): ReactElement {
+/*
+ * What a message can carry: the camera, files and photos, and the screen where the Device can share it. A call, not a
+ * component: the FieldGroup finds its sections by element type, and wraps anything else in a card of its own.
+ */
+function addSection({ layout, close }: SectionProps): ReactElement {
   const { props } = layout;
   const [share] = screenShareChoice(props);
 
   return (
-    <FieldGroup.Section title="Add">
+    <FieldGroup.Section key="add" title="Add">
       <Action
         title="Camera"
         icon="camera"

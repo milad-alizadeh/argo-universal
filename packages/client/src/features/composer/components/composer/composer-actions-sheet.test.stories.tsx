@@ -144,6 +144,13 @@ export const AddSection: Story = {
     const photos = body.getByRole('button', { name: 'Photos' });
 
     await expect(body.getByText('Add')).toBeVisible();
+    // Add is a section header like Agent and model's, not a row nested in a card of its own.
+    await expect(
+      body.getByText('Add').getBoundingClientRect().left,
+    ).toBeCloseTo(
+      body.getByText('Agent and model').getBoundingClientRect().left,
+      0,
+    );
     await expect(above(camera, files)).toBe(true);
     await expect(above(files, photos)).toBe(true);
     await expect(
