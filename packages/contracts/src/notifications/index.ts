@@ -33,9 +33,24 @@ export const NotificationSubscription = z.strictObject({
   deliver: z.boolean(),
 });
 
+export const notificationFailureLimit = 200;
+
 export const NotificationAcknowledgement = z.strictObject({
   id: z.string().min(1),
+  // Only a test notification is answered when it fails: why the system did not show it.
+  failure: z.string().max(notificationFailureLimit).optional(),
 });
+
+// A diagnostic alert the Server sends to check that a Device shows notifications at all; it opens nothing.
+export const NotificationTest = z.strictObject({
+  id: z.string().min(1),
+  serverId: z.string().min(1),
+  title: z.string(),
+  body: z.string(),
+  occurredAt: z.int(),
+});
+
+export type NotificationTest = z.infer<typeof NotificationTest>;
 
 export const NotificationStreamEvent = z.discriminatedUnion('type', [
   z.strictObject({
@@ -46,6 +61,10 @@ export const NotificationStreamEvent = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('notification'),
     notification: NotificationEvent,
+  }),
+  z.strictObject({
+    type: z.literal('test'),
+    test: NotificationTest,
   }),
 ]);
 

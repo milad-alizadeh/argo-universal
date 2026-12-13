@@ -96,7 +96,7 @@ export const DesktopOverflowsIntoTitleMenu: Story = {
   },
 };
 
-// A phone keeps every Plugin action inside "…", after Argo's own.
+// A phone keeps every Plugin action inside "…", after Argo's own, and the Workbench as an icon beside it.
 export const PhoneKeepsAllInMore: Story = {
   args: withPluginActions(phonePluginActions()),
   beforeEach: () => settleLayout('phone'),
@@ -105,9 +105,12 @@ export const PhoneKeepsAllInMore: Story = {
       context.canvas.queryByRole('button', { name: 'Open #412' }),
     ).toBeNull();
 
+    await expect(
+      context.canvas.getByRole('button', { name: 'Workbench' }),
+    ).toBeVisible();
+
     const more = await openMore(context);
     await expect(menuLabels(more)).toEqual([
-      'Workbench',
       'Rename',
       'Archive',
       'Open #412',

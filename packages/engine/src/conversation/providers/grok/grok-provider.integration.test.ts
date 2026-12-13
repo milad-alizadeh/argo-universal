@@ -11,6 +11,7 @@ import { answerYourself } from './grok-greeting';
 import { ScriptedGrokPeer } from './grok-peer';
 import { createGrokProvider, type GrokProvider } from './grok-provider';
 import {
+  grokAppReason,
   grokConnectReason,
   grokLimitMs,
   grokLimitWhy,
@@ -25,6 +26,12 @@ import { fallbackGrokVoices } from './grok-voices';
 const token = 'test-api-key';
 
 const functionDone = 'response.function_call_arguments.done';
+
+const responseCreated = 'response.created';
+
+const responseDone = 'response.done';
+
+const speak = 'speak';
 
 type KeptVoices = {
   voices: MemoryVoices;
@@ -202,11 +209,24 @@ const providerFor = (
   });
 
 describe('the socket and person audio', () => {
-  it('refuses a call without a documented PCM rate', async () => {
+  it('asks an App that sends no rate to be updated', async () => {
     const peer = new ScriptedGrokPeer();
 
     await expect(
       providerFor(peer).start({ offer: 'offer', briefing: 'briefing' }),
+    ).rejects.toThrow(grokAppReason);
+    expect(peer.closed).toBe(true);
+  });
+
+  it('refuses a call at a rate xAI does not document', async () => {
+    const peer = new ScriptedGrokPeer();
+
+    await expect(
+      providerFor(peer).start({
+        offer: 'offer',
+        briefing: 'briefing',
+        sampleRate: 96000,
+      }),
     ).rejects.toThrow(grokRateReason);
     expect(peer.closed).toBe(true);
   });
@@ -286,7 +306,7 @@ describe('the socket and person audio', () => {
       ),
     ).toHaveLength(1);
 
-    server.send({ type: 'response.created' });
+    server.send({ type: responseCreated });
     server.send({ type: pcmDeltaType, delta: 'one' });
     await waitFor(() => playedText(peer, '"one"'));
     server.send({ type: 'input_audio_buffer.speech_started' });
@@ -296,7 +316,7 @@ describe('the socket and person audio', () => {
     expect(peer.drops).toBe(1);
     expect(playedText(peer, '"two"')).toBe(false);
     expect(playedText(peer, 'speech_started')).toBe(true);
-    server.send({ type: 'response.done', response: { status: 'cancelled' } });
+    server.send({ type: responseDone, response: { status: 'cancelled' } });
     server.send({ type: pcmDeltaType, delta: 'three' });
     await waitFor(() => playedText(peer, '"three"'));
     expect(
@@ -336,9 +356,12 @@ describe('work handed to the Agent', () => {
     });
     await waitFor(() => workCount(events) === 2);
     call.reply('one', 'done', 'background');
-    call.reply('two', 'stopped', 'speak');
-    call.tell('Look here.', 'speak');
+    call.reply('two', 'stopped', speak);
+    await waitFor(() => (server?.incoming.length ?? 0) >= 3);
+    call.tell('Look here.', speak);
     call.tell('Quiet context.', 'background');
+    await waitFor(() => (server?.incoming.length ?? 0) >= 4);
+    server.send({ type: responseDone });
     await waitFor(() => (server?.incoming.length ?? 0) >= 6);
 
     const messages = server.incoming.map((message) =>
@@ -356,14 +379,19 @@ describe('work handed to the Agent', () => {
       'function_call_output',
       undefined,
       'message',
-      undefined,
       'message',
+      undefined,
     ]);
-    expect(messages[3]?.item?.role).toBe('system');
-    expect(messages[5]?.item?.role).toBe('system');
+    expect(messages[3]?.item?.role).toBe('user');
+    expect(messages[4]?.item?.role).toBe('user');
     expect(
       server.incoming.some((message) =>
-        message.text.includes('Line to say: Look here.'),
+        message.text.includes('Agent update: Look here.'),
+      ),
+    ).toBe(true);
+    expect(
+      server.incoming.some((message) =>
+        message.text.includes('Background: Quiet context.'),
       ),
     ).toBe(true);
     expect(JSON.stringify(messages)).not.toContain('force_message');
@@ -398,7 +426,7 @@ describe('work handed to the Agent', () => {
       arguments: JSON.stringify({ request: 'Yeah.' }),
     });
     await waitFor(() => workCount(events) === 1);
-    call.reply('call-9', relayWords.queued, 'speak');
+    call.reply('call-9', relayWords.queued, speak);
     await waitFor(() => (server?.incoming.length ?? 0) >= 1);
 
     const work = events.find(isWork);
@@ -454,6 +482,75 @@ describe('work handed to the Agent', () => {
     ]);
     expect(messages[0]?.item?.type).toBe('function_call_output');
     expect(messages[0]?.item?.output).toBe(answerYourself);
+  });
+});
+
+const pause = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+const sentText = (text: string): boolean =>
+  server?.incoming.some((message) => message.text.includes(text)) ?? false;
+
+const secondLine = 'Second line.';
+
+const queuedResult = 'Queued result.';
+
+const startHeld = async (): Promise<
+  Awaited<ReturnType<ReturnType<typeof providerFor>['start']>>
+> => {
+  server = new FakeGrokRealtime();
+  await server.listen();
+
+  return providerFor(new ScriptedGrokPeer()).start({
+    offer: 'offer',
+    briefing: 'briefing',
+    sampleRate: 24000,
+  });
+};
+
+describe('a spoken line waits until the call is free', () => {
+  it('holds a spoken line while Grok is answering and speaks it when that response ends', async () => {
+    const call = await startHeld();
+    await waitFor(() => (server?.incoming.length ?? 0) > 0);
+    server?.incoming.splice(0);
+    server?.send({ type: responseCreated });
+    await pause(50);
+    call.tell('First line.', speak);
+    call.tell(secondLine, speak);
+    await pause(50);
+
+    expect(sentText('Agent update:')).toBe(false);
+
+    server?.send({ type: responseDone });
+    await waitFor(() => sentText('First line.'));
+    expect(sentText(secondLine)).toBe(false);
+
+    server?.send({ type: responseDone });
+    await waitFor(() => sentText(secondLine));
+  });
+
+  it('speaks a queued line once the last tool call is answered with a status', async () => {
+    const events: ConversationProviderEvent[] = [];
+    const call = await startHeld();
+    call.listen((event) => events.push(event));
+    await waitFor(() => (server?.incoming.length ?? 0) > 0);
+    server?.incoming.splice(0);
+    server?.send({ type: responseCreated });
+    server?.send({
+      type: functionDone,
+      name: 'ask_agent',
+      call_id: 'status',
+      arguments: JSON.stringify({ request: 'continue' }),
+    });
+    await waitFor(() => workCount(events) === 1);
+    call.tell(queuedResult, speak);
+    server?.send({ type: responseDone });
+    await pause(50);
+
+    expect(sentText(queuedResult)).toBe(false);
+
+    call.reply('status', relayWords.started, speak);
+    await waitFor(() => sentText(queuedResult));
   });
 });
 

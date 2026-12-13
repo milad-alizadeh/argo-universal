@@ -1,4 +1,4 @@
-import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
+import type { SimulatorStatus } from '@repo/contracts';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import {
   type QueryClient,
@@ -20,6 +20,7 @@ import {
   SimulatorScreen,
   type SessionSimulator,
   type SimulatorScreenProps,
+  type SimulatorSkinState,
 } from '#features/sessions';
 import { readinessOf, type SimulatorReadiness } from './simulator-readiness';
 import { useDeviceTyping } from './use-device-typing';
@@ -177,17 +178,19 @@ function useScreen(
   return () => <SimulatorScreen listen={listen} onTouch={onTouch} />;
 }
 
-// The chrome never changes for a device, so it is read once. A failed read draws the plain frame.
-function useSimulatorSkin(
-  udid: string | undefined,
-): SimulatorSkin | null | undefined {
-  return useQuery(
+// The chrome never changes for a device, so it is read once. While it loads, the stage reserves its place without a border.
+function useSimulatorSkin(udid: string | undefined): SimulatorSkinState {
+  const query = useQuery(
     useTRPC().simulator.skin.queryOptions(udid ? { udid } : skipToken, {
       // A skin never changes; no skin is asked for again when the view next shows.
-      staleTime: (query) => (query.state.data ? Infinity : 0),
+      staleTime: (cached) => (cached.state.data ? Infinity : 0),
       retry: false,
     }),
-  ).data;
+  );
+
+  if (udid !== undefined && query.isPending) return { kind: 'loading' };
+
+  return query.data ? { kind: 'ready', skin: query.data } : { kind: 'none' };
 }
 
 // The first failure of any Operation the Simulator view calls shows as a toast.

@@ -41,11 +41,14 @@ function ShowMore({ onPress }: { onPress: () => void }): React.JSX.Element {
 
 /*
  * A bubble stops growing at a readable measure rather than at a share of the column, so a wide Feed
- * does not stretch every prompt to the same block. A phone keeps the share, which is what leaves the
- * gutter that tells your message from the Agent's.
+ * does not stretch every prompt to the same block. The outer cap keeps the column's share on a phone
+ * and in narrow panes inside a wide window (such as the Inspector), leaving the gutter that tells
+ * your message from the Agent's and stopping the bubble from overflowing.
  */
+const bubbleFrameClassName = 'min-w-0 max-w-7/10';
+
 const bubbleClassName =
-  'min-w-0 max-w-7/10 wide:max-w-lg wrap-anywhere gap-0.5 rounded-2xl bg-foreground/4 dark:bg-foreground/8 px-3.5 py-2.5 wide:px-3 wide:py-2';
+  'min-w-0 max-w-full wide:max-w-lg wrap-anywhere gap-0.5 rounded-2xl bg-foreground/4 dark:bg-foreground/8 px-3.5 py-2.5 wide:px-3 wide:py-2';
 
 interface BubbleProps {
   text: string;
@@ -66,9 +69,11 @@ export function UserMessageBubble({
   );
 
   return (
-    <View className={bubbleClassName}>
-      <Markdown text={text} selectable {...markdown} />
-      {clamped && <ShowMore onPress={expand} />}
+    <View className={bubbleFrameClassName}>
+      <View className={bubbleClassName}>
+        <Markdown text={text} selectable {...markdown} />
+        {clamped && <ShowMore onPress={expand} />}
+      </View>
     </View>
   );
 }

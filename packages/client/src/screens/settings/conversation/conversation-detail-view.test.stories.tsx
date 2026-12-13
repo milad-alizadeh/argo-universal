@@ -79,6 +79,10 @@ export const UnusableProviderSaysWhy: Story = {
   args: { voice: { status: 'loaded', settings: unusableVoice } },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/signed in/)).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /^Voice/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   },
 };
 

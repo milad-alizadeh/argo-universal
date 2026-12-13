@@ -3,6 +3,7 @@ import type { AppNavigation } from '../app-navigation';
 import type { ChartPreview } from '../chart-preview';
 import type { ConversationsPort } from '../conversation';
 import type { FeedDeps } from '../feed';
+import type { Notifications } from '../notifications';
 import type { PluginsRouterDeps } from '../plugins';
 import type { Runs } from '../runs';
 import type { ScreenSight } from '../screen-sight';
@@ -21,6 +22,7 @@ export type OperationsDeps = RegistryDeps &
     appNavigation: AppNavigation;
     screenSight: ScreenSight;
     chartPreview: ChartPreview;
+    notifications: Notifications;
     controlToken: string;
     userHome: string;
     sessionTokens: SessionTokens;

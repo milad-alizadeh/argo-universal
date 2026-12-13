@@ -417,3 +417,47 @@ it('does not offer a held completion again while a newer one for its Session wai
   expect(push.offered()).toEqual([older.id, newer.id]);
   notifications.close();
 });
+
+it('logs why a Notification is skipped for the Device that shows its Session', () => {
+  const log = vi.fn<(line: string) => void>();
+  const notifications = queue({ log });
+  notifications.attach(pushTo(phone, laptop));
+  notifications.view('laptop-connection', laptop, session);
+  const event = completion();
+
+  notifications.publish(event);
+
+  expect(log).toHaveBeenCalledWith(
+    `Notification ${event.id} skipped for ${laptop}: the Device shows its Session`,
+  );
+  expect(log).toHaveBeenCalledWith(
+    `Notification ${event.id} offered to ${phone}`,
+  );
+});
+
+it('logs a Notification no Device takes', () => {
+  const log = vi.fn<(line: string) => void>();
+  const event = completion();
+
+  queue({ log }).publish(event);
+
+  expect(log).toHaveBeenCalledWith(
+    `Notification ${event.id} held for no Device: none takes notifications`,
+  );
+});
+
+it('logs a Notification that stopped applying before its send', () => {
+  const log = vi.fn<(line: string) => void>();
+  let applies = true;
+  const notifications = queue({ log, stillApplies: () => applies });
+  const push = pushTo(phone);
+  notifications.attach(push);
+  const event = completion();
+  notifications.publish(event);
+  applies = false;
+
+  expect(push.offers[0]?.claim()).toBe(false);
+  expect(log).toHaveBeenCalledWith(
+    `Notification ${event.id} not sent to ${phone}: it no longer applies`,
+  );
+});

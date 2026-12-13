@@ -28,3 +28,11 @@ No Server here answers a real WebRTC call, and neither device has usable audio h
 - **Open a development build with no tap.** iOS: `xcrun simctl spawn <udid> defaults write dev.argo.app expo.devlauncher.hasGrantedNetworkPermission -bool YES`, then `xcrun simctl launch <udid> dev.argo.app --initialUrl http://127.0.0.1:<Metro port>`; `simctl openurl` raises an "Open in Argo?" sheet instead. Android: `adb reverse tcp:<port> tcp:<port>`, then `adb shell am start -a android.intent.action.VIEW -d "argo://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A<port>" dev.argo.app`.
 - **The dev menu covers the first launch** on both: close it before recording the screen.
 - **Metro writes `apps/universal-app/.expo/types`**, which fails the App's type check. Delete it before `pnpm verify`.
+
+## Grok voice PCM
+
+On an iPhone, `apps/universal-app/modules/argo-pcm-voice` captures the microphone and plays the voice as PCM16 for Grok voice. Android has no module yet, so it cannot carry Grok voice.
+
+- **The vectors** are `fixtures/pcm-vectors.json`, written by the browser's encoder. `packages/client/src/features/conversation/stores/native-pcm-vectors.integration.test.ts` fails when the file differs from what `pcm-audio.ts` makes; regenerate with `UPDATE_NATIVE_FIXTURE=1 pnpm exec vitest run <that file>`.
+- **iOS** (`ios/PcmCore.swift`): `swift test` in `modules/argo-pcm-voice/swift-tests`.
+- **The engine and module** (`PcmVoiceEngine.swift`, `ArgoPcmVoiceModule.swift`) are not covered; they need a device with a microphone.

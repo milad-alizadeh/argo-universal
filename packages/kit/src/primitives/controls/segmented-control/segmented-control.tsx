@@ -40,7 +40,9 @@ function SegmentLabel({
   value,
   sizing: size,
 }: SegmentProps): ReactElement {
-  const labelClass = segmentLabelClass(option.value === value);
+  const labelClass = segmentLabelClass(
+    !option.detail && option.value === value,
+  );
 
   return (
     <Text
@@ -48,9 +50,16 @@ function SegmentLabel({
       selectable={false}
       numberOfLines={1}
       className={labelClass}
+      tone={option.detail ? 'muted' : undefined}
       style={optionFont(size)}
     >
       {option.label}
+      {option.detail && (
+        <Text role="badge" tone="warning">
+          {' '}
+          {option.detail}
+        </Text>
+      )}
     </Text>
   );
 }

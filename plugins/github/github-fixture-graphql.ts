@@ -5,9 +5,9 @@ import type { FixtureComment, FixturePull } from './github-fixture-types';
 import type { Json } from './json';
 
 /*
- * GitHub's GraphQL answers to the reads the Plugin makes in place of REST while REST's limit is spent: the signed-in
- * login, a repository, the pull requests of one branch, and a pull request's review comments, from what the REST
- * fixture holds. Nothing for any other query, which the auto-merge fixture answers.
+ * GitHub's GraphQL answers to the reads the Plugin makes in place of REST while REST's limit is spent: a repository,
+ * the pull requests of one branch, and a pull request's review comments, from what the REST fixture holds. Nothing for
+ * any other query, which the auto-merge fixture answers.
  */
 
 type Variables = {
@@ -130,9 +130,6 @@ export function graphqlReadAnswer(
   const repository = `${String(owner)}/${String(name)}`;
 
   if (held.graphqlFailWith.status) return undefined;
-
-  if (body.query.includes('viewer { login }'))
-    return data({ viewer: { login: 'octocat' } });
 
   if (body.query.includes('reviewThreads'))
     return commentsAnswer(held, `${repository}#${String(number)}`);

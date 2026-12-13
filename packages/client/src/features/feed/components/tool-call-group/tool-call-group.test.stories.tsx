@@ -65,6 +65,33 @@ export const Settled: Story = {
   },
 };
 
+// The open group's rows stack in Feed order below its header, each clear of the next, however tight their spacing.
+export const OpenRowsStack: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('phone');
+
+    const header = canvas.getByRole('button', { name: commandAndFileSummary });
+
+    await userEvent.click(header);
+
+    const read = canvas.getByRole('button', { name: readFileTitle });
+    const command = canvas.getByRole('button', { name: commandLine });
+
+    await waitFor(() => expect(command).toBeVisible());
+
+    const top = header.getBoundingClientRect();
+    const rows = [read, command].map((row) => row.getBoundingClientRect());
+    let above = top;
+
+    for (const row of rows) {
+      await expect(row.top).toBeGreaterThanOrEqual(above.bottom);
+      await expect(row.left).toBeGreaterThanOrEqual(top.left);
+      await expect(row.right).toBeLessThanOrEqual(window.innerWidth);
+      above = row;
+    }
+  },
+};
+
 export const Running: Story = {
   args: { group: toolCallGroupMock.running },
   play: async ({ canvas, userEvent }) => {

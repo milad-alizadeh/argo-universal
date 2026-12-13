@@ -17,3 +17,24 @@ export function schedulePush(
 
   return (): void => clearTimeout(timer);
 }
+
+/** Resolves after `milliseconds`, or at once when `signal` aborts. */
+export const pause = (
+  milliseconds: number,
+  signal: AbortSignal,
+): Promise<void> =>
+  new Promise((resolve) => {
+    const cancel = schedulePush(done, milliseconds);
+
+    function done(): void {
+      signal.removeEventListener('abort', stop);
+      resolve();
+    }
+
+    function stop(): void {
+      cancel();
+      done();
+    }
+
+    signal.addEventListener('abort', stop, { once: true });
+  });

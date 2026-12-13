@@ -221,6 +221,16 @@ export class AcpConnection {
     launch: AgentLaunch,
     initialization: InitializeResponse,
   ): void {
+    const capabilities = sessionCapabilities(initialization);
+
+    if (
+      capabilities !== undefined &&
+      'subagents' in capabilities &&
+      capabilities.subagents !== null &&
+      capabilities.subagents !== undefined
+    )
+      this.cursorTasks?.enableNativeSubagents();
+
     this.usageGeneration = this.hooks.usageLimits.generation(launch.agentId);
     this.initialized = {
       initialization: vendorInitialization(launch, initialization),

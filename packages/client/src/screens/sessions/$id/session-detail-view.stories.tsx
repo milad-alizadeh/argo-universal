@@ -69,6 +69,20 @@ export const UsageLimits: Story = {
   args: { state: 'open', ...usageLimitsSession },
 };
 
+// An open Session's Usage detail offers Handoff to another Agent.
+const withUsageHandoff = (
+  composer: typeof usageLimitsSession.composer,
+): typeof usageLimitsSession.composer => {
+  const { status } = composer;
+
+  return status?.usage
+    ? {
+        ...composer,
+        status: { ...status, usage: { ...status.usage, onHandoff: fn() } },
+      }
+    : composer;
+};
+
 // The closed Usage control draws the same with or without an account, so this story opens its detail.
 const openUsage: Story['play'] = async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Usage' }));
@@ -76,7 +90,11 @@ const openUsage: Story['play'] = async ({ canvas, userEvent }) => {
 
 // The detail with no Agent account known: the limits alone. An account's own states live on UsageControl.
 export const UsageDetail: Story = {
-  args: { state: 'open', ...usageLimitsSession },
+  args: {
+    state: 'open',
+    ...usageLimitsSession,
+    composer: withUsageHandoff(usageLimitsSession.composer),
+  },
   play: openUsage,
 };
 

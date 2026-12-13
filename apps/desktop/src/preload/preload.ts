@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
 import type {
+  DesktopAlertResult,
   DesktopBridge,
   ScreenSharePick,
   TextSizeKey,
@@ -124,6 +125,21 @@ const desktopBridge = {
     process.platform === 'darwin'
       ? (): void => ipcRenderer.send('notifications:open-system-settings')
       : undefined,
+  notifications: {
+    show: (alert): Promise<DesktopAlertResult> =>
+      ipcRenderer.invoke('notifications:show', alert),
+    onClick: (listener): (() => void) => {
+      const clicked = (_event: IpcRendererEvent, id: string): void => {
+        listener(id);
+      };
+
+      ipcRenderer.on('notifications:click', clicked);
+
+      return (): void => {
+        ipcRenderer.removeListener('notifications:click', clicked);
+      };
+    },
+  },
   setSessionBadge:
     process.platform === 'darwin'
       ? (attention): void => ipcRenderer.send('badge:sessions', attention)

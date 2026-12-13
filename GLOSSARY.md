@@ -109,7 +109,7 @@ An action Argo offers to iOS without any setup, so the Action button, Shortcuts 
 _Avoid_: Shortcut (alone), intent, Siri shortcut
 
 **Apple Handoff**:
-The place an App is showing on one Server, offered to the person's other Apple Devices so they can pick up there: between an iPhone or iPad and a Mac, in either direction. It carries the place only, never unsent text. It is not a Screen link, and not the Session menu's Handoff action, which starts a fresh Session from a summary.
+The place an App is showing on one Server, offered to the person's other Apple Devices so they can pick up there: between an iPhone or iPad and a Mac, in either direction. It carries the place only, never unsent text. It is not a Screen link, and not a Session's **Handoff**.
 _Avoid_: Handoff (alone)
 
 **Operation work**:
@@ -323,6 +323,10 @@ _Avoid_: Account (alone, in docs and messages; the Agent page's section title ma
 **Usage limit**:
 One limit on the plan an Agent is signed in with, such as Claude's 5-hour or weekly window, read from what the Agent reports. Each says how much is used, when it resets and whether it is exhausted; a number the Agent did not report is unknown, never zero. Usage limits belong to the account the Agent is signed in to on the Server's Device, so the Server keeps one set for each Agent, and every Project and Session reads the same one. The shape follows Copilot's quota observations.
 _Avoid_: Quota, rate limit, plan limit, subscription usage
+
+**Handoff**:
+Continuing a Session's work in a fresh Session, on the same Agent or another Installed Agent, in the same Checkout. The new Session is a Started Session of the old one, and the old Session's Feed gains a row that opens it. When the old Session's Agent can still run a Turn, it writes a summary and the new Agent reads that; when its Usage limit is spent, Argo writes a transcript of the whole Session from the Feed instead, which uses more of the new Agent's limit. Opened from the Session menu, the Composer's Usage detail, or the Feed's Notice when a limit is reached.
+_Avoid_: Switch provider, transfer, fork, Apple Handoff
 
 **Started Session**:
 A Session that another Session started through an Operation, such as `session.create`. It is a full Session: the person, its starter or any other Session can prompt it. It is listed nested under its starter in the Sessions list, and it is not one of the starter's Agents, so it is never in the Workbench or Inspector. The code calls the link `startedBySessionId`. It runs in a new worktree, in the main checkout, or, when its starter passes the `starter` Checkout, in its starter's own Checkout, which it borrows and never owns (ADR-0008).

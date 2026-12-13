@@ -33,7 +33,14 @@ interface ContentsProps extends MenuProps {
   close?: () => void;
 }
 
-interface SectionProps extends ContentsProps {
+interface SectionsProps extends ContentsProps {
+  // A header over the rows, which then keep Effort and the switches in the one section, as in the plus sheet.
+  title?: string;
+  // Rows of the caller's own after Configure's, in the same section, such as the plus sheet's Permission.
+  trailing?: ReactNode;
+}
+
+interface SectionProps extends SectionsProps {
   picking: AgentPick;
   rows: ReturnType<typeof useConfigurationRows>;
 }
@@ -72,7 +79,19 @@ export function AgentModelMenu(props: ContentsProps): ReactElement {
   );
 }
 
-function useMenuSections(props: ContentsProps): ReactNode[] {
+/*
+ * Configure's rows as sections for another FieldGroup, under one header: the Agent, Model, the Agent's other choices,
+ * Effort and its switches. The phone's plus sheet shows them among its own rows.
+ */
+export function useAgentModelSections(
+  configuration: ComposerConfigurationProps,
+  title: string,
+  trailing?: ReactNode,
+): ReactNode[] {
+  return useMenuSections({ configuration, wide: false, title, trailing });
+}
+
+function useMenuSections(props: SectionsProps): ReactNode[] {
   const { configuration } = props;
   const change = configuration.agentChoices?.onChange ?? nothing;
   const picking = useAgentPick(configuration, change);
@@ -90,18 +109,22 @@ function useMenuSections(props: ContentsProps): ReactNode[] {
  * reads its sections from what it is given, so these are calls rather than components.
  */
 function menuSections(props: SectionProps): ReactNode[] {
+  const oneSection = props.wide || props.title !== undefined;
+
   if (loadingConfiguration(props.configuration))
     return loadingSections({
       rows: props.rows,
       agent: agentRow(props.configuration, props.picking),
-      wide: props.wide,
+      wide: oneSection,
+      title: props.title,
+      trailing: props.trailing,
     });
 
   const tuning = tuningRows(props.configuration);
 
   return [
-    choicesSection(props, props.wide ? tuning : null),
-    !props.wide && tuning && (
+    choicesSection(props, oneSection ? tuning : null),
+    !oneSection && tuning && (
       <FieldGroup.Section key="tuning">{tuning}</FieldGroup.Section>
     ),
   ];
@@ -122,13 +145,14 @@ function choicesSection(props: SectionProps, tuning: ReactNode): ReactElement {
   const { configuration } = props;
 
   return (
-    <FieldGroup.Section key="choices">
+    <FieldGroup.Section key="choices" title={props.title}>
       {agentRow(configuration, props.picking)}
       {modelRow(configuration)}
       {otherSelections(configuration).map((option) =>
         configurationPicker({ configuration, option, title: option.name }),
       )}
       {tuning}
+      {props.trailing}
     </FieldGroup.Section>
   );
 }

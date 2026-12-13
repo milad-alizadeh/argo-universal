@@ -1,6 +1,6 @@
 import { grokVoiceChannel } from '@repo/contracts';
 import { RTCPeerConnection, type RTCDataChannel } from 'werift';
-import { isPcmDelta, pcmAppendMessage } from './grok-pcm';
+import { isPcmDelta, pcmAppendMessage, pcmDeltaChunks } from './grok-pcm';
 import type { GrokPeer } from './grok-peer';
 import { grokConnectReason } from './grok-reasons';
 
@@ -45,6 +45,10 @@ class WeriftGrokPeer implements GrokPeer {
   }
 
   public send(message: string): void {
+    for (const chunk of pcmDeltaChunks(message)) this.sendFrame(chunk);
+  }
+
+  private sendFrame(message: string): void {
     if (this.channel?.readyState !== 'open') {
       this.waiting.push(message);
 

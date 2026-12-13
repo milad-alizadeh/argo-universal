@@ -1,6 +1,7 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
+import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { cn } from '@repo/kit/utils';
 import {
   useContext,
@@ -202,7 +203,11 @@ function ConversationDraft(props: DraftProps): JSX.Element {
         layout.props.queueEdit ? (
           <ComposerAttachmentOrCancel {...layout} />
         ) : (
-          <ComposerActionsSheet {...layout} conversation />
+          <ComposerActionsSheet
+            {...layout}
+            conversation
+            context={layout.props.status?.context}
+          />
         )
       }
       trailing={<ConversationDraftControls {...props} />}
@@ -231,6 +236,7 @@ function ConversationDraftControls({
         centered={platform === 'ios'}
         onAccept={layout.field.insertWord}
       />
+      <ConversationConnecting {...layout} />
       <ConversationAgentControl {...layout} />
       {layout.props.queueEdit && layout.props.configuration && (
         <ComposerModeControl
@@ -257,10 +263,14 @@ function ConversationDraftControls({
   );
 }
 
+/*
+ * The plus sheet holds Agents and Models. Editing a queued prompt puts Cancel in the plus button's place, so the
+ * Agent's ring stands in the field then; without a configuration the status stands there instead.
+ */
 function ConversationAgentControl(layout: CardLayout): JSX.Element | null {
-  const { configuration, status } = layout.props;
+  const { configuration, status, queueEdit } = layout.props;
 
-  if (configuration) {
+  if (configuration && queueEdit)
     return (
       <ComposerAgentModelControl
         configuration={configuration}
@@ -269,11 +279,21 @@ function ConversationAgentControl(layout: CardLayout): JSX.Element | null {
         iconOnly
       />
     );
-  }
 
-  return status ? (
-    <ComposerStatusControls status={status} disabled={layout.inactive} />
-  ) : null;
+  if (configuration || !status) return null;
+
+  return <ComposerStatusControls status={status} disabled={layout.inactive} />;
+}
+
+// From the press until the call connects, the field shows it is working; the microphone takes over once connected.
+function ConversationConnecting(layout: CardLayout): JSX.Element | null {
+  if (layout.props.conversation?.kind !== 'connecting') return null;
+
+  return (
+    <View className="size-11 items-center justify-center">
+      <Spinner accessibilityLabel="Connecting" />
+    </View>
+  );
 }
 
 function ConversationSend({

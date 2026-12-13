@@ -39,16 +39,13 @@ export function workStatusCounts(
     play: async ({ canvas }) => {
       await settleLayout('phone');
 
-      const subagents = canvas.getByRole('button', {
-        name: subagentCountLabel,
-      });
-
-      const shells = canvas.getByRole('button', {
-        name: 'Background Tasks: 1',
-      });
-
-      await expect(subagents).toBeVisible();
-      await expect(shells).toBeVisible();
+      // Subagents and Background Tasks live in the Workbench, so the phone's tray has no pill for them.
+      await expect(
+        canvas.queryByRole('button', { name: subagentCountLabel }),
+      ).not.toBeInTheDocument();
+      await expect(
+        canvas.queryByRole('button', { name: 'Background Tasks: 1' }),
+      ).not.toBeInTheDocument();
     },
   };
 }

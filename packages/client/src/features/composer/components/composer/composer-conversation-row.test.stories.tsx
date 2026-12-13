@@ -15,6 +15,7 @@ import presentation, {
   AndroidConversationIdle,
   AndroidConversationMuted,
   AndroidConversationReady,
+  IosConversationConnecting,
   IosConversationIdle,
   IosConversationMuted,
   IosConversationReady,
@@ -74,14 +75,16 @@ const typingTransition: NonNullable<Story['play']> = async ({
   const field = canvas.getByTestId(conversationFieldId);
   const input = canvas.getByRole('textbox', messageLabel);
   const attach = canvas.getByRole('button', { name: 'Attach' });
-  const agent = canvas.getByRole('button', { name: 'Agent and model' });
   const mute = canvas.getByTestId(microphoneButtonId);
   const end = canvas.getByTestId(endButtonId);
   const width = field.getBoundingClientRect().width;
 
   await expect(field).toContainElement(attach);
   await expect(field).toContainElement(input);
-  await expect(field).toContainElement(agent);
+  // The Agent and its model are chosen from the plus sheet, not from a control in the field.
+  await expect(
+    canvas.queryByRole('button', { name: 'Agent and model' }),
+  ).not.toBeInTheDocument();
   await expect(field).not.toContainElement(mute);
   await expect(field).not.toContainElement(end);
 
@@ -94,7 +97,7 @@ const typingTransition: NonNullable<Story['play']> = async ({
   await expectMatchingFieldControls(
     field,
     await canvas.findByRole('button', { name: 'Send' }),
-    [attach, agent],
+    [attach],
   );
   await expect(mute).not.toBeInTheDocument();
   await expect(end).not.toBeInTheDocument();
@@ -171,6 +174,23 @@ export const IosTypingKeepsTheField: Story = {
 export const AndroidTypingKeepsTheField: Story = {
   ...AndroidConversationReady,
   play: typingKeepsTheField,
+};
+
+// Connecting shows in the field from the press; once connected the microphone takes the spinner's place.
+export const IosConnectingShowsInTheField: Story = {
+  ...IosConversationConnecting,
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+    const field = canvas.getByTestId(conversationFieldId);
+
+    await expect(field).toContainElement(
+      canvas.getByRole('progressbar', { name: 'Connecting' }),
+    );
+    await expect(canvas.getByTestId(endButtonId)).toBeVisible();
+    await expect(
+      canvas.queryByTestId(microphoneButtonId),
+    ).not.toBeInTheDocument();
+  },
 };
 
 const mutedButton: NonNullable<Story['play']> = async ({ canvas }) => {

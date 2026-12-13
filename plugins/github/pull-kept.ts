@@ -45,11 +45,7 @@ async function offeringOf(
 type Read = {
   link: PullLink;
   pull: Known<PullInfo>;
-  viewer?: Known<string>;
 };
-
-const withViewer = (viewer?: string): Pick<Offered, 'viewer'> =>
-  viewer === undefined ? {} : { viewer };
 
 const attachKept = <Shown extends Read>(
   read: Shown,
@@ -61,7 +57,6 @@ const attachKept = <Shown extends Read>(
         kept: offering({
           link: read.link,
           pull: read.pull.data,
-          ...withViewer(read.viewer?.data),
         }),
       }
     : read;

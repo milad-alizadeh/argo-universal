@@ -26,6 +26,12 @@ const notification = (
   params: { sessionId, update },
 });
 
+const pongPrompt = 'Reply with the single word pong';
+
+const pongDescription = 'Reply with pong';
+
+const childUuid = 'child-uuid';
+
 // What cursor-agent 2026.12.04 sends for its Task tool, captured over ACP.
 const started = {
   sessionUpdate: 'tool_call',
@@ -35,8 +41,8 @@ const started = {
   status: 'pending',
   rawInput: {
     _toolName: 'task',
-    prompt: 'Reply with the single word pong',
-    description: 'Reply with pong',
+    prompt: pongPrompt,
+    description: pongDescription,
   },
 };
 
@@ -54,7 +60,7 @@ const status = (
 const running = notification({
   sessionUpdate: 'subagent_update',
   sessionId: 'task-1',
-  title: 'Reply with pong',
+  title: pongDescription,
   state: { state: 'running' },
 });
 
@@ -63,7 +69,7 @@ const taskUpdate = {
   messageId: 'task-1:task',
   senderSessionId: 'parent',
   recipientSessionId: 'task-1',
-  content: [{ type: 'text', text: 'Reply with the single word pong' }],
+  content: [{ type: 'text', text: pongPrompt }],
 } as const;
 
 // The parent copy attaches the prompt to the Started row. The child copy is the Feed row.
@@ -239,4 +245,52 @@ it('ends no Task twice when Cursor repeats its completion', () => {
   translate(status('completed'));
 
   expect(translate(status('completed'))).toEqual([]);
+});
+
+it('drops duplicate Task tool calls and enriches streamed subagent_spawned when Cursor advertises subagents', () => {
+  const { translate, subagents } = translator();
+
+  subagents.enableNativeSubagents();
+  subagents.sent(prompt);
+
+  expect(translate(notification(started))).toEqual([]);
+  expect(translate(status('in_progress'))).toEqual([]);
+
+  const spawnedUpdate = {
+    sessionUpdate: 'subagent_spawned',
+    subagentSessionId: childUuid,
+    name: 'generalPurpose',
+    task: pongPrompt,
+    capabilities: {},
+    _meta: { cursor: { toolCallId: 'task-1', agentId: childUuid } },
+  };
+
+  const spawned: AnyMessage = {
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: { sessionId: 'parent', update: spawnedUpdate },
+  };
+
+  expect(translate(spawned)).toEqual([
+    {
+      ...spawned,
+      params: {
+        sessionId: 'parent',
+        update: { ...spawnedUpdate, name: pongDescription },
+      },
+    },
+    notification(
+      {
+        sessionUpdate: 'session_message',
+        messageId: `${childUuid}:task`,
+        senderSessionId: 'parent',
+        recipientSessionId: childUuid,
+        content: [{ type: 'text', text: pongPrompt }],
+      },
+      childUuid,
+    ),
+  ]);
+
+  expect(translate(status('completed'))).toEqual([]);
+  expect(translate(promptEnded('end_turn'))).toEqual([promptEnded('end_turn')]);
 });

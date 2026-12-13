@@ -178,7 +178,11 @@ export {
   type SessionHeaderStatus,
 } from './components/session-header-props';
 
-export { sessionActions, type SessionMenu } from './components/session-actions';
+export {
+  isTurnActive,
+  sessionActions,
+  type SessionMenu,
+} from './components/session-actions';
 
 export {
   type DeclaredHeaderAction,
@@ -358,10 +362,12 @@ export {
   inOrder,
   SimulatorScreen,
   type SimulatorScreenProps,
+  isPersonDriving,
   SimulatorPhoneView,
   SimulatorView,
   simulatorDeviceMenu,
   type SessionSimulator,
+  type SimulatorSkinState,
   simulatorCardRows,
   type SimulatorCardRow,
   simulatorRowMark,
@@ -393,3 +399,7 @@ export {
   useShowUnarchivedSession,
   useUnarchiveFeed,
 } from './unarchive-feed';
+
+export { HandoffDialog } from './components/handoff-dialog/handoff-dialog';
+
+export * from './utils/handoff-agents';

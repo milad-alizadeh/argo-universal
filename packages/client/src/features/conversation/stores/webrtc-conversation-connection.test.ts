@@ -50,24 +50,38 @@ describe('WebRTC voice connection', () => {
     ).toBeUndefined();
   });
 
-  it('omits armPcm when Web Audio AudioContext is absent (iPhone)', () => {
-    const previous = Object.getOwnPropertyDescriptor(
-      globalThis,
-      'AudioContext',
-    );
+  it("opens an armed call's microphone at its PCM clock's rate, and tells the Server that rate", async () => {
+    const clock = { sampleRate: 24000, close: vi.fn<() => void>() };
 
-    Reflect.deleteProperty(globalThis, 'AudioContext');
+    const environment = Object.assign(new FakeEnvironment(), {
+      openPcm: () => clock,
+    });
 
-    try {
-      const connection = createWebRtcConversationConnection(
-        new FakeEnvironment(),
-      );
+    const connection = createWebRtcConversationConnection(environment);
 
-      expect(connection.armPcm).toBeUndefined();
-    } finally {
-      if (previous) Object.defineProperty(globalThis, 'AudioContext', previous);
-    }
+    connection.armPcm?.();
+    await connection.createOffer();
+
+    expect(environment.microphoneRate).toBe(24000);
+    expect(environment.peer.pcm).toBe(clock);
+    expect(connection.sampleRate?.()).toBe(24000);
+
+    await connection.createOffer();
+    expect(environment.microphoneRate).toBeUndefined();
+    expect(connection.sampleRate?.()).toBeUndefined();
   });
+
+  it('cannot be armed, and carries no rate, where the App cannot carry a PCM call', async () => {
+    const environment = new FakeEnvironment();
+    const connection = createWebRtcConversationConnection(environment);
+
+    expect(connection.armPcm).toBeUndefined();
+    await connection.createOffer();
+
+    expect(environment.microphoneRate).toBeUndefined();
+    expect(connection.sampleRate?.()).toBeUndefined();
+  });
+
   it('offers the microphone, completes with the answer, and releases everything on close', async () => {
     const { environment, connection } = await started();
 

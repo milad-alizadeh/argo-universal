@@ -51,3 +51,5 @@ export {
 } from './hooks/use-blob-uri';
 
 export { useLinkPreviewQuery } from './hooks/use-link-preview-query';
+
+export type { LimitReachedNoticeProps } from './components/limit-reached/limit-reached-notice';

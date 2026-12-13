@@ -5,6 +5,12 @@ import type {
 } from '@repo/contracts';
 import type { ReactNode } from 'react';
 
+// What the view knows about the device's Xcode chrome: loading while the Server renders it, ready with the skin, or none when unavailable.
+export type SimulatorSkinState =
+  | { kind: 'loading' }
+  | { kind: 'ready'; skin: SimulatorSkin }
+  | { kind: 'none' };
+
 // What a Session's Simulator view draws and does. The live video surface is a slot, so a story draws a still screen in its place.
 export interface SessionSimulator {
   status: SimulatorStatus;
@@ -24,6 +30,8 @@ export interface SessionSimulator {
   onHandBack: () => void;
   // Types on the open device's keyboard. A newline is Return and a backspace is Delete.
   onType: (text: string) => void;
+  // Presses the open device's Home button, which leaves the app for the Home Screen.
+  onHome: () => void;
   // Focuses the failed Run's existing Terminal.
   onOpenTerminal: (runName: string) => void;
   // Shows the Simulator where the App opens it: its Inspector tab, or a phone's own Simulator view. The page supplies it.
@@ -32,8 +40,8 @@ export interface SessionSimulator {
   onReconnect: () => void;
   // Builds the native app again, even when the cached build fits. Only a development build has one.
   onRebuildNative?: () => void;
-  // The open device's own chrome, from the Server's Xcode. Null or missing draws the plain frame.
-  skin?: SimulatorSkin | null;
+  // The open device's own chrome, from the Server's Xcode. Omitted draws the borderless screen.
+  skin?: SimulatorSkinState;
   // The live video of the open device, which takes the person's touches.
   renderScreen: () => ReactNode;
 }

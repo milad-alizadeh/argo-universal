@@ -30,6 +30,12 @@ export interface VoicePlayback {
  */
 export type ConversationCue = 'start' | 'ended' | 'mute' | 'unmute';
 
+// Where a PCM call's audio keeps time: capture and playback both run at its sampleRate. A browser's is its AudioContext.
+export interface PcmClock {
+  readonly sampleRate: number;
+  close: () => Promise<void> | void;
+}
+
 // A peer connection reduced to what a call needs.
 export interface VoicePeer<Stream = MediaStream> {
   observeDiagnostics?: (
@@ -40,8 +46,8 @@ export interface VoicePeer<Stream = MediaStream> {
   >;
   // Sends the microphone up and opens the channel the provider expects; returns the complete offer.
   offer: (microphone: Microphone) => Promise<string>;
-  // Grok voice captures and plays PCM16 on this context, at its sampleRate. Absent for a media-track provider.
-  usePcm?: (context: AudioContext) => void;
+  // Grok voice captures and plays PCM16 on this clock, at its sampleRate. Absent for a media-track provider.
+  usePcm?: (clock: PcmClock) => void;
   // Playback that is not a remote media track, such as PCM queued on a data channel.
   onPlayback?: (listener: (playback: VoicePlayback) => void) => void;
   // Sends another microphone's sound up in place of the one sending now, without a new offer.
@@ -69,6 +75,8 @@ export interface ConversationEnvironment<Stream = MediaStream> {
     sampleRate?: number,
   ) => Promise<Microphone>;
   createPeer: () => VoicePeer<Stream>;
+  // Absent where this App cannot carry a PCM call. Made before the microphone opens, which captures at its rate.
+  openPcm?: () => PcmClock;
   playVoice: (stream: Stream, speaker: string | null) => VoicePlayback;
   // Plays a voice's sample from its address on this speaker, or the system's for null.
   playSample: (url: string, speaker: string | null) => VoicePlayback;

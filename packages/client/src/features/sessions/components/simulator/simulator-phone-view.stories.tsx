@@ -31,6 +31,7 @@ const simulator = {
   onTakeControl: fn(),
   onHandBack: fn(),
   onType: fn(),
+  onHome: fn(),
   onOpenTerminal: fn(),
   onReconnect: fn(),
   renderScreen: (): ReactElement => <AppScreen />,
@@ -40,7 +41,7 @@ const meta = {
   title: 'Sessions/SimulatorPhoneView',
   component: SimulatorPhoneView,
   render: Frame,
-  args: { simulator },
+  args: { simulator, onClose: fn() },
   argTypes: { simulator: { control: false } },
 } satisfies Meta<typeof SimulatorPhoneView>;
 

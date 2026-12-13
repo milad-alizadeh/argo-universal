@@ -78,6 +78,10 @@ interface LoadingProps {
   wide: boolean;
   // The Agent row keeps its place and its press: it is Argo's own, and it is how the reader got here.
   agent: ReactNode;
+  // The section's header, where Configure's rows sit among other rows, as in the plus sheet.
+  title?: string;
+  // The caller's own rows after the placeholders, in the same section.
+  trailing?: ReactNode;
 }
 
 // Configure's sections while an Agent's settings are on their way, as many rows as the last one had.
@@ -85,10 +89,11 @@ export function loadingSections(props: LoadingProps): ReactElement[] {
   const tuning = skeletonRows(tuningTitles, props.rows.tuning);
 
   const sections = [
-    <FieldGroup.Section key="choices">
+    <FieldGroup.Section key="choices" title={props.title}>
       {props.agent}
       {skeletonRows(choiceTitles, props.rows.choices)}
       {props.wide && tuning}
+      {props.trailing}
     </FieldGroup.Section>,
   ];
 

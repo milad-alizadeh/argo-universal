@@ -1,10 +1,15 @@
 import type { NotificationPushRoute } from '@repo/contracts';
 import { createRejectionCounter } from '@repo/machine-log';
-import { z } from 'zod';
-import { failure, type Refusal, requestError } from './expo-refusal';
+import {
+  describeRefusal,
+  failure,
+  type Refusal,
+  requestError,
+} from './expo-refusal';
+import { ReceiptResponse, TicketResponse } from './expo-responses';
 import { notificationQueueLimit } from './options';
 import type { PushRegistrations } from './push-registrations';
-import { schedulePush } from './push-timer';
+import { pause, schedulePush } from './push-timer';
 
 const pushBase = 'https://exp.host/--/api/v2/push';
 
@@ -26,10 +31,18 @@ const serviceError = 500;
 
 const tooManyRequests = 429;
 
+// A test push lives a minute, and its receipt is read a few seconds after Expo takes it.
+const probeTtlSeconds = 60;
+
+const probeReceiptDelayMs = 3000;
+
+const probeReceiptChecks = 4;
+
 /** One Expo push message. The outbox adds its time to live. */
 export interface OutboxMessage {
   to: string;
   title?: string;
+  body?: string;
   data?: NotificationPushRoute;
   sound?: 'default';
   threadId?: string;
@@ -45,25 +58,6 @@ type PushTicket = { kind: 'accepted'; receiptId: string } | Refusal;
 
 type ReceiptOutcome = { kind: 'handed-off' } | { kind: 'pending' } | Refusal;
 
-const Failed = z.object({
-  status: z.literal('error'),
-  details: z.object({ error: z.string().optional() }).optional(),
-});
-
-const Ticket = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('ok'), id: z.string() }),
-  Failed,
-]);
-
-const Receipt = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('ok') }),
-  Failed,
-]);
-
-const TicketResponse = z.object({ data: Ticket });
-
-const ReceiptResponse = z.object({ data: z.record(z.string(), Receipt) });
-
 type ReceiptRequest = { ids: string[] };
 
 type ExpoResult =
@@ -75,6 +69,15 @@ interface ExpoPushInput {
   log: (line: string) => void;
   fetch?: typeof globalThis.fetch;
 }
+
+/** What Expo answered a test push: refused with its code, or accepted with its ticket and the receipt read so far. */
+export type PushProbe =
+  | Refusal
+  | {
+      kind: 'accepted';
+      ticketId: string;
+      receipt: ReceiptOutcome;
+    };
 
 interface ReceiptCheck {
   receiptId: string;
@@ -153,6 +156,29 @@ export class ExpoPush {
 
     for (const cancelReceipt of this.receipts) cancelReceipt();
     this.receipts.clear();
+  }
+
+  /**
+   * Sends `message` now, outside the queue, then reads its receipt a few times: what a diagnostic test reports.
+   * A receipt Expo has not written yet stays pending.
+   */
+  public async probe(message: OutboxMessage): Promise<PushProbe> {
+    const ticket = await this.ticket({ ...message, ttl: probeTtlSeconds });
+
+    if (ticket.kind !== 'accepted') return ticket;
+
+    let receipt: ReceiptOutcome = { kind: 'pending' };
+
+    for (let check = 0; check < probeReceiptChecks; check += 1) {
+      await pause(probeReceiptDelayMs, this.stop.signal);
+
+      if (this.stop.signal.aborted) break;
+      receipt = await this.receipt(ticket.receiptId);
+
+      if (receipt.kind !== 'pending' && receipt.kind !== 'retry') break;
+    }
+
+    return { kind: 'accepted', ticketId: ticket.receiptId, receipt };
   }
 
   private makeRoom(): void {
@@ -316,7 +342,7 @@ export class ExpoPush {
 
   // By its error code only: Expo's message may quote a Device token.
   private refused(key: string, refusal: Refusal): void {
-    this.input.log(`Expo refused push ${key}: ${refusal.reason}`);
+    this.input.log(`Expo refused push ${key}: ${describeRefusal(refusal)}`);
   }
 
   private async ticket(message: ExpoMessage): Promise<PushTicket> {

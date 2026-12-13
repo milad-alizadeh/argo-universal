@@ -2,37 +2,22 @@ import type { Argo } from '@argo/plugin-kit';
 import type { AutoFix, Offers } from './pull-automations';
 import { isOnCheckout } from './pull-checkout';
 import { fetchComments } from './pull-comments';
-import { autoFix, fixOf, openedByAnother } from './pull-fix';
+import { autoFix, fixOf } from './pull-fix';
 import { failedOf, runningOf } from './pull-fix-facts';
 import type { FixFacts } from './pull-fix-prompts';
 import { promptRests } from './pull-fix-rest';
 import { fixCurrent } from './pull-fix-send';
 import { createFixStore, type FixStore } from './pull-fix-store';
 import { withdrawWaiting } from './pull-fix-withdraw';
-import type { PullInfo } from './pull-info';
 import { lowered, sameLink } from './pull-kept';
 import { fetchChecks, fetchPull } from './pull-reads';
 import type { PullLink } from './pull-store';
-import { fetchViewer } from './pull-viewer';
 
 type Fetch = Argo['fetch'];
 
-// The pull request, once GitHub says the signed-in account opened it; Auto-fix is refused on anyone else's.
-async function yoursOf(fetch: Fetch, link: PullLink): Promise<PullInfo> {
-  const [pull, viewer] = await Promise.all([
-    fetchPull(fetch, link),
-    fetchViewer(fetch, link),
-  ]);
-
-  if (openedByAnother(pull, viewer))
-    throw new Error('Only pull requests you opened can use Auto-fix.');
-
-  return pull;
-}
-
 // Read all current problems before enabling, so a failed read never acts on an incomplete answer.
 async function eventsNow(fetch: Fetch, link: PullLink): Promise<FixFacts> {
-  const pull = await yoursOf(fetch, link);
+  const pull = await fetchPull(fetch, link);
 
   const [checks, comments] = await Promise.all([
     fetchChecks(fetch, { ...link, head: pull.head }),
@@ -96,7 +81,7 @@ async function offersOf(
   return (offered) =>
     fixOf(
       records.find((record) => sameLink(record, offered.link)),
-      offered,
+      offered.pull.head,
     );
 }
 
@@ -115,13 +100,7 @@ async function enableFirst(
 
   if (existing) return existing.enabled;
 
-  const [pull, viewer] = await Promise.all([
-    fetchPull(fetch, link),
-    fetchViewer(fetch, link),
-  ]);
-
-  if (!pull.author || !viewer || openedByAnother(pull, viewer))
-    throw new Error('Only pull requests you opened can use Auto-fix.');
+  const pull = await fetchPull(fetch, link);
 
   if (pull.stage !== 'open')
     throw new Error('Auto-fix requires an open pull request.');

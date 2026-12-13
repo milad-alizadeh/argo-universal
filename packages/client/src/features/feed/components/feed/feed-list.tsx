@@ -5,6 +5,7 @@ import { OrbContinuity } from '@repo/kit/primitives/status/orb';
 import type * as React from 'react';
 import { useRef } from 'react';
 import { View } from 'react-native';
+import type { LimitReachedNoticeProps } from '../limit-reached/limit-reached-notice';
 import type { FeedEntry } from './feed-entry';
 import { JumpToLatestWhenAway } from './feed-overlays';
 import type { EntryDrawing } from './feed-row';
@@ -28,6 +29,8 @@ export interface FeedListProps extends EntryDrawing {
   // The Feed opens on the first row and pins no prompt, for a Feed read without a Composer.
   opensAtStart?: boolean;
   alignItemsAtEnd?: boolean;
+  // Drawn after the last row while the Session's Agent is out of credit.
+  limitReached?: LimitReachedNoticeProps;
 }
 
 // The running Turn's Orb moves between the live header's row and a Tool call group's header; one drawing for the Feed keeps it going across them.

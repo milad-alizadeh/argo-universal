@@ -4,6 +4,7 @@ import { Text } from '#primitives/content/text';
 import { useListLook } from '../../../list-look-context';
 import { sidebarStatus } from '../../../row-badge';
 import { cn } from '../../../utils';
+import { wrapKitDrawing } from '../../../wrapped-component';
 import {
   AccessoryLane,
   InertLane,
@@ -13,7 +14,12 @@ import type { ListItemProps } from './list-item-props';
 
 type TrailingProps = Pick<
   ListItemProps,
-  'trailing' | 'value' | 'badge' | 'valueTone' | 'trailingAccessories'
+  | 'trailing'
+  | 'value'
+  | 'badge'
+  | 'valueTone'
+  | 'trailingAccessories'
+  | 'wrapLabels'
 >;
 
 function trailingContent(props: TrailingProps): ReactNode {
@@ -21,9 +27,12 @@ function trailingContent(props: TrailingProps): ReactNode {
     props.trailing
   ) : (
     <View className="flex-row items-center gap-1.5">
-      <Text role="row" tone={props.valueTone ?? 'muted'}>
-        {props.value}
-      </Text>
+      {wrapKitDrawing(
+        props.wrapLabels?.value,
+        <Text role="row" tone={props.valueTone ?? 'muted'}>
+          {props.value}
+        </Text>,
+      )}
       {props.trailing}
     </View>
   );
@@ -44,12 +53,15 @@ function useTrailingContent(props: TrailingProps): ReactNode {
   );
 }
 
-// Trailing accessories follow the trailing items and give up their width before the title does.
+/*
+ * Trailing accessories follow the trailing items and give up their width before the title does. They centre on the row,
+ * as the accessory lane after them does, so a row with a subtitle keeps its buttons level with its check.
+ */
 const trailingClass = (accessories: ReactNode, tray: boolean): string =>
   cn(
     'flex-row items-center justify-end gap-1',
     tray ? 'h-6' : 'h-6 wide-type:h-5',
-    accessories === undefined ? 'shrink-0' : 'min-w-0 shrink',
+    accessories === undefined ? 'shrink-0' : 'min-w-0 shrink self-center',
   );
 
 export function Trailing(props: TrailingProps): ReactNode {

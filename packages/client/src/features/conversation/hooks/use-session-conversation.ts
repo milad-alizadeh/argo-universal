@@ -41,7 +41,11 @@ function useStartHere(
 ): () => void {
   const start = useStartCall(connection, resumeFeed);
 
-  return () => void start(sessionId);
+  // The press is heard at once; the microphone, the offer and the Server's start follow.
+  return () => {
+    connection?.cueStarting();
+    void start(sessionId);
+  };
 }
 
 const noAnswer = (): undefined => undefined;

@@ -46,14 +46,16 @@ describe("a call's cues", () => {
     expect(environment.microphone.muted).toBe(true);
     expect(connection.mutes().microphone).toBe(false);
 
-    vi.advanceTimersByTime(950);
+    vi.advanceTimersByTime(999);
+    expect(environment.microphone.muted).toBe(true);
+    vi.advanceTimersByTime(1);
     expect(environment.microphone.muted).toBe(false);
   });
 
   it('closes the microphone before the mute cue, and opens it only once the unmute cue has rung out', async () => {
     const { environment, connection } = await connected();
     connection.cueConnected();
-    vi.advanceTimersByTime(950);
+    vi.advanceTimersByTime(1_000);
 
     connection.setMicrophoneMuted(true);
     connection.setMicrophoneMuted(false);
@@ -74,7 +76,7 @@ describe("a call's cues", () => {
 
     connection.cueConnected();
     connection.setMicrophoneMuted(true);
-    vi.advanceTimersByTime(950);
+    vi.advanceTimersByTime(1_000);
 
     expect(environment.microphone.muted).toBe(true);
   });

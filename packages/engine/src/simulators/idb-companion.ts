@@ -145,6 +145,7 @@ function linkOf(
       ),
     touch: (phase, point) => touch(phase, inPoints(point, size)),
     type: (text) => client.type(text),
+    home: () => client.home(),
     // Ends the companion, never the device: it runs without --headless, so the device's life is not tied to it.
     close: () => {
       client.close();

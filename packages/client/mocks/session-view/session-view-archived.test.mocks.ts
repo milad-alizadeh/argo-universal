@@ -22,7 +22,7 @@ export const archivedIsReadOnly: Story = {
     },
   },
   play: async ({ canvas }) =>
-    eachLayout(async (wide) => {
+    eachLayout(async () => {
       await expect(
         await canvas.findByRole('heading', {
           name: /^Without using any tools/,
@@ -38,8 +38,9 @@ export const archivedIsReadOnly: Story = {
       ).toBeVisible();
       await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull();
 
+      // Nothing of the Session's is left to act on, so no layout draws ⋯; the Workbench has its own icon.
       await expect(
         canvas.queryAllByRole('button', { name: 'More' }),
-      ).toHaveLength(wide ? 0 : 1);
+      ).toHaveLength(0);
     }),
 };

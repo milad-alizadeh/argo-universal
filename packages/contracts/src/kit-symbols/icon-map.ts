@@ -82,6 +82,8 @@ export const iconSymbols = {
   // A tracker's labels.
   tag: { sf: 'tag', material: 'label' },
   guide: { sf: 'text.book.closed', material: 'import_contacts' },
+  // A device's Home button, which leaves its open app.
+  home: { sf: 'house', material: 'home' },
   heart: { sf: 'heart', sfFilled: 'heart.fill', material: 'favorite' },
   hand: { sf: 'hand.raised', material: 'front_hand' },
   improve: { sf: 'lightbulb', material: 'lightbulb' },
@@ -100,7 +102,11 @@ export const iconSymbols = {
   'measure-area': { sf: 'square', material: 'crop_square' },
   'measure-height': { sf: 'arrow.up.and.down', material: 'height' },
   menu: { sf: 'line.3.horizontal', material: 'menu' },
-  message: { sf: 'bubble.left', material: 'chat_bubble' },
+  message: {
+    sf: 'bubble.left',
+    sfFilled: 'bubble.left.fill',
+    material: 'chat_bubble',
+  },
   milestone: { sf: 'diamond', material: 'diamond' },
   mode: { sf: 'switch.2', material: 'toggle_on' },
   more: { sf: 'ellipsis', material: 'more_horiz' },

@@ -58,6 +58,26 @@ const StatusNotification = z.object({
   params: z.object({ sessionId: z.string(), update: StatusUpdate }),
 });
 
+const CursorSpawnMeta = z.looseObject({
+  cursor: z
+    .looseObject({ toolCallId: z.string().min(1).optional() })
+    .optional(),
+});
+
+const SpawnedUpdate = z.looseObject({
+  sessionUpdate: z.literal('subagent_spawned'),
+  subagentSessionId: z.string().min(1),
+  name: z.string().optional(),
+  task: z.string().optional(),
+  prompt: z.string().optional(),
+  _meta: CursorSpawnMeta.nullish(),
+});
+
+const SpawnedNotification = z.object({
+  method: Method,
+  params: z.object({ sessionId: z.string(), update: SpawnedUpdate }),
+});
+
 type Update = SessionNotification['update'];
 
 type Task = z.infer<typeof TaskCall>;
@@ -72,12 +92,27 @@ const endings: Partial<Record<ToolStatus, StateUpdate>> = {
 const nonEmpty = (text: string | null | undefined): string | undefined =>
   text?.trim() ? text : undefined;
 
+const taskTitle = (task: Task): string | undefined =>
+  nonEmpty(task.rawInput.description) ?? nonEmpty(task.title);
+
 // The tool call's id names the child: Cursor gives it no Agent session id until the Task has ended.
 const runningUpdate = (task: Task): Update => ({
   sessionUpdate: 'subagent_update',
   sessionId: task.toolCallId,
-  title: nonEmpty(task.rawInput.description) ?? nonEmpty(task.title),
+  title: taskTitle(task),
   state: { state: 'running' },
+});
+
+const sessionTaskMessage = (
+  parentId: string,
+  childId: string,
+  text: string,
+): Update => ({
+  sessionUpdate: 'session_message',
+  messageId: `${childId}:task`,
+  senderSessionId: parentId,
+  recipientSessionId: childId,
+  content: [{ type: 'text', text }],
 });
 
 /*
@@ -89,15 +124,7 @@ const taskMessage = (parentId: string, task: Task): Update[] => {
 
   if (text === undefined) return [];
 
-  return [
-    {
-      sessionUpdate: 'session_message',
-      messageId: `${task.toolCallId}:task`,
-      senderSessionId: parentId,
-      recipientSessionId: task.toolCallId,
-      content: [{ type: 'text', text }],
-    },
-  ];
+  return [sessionTaskMessage(parentId, task.toolCallId, text)];
 };
 
 const notification = (sessionId: string, update: Update): AnyMessage => ({
@@ -122,7 +149,19 @@ const PromptResponse = z.object({
 
 type PromptId = z.infer<typeof PromptRequest>['id'];
 
-type OpenTask = { parentId: string; ended: boolean };
+type OpenTask = {
+  parentId: string;
+  ended: boolean;
+  title?: string;
+  prompt?: string;
+};
+
+const childTaskMessage = (
+  parentId: string,
+  childId: string,
+  text: string,
+): AnyMessage =>
+  notification(childId, sessionTaskMessage(parentId, childId, text));
 
 // A Task that does not match what Cursor sends is reported, counted and dropped; every other message passes through.
 export class CursorTaskSubagents {
@@ -130,7 +169,13 @@ export class CursorTaskSubagents {
   private readonly tasks = new Map<string, OpenTask>();
   // The parent Session of each prompt in flight, by request id.
   private readonly prompts = new Map<PromptId, string>();
+  // True when Cursor advertises `sessionCapabilities.subagents` and streams subagent_spawned + child updates itself.
+  private nativeSubagents = false;
   public constructor(private readonly rejections: RejectionReporter) {}
+
+  public enableNativeSubagents(): void {
+    this.nativeSubagents = true;
+  }
 
   public sent(message: AnyMessage): void {
     const prompt = PromptRequest.safeParse(message);
@@ -141,6 +186,12 @@ export class CursorTaskSubagents {
 
   public received(message: AnyMessage): AnyMessage[] {
     if (TaskSignature.safeParse(message).success) return this.task(message);
+
+    if (this.nativeSubagents) {
+      const spawned = this.spawned(message);
+
+      if (spawned !== undefined) return spawned;
+    }
 
     return this.status(message) ?? this.turnEnd(message) ?? [message];
   }
@@ -161,10 +212,24 @@ export class CursorTaskSubagents {
 
   // Parent notifications first, so the child exists before its Feed row arrives.
   private translate(parentId: string, task: Task): AnyMessage[] {
+    const title = taskTitle(task);
+    const prompt = nonEmpty(task.rawInput.prompt);
+
+    if (this.nativeSubagents) {
+      this.tasks.set(task.toolCallId, {
+        parentId,
+        ended: false,
+        title,
+        prompt,
+      });
+
+      return [];
+    }
+
     const isFirst = !this.tasks.has(task.toolCallId);
     const messages = isFirst ? taskMessage(parentId, task) : [];
 
-    this.tasks.set(task.toolCallId, { parentId, ended: false });
+    this.tasks.set(task.toolCallId, { parentId, ended: false, title, prompt });
 
     return [
       ...posted(parentId, [
@@ -176,6 +241,36 @@ export class CursorTaskSubagents {
     ];
   }
 
+  /*
+   * cursor-agent 2026.12.10 streams subagent_spawned with the subagentType as `name` and no incoming
+   * user_message on the child session. Enrich the name from the paired Task tool call and mirror the
+   * task prompt onto the child's Feed.
+   */
+  private spawned(message: AnyMessage): AnyMessage[] | undefined {
+    const parsed = SpawnedNotification.safeParse(message);
+
+    if (!parsed.success) return undefined;
+    const { sessionId: parentId, update } = parsed.data.params;
+    const toolCallId = update._meta?.cursor?.toolCallId;
+    const paired = toolCallId ? this.tasks.get(toolCallId) : undefined;
+    const name = paired?.title ?? update.name;
+
+    const text =
+      nonEmpty(update.prompt) ?? nonEmpty(update.task) ?? paired?.prompt;
+
+    const enrichedUpdate = name === undefined ? update : { ...update, name };
+
+    const enriched: AnyMessage = {
+      jsonrpc: '2.0',
+      method: sessionUpdateMethod,
+      params: { sessionId: parentId, update: enrichedUpdate },
+    };
+
+    return text === undefined
+      ? [enriched]
+      : [enriched, childTaskMessage(parentId, update.subagentSessionId, text)];
+  }
+
   // undefined: the update is not for a known Task, so it passes through.
   private status(message: AnyMessage): AnyMessage[] | undefined {
     const parsed = StatusNotification.safeParse(message);
@@ -185,6 +280,8 @@ export class CursorTaskSubagents {
       !this.tasks.has(parsed.data.params.update.toolCallId)
     )
       return undefined;
+
+    if (this.nativeSubagents) return [];
     const { sessionId, update } = parsed.data.params;
 
     return this.end(update.toolCallId, update.status).map((translated) =>
@@ -227,7 +324,7 @@ export class CursorTaskSubagents {
       if (task.parentId !== parentId) continue;
       this.tasks.delete(toolCallId);
 
-      if (!task.ended)
+      if (!this.nativeSubagents && !task.ended)
         ended.push(
           notification(parentId, {
             sessionUpdate: 'subagent_update',

@@ -2,7 +2,7 @@ import { useDiffContentHeight } from '@repo/kit/primitives/content/code';
 import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { oldSideLabel } from '../../view/changes-images';
 import {
@@ -26,6 +26,7 @@ import {
   type RowContext,
   type ShownLines,
 } from './changes-file-rows';
+import { type FileRow, FoldingRow, useFileFold } from './file-fold';
 import { type FoldScroll, useFoldScroll } from './use-fold-scroll';
 import { type OpenFiles, useOpenFiles } from './use-open-files';
 
@@ -39,10 +40,20 @@ type FileListProps = ChangesViewProps & {
   header?: React.ReactNode;
 };
 
-const itemKey = (item: ChangesItem): string => item.key;
+const itemKey = (item: FileRow): string => item.key;
+
+function useLineHeight(): (item: FileRow) => number | undefined {
+  const height = useDiffContentHeight();
+
+  return useCallback(
+    (item: FileRow) =>
+      item.kind === 'lines' ? height(fileHunks(item.pages)) : undefined,
+    [height],
+  );
+}
 
 // Headers and separators are the list's parts, not rows: they take no row highlight.
-const itemType = (item: ChangesItem): string =>
+const itemType = (item: FileRow): string =>
   isDiffItem(item) ? item.kind : 'section';
 
 /*
@@ -69,22 +80,22 @@ export function FileList(props: FileListProps): React.JSX.Element {
   const open = useOpenFiles(props);
   const reads = useDiffReads(props, open.folded);
   const rows = useRows({ ...props, ...reads }, open);
-  const diffHeight = useDiffContentHeight();
+  const diffHeight = useLineHeight();
 
   // A long scrolled file must never stand in for the height of the unmeasured diffs above it.
-  const getFixedItemSize = (item: ChangesItem): number | undefined => {
+  const getFixedItemSize = (item: FileRow): number | undefined => {
+    if (item.motion) return undefined;
+
     if (item.kind === 'end' || item.kind === 'gap') return 0;
 
     if (item.kind === 'separator' || item.kind === 'more')
       return pageBoundaryHeight;
 
-    return item.kind === 'lines'
-      ? diffHeight(fileHunks(item.pages))
-      : undefined;
+    return diffHeight(item);
   };
 
   return (
-    <List<ChangesItem>
+    <List<FileRow>
       {...rows}
       {...identity}
       {...listEnd({ ...props, ...reads }, open.folded)}
@@ -124,11 +135,11 @@ function useDiffReads(
 
 interface Rows {
   ref: FoldScroll['ref'];
-  items: ChangesItem[];
+  items: FileRow[];
   stickyHeaderIndices: number[];
   alwaysRender: { keys: string[] };
   extraData: RowContext;
-  renderItem: (item: ChangesItem) => React.JSX.Element;
+  renderItem: (item: FileRow) => React.JSX.Element;
 }
 
 // Only what every row reads beside its item: the same until an action or the comparison's label changes.
@@ -162,20 +173,42 @@ function useShownLines(): ShownLines {
   return { lines, setLines };
 }
 
-const useRenderItem = (context: RowContext): Rows['renderItem'] =>
-  useCallback(
-    (item) => <ChangesRow item={item} context={context} />,
-    [context],
+// Folding changes only the clipping box. Keep the original diff mounted and drawn.
+const Row = memo(ChangesRow);
+
+function useRenderItem(context: RowContext): Rows['renderItem'] {
+  const diffHeight = useLineHeight();
+
+  return useCallback(
+    (item) => {
+      const row = <Row item={item.content ?? item} context={context} />;
+
+      return isDiffItem(item) && item.kind !== 'more' ? (
+        <FoldingRow
+          key={item.key}
+          motion={item.motion}
+          fixedHeight={diffHeight(item)}
+        >
+          {row}
+        </FoldingRow>
+      ) : (
+        row
+      );
+    },
+    [context, diffHeight],
   );
+}
 
 function useRows(
   props: FileListProps & ChangesDiffReads,
   open: OpenFiles,
 ): Rows {
   const shown = useShownLines();
-  const { ref, setOpen } = useFoldScroll(open.setOpen);
 
   const lists = useListItems(props, open.folded, shown.lines);
+
+  const moving = useFileFold(lists.items, open.setOpen);
+  const { ref, setOpen } = useFoldScroll(moving.setOpen);
 
   const context = useRowContext({
     ...props,
@@ -186,9 +219,20 @@ function useRows(
 
   return {
     ref,
-    items: lists.items,
+    items: moving.items,
     stickyHeaderIndices: lists.sticky,
-    alwaysRender: { keys: lists.drawn },
+    // A zero-height opening body must stay mounted to advance its animation.
+    alwaysRender: {
+      keys:
+        moving.items === lists.items
+          ? lists.drawn
+          : [
+              ...lists.drawn,
+              ...moving.items
+                .filter((item) => item.motion)
+                .map((item) => item.key),
+            ],
+    },
     extraData: context,
     renderItem: useRenderItem(context),
   };

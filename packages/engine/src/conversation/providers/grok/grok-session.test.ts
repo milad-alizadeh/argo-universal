@@ -41,7 +41,8 @@ describe('a Grok voice session', () => {
     ).toBe(true);
     expect(session.reasoning).toEqual({ effort: 'none' });
     expect(text).toContain('Say nothing when you hand work over');
-    expect(text).toContain('Line to say:');
+    expect(text).toContain('Agent update:');
+    expect(text).toContain('Briefly summarize it aloud');
     expect(text).not.toContain('The reply is spoken for you');
     expect(text).toContain(
       'Never say you are passing, handing, or sending work to an Agent',
@@ -91,5 +92,16 @@ describe('a Grok voice session', () => {
     expect(JSON.stringify(chinese)).toContain('"language_hint":"zh"');
     expect(JSON.stringify(dutch)).not.toContain('language_hint');
     expect(JSON.stringify(spanish)).not.toContain('language_hint');
+  });
+
+  it('allows natural acknowledgment when filler is enabled', () => {
+    const withFiller = grokInstructions({
+      offer: 'offer',
+      briefing: 'Briefing.',
+      filler: true,
+    });
+
+    expect(withFiller).toContain('briefly acknowledge');
+    expect(withFiller).not.toContain('Call ask_agent without speaking');
   });
 });

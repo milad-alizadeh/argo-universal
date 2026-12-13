@@ -58,7 +58,26 @@ export const DeletedFiles: Story = { args: deletedFiles };
 export const LoadingDiffs: Story = { args: loadingDiffs };
 
 // Each file's header sticks to the top while its diff scrolls under it, then the next header pushes it off.
-export const ManyFiles: Story = { args: manyFiles };
+export const ManyFiles: Story = {
+  args: manyFiles,
+  render: (args) => <InteractiveFiles {...args} />,
+};
+
+function InteractiveFiles(
+  props: React.ComponentProps<typeof ChangesFiles>,
+): React.JSX.Element {
+  const [viewed, update] = React.useState(props.viewed);
+
+  const onViewedChange = React.useCallback((path: string, value: boolean) => {
+    update((current) =>
+      value ? [...current, path] : current.filter((item) => item !== path),
+    );
+  }, []);
+
+  return (
+    <ChangesFiles {...props} viewed={viewed} onViewedChange={onViewedChange} />
+  );
+}
 
 function CollapsedChangesDemo(): React.JSX.Element {
   const allPaths = manyFiles.files.map((file) => file.path);
@@ -81,7 +100,7 @@ function CollapsedChangesDemo(): React.JSX.Element {
   );
 
   return (
-    <ChangesFiles
+    <InteractiveFiles
       {...manyFiles}
       viewed={allPaths}
       folded={folded}

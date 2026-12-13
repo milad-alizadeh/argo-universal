@@ -10,6 +10,8 @@ import type { HeaderPlan } from './header-site';
 /*
  * Kit-only, as `testID`. `title` is optional here, where a page's header is empty until it has a name, as New Session's
  * is; a Plugin always names its screen. `onBack` draws a wide drill-in page's Back; a phone's stack header draws its own.
+ * `immersive` hides the stack's header, the status bar and the home indicator, for a page whose content takes the whole
+ * screen, such as a Simulator the person is driving.
  */
 export type ScreenProps = Omit<KitProps<'Screen'>, 'title'> & {
   title?: string;
@@ -17,6 +19,7 @@ export type ScreenProps = Omit<KitProps<'Screen'>, 'title'> & {
   onFocus?: () => void;
   onBlur?: () => void;
   onBack?: () => void;
+  immersive?: boolean;
 };
 
 // The header finished once for the two rooms a Screen can draw it in: its own heading, and the platform's stack and FAB.

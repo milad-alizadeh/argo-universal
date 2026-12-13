@@ -18,7 +18,7 @@ export function ScreenNavigation(props: ScreenHeaderPlanned): ReactNode {
     title: props.title ?? '',
     headerTitle,
     ...selectionOptions(props.declaration.selection, leading),
-    headerShown: props.plan.site === 'stack',
+    headerShown: props.plan.site === 'stack' && props.immersive !== true,
   };
 
   return <Stack.Screen options={headerOptions} />;

@@ -32,7 +32,6 @@ const createAppProcedures = routerFactory((deps: AppRouterDeps) =>
     system: createSystemRouter(deps),
     devices: createDevicesRouter(deps),
     feed: createFeedRouter(deps),
-    notifications: createNotificationsRouter(deps),
     network: createNetworkRouter(deps),
     pairing: createPairingRouter(deps),
     navigation: createAppNavigationRouter(deps),
@@ -106,6 +105,10 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
     run: mergeRouters(createRunRouter(deps), operations.run),
     simulator: mergeRouters(createSimulatorRouter(deps), operations.simulator),
     shell: mergeRouters(createShellRouter(deps), operations.shell),
+    notifications: mergeRouters(
+      createNotificationsRouter(deps),
+      operations.notifications,
+    ),
     conversation: mergeRouters(
       createConversationRouter(deps),
       operations.conversation,

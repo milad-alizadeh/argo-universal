@@ -144,7 +144,7 @@ it(
 const oauthRefusal =
   'The organization has enabled OAuth App access restrictions.';
 
-// The Auto-fix toggle reads the pull request, its Checks, its review comments and the signed-in login: each one, not some.
+// The Auto-fix toggle reads the pull request, its Checks and its review comments: each one, not some.
 it(
   'turns Auto-fix on through the CLI for every read when the organization refuses the Project Account',
   async () => {
@@ -170,7 +170,7 @@ it(
 );
 
 it(
-  'reads the signed-in login through the CLI when the CLI is preferred',
+  'reads the pull request through the CLI without asking /user when the CLI is preferred',
   async () => {
     const directory = await cliDirectory('success');
     const run = await journey({ path: [directory], settings });
@@ -180,7 +180,10 @@ it(
     await expect(
       set(run, { kind: 'fix', on: true, firstEnable: true }),
     ).resolves.toMatchObject({ on: true });
-    expect(await cliEndpoints(directory)).toContain('user');
+    expect(await cliEndpoints(directory)).toContain(
+      `repos/${repository}/pulls/12`,
+    );
+    expect(await cliEndpoints(directory)).not.toContain('user');
   },
   slow,
 );

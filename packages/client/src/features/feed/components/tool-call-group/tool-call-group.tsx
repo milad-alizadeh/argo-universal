@@ -1,4 +1,6 @@
 import type { LiveHeader } from '@repo/contracts';
+import { nativePhoneTouchTargetClass } from '@repo/kit/primitives/actions/pressable';
+import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -44,14 +46,22 @@ function useGroupTrailing(group: FeedGroup, now?: number): string | undefined {
   return showsDuration(group) ? duration : undefined;
 }
 
+// On a phone each row is a touch target tall, which already spaces the rows, so they take no gap of their own.
 function GroupActivities({
   items,
   renderActivity,
 }: GroupActivitiesProps): React.JSX.Element {
+  const touchTarget = nativePhoneTouchTargetClass();
+
   return (
-    <View className="gap-2 wide-type:gap-1.5">
+    <View className={cn('gap-2 wide-type:gap-1.5', touchTarget && 'gap-0')}>
       {items.map((activity) => (
-        <View key={activityKey(activity)}>{renderActivity(activity)}</View>
+        <View
+          key={activityKey(activity)}
+          className={cn('justify-center', touchTarget)}
+        >
+          {renderActivity(activity)}
+        </View>
       ))}
     </View>
   );
@@ -102,6 +112,7 @@ export function ToolCallGroup(props: ToolCallGroupProps): React.JSX.Element {
       disabled={visibleActivities(props.group).length === 0}
       trailing={liveHeader ? undefined : trailing}
       aside={groupImageAside(props.group)}
+      flushBodyOnPhone
     >
       <GroupBody {...props} />
     </ToolCallDisclosure>

@@ -101,13 +101,14 @@ export const FilesFoldInPlace: Story = {
     );
     await userEvent.click(fileHeader(largeFile));
     await expect(fileHeader(largeFile)).toHaveAttribute(expanded, 'false');
-    await expect(screen.queryByText(lastAddedLine)).toBeNull();
+    // The header toggles immediately, but the diff stays mounted while it folds.
+    await waitFor(() => expect(screen.queryByText(lastAddedLine)).toBeNull());
     await expect(fileHeader(shortFile)).toBeVisible();
     await expect(screen.getByText('0/4 viewed')).toBeVisible();
     await expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     await userEvent.click(fileHeader(largeFile));
     await expect(fileHeader(largeFile)).toHaveAttribute(expanded, 'true');
-    await expect(await screen.findByText(lastAddedLine)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(lastAddedLine)).toBeVisible());
   },
 };
 

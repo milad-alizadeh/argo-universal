@@ -36,6 +36,8 @@ export interface NoticeMessageProps {
   icon?: IconName;
   // Shimmers the title while the work it names runs.
   live?: boolean;
+  // Buttons under the text, lined up with it rather than with the icon.
+  actions?: React.ReactNode;
 }
 
 function appearanceOf({ severity, icon }: NoticeMessageProps): Appearance {
@@ -122,6 +124,9 @@ function NoticeBody(
       <NoticeTitle {...props} />
       <NoticeDescription {...props} />
       <NoticeExcerpt excerpt={props.excerpt} />
+      {props.actions && (
+        <View className="flex-row flex-wrap gap-2 pt-2">{props.actions}</View>
+      )}
     </View>
   );
 }

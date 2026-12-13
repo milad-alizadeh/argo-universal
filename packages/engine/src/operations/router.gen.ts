@@ -826,6 +826,44 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      draft: router({
+        show: authenticatedAppProcedure
+          .input(operations['plugin.draft.show'].params)
+          .output(operations['plugin.draft.show'].result)
+          .mutation(({ input, ctx }) =>
+            runner.run({
+              kind: 'app',
+              id: 'plugin.draft.show',
+              params: input,
+              connectionSignal: ctx.connection.signal,
+              identity: ctx.identity,
+            }),
+          ),
+        choose: authenticatedAppProcedure
+          .input(operations['plugin.draft.choose'].params)
+          .output(operations['plugin.draft.choose'].result)
+          .mutation(({ input, ctx }) =>
+            runner.run({
+              kind: 'app',
+              id: 'plugin.draft.choose',
+              params: input,
+              connectionSignal: ctx.connection.signal,
+              identity: ctx.identity,
+            }),
+          ),
+        pick: publicProcedure
+          .input(operations['plugin.draft.pick'].params)
+          .output(operations['plugin.draft.pick'].result)
+          .query(({ input, ctx }) =>
+            runner.run({
+              kind: 'app',
+              id: 'plugin.draft.pick',
+              params: input,
+              connectionSignal: ctx.connection.signal,
+              identity: ctx.identity,
+            }),
+          ),
+      }),
       setEnabled: authenticatedAppProcedure
         .input(operations['plugin.setEnabled'].params)
         .output(operations['plugin.setEnabled'].result)
@@ -895,6 +933,20 @@ export function generatedOperations(runner: OperationRunner) {
           runner.run({
             kind: 'app',
             id: 'server.listPaired',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+    }),
+    notifications: router({
+      test: authenticatedAppProcedure
+        .input(operations['notifications.test'].params)
+        .output(operations['notifications.test'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'notifications.test',
             params: input,
             connectionSignal: ctx.connection.signal,
             identity: ctx.identity,
@@ -1383,6 +1435,18 @@ export function generatedOperations(runner: OperationRunner) {
           runner.run({
             kind: 'app',
             id: 'simulator.type',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      home: authenticatedAppProcedure
+        .input(operations['simulator.home'].params)
+        .output(operations['simulator.home'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.home',
             params: input,
             connectionSignal: ctx.connection.signal,
             identity: ctx.identity,

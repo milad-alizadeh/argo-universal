@@ -21,7 +21,11 @@ export function createSimulatorInput(
   actor: SimulatorControl,
 ): Pick<
   SimulatorImplementations,
-  'simulator.tap' | 'simulator.swipe' | 'simulator.touch' | 'simulator.type'
+  | 'simulator.tap'
+  | 'simulator.swipe'
+  | 'simulator.touch'
+  | 'simulator.type'
+  | 'simulator.home'
 > {
   return {
     'simulator.tap': ({ sessionId, x, y }) =>
@@ -34,6 +38,10 @@ export function createSimulatorInput(
       ),
     'simulator.type': ({ sessionId, text }) =>
       simulators.type(runs.sessions.checkout(sessionId), text, actor),
+    'simulator.home': ({ sessionId }) =>
+      simulators.act(runs.sessions.checkout(sessionId), actor, (link) =>
+        link.home(),
+      ),
   };
 }
 

@@ -88,7 +88,7 @@ export class Plugins {
 
   // What the Plugin procedures reach: the service, its Accounts and the Operations Plugins declare.
   private routerDeps(sessions: PluginsOptions['sessions']): PluginsRouterDeps {
-    const { service, runtime, accounts, listChanges } = this.parts;
+    const { service, drafts, runtime, accounts, listChanges } = this.parts;
 
     const operations = new PluginOperationService(
       service,
@@ -117,6 +117,7 @@ export class Plugins {
 
     return {
       plugins: service,
+      drafts,
       accounts,
       listChanges,
       operations,

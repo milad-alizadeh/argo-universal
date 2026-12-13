@@ -1,13 +1,14 @@
 import {
   mkdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { ServerAddress } from '@repo/contracts';
 import { productCompatibility } from '@repo/contracts/product-identity';
 import { jsonCodec } from './lib/json-codec';
@@ -30,6 +31,19 @@ export const defaultRuntimeDirectory = (): string =>
 export const resolveRuntimeDirectory = (): string =>
   process.env[productCompatibility.environment.home] ??
   defaultRuntimeDirectory();
+
+function canonicalDirectory(directory: string): string {
+  try {
+    return realpathSync(directory);
+  } catch {
+    return resolve(directory);
+  }
+}
+
+// A watch Server can admit explicitly linked dev Plugins only in a separate ARGO_HOME.
+export const hasIsolatedRuntimeDirectory = (home: string): boolean =>
+  Boolean(process.env[productCompatibility.environment.home]) &&
+  canonicalDirectory(home) !== canonicalDirectory(defaultRuntimeDirectory());
 
 // The user token's file, which the Server makes on its first start (ADR-0044).
 export const controlTokenPath = (home: string): string =>

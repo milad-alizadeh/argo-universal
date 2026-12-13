@@ -1,6 +1,7 @@
 import type { WireNode } from '@repo/contracts/plugins/wire';
 import type { ReactNode } from 'react';
 import {
+  DraftPage,
   type PageOpening,
   PluginSessionRowProvider,
   useOpenPluginPage,
@@ -11,6 +12,7 @@ import {
 import {
   BoundedPluginTree,
   type OnPageCall,
+  type PluginTreeProps,
 } from '../../../lib/product/plugin-registry';
 
 export function PluginCardPage({
@@ -43,11 +45,21 @@ export function PluginTabPage({
   return <DrawnTabPage opening={{ ...rest, projectId }} />;
 }
 
+// The tab or sheet is a page of its own, so a dev Plugin's Draft of it has its bar, region tags and comments as a Plugin page does (ADR-0057).
 function DrawnTabPage({ opening }: { opening: PageOpening }): ReactNode {
-  const { root, onPageCall } = usePluginPage(opening);
+  const { root, onPageCall, error } = usePluginPage(opening);
 
   return (
-    <DrawnPluginPage {...{ root, onPageCall }} pluginId={opening.pluginId} />
+    <DraftPage opening={opening} error={error}>
+      {(draft) => (
+        <DrawnPluginPage
+          root={draft.frame ?? root}
+          onPageCall={onPageCall}
+          pluginId={opening.pluginId}
+          draft={draft.tree}
+        />
+      )}
+    </DraftPage>
   );
 }
 
@@ -55,10 +67,16 @@ interface Drawn {
   root: WireNode | null;
   onPageCall: OnPageCall;
   pluginId: string;
+  draft?: PluginTreeProps['draft'];
 }
 
 // A page's tree once it has one, with the Plugin's links opening its pages.
-function DrawnPluginPage({ root, pluginId, onPageCall }: Drawn): ReactNode {
+function DrawnPluginPage({
+  root,
+  pluginId,
+  onPageCall,
+  draft,
+}: Drawn): ReactNode {
   const openPage = useOpenPluginPage();
 
   if (!root) return null;
@@ -70,6 +88,7 @@ function DrawnPluginPage({ root, pluginId, onPageCall }: Drawn): ReactNode {
         pluginId={pluginId}
         onOpenPage={(opened) => openPage(pluginId, opened)}
         onPageCall={onPageCall}
+        draft={draft}
       />
     </PluginSessionRowProvider>
   );

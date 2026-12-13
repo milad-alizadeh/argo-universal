@@ -62,7 +62,6 @@ function toolbarItems(props: ToolbarProps): ReactElement[] {
           />,
         ]
       : []),
-    ...(action ? [<ScreenAction key="action" action={action} />] : []),
   ];
 }
 

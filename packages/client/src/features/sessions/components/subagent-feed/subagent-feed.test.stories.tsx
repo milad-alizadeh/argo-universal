@@ -14,6 +14,7 @@ import {
 import {
   emptyFeed,
   finishedSubagent,
+  longPromptFeed,
   ownReplyFeed,
   reportedFeed,
   runningSubagent,
@@ -188,5 +189,34 @@ export const EarlierReports: Story = {
       canvas.getByRole('button', { name: 'Load earlier reports' }),
     );
     await expect(args.loadEarlierReports).toHaveBeenCalled();
+  },
+};
+
+// In the narrow Inspector on a wide window, a long prompt bubble stays inside the Feed instead of overflowing its leading edge.
+export const PromptStaysInsideInspector: Story = {
+  args: { feed: longPromptFeed },
+  render: (args) => <SubagentFeedInspector {...args} />,
+  play: async ({ canvas }) => {
+    await settleLayout('wide');
+    const scroll = await canvas.findByTestId('feed-scroll');
+
+    const prompt = await waitFor(() => {
+      const [first] = canvas.getAllByText(/^You are running the/);
+
+      if (!first) throw new Error('Incoming prompt is missing');
+
+      return first;
+    });
+
+    const showMore = await canvas.findByRole('button', { name: 'Show more' });
+
+    const scrollBox = scroll.getBoundingClientRect();
+    const promptBox = prompt.getBoundingClientRect();
+    const showMoreBox = showMore.getBoundingClientRect();
+
+    await expect(promptBox.left).toBeGreaterThanOrEqual(scrollBox.left);
+    await expect(promptBox.right).toBeLessThanOrEqual(scrollBox.right);
+    await expect(showMoreBox.left).toBeGreaterThanOrEqual(scrollBox.left);
+    await expect(showMoreBox.right).toBeLessThanOrEqual(scrollBox.right);
   },
 };

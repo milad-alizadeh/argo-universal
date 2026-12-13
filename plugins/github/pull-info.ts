@@ -13,8 +13,6 @@ export type PullInfo = {
   branch: string;
   // The repository the branch is in; a fork's, for a pull request from a fork. Absent when GitHub no longer names it.
   headRepository?: string;
-  // The login of the account that opened it. Absent when GitHub no longer names it, as for a deleted account.
-  author?: string;
   base: string;
   head: string;
   // When it merged, as GitHub's ISO 8601 time. Absent until it merges, and in a record kept before it was read.
@@ -64,16 +62,9 @@ const mergedAtOf = (pull: Json): Pick<PullInfo, 'mergedAt'> => {
   return typeof at === 'string' && at !== '' ? { mergedAt: at } : {};
 };
 
-const authorOf = (pull: Json): Pick<PullInfo, 'author'> => {
-  const login = valueAt(pull, ['user', 'login']);
-
-  return typeof login === 'string' && login !== '' ? { author: login } : {};
-};
-
 // The names and numbers GitHub gives a pull request.
 const facts = (pull: Json): Omit<PullInfo, 'stage' | 'draft' | 'conflict'> => ({
   ...headRepositoryOf(pull),
-  ...authorOf(pull),
   repository: text(pull, invalid, 'base', 'repo', 'full_name'),
   number: numberOf(pull),
   title: text(pull, invalid, 'title'),

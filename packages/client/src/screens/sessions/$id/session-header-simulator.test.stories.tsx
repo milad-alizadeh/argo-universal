@@ -25,6 +25,7 @@ const simulator = {
   onTakeControl: fn(),
   onHandBack: fn(),
   onType: fn(),
+  onHome: fn(),
   onOpenTerminal: fn(),
   onReconnect: fn(),
   renderScreen: (): null => null,
@@ -111,17 +112,19 @@ export const OmitsTheToggleWhenNoRunCanUseASimulator: Story = {
   },
 };
 
-// A phone leaves the Simulator to its own pushed screen, so the icon only opens it and never reads as lit.
-export const OpensTheSimulatorScreenOnAPhone: Story = {
+// A phone's header has no Simulator or Terminal icon: both are in the Workbench sheet, which its own icon opens.
+export const PhoneHeaderOffersTheWorkbenchInstead: Story = {
   args: { onShowSimulator: fn() },
   beforeEach: (): Promise<void> => settleLayout(390),
-  play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(
-      await canvas.findByRole('button', { name: showSimulator }),
-    );
-    await expect(args.onShowSimulator).toHaveBeenCalledTimes(1);
+  play: async ({ canvas }) => {
     await expect(
-      canvas.queryByRole('button', { name: hideSimulator }),
+      await canvas.findByRole('button', { name: 'Workbench' }),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole('button', { name: /Simulator$/ }),
+    ).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: terminalIcon }),
     ).toBeNull();
   },
 };

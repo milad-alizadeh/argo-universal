@@ -1,4 +1,4 @@
-import { settleLayout, wideBreakpoint } from '@repo/kit/mocks/story-layout';
+import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { recordedSessionOptions } from '@repo/mocks/app';
 import { fn, within, waitFor, expect } from 'storybook/test';
 import { Composer } from '../../src/features/composer/components/composer/composer';
@@ -39,14 +39,7 @@ export function equalTodoSteps(width: number, agentIndex: number): Story {
       const overlay = within(document.body);
       await userEvent.click(canvas.getByRole('button', { name: 'Todos' }));
 
-      if (width < wideBreakpoint())
-        await waitFor(() => expect(overlay.getByRole('dialog')).toBeVisible());
-
-      const list = within(
-        width < wideBreakpoint()
-          ? overlay.getByRole('dialog')
-          : canvas.getByTestId(todoStepsId),
-      );
+      const list = within(canvas.getByTestId(todoStepsId));
 
       await waitFor(async () => {
         const steps = list.getAllByText(entry.content, { exact: true });

@@ -20,6 +20,8 @@ export type PluginPageState = {
   // What the page draws under its Skeleton until `root` arrives: its first rows as this Device last drew them.
   loadingTree: LoadingTreeRead;
   onPageCall: OnPageCall;
+  // Why the page's latest draw failed, or null; `root` is then the last tree drawn, or the fallback.
+  error: string | null;
 };
 
 /*
@@ -34,7 +36,7 @@ export function usePluginPage(opening: PageOpening): PluginPageState {
   const addresses = usePageAddresses();
   const { data: pageState } = useQuery(addresses.state(opening));
 
-  const { data, isError } = useQuery({
+  const { data, isError, error } = useQuery({
     ...addresses.tree(opening, pageState),
     subscribed: useScreenFocused(),
   });
@@ -49,6 +51,7 @@ export function usePluginPage(opening: PageOpening): PluginPageState {
     root,
     loadingTree: useLoadingTree(opening),
     onPageCall: usePluginPageCalls(opening),
+    error: isError ? error.message : null,
   };
 }
 

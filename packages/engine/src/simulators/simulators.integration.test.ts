@@ -461,3 +461,26 @@ it('types text on the device, and refuses the Agent’s typing while a person ho
 
   expect(fake.links[0]?.typed).toEqual(['hi', 'yo']);
 });
+
+it('presses Home on the device for a person, which takes input', async () => {
+  const { fake, simulators } = setup();
+  await simulators.select(checkout, { udid: iphone.udid });
+
+  await expect(
+    simulators.act(checkout, 'person', (link) => link.home()),
+  ).resolves.toEqual({ accepted: true, control: 'person' });
+
+  expect(fake.links[0]?.homePresses).toBe(1);
+});
+
+it('refuses the Agent’s Home while a person holds input', async () => {
+  const { fake, simulators } = setup();
+  await simulators.select(checkout, { udid: iphone.udid });
+  simulators.takeControl(checkout);
+
+  await expect(
+    simulators.act(checkout, 'agent', (link) => link.home()),
+  ).resolves.toEqual({ accepted: false, control: 'person' });
+
+  expect(fake.links[0]?.homePresses).toBe(0);
+});

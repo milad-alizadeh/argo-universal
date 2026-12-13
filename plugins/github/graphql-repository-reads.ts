@@ -3,9 +3,9 @@ import { nodesOf, valueAt, type Json } from './json';
 import { queryParam } from './query-params';
 
 /*
- * The repository-wide REST reads GitHub also answers through GraphQL: the signed-in login, a repository with its
- * default branch, fork parent and merge settings, and the pull requests whose head is one branch. Each answer is turned
- * back into the REST answer's shape, as far as the Plugin reads it.
+ * The repository-wide REST reads GitHub also answers through GraphQL: a repository with its default branch, fork parent
+ * and merge settings, and the pull requests whose head is one branch. Each answer is turned back into the REST answer's
+ * shape, as far as the Plugin reads it.
  */
 
 const repositoryPath = /^repos\/([^/]+)\/([^/?]+)$/;
@@ -17,8 +17,6 @@ const pageLimit = 100;
 
 // What REST lists to a page when the request does not say.
 const defaultPerPage = 30;
-
-const viewerQuery = 'query { viewer { login } }';
 
 const repositoryQuery = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
@@ -46,16 +44,6 @@ const named = (value: Json | undefined): Json =>
 
 const found = (value: Json | undefined): Json | undefined =>
   value === null ? undefined : value;
-
-const viewerRead: GraphqlRead = {
-  query: viewerQuery,
-  variables: {},
-  restOf: (data) => {
-    const login = valueAt(data, ['viewer', 'login']);
-
-    return typeof login === 'string' ? { login } : undefined;
-  },
-};
 
 // A repository as REST describes it, from GraphQL's names for the same facts.
 const restRepository = (repository: Json): Json => ({
@@ -134,7 +122,5 @@ function headListRead(endpoint: string): GraphqlRead | undefined {
 
 // The GraphQL query that reads what this repository-wide REST endpoint does, or nothing when it is not one.
 export function repositoryReadOf(endpoint: string): GraphqlRead | undefined {
-  if (endpoint === 'user') return viewerRead;
-
   return repositoryRead(endpoint) ?? headListRead(endpoint);
 }

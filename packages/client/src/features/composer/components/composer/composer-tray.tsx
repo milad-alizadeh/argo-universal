@@ -1,6 +1,7 @@
+import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { ElicitationSheet, PermissionRequest } from '#features/requests';
 import { filledClass, useSessionFill } from '#lib/product/session-fill';
 import { PromptQueue } from '../prompt-queue/prompt-queue';
@@ -9,6 +10,7 @@ import {
   composerTopTrayTuckClass,
   composerTrayClass,
   composerTrayDividerClass,
+  composerTrayFrameClass,
 } from './composer-tray-class';
 import { ComposerPlans, hasTrayPlan } from './composer-trays';
 import type { ComposerLayout } from './composer-types';
@@ -26,31 +28,38 @@ interface TraySection {
   fills?: boolean;
 }
 
-// What sits above the card: a wide window's one tray, or a phone's queue and request.
+// What sits above the card: the desktop's one tray, on a phone as on a wide window.
 export function ComposerTray(layout: ComposerLayout): React.JSX.Element | null {
-  return layout.wide ? (
-    <ComposerWideTray {...layout} />
-  ) : (
-    <ComposerPhoneStack {...layout} />
-  );
-}
-
-/*
- * A wide window's one tray: the Plan, the Queued Prompts and the request or callout, stacked in that
- * order with a hairline between them.
- */
-function ComposerWideTray(layout: ComposerLayout): React.JSX.Element | null {
   const fillClass = useSessionFill().filled ? filledClass : undefined;
   const sections = traySections(layout);
 
   if (!sections.length) return null;
 
-  return (
+  const content = sections.map((section, index) =>
+    sectionView(section, index, fillClass),
+  );
+
+  return liquidTray(layout) ? (
+    <View testID="composer-tray" className={cn(liquidTrayClass, fillClass)}>
+      <LiquidGlass corners="container">
+        <View className="pb-3">{content}</View>
+      </LiquidGlass>
+    </View>
+  ) : (
     <View testID="composer-tray" className={cn(trayClass, fillClass)}>
-      {sections.map((section, index) => sectionView(section, index, fillClass))}
+      {content}
     </View>
   );
 }
+
+// An iPhone's tray is Liquid Glass, as its field is; everything else draws the tray's own material.
+const liquidTray = (layout: ComposerLayout): boolean =>
+  !layout.wide && Platform.OS === 'ios';
+
+const liquidTrayClass = cn(
+  composerTrayFrameClass,
+  '-mb-3 rounded-t-2xl overflow-hidden',
+);
 
 const sectionView = (
   section: TraySection,
@@ -92,35 +101,6 @@ function requestSection(layout: ComposerLayout): TraySection | null {
   const content = requestContent(layout);
 
   return content ? { key: 'request', content, fills: true } : null;
-}
-
-// A phone has no shared tray: its queue keeps a tray of its own, and a request is a sheet or a card.
-function ComposerPhoneStack(layout: ComposerLayout): React.JSX.Element {
-  return (
-    <>
-      <PhoneQueue {...layout} />
-      <PhoneRequest {...layout} />
-    </>
-  );
-}
-
-function PhoneQueue(layout: ComposerLayout): React.JSX.Element | null {
-  const section = queueSection(layout);
-
-  return section && <View className={trayClass}>{section.content}</View>;
-}
-
-function PhoneRequest(layout: ComposerLayout): React.JSX.Element | null {
-  const filled = useSessionFill().filled;
-  const content = requestContent(layout);
-
-  if (!content) return null;
-
-  return (
-    <View className={cn('w-full web:z-2', filled && filledClass)}>
-      {content}
-    </View>
-  );
 }
 
 // A running Screen share shows above whatever else the tray holds, so the person can always see it and stop it.

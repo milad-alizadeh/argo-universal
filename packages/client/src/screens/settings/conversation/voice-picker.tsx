@@ -22,10 +22,11 @@ const noPress = (): void => {};
 
 type Typed = { query: string; setQuery: (query: string) => void };
 
-const triggerOf = (value: string): DrillProps['trigger'] => (
+const triggerOf = (value: string, disabled: boolean): DrillProps['trigger'] => (
   <FieldGroup.Link
     title={voicePickerCopy.title}
     value={value}
+    disabled={disabled}
     onPress={noPress}
   />
 );
@@ -41,7 +42,7 @@ const drillProps = (
     title: voicePickerCopy.title,
     value,
     disabled: props.disabled,
-    trigger: triggerOf(value),
+    trigger: triggerOf(value, props.disabled),
     search: searchOf(typed),
     contentScrolls: true,
   };

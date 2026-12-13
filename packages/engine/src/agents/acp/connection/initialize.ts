@@ -17,8 +17,13 @@ const clientCapabilities: ClientCapabilities = {
   /*
    * `terminal_output_delta`: claude-agent-acp omits background command completion without it.
    * `parameterizedModelPicker`: Cursor flattens model parameters into bracketed variant IDs without it.
+   * `subagents`: Cursor's ACP SDK strips unknown top-level clientCapabilities, so it also checks `_meta.subagents`.
    */
-  _meta: { terminal_output_delta: true, parameterizedModelPicker: true },
+  _meta: {
+    terminal_output_delta: true,
+    parameterizedModelPicker: true,
+    subagents: {},
+  },
 };
 
 const negotiate = async (

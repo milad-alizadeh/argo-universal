@@ -1,7 +1,7 @@
 import type * as React from 'react';
-import { Platform, type PressableProps } from 'react-native';
+import { Platform, type PressableProps, View } from 'react-native';
 import { Pressable, contentActionClass } from '#primitives/actions/pressable';
-import { Icon } from '#primitives/content/icon';
+import { Icon, SecondaryGlyphs } from '#primitives/content/icon';
 import { Text } from '#primitives/content/text';
 
 interface CheckButtonProps {
@@ -26,19 +26,23 @@ export function CheckButton(props: CheckButtonProps): React.JSX.Element {
   );
 }
 
-// The bare mark reaches past its visible circle; the labelled look is already a full-size target.
-const markSlop = 11;
-
 function look(
   props: CheckButtonProps,
-): Pick<PressableProps, 'hitSlop' | 'children'> & { className: string } {
+): Pick<PressableProps, 'children'> & { className: string } {
   if (props.labelled)
     return { className: labelledClass, children: <LabelledCheck {...props} /> };
 
   return {
-    hitSlop: markSlop,
     className: markClass,
-    children: <Mark value={props.value} />,
+    children: (
+      <View className="size-5.5 items-center justify-center rounded-full border border-foreground">
+        {props.value && (
+          <SecondaryGlyphs>
+            <Icon name="check" size="sm" />
+          </SecondaryGlyphs>
+        )}
+      </View>
+    ),
   };
 }
 
@@ -78,5 +82,5 @@ const labelledClass = contentActionClass({
   className: 'h-7 gap-1.5 px-2 web:sm:px-0',
 });
 
-// A 22-point box around the icon, which the slop widens to a 44-point touch target.
-const markClass = 'size-5.5 shrink-0 items-center justify-center';
+// The visible circle occupies half the touch target.
+const markClass = 'size-11 shrink-0 items-center justify-center';

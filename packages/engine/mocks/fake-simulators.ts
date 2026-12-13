@@ -33,6 +33,7 @@ interface FakeLink extends DeviceConnection {
   udid: string;
   taps: DevicePoint[];
   typed: string[];
+  homePresses: number;
   swipes: { from: DevicePoint; to: DevicePoint; durationMs: number }[];
   touches: ({ phase: SimulatorTouchPhase } & DevicePoint)[];
   isClosed: () => boolean;
@@ -83,6 +84,7 @@ function createLink(udid: string): FakeLink {
     size: { width: 1206, height: 2622 },
     taps: [],
     typed: [],
+    homePresses: 0,
     swipes: [],
     touches: [],
     closed: closing,
@@ -97,6 +99,9 @@ function createLink(udid: string): FakeLink {
     },
     type: async (text) => {
       link.typed.push(text);
+    },
+    home: async () => {
+      link.homePresses += 1;
     },
     swipe: async (from, to, durationMs) => {
       link.swipes.push({ from, to, durationMs });

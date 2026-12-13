@@ -48,6 +48,8 @@ export interface IdbClient {
   touchDown: (point: DevicePoint) => HeldTouch;
   // Types text on the device's keyboard.
   type: (text: string) => Promise<void>;
+  // Presses and releases the device's Home button.
+  home: () => Promise<void>;
   video: (signal: AbortSignal) => AsyncGenerator<DeviceFrame>;
   close: () => void;
 }
@@ -63,9 +65,13 @@ type Touch = { touch: { point: DevicePoint } };
 
 type Key = { key: { keycode: number } };
 
-// One HID event: a press of a touch, or a whole swipe.
+type HardwareButton = { button: { button: 'HOME' } };
+
+// One HID event: a press of a touch, a key or a hardware button, or a whole swipe.
 type HidEvent =
-  | { press: { action: Touch | Key; direction: 'DOWN' | 'UP' } }
+  | {
+      press: { action: Touch | Key | HardwareButton; direction: 'DOWN' | 'UP' };
+    }
   | {
       swipe: {
         start: DevicePoint;
@@ -145,6 +151,10 @@ const press = (point: DevicePoint, direction: 'DOWN' | 'UP'): HidEvent => ({
 
 const keyPress = (keycode: number, direction: 'DOWN' | 'UP'): HidEvent => ({
   press: { action: { key: { keycode } }, direction },
+});
+
+const homePress = (direction: 'DOWN' | 'UP'): HidEvent => ({
+  press: { action: { button: { button: 'HOME' } }, direction },
 });
 
 // Each key goes down and up, with Shift held round it for a capital or a symbol.
@@ -311,6 +321,7 @@ export function connectIdb(address: string): IdbClient {
       ]),
     touchDown: (point) => holdTouch(service, point),
     type: (text) => sendEvents(service, keyEvents(text)),
+    home: () => sendEvents(service, [homePress('DOWN'), homePress('UP')]),
     video: (signal) => videoOf(service, signal),
     close: () => service.close(),
   };

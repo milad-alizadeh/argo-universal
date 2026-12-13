@@ -9,10 +9,17 @@ import {
 interface TrackedEdges {
   start?: ScrollFadeEdgeName;
   end?: ScrollFadeEdgeName;
+  horizontal?: boolean;
 }
 
-const endDistance = (scroll: HTMLElement, offset: number): number =>
-  scroll.scrollHeight - scroll.clientHeight - offset;
+const endDistance = (
+  scroll: HTMLElement,
+  offset: number,
+  horizontal?: boolean,
+): number =>
+  horizontal
+    ? scroll.scrollWidth - scroll.clientWidth - offset
+    : scroll.scrollHeight - scroll.clientHeight - offset;
 
 // ResizeObserver callbacks that write styles can re-enter the same frame; defer to the next paint.
 function coalesceOnAnimationFrame(callback: () => void): () => void {
@@ -54,13 +61,14 @@ function write(
 function updateFade(
   scroll: HTMLElement,
   written: Written,
-  { start, end }: TrackOptions,
+  { start, end, horizontal }: TrackOptions,
 ): void {
-  const offset = scroll.scrollTop;
+  const offset = horizontal ? scroll.scrollLeft : scroll.scrollTop;
 
   if (start) write(scroll, written, [start, offset]);
 
-  if (end) write(scroll, written, [end, endDistance(scroll, offset)]);
+  if (end)
+    write(scroll, written, [end, endDistance(scroll, offset, horizontal)]);
 }
 
 function observeChildren(
@@ -150,6 +158,7 @@ type FadeRef = (frame: HTMLDivElement | null) => (() => void) | undefined;
 
 interface FadeTrackingOptions extends Pick<ScrollFadeOptions, 'edges'> {
   virtualized?: boolean;
+  horizontal?: boolean;
 }
 
 const trackedEdge = (
@@ -177,6 +186,7 @@ function attachFade(
 
 export function useTrackScrollFade({
   edges,
+  horizontal,
   virtualized = false,
 }: FadeTrackingOptions): FadeRef {
   const start = trackedEdge('top', edges);
@@ -184,7 +194,7 @@ export function useTrackScrollFade({
 
   return useCallback(
     (frame: HTMLDivElement | null) =>
-      attachFade(frame, { virtualized, start, end }),
-    [virtualized, start, end],
+      attachFade(frame, { horizontal, virtualized, start, end }),
+    [horizontal, virtualized, start, end],
   );
 }

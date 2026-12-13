@@ -6,6 +6,7 @@ import {
   isConfigurationInactive,
   isInactive,
 } from './composer-conditions';
+import { draftSender } from './composer-draft-sender';
 import type { ComposerLayout, ComposerProps } from './composer-types';
 
 export function useComposerLayout(
@@ -50,22 +51,4 @@ function useMessageField(): ComposerLayout['field'] {
   const focus = useCallback(() => handle.current?.focus(), []);
 
   return { attach, focus, insertWord };
-}
-
-function draftSender(
-  props: ComposerProps,
-  state: ComposerLayout['sendState'],
-  steer = false,
-): () => void {
-  const submit = steer ? modifiedSender(props) : props.onSend;
-
-  return () => {
-    if (state === 'ready') submit(props.draft);
-  };
-}
-
-function modifiedSender(props: ComposerProps): ComposerProps['onSend'] {
-  if (props.queueEdit) return props.onSend;
-
-  return props.onSteer ?? props.onSend;
 }

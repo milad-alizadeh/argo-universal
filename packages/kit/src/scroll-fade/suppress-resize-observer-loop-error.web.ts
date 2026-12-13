@@ -20,6 +20,11 @@ function suppressResizeObserverLoopError(event: Event): void {
   event.stopImmediatePropagation();
 }
 
-if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
+// The App's entry imports this on every platform, and a phone's `window` has no addEventListener.
+if (
+  typeof window !== 'undefined' &&
+  typeof window.addEventListener === 'function' &&
+  process.env.NODE_ENV !== 'production'
+) {
   window.addEventListener('error', suppressResizeObserverLoopError, true);
 }

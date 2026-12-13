@@ -13,13 +13,12 @@ import type { PullReads } from './pull-reads';
 import type { PullRecords } from './pull-records';
 import { settled } from './pull-settled';
 import type { PullKey, PullLink, PullStore } from './pull-store';
-import type { ViewerReads } from './pull-viewer';
 
 export type ChangesSource = {
   store: PullStore;
   automations: Automations;
   records: PullRecords;
-  reads: PullReads & AutomationReads & CommentsReads & ViewerReads;
+  reads: PullReads & AutomationReads & CommentsReads;
   readState: Argo['queries']['readState'];
 };
 

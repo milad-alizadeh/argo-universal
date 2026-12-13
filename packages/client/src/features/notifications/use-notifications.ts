@@ -24,11 +24,11 @@ export function useNotifications(
   deliver: boolean,
 ): void {
   const client = useTRPCClient();
-  const { show, supported } = useNotificationDelivery(navigate);
+  const { show, showTest, supported } = useNotificationDelivery(navigate);
 
   const consumer = useMemo(
-    () => new NotificationConsumer(client, show),
-    [client, show],
+    () => new NotificationConsumer(client, show, showTest),
+    [client, show, showTest],
   );
 
   useConsumerLifetime(consumer);

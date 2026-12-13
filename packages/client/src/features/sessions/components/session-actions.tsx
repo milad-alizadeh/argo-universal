@@ -23,7 +23,7 @@ const renameShortcut = { modifiers: [], key: 'Enter' } as const;
 const archiveShortcut = { modifiers: ['meta'], key: 'Backspace' } as const;
 
 // The Server archives only a Session with no Turn: one running or waiting on an answer refuses it.
-const isTurnActive = (status: SessionStatus): boolean =>
+export const isTurnActive = (status: SessionStatus): boolean =>
   status === 'running' || status === 'needs_input';
 
 const renameAction = (
@@ -64,7 +64,7 @@ function handoffAction({
     handoff && (
       <Action
         key="handoff"
-        label="Handoff"
+        label="Handoff…"
         icon="arrow-right"
         disabled={handoff.pending || isTurnActive(status)}
         onPress={handoff.onPress}

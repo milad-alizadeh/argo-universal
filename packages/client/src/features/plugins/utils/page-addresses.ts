@@ -164,6 +164,8 @@ export class PageAddresses {
     try {
       await this.client.fetchQuery(tree);
     } catch (error) {
+      if (error instanceof PageDrawError) return;
+
       this.asked.landed(key, next);
 
       throw error;
