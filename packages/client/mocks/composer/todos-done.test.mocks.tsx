@@ -22,8 +22,7 @@ export function todosDone(width: number): Story {
       const plan = canvas.getByRole('button', { name: 'Todos' });
       await expect(plan).toBeVisible();
 
-      // Every width shows the tray's row and opens the steps under it.
-      // The row starts with its icon and the count, with no "Todos" word.
+      // Every width shows the tray's row, its icon and count with no "Todos" word, and opens the steps under it.
       await expect(plan).toHaveTextContent('3/3');
       await expect(plan).not.toHaveTextContent('Todos');
       await userEvent.click(plan);
