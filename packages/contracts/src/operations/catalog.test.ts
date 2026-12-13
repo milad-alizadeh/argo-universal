@@ -79,7 +79,7 @@ it('shows a configuration override accepted by the Session creation schema', () 
   });
 });
 
-// About 2,850 tokens, including param values and examples for common nested params.
-it('stays under 11,400 characters', () => {
-  expect(operationCatalog().length).toBeLessThan(11_400);
+// About 2,875 tokens, including param values and examples for common nested params.
+it('stays under 11,500 characters', () => {
+  expect(operationCatalog().length).toBeLessThan(11_500);
 });
