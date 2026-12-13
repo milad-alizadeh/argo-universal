@@ -205,7 +205,11 @@ function ActionGroups({
         )}
         {layout.context && agents.length > 0 && (
           <FieldGroup.Section title="Context">
-            <ContextField context={layout.context} close={() => close()} />
+            <ContextField
+              context={layout.context}
+              close={() => close()}
+              labelled={false}
+            />
           </FieldGroup.Section>
         )}
         {layout.wide && (
