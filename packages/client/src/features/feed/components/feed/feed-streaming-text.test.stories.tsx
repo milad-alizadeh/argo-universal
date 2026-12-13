@@ -20,6 +20,7 @@ import {
   scrolledToEnd,
   settleWait,
 } from './feed-reader.mocks';
+import { settledTopOf } from './feed-settled-top.mocks';
 import { longSnapshot, longTail } from './feed.mocks';
 import { feedArgs } from './paged-feed.mocks';
 
@@ -156,15 +157,75 @@ async function sendAndWait(): Promise<void> {
   });
 }
 
-// A sent prompt and its answer streaming in below it: the Feed follows the end, so the newest text stays in view above the Composer.
-export const FollowsEndWhileAnswerStreams: Story = {
+const topInView = (row: HTMLElement, scroll: HTMLElement): number =>
+  row.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+
+// Reads the prompt's place in the view on every frame until the answer has streamed in full. The deadline is a timer, so it still fires when frames stop, and the failure says how far the stream and the frames had got.
+function promptTopsWhileStreaming(
+  prompt: HTMLElement,
+  scroll: HTMLElement,
+): Promise<number[]> {
+  return new Promise((resolve, reject) => {
+    const tops: number[] = [];
+    let done = false;
+
+    const deadline = setTimeout(() => {
+      done = true;
+      reject(
+        new Error(
+          `Answer streamed ${stream.streamed} of ${answerText.length} characters in ${streamDeadlineMs}ms; ${tops.length} frames were read`,
+        ),
+      );
+    }, streamDeadlineMs);
+
+    const step = (): void => {
+      if (done) return;
+      tops.push(topInView(prompt, scroll));
+
+      if (stream.streamed < answerText.length) {
+        requestAnimationFrame(step);
+      } else {
+        done = true;
+        clearTimeout(deadline);
+        resolve(tops);
+      }
+    };
+
+    requestAnimationFrame(step);
+  });
+}
+
+// A Prompt the reader sends at the end rises to the top of the view, then holds still to the pixel while its answer streams in below, past the end of the view.
+export const PinsPromptWhileAnswerStreams: Story = {
   render: () => <StreamingFeed />,
   play: async ({ canvas }) => {
     await settleLayout('wide');
     const scroll = await canvas.findByTestId(feedScrollId);
     await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
-    await sendAndWait();
-    await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
+    // The Feed's mount effect hands over `send`; wait for it rather than assume it ran.
+    await waitFor(() => expect(stream.send).not.toBeNull(), settleWait);
+    stream.send?.();
+    const prompt = await canvas.findByText(promptText);
+    await waitFor(
+      () =>
+        expect(topInView(prompt, scroll)).toBeLessThan(scroll.clientHeight / 4),
+      settleWait,
+    );
+    const pinnedTop = await settledTopOf(() => prompt);
+    const tops = await promptTopsWhileStreaming(prompt, scroll);
+    await expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
+    // The Markdown reveals the last words after the stream ends; they run on below the view, where Jump to latest offers them and the Feed does not follow.
+    await expect(
+      await canvas.findByRole(
+        'button',
+        { name: /Jump to latest/ },
+        { timeout: streamDeadlineMs },
+      ),
+    ).toBeVisible();
+    await expect(scrolledToEnd(scroll)).toBe(false);
+    await expect(
+      Math.abs(prompt.getBoundingClientRect().top - pinnedTop),
+    ).toBeLessThan(1);
   },
 };
 

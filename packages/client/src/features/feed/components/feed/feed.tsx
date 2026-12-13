@@ -120,7 +120,7 @@ function emptyFeedContent(props: Omit<FeedProps, 'partials'>): React.ReactNode {
   );
 }
 
-// A Session's rows, oldest first, from the top of the view: it opens at the newest, follows the end while an answer streams in, and keeps the reader's place when older rows page in above.
+// A Session's rows, oldest first, from the top of the view: it opens at the newest, brings a new Prompt to the top and lets its answer stream in below without scrolling, and keeps the reader's place when older rows page in above.
 export function Feed({
   partials,
   items,

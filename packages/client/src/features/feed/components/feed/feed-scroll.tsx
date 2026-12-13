@@ -15,7 +15,7 @@ import type * as React from 'react';
 import { type RefObject, useCallback } from 'react';
 import { Platform, View } from 'react-native';
 import { useFeedEndClearance } from '#lib/product/composer-cover';
-import { useFeedFade } from '#lib/product/feed-fade';
+import { useFeedFade, useFeedTopGap } from '#lib/product/feed-fade';
 import { SessionColumn } from '#lib/product/session-column';
 import { feedRowViewability } from '../feed-row-visibility';
 import {
@@ -23,7 +23,6 @@ import {
   type LimitReachedNoticeProps,
 } from '../limit-reached/limit-reached-notice';
 import type { FeedEntry } from './feed-entry';
-import { FeedGlideFrame } from './feed-glide-frame';
 import type { FeedOpening } from './feed-opening';
 import { type EntryDrawing, FeedRow } from './feed-row';
 import {
@@ -36,9 +35,19 @@ import { LoadingEarlier } from './loading-earlier';
 import { useFeedOnScroll } from './use-feed-position-save';
 import { useFeedRowData } from './use-feed-row-data';
 import { useFeedRowSize } from './use-feed-row-size';
+import { type PinnedPrompt, usePinnedPrompt } from './use-pinned-prompt';
 
-// In screens from the end: only a reader at the very end is at the end, and follows the Composer.
-const endThreshold = 0.02;
+// In screens from the end: only a reader at the very end follows the Composer.
+const followThreshold = 0.02;
+
+/*
+ * In screens from the end: a reader this close to the end has it on screen, for Jump to latest. It is wider than a
+ * line of text, so the end still reads as on screen in the frame between a row growing and the list following it: at
+ * 0.02 (about 16pt on a phone) each new line can hide the end for a frame on iOS and Android, so Jump to latest blinks.
+ * The follow keeps the narrow threshold: at 0.1, a page of older rows landing above a reader moved their row (e2e,
+ * feed/history.feature).
+ */
+const endThreshold = 0.1;
 
 /*
  * A Feed read without a Composer, as a Subagent's is, can sit in a sheet sized by its content, so its list is in
@@ -103,15 +112,16 @@ const platformProps = Platform.select({
 /*
  * Every prop here is Legend List's own. The list holds the Feed's position itself, the same way whatever the reader
  * or the Turn is doing: it follows its end at once while the reader is there (`maintainScrollAtEnd`), and keeps the
- * reader's place as rows above them page in or measure (`maintainVisibleContentPosition`). The Feed corrects
- * nothing, and scrolls only when the reader presses Jump to latest. The glide while text is written is drawn by
- * the frame around the list (feed-glide-frame.tsx), never by the list.
+ * reader's place as rows above them page in or measure (`maintainVisibleContentPosition`). A Prompt that arrives
+ * while the reader is at the end keeps room below it (`anchoredEndSpace`, use-pinned-prompt.ts), so its answer writes
+ * into that room and the Feed does not scroll as it streams. The Feed corrects nothing, and scrolls only to bring a
+ * Prompt into place and when the reader presses Jump to latest.
  */
 const feedListProps = {
   ...listTestIdProps('feed-scroll'),
   keyExtractor: rowKey,
   recycleItems: true,
-  maintainScrollAtEndThreshold: endThreshold,
+  maintainScrollAtEndThreshold: followThreshold,
   // Legend List's `isNearEnd` is within this of the end, which is what Jump to latest reads.
   onEndReachedThreshold: endThreshold,
   maintainVisibleContentPosition: true,
@@ -121,13 +131,34 @@ const feedListProps = {
 } satisfies Partial<LegendListProps<FeedRowData>>;
 
 /*
- * The Feed follows its end once a row has measured, never on the data change that adds it. On a data change a new
- * row is only Legend's estimate (138pt on a phone), so the list scrolled that far and then back by the difference
- * when the row measured: the Feed jumped up and down at its end with every row (iOS Simulator, ConversationReplay).
+ * While a Prompt is pinned or a Turn runs, the Feed follows its end only as the view and the Composer below it change
+ * size: streamed text and new rows never scroll it. They grow into the room kept below the prompt, then on below the view, where
+ * Jump to latest offers them, as ChatGPT's and v0's phone apps do.
  */
-const followEnd = {
-  on: { itemLayout: true, layout: true, footerLayout: true },
+const followComposer = { on: { layout: true, footerLayout: true } } as const;
+
+/*
+ * In a settled Session with no Prompt pinned, the Feed also follows rows that measure after it opens, so it ends above the
+ * Composer (#1811). It follows once a row has measured, never on the data change that adds it: on a data change a new
+ * row is only Legend's estimate (138pt on a phone), so the list scrolled that far and then back by the difference
+ * when the row measured (iOS Simulator, ConversationReplay).
+ */
+const followLoadedRows = {
+  on: { ...followComposer.on, itemLayout: true },
 } as const;
+
+const isLive = ({ entry }: FeedRowData): boolean =>
+  entry.type === 'live_header';
+
+function endFollowing(
+  opensAtStart: boolean | undefined,
+  pinnedPrompt: PinnedPrompt,
+  rows: readonly FeedRowData[],
+): LegendListProps<FeedRowData>['maintainScrollAtEnd'] {
+  if (opensAtStart) return false;
+
+  return pinnedPrompt || rows.some(isLive) ? followComposer : followLoadedRows;
+}
 
 // SessionColumn owns each row's side gutter, and the footer clears the Composer, so the content adds neither.
 const contentStyle = { paddingBottom: 0 } as const;
@@ -210,18 +241,31 @@ export interface FeedScrollProps extends EntryDrawing {
 function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
   const headerHeight = useFloatingHeaderHeight();
 
-  const topInset =
-    props.opensAtStart || props.alignItemsAtEnd ? 0 : headerHeight;
+  // A Feed read without a Composer, or a Session row's preview, sits under no header and pins no Prompt.
+  const withoutComposer = props.opensAtStart || props.alignItemsAtEnd;
+
+  const topInset = withoutComposer ? 0 : headerHeight;
+
+  const data = useFeedRowData(props.entries);
+
+  const pinned = usePinnedPrompt(props.list, data, {
+    offset: topInset + useFeedTopGap(),
+    atEnd: props.atEnd,
+    opensAway: props.opening.initialScrollIndex !== undefined,
+  });
+
+  const pinnedPrompt = withoutComposer ? undefined : pinned;
 
   return {
     ...feedListProps,
     ...props.opening,
     ...(props.opensAtStart ? inFlow : null),
     ...(topInset > 0 ? { contentInsetAdjustmentBehavior: 'never' } : null),
-    data: useFeedRowData(props.entries),
+    data,
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
-    maintainScrollAtEnd: props.opensAtStart ? false : followEnd,
+    maintainScrollAtEnd: endFollowing(props.opensAtStart, pinnedPrompt, data),
+    anchoredEndSpace: pinnedPrompt,
     alignItemsAtEnd: props.alignItemsAtEnd ?? false,
     onStartReached: props.onStartReached,
     onScroll: useFeedOnScroll(props.sessionId, props.list),
@@ -233,7 +277,11 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
   };
 }
 
-// The Feed draws Legend List itself, inside the frame that fades its edges and the frame that glides as text is written.
+/*
+ * The Feed draws Legend List itself, inside the frame that fades its edges. The view around them fills the Feed's
+ * space, so the list takes the pane's width again after the pane narrows and comes back. On a wide window
+ * `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
+ */
 export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const { list } = props;
   const listProps = useFeedList(props);
@@ -241,14 +289,10 @@ export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
 
   return (
-    <FeedGlideFrame
-      list={list}
-      follows={props.atEnd && !props.opensAtStart}
-      scroll={fade.frame.tracking.metrics?.offset}
-    >
+    <View className="feed-scrollbar min-h-0 flex-1">
       <ScrollFadeFrame {...fade.frame}>
         <LegendList ref={list} {...fade.list} />
       </ScrollFadeFrame>
-    </FeedGlideFrame>
+    </View>
   );
 }

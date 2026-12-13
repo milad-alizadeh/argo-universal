@@ -124,7 +124,7 @@ export function withLiveHeader(
  * Every message of a running Turn stays open until the Turn ends (ADR-0024), but the Agent writes
  * only at the Feed's end: a message with anything but the live header after it is finished, so it
  * draws no caret. Words still being said on a Conversation grow that same end, so they count as
- * being written and their row glides as it gets taller.
+ * being written.
  */
 export const isStreamingEntry = (entry: FeedEntry, next?: FeedEntry): boolean =>
   isLivePartial(entry) || (isOpenAgentMessage(entry) && endsFeed(next));

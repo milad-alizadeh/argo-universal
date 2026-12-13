@@ -20,6 +20,14 @@ const topFade = (wide: boolean): ScrollFadeEdge =>
 const bottomFade = (sessionFade: boolean): ScrollFadeEdge =>
   Platform.OS === 'web' && !sessionFade ? 'never' : 'always';
 
+// The Feed's first row starts this far below the header on a phone (feed-scroll.tsx's FeedStart, `pt-4`).
+const firstRowGap = 16;
+
+// How far below the header a Prompt rests: clear of the header's fade where there is one, else at the first row's gap.
+export function useFeedTopGap(): number {
+  return useWide() ? headerFadeDepth : firstRowGap;
+}
+
 // Glass uses its card's blur. Other Composers use a surface-coloured fade.
 export function useFeedFade(atEnd: boolean): ScrollFadeOptions {
   const wide = useWide();
