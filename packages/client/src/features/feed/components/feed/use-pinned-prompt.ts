@@ -132,29 +132,41 @@ function land(
   void list.current?.scrollToEnd({ animated: false });
 }
 
-// Scrolls each Prompt into place once, the first time it and every row after it have measured.
+/*
+ * Scrolls each Prompt into place once, the first time it and every row after it have measured. Once its answer has
+ * outgrown the room, which is then empty, the Prompt is told as outgrown and lets go: the room has nothing left to
+ * keep, and Legend resizing it as older rows page in above would move the row being read.
+ */
+interface Placing {
+  offset: number;
+  room: Room;
+  onOutgrown: (key: string) => void;
+}
+
 function useScrollIntoPlace(
   list: FeedList,
-  offset: number,
-  room: Room,
+  { offset, room, onOutgrown }: Placing,
 ): OnReady {
   const placed = useRef('');
   const reduced = useReducedMotionNow();
 
-  return ({ anchorKey, anchorIndex }) => {
+  return ({ anchorKey, anchorIndex, size }) => {
     if (room === 'none' || anchorIndex === undefined || anchorKey === undefined)
       return;
 
-    if (anchorKey === placed.current) return;
-    placed.current = anchorKey;
-    land(list, { room, index: anchorIndex, offset, animated: !reduced });
+    if (anchorKey !== placed.current) {
+      placed.current = anchorKey;
+      land(list, { room, index: anchorIndex, offset, animated: !reduced });
+    }
+
+    if (size === 0) onOutgrown(anchorKey);
   };
 }
 
 /*
  * A Prompt that arrives while the reader is at the Feed's end rests at the top of the view, with room kept below it
  * for the answer, so the answer writes downward into that room and the Feed never scrolls while it streams. Once the
- * answer outgrows the room it runs on below the view, where Jump to latest offers it. A Turn still running when the
+ * answer outgrows the room it runs on below the view, where Jump to latest offers it, and the Prompt keeps no room. A Turn still running when the
  * Feed opens at its end lands in place without motion; a settled one keeps no room, so the Feed ends above the
  * Composer. A Prompt that pages in above, from a Turn longer than a page, is history and pins nothing, as does one
  * that arrives while the reader is away from the end.
@@ -176,10 +188,19 @@ export function usePinnedPrompt(
   const anchorIndex = rows.findLastIndex(isPrompt);
   const prompt = rows[anchorIndex];
   const room = roomFor(rows, anchorIndex, useOpenedOn(rows, opensAway));
-  const arrivedAway = useArrivedAway(prompt && rowKey(prompt), atEnd);
-  const onReady = useScrollIntoPlace(list, offset, room);
+  const key = prompt && rowKey(prompt);
+  const arrivedAway = useArrivedAway(key, atEnd);
+  const [outgrown, setOutgrown] = useState<string>();
+
+  const onReady = useScrollIntoPlace(list, {
+    offset,
+    room,
+    onOutgrown: setOutgrown,
+  });
 
   if (room === 'none' || (room === 'moves' && arrivedAway)) return undefined;
+
+  if (key === outgrown) return undefined;
 
   return { anchorIndex, anchorOffset: offset, onReady };
 }

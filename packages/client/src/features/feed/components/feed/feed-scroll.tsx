@@ -37,10 +37,15 @@ import { useFeedRowData } from './use-feed-row-data';
 import { useFeedRowSize } from './use-feed-row-size';
 import { type PinnedPrompt, usePinnedPrompt } from './use-pinned-prompt';
 
+// In screens from the end: only a reader at the very end follows the Composer.
+const followThreshold = 0.02;
+
 /*
- * In screens from the end: a reader this close to the end is at it, and follows the Composer. It is wider than a line
- * of text, so the end still reads as on screen in the frame between a row growing and the list following it: at 0.02
- * (about 16pt on a phone) each new line can hide the end for a frame on iOS and Android, so Jump to latest blinks.
+ * In screens from the end: a reader this close to the end has it on screen, for Jump to latest. It is wider than a
+ * line of text, so the end still reads as on screen in the frame between a row growing and the list following it: at
+ * 0.02 (about 16pt on a phone) each new line can hide the end for a frame on iOS and Android, so Jump to latest blinks.
+ * The follow keeps the narrow threshold: at 0.1, a page of older rows landing above a reader moved their row (e2e,
+ * feed/history.feature).
  */
 const endThreshold = 0.1;
 
@@ -116,7 +121,7 @@ const feedListProps = {
   ...listTestIdProps('feed-scroll'),
   keyExtractor: rowKey,
   recycleItems: true,
-  maintainScrollAtEndThreshold: endThreshold,
+  maintainScrollAtEndThreshold: followThreshold,
   // Legend List's `isNearEnd` is within this of the end, which is what Jump to latest reads.
   onEndReachedThreshold: endThreshold,
   maintainVisibleContentPosition: true,
