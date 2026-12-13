@@ -74,7 +74,7 @@ const actImplementations = (
   sources: SessionHandlerSources,
 ): Pick<SessionOperationImplementations, Exclude<ActId, ScheduleId>> => ({
   ...queueImplementations(sources),
-  'session.handoff': ({ sessionId }) => handoffSession(sources, sessionId),
+  'session.handoff': (input) => handoffSession(sources, input),
   'session.closeFollowThrough': async ({ sessionId }) => {
     sources.open.admit();
 

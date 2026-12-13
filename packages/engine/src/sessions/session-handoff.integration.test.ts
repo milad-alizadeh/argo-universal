@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it, onTestFinished } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
+import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 
 const handoffCommand = '/$handoff';
 
@@ -108,4 +109,110 @@ it('reports a missing Handoff document in the source Feed', async () => {
   expect(after.sessions.map(({ sessionId }) => sessionId)).toEqual([
     source.sessionId,
   ]);
+});
+
+it('hands a transcript of the whole Session to another Agent without a Turn on the source Agent', async () => {
+  const requests: PromptRequest[] = [];
+
+  const host = await startAcpEngine({
+    steps: [],
+    otherAgents: ['other'],
+    responses: {
+      'session/prompt': [
+        { prompt: 'Read the transcript', requests },
+        {
+          requests,
+          steps: [
+            {
+              type: 'update',
+              update: {
+                sessionUpdate: 'agent_message_chunk',
+                content: { type: 'text', text: 'The flaky test is fixed.' },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  const source = await host.caller.session.new({
+    ...emptySessionInput,
+    checkout: { type: 'worktree', baseBranch: 'main' },
+  });
+
+  await host.caller.session.prompt({
+    ...source,
+    prompt: [{ type: 'text', text: 'Fix the flaky test' }],
+  });
+
+  await waitForAcpSessionIdle(host, source.sessionId);
+  requests.length = 0;
+
+  const next = await host.caller.session.handoff({
+    ...source,
+    agent: 'other',
+    handover: 'transcript',
+  });
+
+  await waitForAcpSessionIdle(host, next.sessionId);
+
+  expect(requests.map(({ prompt }) => prompt)).toEqual([
+    [
+      {
+        type: 'text',
+        text: expect.stringMatching(/^Read the transcript at /),
+      },
+    ],
+  ]);
+
+  const path = documentPath(requests[0]);
+
+  onTestFinished(() => rm(dirname(path), { recursive: true, force: true }));
+
+  const transcript = await readFile(path, 'utf8');
+
+  expect(transcript).toContain('Fix the flaky test');
+  expect(transcript).toContain('The flaky test is fixed.');
+
+  const [{ checkout }, fresh] = await Promise.all([
+    host.caller.session.get(source),
+    host.caller.session.get(next),
+  ]);
+
+  expect(fresh.agent).toBe('other');
+
+  const sourceFeed = await host.caller.feed.page({
+    ...source,
+    direction: 'tail',
+  });
+
+  expect(sourceFeed.rows).toContainEqual(
+    expect.objectContaining({
+      sessionUpdate: 'notice',
+      _meta: {
+        argo: { continuedIn: { sessionId: next.sessionId, agent: 'other' } },
+      },
+    }),
+  );
+  expect(fresh.checkout).toMatchObject({
+    type: 'starter',
+    path: checkout.path,
+  });
+});
+
+it('refuses an Agent that is not installed before any Turn', async () => {
+  const requests: PromptRequest[] = [];
+
+  const { caller } = await startAcpEngine({
+    steps: [],
+    responses: { 'session/prompt': [{ prompt: handoffCommand, requests }] },
+  });
+
+  const source = await caller.session.new(emptySessionInput);
+
+  await expect(
+    caller.session.handoff({ ...source, agent: 'missing' }),
+  ).rejects.toThrow('Agent "missing" is not installed.');
+  expect(requests).toEqual([]);
 });

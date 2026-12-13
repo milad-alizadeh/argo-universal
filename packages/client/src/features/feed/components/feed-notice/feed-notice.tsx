@@ -6,6 +6,7 @@ import {
 } from '@repo/contracts';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
+import { ContinuedNotice } from './continued-notice';
 import {
   isKnownSeverity,
   NoticeMessage,
@@ -63,8 +64,12 @@ export interface FeedNoticeProps {
 
 // A Notice or a Compaction: one status row, never opened.
 export function FeedNotice({ row }: FeedNoticeProps): React.JSX.Element {
-  const skip =
-    row.sessionUpdate === 'notice' && row._meta?.argo?.skippedSchedule;
+  const argo = row.sessionUpdate === 'notice' ? row._meta?.argo : undefined;
+
+  if (argo?.continuedIn)
+    return <ContinuedNotice sessionId={argo.continuedIn.sessionId} />;
+
+  const skip = argo?.skippedSchedule;
 
   if (skip) {
     const day = new Intl.DateTimeFormat(undefined, {

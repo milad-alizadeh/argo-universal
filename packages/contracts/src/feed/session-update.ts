@@ -122,6 +122,13 @@ export const Notice = z.strictObject({
           delayMs: z.int(),
         })
         .optional(),
+      // A Handoff's last row in the Session it continued: the new Session and the Agent it runs.
+      continuedIn: z
+        .strictObject({
+          sessionId: z.string(),
+          agent: z.string(),
+        })
+        .optional(),
     }),
   ),
 });

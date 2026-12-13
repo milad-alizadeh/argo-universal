@@ -18,6 +18,8 @@ export * from './changes';
 
 export * from './close';
 
+export * from './handoff';
+
 export * from './open';
 
 export * from './counts';

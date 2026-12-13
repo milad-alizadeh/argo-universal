@@ -13,6 +13,7 @@ import {
   missingArgoToolsNotice,
   unrecognisedNotice,
   conversationFailedNotice,
+  continuedInNewSession,
   warningNotice,
 } from './feed-notice-fixtures';
 
@@ -40,6 +41,9 @@ export const ConversationFailed: Story = { args: conversationFailedNotice };
 
 // The Agent never loaded Argo's MCP server, so it can't keep a checklist.
 export const ArgoToolsMissing: Story = { args: missingArgoToolsNotice };
+
+// A Handoff left this Session: the row opens the one that continues it.
+export const ContinuedInNewSession: Story = { args: continuedInNewSession };
 
 export const Warning: Story = { args: warningNotice };
 

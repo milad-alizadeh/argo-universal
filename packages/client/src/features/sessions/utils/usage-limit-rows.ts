@@ -13,7 +13,7 @@ const minutesInHour = 60;
 
 const hoursInDay = 24;
 
-const fullPercent = 100;
+export const fullPercent = 100;
 
 const windowOrder: Record<NonNullable<UsageLimit['window']>, number> = {
   five_hour: 0,
@@ -129,3 +129,9 @@ export function usageLimitRows(
     .map((limit) => usageLimitRow(limit, now))
     .filter((row) => row !== undefined);
 }
+
+// "Resets in 2h 14m" for a limit whose reset is still ahead; none when it gave none or it has passed.
+export const limitResetLabel = (
+  limit: UsageLimit,
+  now: Date,
+): string | undefined => resetLabel(untilReset(limit, now));

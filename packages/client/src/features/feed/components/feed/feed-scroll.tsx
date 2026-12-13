@@ -16,7 +16,12 @@ import { type RefObject, useCallback } from 'react';
 import { Platform, View } from 'react-native';
 import { useFeedEndClearance } from '#lib/product/composer-cover';
 import { useFeedFade } from '#lib/product/feed-fade';
+import { SessionColumn } from '#lib/product/session-column';
 import { feedRowViewability } from '../feed-row-visibility';
+import {
+  LimitReachedNotice,
+  type LimitReachedNoticeProps,
+} from '../limit-reached/limit-reached-notice';
 import type { FeedEntry } from './feed-entry';
 import { FeedGlideFrame } from './feed-glide-frame';
 import type { FeedOpening } from './feed-opening';
@@ -146,6 +151,22 @@ function FeedEnd(): React.JSX.Element {
 
 const feedEnd = <FeedEnd />;
 
+// The Feed's end: the limit Notice in the Session's column, when the Agent is out of credit, then the clearance.
+function feedFooter(
+  limitReached: LimitReachedNoticeProps | undefined,
+): React.JSX.Element {
+  if (!limitReached) return feedEnd;
+
+  return (
+    <>
+      <SessionColumn className="pt-6">
+        <LimitReachedNotice {...limitReached} />
+      </SessionColumn>
+      {feedEnd}
+    </>
+  );
+}
+
 type RenderRow = (
   row: LegendListRenderItemProps<FeedRowData>,
 ) => React.JSX.Element;
@@ -182,6 +203,8 @@ export interface FeedScrollProps extends EntryDrawing {
   opensAtStart?: boolean;
   alignItemsAtEnd?: boolean;
   sessionId?: string;
+  // Drawn after the last row while the Session's Agent is out of credit.
+  limitReached?: LimitReachedNoticeProps;
 }
 
 function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
@@ -206,7 +229,7 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     contentContainerStyle:
       topInset > 0 ? { ...contentStyle, paddingTop: topInset } : contentStyle,
     ListHeaderComponent: <FeedStart loading={props.loadingOlder} />,
-    ListFooterComponent: feedEnd,
+    ListFooterComponent: feedFooter(props.limitReached),
   };
 }
 

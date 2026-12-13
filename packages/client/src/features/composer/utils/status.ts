@@ -23,6 +23,8 @@ export interface ComposerStatusProps {
       onManage: () => void;
       onSignInWithAnotherAccount?: () => void;
     };
+    // Opens the Handoff dialog, to continue the Session on another Agent.
+    onHandoff?: () => void;
   };
   context?: ComposerContext;
 }
