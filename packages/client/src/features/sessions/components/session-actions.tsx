@@ -64,7 +64,7 @@ function handoffAction({
     handoff && (
       <Action
         key="handoff"
-        label="Handoff"
+        label="Handoff…"
         icon="arrow-right"
         disabled={handoff.pending || isTurnActive(status)}
         onPress={handoff.onPress}

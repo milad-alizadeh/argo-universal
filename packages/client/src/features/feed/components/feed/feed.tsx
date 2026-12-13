@@ -15,6 +15,7 @@ import type { FeedViewItem } from '../../view/feed-view';
 import { usePartialTranscripts } from '../../view/use-partial-transcripts';
 import { drawnFeedItems } from '../drawn-feed-item';
 import { FeedImages } from '../feed-images';
+import type { LimitReachedNoticeProps } from '../limit-reached/limit-reached-notice';
 import { withoutDisclosedTurnEnds } from '../turn-end/turn-end';
 import { newestKeyOf, withLiveHeader } from './feed-entry';
 import { FeedList, type FeedListProps } from './feed-list';
@@ -47,6 +48,8 @@ export interface FeedProps {
   opensAtStart?: boolean;
   // The Session row's preview opens at the latest message and leaves the Session's reading position alone.
   preview?: boolean;
+  // Drawn after the last row while the Session's Agent is out of credit.
+  limitReached?: LimitReachedNoticeProps;
 }
 
 // An empty Feed's end is always on screen, even when its rows are hidden.

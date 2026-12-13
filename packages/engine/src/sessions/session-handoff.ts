@@ -1,14 +1,22 @@
-import { lstat, mkdtemp, rm } from 'node:fs/promises';
+import { lstat, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  type HandoffHandover,
+  type SessionHandoffInput,
+} from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
 import { waitFor } from 'xstate';
+import { requireInstalledAgent } from '../agents';
 import { startSessionCreation } from './creation/session-creation';
+import { conversationDocument } from './handoff-conversation';
 import { sessionOrigin, userOrigin } from './prompt-sender';
 import { requireWritableSession } from './session-command';
+import { writeSessionNotice } from './session-notice';
 import { startPromptOn } from './session-prompt';
+import { readSessionRow } from './session-record';
 import type { HandlerSources } from './session-sources';
-import type { SessionStarter } from './session-starter';
+import { SessionStarter } from './session-starter';
 import type { TurnHappening } from './turn-happenings';
 
 type GenerationSources = HandlerSources<
@@ -18,74 +26,134 @@ type GenerationSources = HandlerSources<
 
 type HandoffSources = GenerationSources &
   Parameters<typeof startSessionCreation>[0] &
-  HandlerSources<'findFeed', 'queued'>;
+  HandlerSources<
+    'findFeed' | 'findWriter' | 'database' | 'readSession',
+    'queued' | 'write'
+  >;
+
+type HandoffSource = { sessionId: string; title: string };
 
 type HandoffTurnEnd = Extract<TurnHappening, { type: 'turn.ended' }>;
 
 export async function handoffSession(
   sources: HandoffSources,
-  sessionId: string,
+  input: SessionHandoffInput,
 ): Promise<{ sessionId: string }> {
-  const source = requireWritableSession(sources.open.queued(sessionId));
+  const source = requireWritableSession(sources.open.queued(input.sessionId));
+  const agent = input.agent ?? source.agent;
+
+  // Checked before the summary Turn, so an Agent that is not installed costs nothing.
+  requireInstalledAgent(sources.installedAgents, agent);
 
   try {
-    const { path, startedFrom } = await generateHandoff(sources, sessionId);
-
-    const creation = await startSessionCreation(
-      sources,
-      {
-        agent: source.agent,
-        projectId: source.projectId,
-        checkout: { type: 'starter' },
-        configOptions: [],
-        prompt: [
-          {
-            type: 'text',
-            text: `Read the handoff document at ${JSON.stringify(path)} and continue the work it describes.`,
-          },
-        ],
-      },
-      {
-        ...sessionOrigin(sessionId, source.title),
-        startedFrom: startedFrom ?? undefined,
-      },
-    );
-
-    const started = await creation.accepted;
-
-    if (!started.turnId)
-      throw handoffFailed('The new Session did not accept its initial Prompt.');
-
-    return { sessionId: started.sessionId };
+    return await continueInNewSession(sources, { ...source, agent }, input);
   } catch (cause) {
-    sources.findFeed(sessionId)?.send({
-      type: 'feed.change',
-      turnId: null,
-      change: {
-        type: 'upsert',
-        update: {
-          id: sources.createId(),
-          sessionUpdate: 'notice',
-          state: 'settled',
-          severity: 'warning',
-          title: 'Handoff failed',
-          description: 'The handoff could not be completed.',
-        },
-      },
-    });
+    noticeHandoffFailed(sources, input.sessionId);
     throw cause;
   }
 }
 
-async function generateHandoff(
-  sources: GenerationSources,
+type HandoffOrigin = { agent: string; projectId: string; title: string };
+
+async function continueInNewSession(
+  sources: HandoffSources,
+  origin: HandoffOrigin,
+  input: SessionHandoffInput,
+): Promise<{ sessionId: string }> {
+  const { sessionId, handover = 'summary' } = input;
+
+  const { path, startedFrom } = await generateHandoff(
+    sources,
+    { sessionId, title: origin.title },
+    handover,
+  );
+
+  const creation = await startSessionCreation(
+    sources,
+    {
+      agent: origin.agent,
+      projectId: origin.projectId,
+      checkout: { type: 'starter' },
+      configOptions: [],
+      prompt: [{ type: 'text', text: handoffPrompt(handover, path) }],
+    },
+    {
+      ...sessionOrigin(sessionId, origin.title),
+      startedFrom: startedFrom ?? undefined,
+    },
+  );
+
+  const started = await creation.accepted;
+
+  if (!started.turnId)
+    throw handoffFailed('The new Session did not accept its initial Prompt.');
+
+  await noticeContinued(sources, sessionId, {
+    sessionId: started.sessionId,
+    agent: origin.agent,
+  });
+
+  return { sessionId: started.sessionId };
+}
+
+// The old Session's row that opens the one continuing it.
+const noticeContinued = (
+  sources: HandoffSources,
   sessionId: string,
+  continuedIn: { sessionId: string; agent: string },
+): Promise<void> =>
+  writeSessionNotice(sources, {
+    sessionId,
+    notice: {
+      id: sources.createId(),
+      sessionUpdate: 'notice',
+      state: 'settled',
+      severity: 'info',
+      title: 'Continued in a new Session',
+      _meta: { argo: { continuedIn } },
+    },
+  });
+
+function noticeHandoffFailed(sources: HandoffSources, sessionId: string): void {
+  sources.findFeed(sessionId)?.send({
+    type: 'feed.change',
+    turnId: null,
+    change: {
+      type: 'upsert',
+      update: {
+        id: sources.createId(),
+        sessionUpdate: 'notice',
+        state: 'settled',
+        severity: 'warning',
+        title: 'Handoff failed',
+        description: 'The handoff could not be completed.',
+      },
+    },
+  });
+}
+
+const handoffPrompt = (handover: HandoffHandover, path: string): string =>
+  handover === 'summary'
+    ? `Read the handoff document at ${JSON.stringify(path)} and continue the work it describes.`
+    : `Read the conversation at ${JSON.stringify(path)} and continue the work it describes.`;
+
+async function generateHandoff(
+  sources: HandoffSources,
+  source: HandoffSource,
+  handover: HandoffHandover,
 ): Promise<{ path: string; startedFrom: SessionStarter | null }> {
   const directory = await mkdtemp(join(tmpdir(), 'session-handoff-'));
-  const path = join(directory, 'handoff.md');
+
+  const path = join(
+    directory,
+    `${handover === 'summary' ? 'handoff' : 'conversation'}.md`,
+  );
 
   try {
-    const startedFrom = await runHandoffTurn(sources, sessionId, path);
+    const startedFrom =
+      handover === 'summary'
+        ? await runHandoffTurn(sources, source.sessionId, path)
+        : await writeConversation(sources, source, path);
 
     const document = await lstat(path).catch(() => null);
 
@@ -97,6 +165,23 @@ async function generateHandoff(
     await rm(directory, { recursive: true, force: true }).catch(() => {});
     throw cause;
   }
+}
+
+// Written by Argo from the Feed, with no Turn, so it works for an Agent that is out of credit.
+async function writeConversation(
+  sources: HandoffSources,
+  { sessionId, title }: HandoffSource,
+  path: string,
+): Promise<SessionStarter | null> {
+  await writeFile(path, conversationDocument(sources, sessionId, title));
+
+  const row = readSessionRow(
+    { database: sources.database, writer: sources.findWriter() },
+    sessionId,
+  );
+
+  // The new Session continues this one, so it keeps who started this one.
+  return SessionStarter.safeParse(row?.startedFrom).data ?? null;
 }
 
 async function awaitFinishedTurn(

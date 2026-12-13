@@ -109,3 +109,15 @@ export const SkippedWhileWaiting = skippedSchedule(
   'waiting',
   Date.UTC(2026, 10, 25, 9),
 );
+
+// A Handoff's row in the Session it left: it opens the new Session.
+export const continuedNotice = {
+  row: {
+    ...noticeOf('info'),
+    title: 'Continued in a new Session',
+    description: undefined,
+    _meta: {
+      argo: { continuedIn: { sessionId: 'session-next', agent: 'nova' } },
+    },
+  },
+} satisfies FeedNoticeProps;

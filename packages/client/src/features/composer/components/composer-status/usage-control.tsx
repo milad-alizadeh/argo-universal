@@ -1,3 +1,4 @@
+import { Button } from '@repo/kit/primitives/actions/button';
 import { ListSection } from '@repo/kit/primitives/lists/list';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { Menu, type MenuAction } from '@repo/kit/primitives/overlays/menu';
@@ -139,6 +140,14 @@ function UsageSheetContent({ usage, close }: ContentProps): JSX.Element {
     <StatusSheetList>
       {usage.account && usageAccountSection(usage.account, close)}
       <ListSection>{usage.limits.map(usageLimitItem)}</ListSection>
+      {usage.onHandoff && (
+        <ListSection>
+          <ListItem
+            title={handoffLabel}
+            onPress={() => close(usage.onHandoff)}
+          />
+        </ListSection>
+      )}
     </StatusSheetList>
   );
 }
@@ -168,6 +177,28 @@ function usageLimitItem(limit: UsageLimit): JSX.Element {
   );
 }
 
+const handoffLabel = 'Handoff to another Agent…';
+
+// Continues the Session on another Agent, once the popover has closed, as Manage does.
+function UsageHandoff({
+  onHandoff,
+  close,
+}: {
+  onHandoff: () => void;
+  close: Close;
+}): JSX.Element {
+  return (
+    <View className="mt-1 border-t border-hairline px-2 pt-2">
+      <Button
+        variant="text"
+        size="sm"
+        label={handoffLabel}
+        onPress={() => close(onHandoff)}
+      />
+    </View>
+  );
+}
+
 // The detail mounts as the popover or sheet opens, so each opening asks once for a fresh reading.
 function useRefreshOnOpen({ onOpen }: UsageProps['usage']): void {
   useEffect(() => {
@@ -186,6 +217,9 @@ function UsageContent({ usage, close }: ContentProps): JSX.Element {
       {usage.limits.map((limit) => (
         <UsageLimitRow key={limit.label} limit={limit} />
       ))}
+      {usage.onHandoff && (
+        <UsageHandoff onHandoff={usage.onHandoff} close={close} />
+      )}
     </View>
   );
 }

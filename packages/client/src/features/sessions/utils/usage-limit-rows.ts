@@ -129,3 +129,9 @@ export function usageLimitRows(
     .map((limit) => usageLimitRow(limit, now))
     .filter((row) => row !== undefined);
 }
+
+// "Resets in 2h 14m" for a limit whose reset is still ahead; none when it gave none or it has passed.
+export const limitResetLabel = (
+  limit: UsageLimit,
+  now: Date,
+): string | undefined => resetLabel(untilReset(limit, now));
