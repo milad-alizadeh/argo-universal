@@ -18,7 +18,7 @@ import {
 } from '@repo/git';
 import type { createRejectionCounter } from '@repo/machine-log';
 import { TRPCError } from '@trpc/server';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { notifyProjectChanges } from './changes';
 
 // One git common directory is one Project, whichever of its checkouts registered it.
@@ -43,10 +43,14 @@ function storeProject(database: Database, repository: Repository): string {
   const { mainCheckout } = repository;
   const metadata = { path: mainCheckout, name: basename(mainCheckout) };
 
+  // Adding a removed Project's folder again lists it once more, with its archived Sessions.
   database
     .insert(project)
     .values({ id, ...metadata })
-    .onConflictDoUpdate({ target: project.id, set: metadata })
+    .onConflictDoUpdate({
+      target: project.id,
+      set: { ...metadata, removedAt: null },
+    })
     .run();
 
   return id;
@@ -155,7 +159,7 @@ const readFolderCheckoutChoice = (
 async function readProjectDetail({
   path,
   checkoutChoice,
-}: StoredProject): Promise<ProjectDetail> {
+}: Pick<StoredProject, 'path' | 'checkoutChoice'>): Promise<ProjectDetail> {
   if (!(await isFolder(path)))
     return {
       checkoutChoice: checkoutChoice ?? { type: 'main' },
@@ -186,7 +190,7 @@ export async function readProjectCheckoutChoice(
 }
 
 export async function readStoredProject(
-  storedProject: StoredProject,
+  { removedAt: _removedAt, ...storedProject }: StoredProject,
   rejections: Rejections,
 ): Promise<ProjectInfo> {
   const detail = await readProjectDetail(storedProject);
@@ -208,6 +212,7 @@ export function readProjects(
     database
       .select()
       .from(project)
+      .where(isNull(project.removedAt))
       .all()
       .map((storedProject): Promise<ProjectInfo> =>
         readStoredProject(storedProject, rejections),
@@ -215,10 +220,11 @@ export function readProjects(
   );
 }
 
-// Every registered Project's folder: what any Plugin may read (ADR-0030).
+// Every listed Project's folder: what any Plugin may read (ADR-0030).
 export const readProjectPaths = (database: Database): string[] =>
   database
     .select({ path: project.path })
     .from(project)
+    .where(isNull(project.removedAt))
     .all()
     .map(({ path }) => path);

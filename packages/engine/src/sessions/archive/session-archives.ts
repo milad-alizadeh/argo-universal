@@ -1,5 +1,9 @@
 import type { SessionArchiveOutput } from '@repo/contracts';
 import type { CheckoutCleanupRisk } from '@repo/git';
+import {
+  markProjectRemoved,
+  readActiveProjectSessionIds,
+} from '../../projects';
 import type { SessionHandlerSources } from '../session-sources';
 import {
   archiveSession,
@@ -34,6 +38,23 @@ export class SessionArchives {
     fingerprint?: string,
   ): Promise<SessionArchiveOutput> {
     return archiveSession(this.sources, sessionId, { fingerprint });
+  }
+
+  /*
+   * Removing a Project archives each of its Sessions first, so their Agents, Runs and Checkouts close as an
+   * archive closes them. A working Session refuses before any is archived; a failed archive leaves the Project listed.
+   */
+  public async removeProject(projectId: string): Promise<void> {
+    const sessionIds = readActiveProjectSessionIds(
+      this.sources.database,
+      projectId,
+    );
+
+    for (const sessionId of sessionIds) requireIdle(this.sources, sessionId);
+
+    for (const sessionId of sessionIds) await this.archive(sessionId);
+
+    markProjectRemoved(this.sources.database, projectId);
   }
 
   public archiveOwn(sessionId: string): Promise<SessionArchiveOutput> {

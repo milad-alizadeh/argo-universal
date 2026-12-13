@@ -102,6 +102,7 @@ export interface ProjectListHeadingProps {
   onToggle: (id: string) => void;
   onNewSession?: (projectId: string) => void;
   onProjectSettings?: (projectName: string, projectId: string) => void;
+  onRemoveProject?: (projectName: string, projectId: string) => void;
 }
 
 function useProjectAction(
@@ -115,24 +116,38 @@ function useProjectAction(
 
 type HeadingActions = Pick<
   ProjectHeadingProps,
-  'onToggle' | 'onAdd' | 'onProjectSettings'
+  'onToggle' | 'onAdd' | 'onProjectSettings' | 'onRemove'
 >;
+
+// A call that names the Project, kept to one identity per Project.
+function useNamedProjectAction(
+  action: ((projectName: string, projectId: string) => void) | undefined,
+  name: string,
+  projectId: string,
+): (() => void) | undefined {
+  const run = useCallback(
+    () => action?.(name, projectId),
+    [action, name, projectId],
+  );
+
+  return action ? run : undefined;
+}
 
 function useHeadingActions(props: ProjectListHeadingProps): HeadingActions {
   const { id, onToggle } = props;
   const toggle = useCallback(() => onToggle(id), [id, onToggle]);
 
-  const { name, projectId, onProjectSettings } = props;
-
-  const settings = useCallback(
-    () => onProjectSettings?.(name, projectId),
-    [name, projectId, onProjectSettings],
-  );
+  const { name, projectId } = props;
 
   return {
     onToggle: toggle,
-    onAdd: useProjectAction(props.onNewSession, props.projectId),
-    onProjectSettings: onProjectSettings ? settings : undefined,
+    onAdd: useProjectAction(props.onNewSession, projectId),
+    onProjectSettings: useNamedProjectAction(
+      props.onProjectSettings,
+      name,
+      projectId,
+    ),
+    onRemove: useNamedProjectAction(props.onRemoveProject, name, projectId),
   };
 }
 

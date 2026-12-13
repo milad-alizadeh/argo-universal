@@ -38,6 +38,7 @@ type ServerActions = Pick<
   | 'onArchive'
   | 'onUnarchive'
   | 'onArchiveMany'
+  | 'onRemoveProject'
 > & { onRowsDrawn: (sessionIds: readonly string[]) => void };
 
 interface SessionProject {
@@ -164,6 +165,7 @@ function idsByServer(
 }
 
 type Latest = MergedList & {
+  projectOf: MergedSessions['projectOf'];
   servers: readonly ServerSessions[];
   allServers: readonly ServerSessions[];
   reportsRows: boolean;
@@ -179,6 +181,21 @@ function unarchiveOnServers(id: string, latest: Latest): void {
   const original = latest.originalIdOf(id);
 
   if (original) latest.serverOf(id)?.onUnarchive(original);
+}
+
+// Asks the Server that holds the Project, which draws its own alert.
+function removeProjectOnServer(
+  name: string,
+  key: string,
+  latest: Latest,
+): void {
+  const owner = latest.projectOf(key);
+
+  if (!owner) return;
+
+  latest.allServers
+    .find(({ serverId }) => serverId === owner.serverId)
+    ?.onRemoveProject({ id: owner.projectId, name });
 }
 
 function loadMoreOnServers({ servers }: Latest): void {
@@ -233,6 +250,8 @@ function useServerActions(
       onArchive: (id) => archiveOnServers([id], latest.current),
       onUnarchive: (id) => unarchiveOnServers(id, latest.current),
       onArchiveMany: (ids) => archiveOnServers(ids, latest.current),
+      onRemoveProject: (name, key) =>
+        removeProjectOnServer(name, key, latest.current),
       onRowsDrawn: (ids) => {
         drawnRows.current = ids;
 
@@ -255,20 +274,28 @@ export function useMergedSessions(
 ): MergedSessions & ServerActions & Pick<ServerSessions, 'plugins'> {
   const list = useMemo(() => merged(servers), [servers]);
 
-  const latest = useRef<Latest>({ ...list, servers, allServers, reportsRows });
-
-  useLayoutEffect(() => {
-    latest.current = { ...list, servers, allServers, reportsRows };
-  });
-
-  const actions = useServerActions(latest, reportsRows);
-
   const projects = usePartsMemo(
     servers,
     projectsOf,
     (before, after) =>
       before.serverId === after.serverId && before.projects === after.projects,
   );
+
+  const { projectOf } = projects;
+
+  const latest = useRef<Latest>({
+    ...list,
+    projectOf,
+    servers,
+    allServers,
+    reportsRows,
+  });
+
+  useLayoutEffect(() => {
+    latest.current = { ...list, projectOf, servers, allServers, reportsRows };
+  });
+
+  const actions = useServerActions(latest, reportsRows);
 
   const agents = usePartsMemo(
     servers.map((server) => server.agents),

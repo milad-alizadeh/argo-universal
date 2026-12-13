@@ -2,6 +2,7 @@ import type { PluginProjectInfo } from '@repo/contracts/plugins';
 import type { Database } from '@repo/db';
 import { project } from '@repo/db/schema';
 import { readOriginUrl } from '@repo/git';
+import { isNull } from 'drizzle-orm';
 
 // How a Project's origin is read; git by default, a fake in tests that count reads.
 export type ReadOrigin = (path: string) => Promise<string | null>;
@@ -26,6 +27,7 @@ function registeredProjects(
   return database
     .select({ id: project.id, path: project.path, name: project.name })
     .from(project)
+    .where(isNull(project.removedAt))
     .all();
 }
 
@@ -34,6 +36,7 @@ export function readPluginProjectIds(database: Database): string[] {
   return database
     .select({ id: project.id })
     .from(project)
+    .where(isNull(project.removedAt))
     .all()
     .map(({ id }) => id);
 }

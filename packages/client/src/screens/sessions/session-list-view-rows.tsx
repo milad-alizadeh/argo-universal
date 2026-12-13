@@ -38,6 +38,7 @@ type ListActions = Pick<
   | 'onNewSession'
   | 'onStartSession'
   | 'onProjectSettings'
+  | 'onRemoveProject'
   | 'onSelect'
   | 'onRename'
   | 'onArchive'
@@ -52,6 +53,7 @@ function listActions(props: SessionListViewProps): ListActions {
     onNewSession: props.onNewSessionInProject,
     onStartSession: props.onNewSession,
     onProjectSettings: props.onProjectSettings,
+    onRemoveProject: props.onRemoveProject,
     onSelect: props.onSelect,
     onRename: props.onRename,
     onArchive: props.onArchive,

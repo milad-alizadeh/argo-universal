@@ -1,5 +1,6 @@
 import type { Database } from '@repo/db';
 import { project } from '@repo/db/schema';
+import { isNull } from 'drizzle-orm';
 import type { WriterActorRef } from '../storage';
 import { forgetProjectOrigins } from './plugin-projects';
 
@@ -63,7 +64,12 @@ class ProjectMembership {
 
 function projectIds(database: Database): string {
   return JSON.stringify(
-    database.select({ id: project.id }).from(project).orderBy(project.id).all(),
+    database
+      .select({ id: project.id })
+      .from(project)
+      .where(isNull(project.removedAt))
+      .orderBy(project.id)
+      .all(),
   );
 }
 

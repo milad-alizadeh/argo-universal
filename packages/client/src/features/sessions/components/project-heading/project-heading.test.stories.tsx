@@ -8,6 +8,10 @@ const onAdd = fn();
 
 const onProjectSettings = fn();
 
+const onRemove = fn();
+
+const removeProject = { name: 'Remove Project' };
+
 const newSession = { name: 'New Session' };
 
 const projectSettings = { name: 'Project settings' };
@@ -26,6 +30,7 @@ const meta = {
   beforeEach: (): void => {
     onAdd.mockClear();
     onProjectSettings.mockClear();
+    onRemove.mockClear();
   },
 } satisfies Meta<typeof ProjectHeading>;
 
@@ -92,5 +97,26 @@ export const WithoutHandlers: Story = {
     await settleLayout('phone');
     await openMenu(target);
     await expect(body.queryByRole('menu')).toBeNull();
+  },
+};
+
+// Remove Project is a danger Action: below a wide window it is the menu's last item, and a wide window keeps it in the overflow menu rather than as a button.
+export const RemoveProject: Story = {
+  args: { onRemove },
+  beforeEach: () => settleLayout('phone'),
+  play: async ({ canvas }) => {
+    await openMenu(await canvas.findByRole('button', heading));
+
+    const items = within(await body.findByRole('menu')).getAllByRole(
+      'menuitem',
+    );
+
+    await expect(items.at(-1)).toHaveAccessibleName(removeProject.name);
+    await userEvent.click(body.getByRole('menuitem', removeProject));
+    await expect(onRemove).toHaveBeenCalledOnce();
+    await settleLayout('wide');
+    await expect(
+      canvas.queryByRole('button', button(removeProject)),
+    ).toBeNull();
   },
 };

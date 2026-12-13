@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { projectColumns } from '../columns';
 import {
   ProjectsBranchesInput,
   ProjectsBranchesOutput,
@@ -74,6 +75,18 @@ export const projectOperations = {
     tier: 'act',
     policy: 'allow',
     keywords: ['settings', 'worktree', 'base branch', 'archive', 'checkout'],
+  },
+  'project.remove': {
+    id: 'project.remove',
+    label: 'Remove Project',
+    icon: 'delete',
+    description:
+      'Remove a Project from Argo and archive its Sessions. Its folder and files stay, and adding the folder again restores it. Fails while one of its Sessions is working.',
+    params: z.strictObject({ projectId: projectColumns.shape.id }),
+    result: z.strictObject({}),
+    tier: 'confirm',
+    policy: 'ask',
+    keywords: ['delete', 'forget', 'unregister', 'repository', 'folder'],
   },
   'project.listBranches': {
     id: 'project.listBranches',

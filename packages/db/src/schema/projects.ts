@@ -10,6 +10,8 @@ export const project = snakeCase.table('project', {
   // Whether archiving one of this Project's Sessions removes its worktree; each archive records its own answer.
   deleteWorktreeOnArchive: integer({ mode: 'boolean' }).notNull().default(true),
   createdAt: timestamp(),
+  // When the owner removed the Project from Argo; null while it is listed. Adding its folder again clears it.
+  removedAt: integer(),
 });
 
 // A Project owns the Schedule independently of every Session it starts.

@@ -34,6 +34,7 @@ const asked = {
   'project.list': ['list projects', 'PROJECT.LIST'],
   'project.clone': ['clone a repo from github'],
   'project.add': ['add a project folder'],
+  'project.remove': ['remove a project from argo', 'forget project'],
   'agent.install': ['install an agent'],
   'agent.remove': ['uninstall agent'],
   'diagram.validate': ['validate mermaid diagram', 'check my flowchart'],

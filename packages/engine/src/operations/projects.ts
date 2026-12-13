@@ -44,6 +44,11 @@ export function createProjectOperations(
     'project.add': ({ path }) => addProject(deps.database, path),
     'project.update': (input) =>
       updateProject(deps.database, rejections, input),
+    'project.remove': async ({ projectId }) => {
+      await deps.sessions.archives.removeProject(projectId);
+
+      return {};
+    },
     'project.listBranches': (input) =>
       listProjectBranches(deps.database, input),
   };

@@ -6,8 +6,9 @@ export const ProjectCheckoutChoice = SessionCheckoutChoice;
 
 export type ProjectCheckoutChoice = z.infer<typeof ProjectCheckoutChoice>;
 
+// A removed Project is never listed, so its removal time stays on the Server.
 export const ProjectInfo = z.strictObject({
-  ...projectColumns.shape,
+  ...projectColumns.omit({ removedAt: true }).shape,
   checkoutChoice: ProjectCheckoutChoice,
   // Where the origin remote is hosted, named for people, such as "GitHub"; null without a hosted origin.
   remoteHost: z.string().min(1).nullable(),

@@ -73,8 +73,22 @@ const clearNewSessions = async (): Promise<void> => {
   await settleLayout('wide');
 };
 
-// The Server cannot remove a Project yet (#517).
-export const RemovingAProjectStaysUnbuilt: Story = {
+const onRemove = fn();
+
+// Remove Project asks first: the page opens its alert.
+export const RemovingAProjectAsksFirst: Story = {
+  args: { newSessions, onRemove },
+  beforeEach: () => onRemove.mockClear(),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Remove Project' }),
+    );
+    await expect(onRemove).toHaveBeenCalledOnce();
+  },
+};
+
+// Until the page can remove the Project, the row offers nothing to press.
+export const RemovingWaitsForThePage: Story = {
   args: { newSessions },
   play: async ({ canvas }) => {
     await expect(

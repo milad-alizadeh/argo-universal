@@ -1,18 +1,16 @@
-import { productName } from '@repo/contracts/product-identity';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import type { ReactElement } from 'react';
+import { removeProjectCopy } from '#features/settings';
 
-// The Server cannot remove a Project yet, so the row stays disabled.
-export const removeSection = (): ReactElement => (
-  <FieldGroup.Section
-    footer={`${productName} forgets this Project and archives its Sessions. The folder and its files stay.`}
-  >
+// The row asks first: the page draws the alert, and offers nothing to press until it can remove the Project.
+export const removeSection = (onRemove?: () => void): ReactElement => (
+  <FieldGroup.Section footer={removeProjectCopy.message}>
     <FieldGroup.Link
       title="Remove Project"
       action
       destructive
-      disabled
-      onPress={ignorePress}
+      disabled={!onRemove}
+      onPress={onRemove ?? ignorePress}
     />
   </FieldGroup.Section>
 );

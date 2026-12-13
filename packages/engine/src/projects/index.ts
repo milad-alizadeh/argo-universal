@@ -20,3 +20,8 @@ export { listProjectBranches } from './branches';
 export { addProject, cloneProject, createProject } from './add-project';
 
 export { updateProject } from './update-project';
+
+export {
+  markProjectRemoved,
+  readActiveProjectSessionIds,
+} from './remove-project';

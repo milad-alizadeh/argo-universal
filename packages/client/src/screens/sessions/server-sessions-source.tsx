@@ -15,6 +15,11 @@ import {
   RenameSessionDialog,
   useSessionListUpdates,
 } from '#features/sessions';
+import {
+  type RemoveProject,
+  RemoveProjectAlert,
+  useRemoveProject,
+} from '#features/settings';
 import { useServerScope } from '#lib/product/server-scope';
 import type { ServerSessions, SessionsSearch } from './server-sessions';
 import type { SessionListViewProps } from './session-list-view';
@@ -114,6 +119,7 @@ interface ServerSessionsInput {
   pages: SessionPages;
   rename: RenameSession;
   archive: ArchiveSession;
+  remove: RemoveProject;
 }
 
 // What the rows draw beyond the Session: its Projects, Agents and Plugins, and whether live updates still arrive.
@@ -135,7 +141,7 @@ function useServerRows({
 }
 
 function useServerSessions(input: ServerSessionsInput): ServerSessions {
-  const { serverId, remoteServerName, pages, rename, archive } = input;
+  const { serverId, remoteServerName, pages, rename, archive, remove } = input;
   const rows = useServerRows(input);
   const onOpen = useOpenOnServer();
   const { failed, pending } = pages.progress;
@@ -155,6 +161,7 @@ function useServerSessions(input: ServerSessionsInput): ServerSessions {
       onRename: rename.onRename,
       onArchiveMany: archive.onArchiveMany,
       onUnarchive: archive.onUnarchive,
+      onRemoveProject: remove.onRemove,
     }),
     [
       rows,
@@ -171,14 +178,15 @@ function useServerSessions(input: ServerSessionsInput): ServerSessions {
       rename.onRename,
       archive.onArchiveMany,
       archive.onUnarchive,
+      remove.onRemove,
     ],
   );
 }
 
 /*
  * One Server's Sessions, read with that Server's own queries, live updates, Plugins and row actions, and handed up
- * to the list that shows every Server's Sessions together (ADR-0022). It draws only its own rename dialog and archive
- * alert, which act on its Server. It is memoised, so the list redrawing with what it was told never redraws it.
+ * to the list that shows every Server's Sessions together (ADR-0022). It draws only its own rename dialog, archive
+ * alert and Remove Project alert, which act on its Server. It is memoised, so the list redrawing with what it was told never redraws it.
  */
 export const ServerSessionsSource = memo(function ServerSessionsSource({
   serverId,
@@ -191,6 +199,7 @@ export const ServerSessionsSource = memo(function ServerSessionsSource({
   const pages = useSessionPages(search, { serverId, remoteServerName });
   const rename = useRenameSession(pages.sessions);
   const archive = useArchiveSession();
+  const remove = useRemoveProject();
 
   const sessions = useServerSessions({
     serverId,
@@ -198,6 +207,7 @@ export const ServerSessionsSource = memo(function ServerSessionsSource({
     pages,
     rename,
     archive,
+    remove,
   });
 
   useEffect(() => onSessions(sessions), [sessions, onSessions]);
@@ -207,6 +217,7 @@ export const ServerSessionsSource = memo(function ServerSessionsSource({
     <>
       <RenameSessionDialog {...rename.dialog} />
       <ArchiveSessionAlert {...archive.alert} />
+      <RemoveProjectAlert {...remove.alert} />
     </>
   );
 });
