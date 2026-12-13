@@ -26,6 +26,9 @@ import type { OpenImagePages, OpenImageProps } from './open-image-props';
 // iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
 const maximumZoomScale = 4;
 
+// How far a finger may travel, in points, and still tap.
+const tapSlop = 10;
+
 /*
  * The phone's lightbox: the image fits below the native header on black, as wide or as tall as its shape lets it be.
  * The header names the image; a tap on the unzoomed image or the black around it hides the header and the status
@@ -39,8 +42,14 @@ export function OpenImage({
   onOpenChange,
   pages,
 }: OpenImageProps): React.JSX.Element {
-  const close = (): void => onOpenChange(false);
   const [barHidden, setBarHidden] = useState(false);
+
+  // The viewer stays mounted while closed, so the bar comes back for the next image.
+  const close = (): void => {
+    setBarHidden(false);
+    onOpenChange(false);
+  };
+
   const toggleBar = useCallback(() => setBarHidden((was) => !was), []);
   const shown = pages ? pageImageAt(pages) : image;
 
@@ -150,10 +159,7 @@ interface ZoomableImageProps {
   onPress: () => void;
 }
 
-/*
- * A tap toggles the header only at the image's own size, so a tap while zoomed in leaves the view as it is.
- * It is Gesture Handler's tap: the zooming ScrollView takes a Pressable's touch before it can press.
- */
+// A tap toggles the header only at the image's own size, so a tap while zoomed in leaves the view as it is.
 interface UnzoomedTap {
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   gesture: TapGesture;
@@ -162,8 +168,13 @@ interface UnzoomedTap {
 function useUnzoomedTap(onTap: () => void): UnzoomedTap {
   const zoom = useRef(1);
 
+  /*
+   * Gesture Handler's tap, since the zooming ScrollView takes a Pressable's touch before it can press. A finger
+   * that travels is a swipe between pages, not a tap.
+   */
   const gesture = useTapGesture({
     runOnJS: true,
+    maxDistance: tapSlop,
     onActivate: () => {
       if (zoom.current <= 1) onTap();
     },
