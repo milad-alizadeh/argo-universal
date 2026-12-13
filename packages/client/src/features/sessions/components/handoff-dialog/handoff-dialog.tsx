@@ -112,7 +112,9 @@ function UsageBar({ standing }: { standing: AgentStanding }): ReactElement {
 const rowClass = (selected: boolean, disabled: boolean): string =>
   cn(
     'flex-row items-start gap-3 rounded-lg px-3 py-2.5 web:outline-none',
-    selected ? 'bg-muted' : 'web:hover:bg-muted/60 web:focus-visible:bg-muted/60',
+    selected
+      ? 'bg-muted'
+      : 'web:hover:bg-muted/60 web:focus-visible:bg-muted/60',
     disabled && 'opacity-50',
   );
 
