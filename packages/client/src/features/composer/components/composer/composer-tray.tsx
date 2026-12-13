@@ -1,9 +1,8 @@
+import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { Platform, View } from 'react-native';
 import { ElicitationSheet, PermissionRequest } from '#features/requests';
-import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
-import { useReportComposerPills } from '#lib/product/composer-cover';
 import { filledClass, useSessionFill } from '#lib/product/session-fill';
 import { PromptQueue } from '../prompt-queue/prompt-queue';
 import { ScreenShareCallout } from '../screen-share-callout/screen-share-callout';
@@ -13,12 +12,7 @@ import {
   composerTrayDividerClass,
   composerTrayFrameClass,
 } from './composer-tray-class';
-import {
-  ComposerPhonePills,
-  ComposerPlans,
-  hasPhonePills,
-  hasTrayPlan,
-} from './composer-trays';
+import { ComposerPlans, hasTrayPlan } from './composer-trays';
 import type { ComposerLayout } from './composer-types';
 
 const trayClass = cn(
@@ -37,8 +31,7 @@ interface TraySection {
 // What sits above the card: the desktop's one tray, on a phone as on a wide window.
 export function ComposerTray(layout: ComposerLayout): React.JSX.Element | null {
   const fillClass = useSessionFill().filled ? filledClass : undefined;
-  const report = useReportComposerPills();
-  const sections = layout.wide ? traySections(layout) : phoneSections(layout);
+  const sections = traySections(layout);
 
   if (!sections.length) return null;
 
@@ -47,21 +40,13 @@ export function ComposerTray(layout: ComposerLayout): React.JSX.Element | null {
   );
 
   return liquidTray(layout) ? (
-    <View
-      testID="composer-tray"
-      className={cn(liquidTrayClass, fillClass)}
-      onLayout={report}
-    >
+    <View testID="composer-tray" className={cn(liquidTrayClass, fillClass)}>
       <LiquidGlass corners="container">
         <View className="pb-3">{content}</View>
       </LiquidGlass>
     </View>
   ) : (
-    <View
-      testID="composer-tray"
-      className={cn(trayClass, fillClass)}
-      onLayout={layout.wide ? undefined : report}
-    >
+    <View testID="composer-tray" className={cn(trayClass, fillClass)}>
       {content}
     </View>
   );
@@ -116,18 +101,6 @@ function requestSection(layout: ComposerLayout): TraySection | null {
   const content = requestContent(layout);
 
   return content ? { key: 'request', content, fills: true } : null;
-}
-
-// A phone's tray: its pills where a wide window has the Plan, then the same Queued Prompts and request.
-const phoneSections = (layout: ComposerLayout): TraySection[] =>
-  [pillsSection(layout), queueSection(layout), requestSection(layout)].filter(
-    (section) => section !== null,
-  );
-
-function pillsSection(layout: ComposerLayout): TraySection | null {
-  if (!hasPhonePills(layout)) return null;
-
-  return { key: 'pills', content: <ComposerPhonePills {...layout} /> };
 }
 
 // A running Screen share shows above whatever else the tray holds, so the person can always see it and stop it.

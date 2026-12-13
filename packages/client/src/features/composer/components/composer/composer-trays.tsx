@@ -16,9 +16,8 @@ import type {
 } from './composer-tray-types';
 
 export {
-  ComposerPhonePills,
+  ComposerChangesPill,
   ComposerPlans,
-  hasPhonePills,
   hasTrayPlan,
 } from './composer-top-tray';
 
@@ -29,7 +28,6 @@ export function ComposerBottomTray(
 
   return <ComposerWideStatus {...layout} />;
 }
-
 
 const statusTrayClass = cn(
   composerTrayClass,

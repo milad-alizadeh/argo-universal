@@ -46,14 +46,14 @@ export function sessionControls(width: number): Story {
         canvas.queryByRole('button', { name: chooseAgentLabel }),
       ).not.toBeInTheDocument();
       await userEvent.click(canvas.getByRole('button', { name: 'Todos' }));
-      await expectOpenedTodos({ canvas, width });
+      await expectOpenedTodos({ canvas });
 
       const spinner = await overlay.findByRole('progressbar', {
         name: runningTodoStepLabel,
       });
 
       await expect(spinner).toBeVisible();
-      await closeRunningTodos({ canvas, userEvent, width });
+      await closeRunningTodos({ canvas, userEvent });
       await userEvent.click(
         await canvas.findByRole('button', { name: contextWindowLabel }),
       );

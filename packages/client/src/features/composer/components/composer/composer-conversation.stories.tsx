@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { action } from 'storybook/actions';
-import { SessionLayout } from '#lib/product/session-layout';
 import { fn } from 'storybook/test';
+import { SessionLayout } from '#lib/product/session-layout';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { queuedPrompts } from '../prompt-queue/prompt-queue-fixtures';
 import { useQueueExample } from '../prompt-queue/queue-example.mocks';
@@ -156,7 +156,9 @@ export const IosConversationConnecting = phoneConversation(
   conversationConnectingComposer,
 );
 
-function IosTrayPreview(args: React.ComponentProps<typeof Composer>): React.JSX.Element {
+function IosTrayPreview(
+  args: React.ComponentProps<typeof Composer>,
+): React.JSX.Element {
   const queue = useQueueExample({
     ...queuedPrompts,
     command: fn(async () => {}),

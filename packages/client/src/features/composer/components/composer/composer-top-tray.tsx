@@ -1,14 +1,16 @@
+import { useContext } from 'react';
 import type * as React from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { useReportComposerPills } from '#lib/product/composer-cover';
+import { ComposerColumnGutter } from '#lib/product/session-column';
 import { ComposerTodos } from '../composer-status/composer-status';
 import { WrittenPlan } from '../written-plan/written-plan';
-import { composerTrayRowClass } from './composer-tray-class';
 import type {
   PlanLayout,
   WrittenPlanLayout,
   LivePlanLayout,
 } from './composer-tray-types';
-import type { ComposerProps } from './composer-types';
+import type { ComposerLayout, ComposerProps } from './composer-types';
 import { ComposerTypography } from './composer-typography';
 
 // The Plan a wide window's tray holds: none while a request has the tray.
@@ -26,23 +28,40 @@ function hasPlan(layout: Pick<PlanLayout, 'props'>): boolean {
   return Boolean(shownWrittenPlan(layout) || hasLivePlan(layout));
 }
 
-/*
- * What a phone's tray shows in its top row: the Session's file changes and the Plan, as a wide window's tray holds
- * it. Subagents and Background Tasks live in the Workbench, so the tray carries no pill for them.
- */
-export function hasPhonePills(layout: Pick<PlanLayout, 'props'>): boolean {
-  return Boolean(layout.props.phonePill) || hasPlan(layout);
+// The Session's file changes, a pill above a phone's tray. Everything else sits in the tray, as on a wide window.
+export function ComposerChangesPill(
+  layout: Pick<ComposerLayout, 'wide' | 'props'>,
+): React.JSX.Element | null {
+  return layout.wide || !layout.props.phonePill ? null : (
+    <ComposerTypography compact>
+      <ChangesPillRow pill={layout.props.phonePill} />
+    </ComposerTypography>
+  );
 }
 
-// The pills of a phone's tray, in the wide tray's row, scrolling sideways when they outgrow it.
-export function ComposerPhonePills(layout: PlanLayout): React.JSX.Element {
+const phonePillInset = 8;
+
+// The pill scrolls through the column gutter while keeping its resting inset.
+function ChangesPillRow({
+  pill,
+}: {
+  pill: React.ReactNode;
+}): React.JSX.Element {
+  const gutter = useContext(ComposerColumnGutter);
+
   return (
-    <ComposerTypography compact>
-      <ScrollView {...phoneScrollProps}>
-        {layout.props.phonePill}
-        <ComposerPlans {...layout} />
+    <View
+      className="pb-1 web:z-2"
+      style={{ marginHorizontal: -gutter }}
+      onLayout={useReportComposerPills()}
+    >
+      <ScrollView
+        {...phoneScrollProps}
+        contentContainerStyle={{ paddingHorizontal: gutter + phonePillInset }}
+      >
+        {pill}
       </ScrollView>
-    </ComposerTypography>
+    </View>
   );
 }
 
@@ -50,7 +69,8 @@ const phoneScrollProps = {
   className: 'flex-none',
   horizontal: true,
   showsHorizontalScrollIndicator: false,
-  contentContainerClassName: composerTrayRowClass,
+  contentContainerClassName:
+    'min-h-7 flex-grow flex-row items-center justify-center gap-2 py-2',
 } as const;
 
 export function ComposerPlans(layout: PlanLayout): React.JSX.Element {
