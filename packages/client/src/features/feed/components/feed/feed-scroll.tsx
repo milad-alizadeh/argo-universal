@@ -277,7 +277,11 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
   };
 }
 
-// The Feed draws Legend List itself, inside the frame that fades its edges.
+/*
+ * The Feed draws Legend List itself, inside the frame that fades its edges. The view around them fills the Feed's
+ * space, so the list takes the pane's width again after the pane narrows and comes back. On a wide window
+ * `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
+ */
 export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const { list } = props;
   const listProps = useFeedList(props);
@@ -285,8 +289,10 @@ export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
 
   return (
-    <ScrollFadeFrame {...fade.frame}>
-      <LegendList ref={list} {...fade.list} />
-    </ScrollFadeFrame>
+    <View className="feed-scrollbar min-h-0 flex-1">
+      <ScrollFadeFrame {...fade.frame}>
+        <LegendList ref={list} {...fade.list} />
+      </ScrollFadeFrame>
+    </View>
   );
 }
