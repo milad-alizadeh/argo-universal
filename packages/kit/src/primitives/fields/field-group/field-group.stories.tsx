@@ -54,7 +54,10 @@ const removeSection = (
 
 // Only sections need to be elements, so this is called, not rendered; its rows may be components of their own.
 const choicesSection = (): ReactElement => (
-  <FieldGroup.Section title="Choices">
+  <FieldGroup.Section
+    title="Choices"
+    subtitle="Supporting text that reads before the rows."
+  >
     <NotificationsRow />
     <ChoiceRow />
     <NameRow />

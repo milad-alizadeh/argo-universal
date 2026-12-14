@@ -1,5 +1,6 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { expect } from 'storybook/test';
+import { claudeDescribedRequest } from '../../../../../mocks/requests/elicitation/claude-elicitation';
 import {
   meta as elicitationTestMeta,
   type Story,
@@ -151,6 +152,34 @@ function clearOptionalNumber(width: number): Story {
     },
   };
 }
+
+const describedChoice =
+  claudeDescribedRequest.requestedSchema.properties.question_0;
+
+const describedOptions =
+  (describedChoice && 'oneOf' in describedChoice && describedChoice.oneOf) ||
+  [];
+
+if (!describedChoice?.description || describedOptions.length < 2)
+  throw new Error('Recorded catalog needs a described choice with two options');
+
+const top = (element: Element): number => element.getBoundingClientRect().top;
+
+// The person reads what is asked before the answers: title, question, options, then Other.
+export const ChoiceQuestionAboveOptions: Story = {
+  args: { request: claudeDescribedRequest },
+  play: async ({ canvas }) => {
+    await settleLayout(390);
+    const title = canvas.getByText(describedChoice.title ?? '');
+    const question = canvas.getByText(describedChoice.description ?? '');
+    const first = canvas.getByText(describedOptions[0]?.title ?? '');
+    const last = canvas.getByText(describedOptions.at(-1)?.title ?? '');
+    const other = canvas.getByRole('textbox', { name: 'Other' });
+    await expect(top(title)).toBeLessThan(top(question));
+    await expect(top(question)).toBeLessThan(top(first));
+    await expect(top(last)).toBeLessThan(top(other));
+  },
+};
 
 export const ClearOptionalNumberPhone = clearOptionalNumber(390);
 

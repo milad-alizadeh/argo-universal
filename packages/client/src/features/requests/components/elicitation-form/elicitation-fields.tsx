@@ -16,6 +16,7 @@ import {
 import {
   fieldSections,
   sectionFooter,
+  sectionSubtitle,
   type FieldMeta,
   type FieldSection,
 } from './elicitation-sections';
@@ -64,6 +65,7 @@ const sectionProps = ({
   meta,
 }: SectionProps): ComponentProps<typeof FieldGroup.Section> => ({
   title: sectionTitle(model, section),
+  subtitle: sectionSubtitle(section.entries),
   footer: sectionFooter(
     {
       entries: section.entries,

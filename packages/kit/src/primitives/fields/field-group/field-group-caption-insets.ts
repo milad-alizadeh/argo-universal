@@ -28,6 +28,9 @@ export const titleInsets = {
   bottom: 8,
 };
 
+// A subtitle sits under the title, which then keeps no space of its own; the subtitle takes the title's insets.
+export const headedTitleInsets = { ...titleInsets, bottom: 0 };
+
 export const footerInsets = {
   start: rowInset,
   top: 4,
