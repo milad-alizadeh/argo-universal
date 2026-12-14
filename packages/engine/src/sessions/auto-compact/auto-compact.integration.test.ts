@@ -77,16 +77,28 @@ it('sends the Agent /compact once a Turn ends past the Auto-compact count', asyn
   await closeTestSession(host, created);
 }, 30_000);
 
-it('keeps the setting as a token count', async () => {
+it('leaves each Agent its own default until a count is set', async () => {
   const host = await startHost(0);
 
   await expect(host.caller.agent.getAutoCompact()).resolves.toEqual({
     tokens: null,
   });
-  await expect(
-    host.caller.agent.setAutoCompact({ tokens: 150_000 }),
-  ).resolves.toEqual({ tokens: 150_000 });
+});
+
+it('keeps the setting as a token count', async () => {
+  const host = await startHost(0);
+
+  await host.caller.agent.setAutoCompact({ tokens: 150_000 });
+
+  await expect(host.caller.agent.getAutoCompact()).resolves.toEqual({
+    tokens: 150_000,
+  });
+});
+
+it('refuses a count below the minimum', async () => {
+  const host = await startHost(0);
+
   await expect(
     host.caller.agent.setAutoCompact({ tokens: 1_000 }),
-  ).rejects.toThrow(/20000|20_000|too_small|>=/);
+  ).rejects.toThrow(/too_small/);
 });

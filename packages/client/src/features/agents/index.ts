@@ -7,8 +7,6 @@ export {
 
 export { AgentLogo } from '@repo/kit/primitives/content/agent-logo';
 
-export { useAutoCompact } from './hooks/use-auto-compact';
-
 export { useSuggestionModels } from './hooks/use-suggestion-models';
 
 export { agentRows } from './components/agent-list-item/agent-list-item';

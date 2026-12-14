@@ -8,6 +8,7 @@ import {
   compactNumber,
   contextMeterZone,
   contextZone,
+  type ContextZone,
 } from '../../utils/status';
 import type { ContextSheetContentProps } from './context-sheet-content';
 import { ContextSheetContent } from './context-sheet-content';
@@ -34,10 +35,13 @@ function ContextHeading({
 }
 
 function ContextZoneLabel({
-  context,
+  zone,
   percent,
-}: Pick<ContextContentProps, 'context' | 'percent'>): JSX.Element {
-  const smart = contextZone(context) === 'smart';
+}: {
+  zone: ContextZone;
+  percent: number;
+}): JSX.Element {
+  const smart = zone === 'smart';
 
   return (
     <StatusText
@@ -76,7 +80,7 @@ function ContextTotals({
     <View className="px-0 gap-2">
       <View className="flex-row items-baseline gap-1">
         <ContextTokenValues context={context} />
-        <ContextZoneLabel context={context} percent={percent} />
+        <ContextZoneLabel zone={contextZone(context)} percent={percent} />
       </View>
       <Meter percent={percent} zone={contextMeterZone(context)} />
     </View>

@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { compactNumber } from '#features/composer';
 
 export const autoCompactFooter =
-  'Sessions compact once their context reaches this many tokens, on every Agent. Claude compacts mid-Turn at 100k and up; other Agents compact when the Turn ends.';
+  'Sessions compact once their context reaches this many tokens, on every Agent. An Agent that takes the count itself compacts inside a Turn; the rest compact when the Turn ends.';
 
 type PickerOption = { value: string; label: string };
 

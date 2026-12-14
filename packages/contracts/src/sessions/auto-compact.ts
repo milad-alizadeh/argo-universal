@@ -13,7 +13,7 @@ export const AutoCompactSetting = z.strictObject({
 
 export type AutoCompactSetting = z.infer<typeof AutoCompactSetting>;
 
-// Whether a Session's context reached the threshold, read from its last reported usage.
+// Whether a Session's context reached the Auto-compact count, read from its last reported usage.
 export const reachedAutoCompact = (
   setting: AutoCompactSetting,
   used: number | undefined,

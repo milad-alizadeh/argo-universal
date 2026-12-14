@@ -26,6 +26,6 @@ export const autoCompactOperations = {
     result: AutoCompactSetting,
     tier: 'act',
     policy: 'allow',
-    keywords: ['settings', 'compact', 'compaction', 'context', 'threshold'],
+    keywords: ['settings', 'compact', 'compaction', 'context', 'tokens'],
   },
 } as const satisfies Record<string, OperationDefinition>;

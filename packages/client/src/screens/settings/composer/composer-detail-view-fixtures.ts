@@ -1,4 +1,9 @@
-import type { AgentSuggestionModel } from '@repo/contracts';
+import type { AgentSuggestionModel, AutoCompactSetting } from '@repo/contracts';
+
+export const autoCompact: AutoCompactSetting = { tokens: 150_000 };
+
+// A count the person set through the Operation, which no preset matches.
+export const unlistedAutoCompact: AutoCompactSetting = { tokens: 120_000 };
 
 export const suggestionModels: AgentSuggestionModel[] = [
   {

@@ -20,7 +20,7 @@ import {
   type PluginArchive,
 } from './archive/plugin-archive';
 import { SessionArchives } from './archive/session-archives';
-import { AutoCompactWatch } from './auto-compact-watch';
+import { AutoCompactWatch, compactCommand } from './auto-compact-watch';
 import { ConversationSessionWork } from './conversation-session-work';
 import { startSessionCreation } from './creation/session-creation';
 import { createSessionList, type SessionList } from './list/session-list';
@@ -33,6 +33,7 @@ import {
 import { DelegatedResults } from './orchestration/results';
 import { ProjectSchedules } from './project-schedules';
 import type { NativeStart, NativeStartRequest } from './prompt-sender';
+import { submitAppPrompt } from './queue-commands';
 import { requireNoTurn } from './restart/restart-session';
 import { createSessionRouter } from './router';
 import { Schedules } from './schedules';
@@ -142,11 +143,10 @@ export class Sessions {
         setting: (): AutoCompactSetting =>
           readAutoCompact(this.sources.database),
         compact: async (sessionId): Promise<void> => {
-          await admitSessionPrompt(
-            this.sources,
-            { sessionId, prompt: [{ type: 'text', text: '/compact' }] },
-            { id: this.sources.createId(), sender: { type: 'user' }, signal },
-          );
+          await submitAppPrompt(this.sources, {
+            sessionId,
+            prompt: [{ type: 'text', text: compactCommand }],
+          });
         },
       },
       log,

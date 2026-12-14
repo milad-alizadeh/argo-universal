@@ -16,6 +16,17 @@ type SessionView = Pick<
   'usage' | 'slashCommands' | 'promptQueue'
 >;
 
+export const compactCommand = '/compact';
+
+// Whether the Session's last Prompt was the Agent's /compact, sent by the person or by Auto-compact.
+export const promptedCompact = ({
+  acpPrompt,
+}: Pick<SessionContext, 'acpPrompt'>): boolean => {
+  const [first] = acpPrompt?.prompt ?? [];
+
+  return first?.type === 'text' && first.text.trim() === compactCommand;
+};
+
 /*
  * Whether a Session compacts now its Turn has ended (ADR-0081): it reached the count, the Agent offers /compact,
  * nothing waits in its queue, and it has not compacted since it last read below the count.
@@ -43,7 +54,7 @@ export function shouldAutoCompact({
 export type AutoCompactSources = {
   open: Pick<OpenSessions, 'ids' | 'session' | 'subscribe'>;
   setting: () => AutoCompactSetting;
-  // Sends the Session its Agent's /compact, as the Compact button does.
+  // Queues the Agent's /compact on the Session, the Compact button's route, so a Prompt sent meanwhile waits behind it.
   compact: (sessionId: string) => Promise<void>;
 };
 
@@ -119,6 +130,9 @@ export class AutoCompactWatch {
     const setting = this.sources.setting();
     const session = actor.getSnapshot().context;
 
+    // A compaction the person ran counts as one Auto-compact would have run.
+    if (promptedCompact(session)) this.compactedAbove.add(id);
+
     if (!reachedAutoCompact(setting, session.usage?.used))
       this.compactedAbove.delete(id);
 
@@ -127,9 +141,10 @@ export class AutoCompactWatch {
     if (!shouldAutoCompact({ setting, session, ended, compactedAbove })) return;
 
     this.compactedAbove.add(id);
-    // The Session settles its Turn's end first; a Prompt admitted then waits for it to be ready.
+    // The Session settles its Turn's end first. A send that fails leaves the next Turn's end to try again.
     queueMicrotask(() => {
       this.sources.compact(id).catch((error: Error) => {
+        this.compactedAbove.delete(id);
         this.log(`Could not auto-compact Session ${id}: ${String(error)}`);
       });
     });
