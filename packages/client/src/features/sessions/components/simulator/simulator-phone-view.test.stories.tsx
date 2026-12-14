@@ -181,7 +181,7 @@ const keyboardButton = { name: 'Keyboard' };
 export const SetsTheControlsSideBySide: Story = {
   play: async ({ canvas }) => {
     // On a cold page the row is still laying out when the story starts, so the buttons are read once they agree.
-    await waitFor(() => {
+    await waitFor(async () => {
       const control = canvas
         .getByRole('button', takeControl)
         .getBoundingClientRect();
@@ -190,12 +190,12 @@ export const SetsTheControlsSideBySide: Story = {
         .getByRole('button', keyboardButton)
         .getBoundingClientRect();
 
-      expect(control.right).toBeLessThanOrEqual(keyboard.left);
-      expect(keyboard.height).toBe(control.height);
-      expect(keyboard.top).toBe(control.top);
-      expect(control.width).toBeGreaterThan(keyboard.width);
-      expect(control.top).toBeLessThan(keyboard.bottom);
-      expect(keyboard.top).toBeLessThan(control.bottom);
+      await expect(control.right).toBeLessThanOrEqual(keyboard.left);
+      await expect(keyboard.height).toBe(control.height);
+      await expect(keyboard.top).toBe(control.top);
+      await expect(control.width).toBeGreaterThan(keyboard.width);
+      await expect(control.top).toBeLessThan(keyboard.bottom);
+      await expect(keyboard.top).toBeLessThan(control.bottom);
     });
   },
 };
