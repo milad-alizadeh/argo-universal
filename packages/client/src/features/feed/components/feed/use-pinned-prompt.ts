@@ -6,7 +6,7 @@ import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import { type RefObject, useRef, useState } from 'react';
 import { type FeedRowData, rowKey } from './feed-row-data';
 
-export type PinnedPrompt = LegendListProps<FeedRowData>['anchoredEndSpace'];
+type PinnedPrompt = LegendListProps<FeedRowData>['anchoredEndSpace'];
 
 type OnReady = NonNullable<PinnedPrompt>['onReady'];
 
