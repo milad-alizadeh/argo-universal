@@ -4,7 +4,7 @@ import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type JSX, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { expect, screen, waitFor, within } from 'storybook/test';
+import { expect, screen, spyOn, waitFor, within } from 'storybook/test';
 import { userEvent as browserUser } from 'vitest/browser';
 import { useSessionPanels } from '#features/sessions';
 import {
@@ -384,6 +384,28 @@ export const ViewedKeepsPagedHeaderWide: Story = {
     await expect(topOf(fileHeader(pagedFile))).toBeLessThan(
       topOf(list) + header.offsetHeight,
     );
+  },
+};
+
+/*
+ * A fold writes styles on every frame. Pushing the stuck header reads the list's rows alone, never searching every
+ * line of every open diff on each of those writes.
+ */
+export const FoldSearchesTheListOnce: Story = {
+  play: async ({ userEvent }) => {
+    await settleChanges(layoutWidths.wide);
+    await waitFor(() => expect(screen.getByText(lastAddedLine)).toBeVisible());
+
+    const search = spyOn(changesScroller(), 'querySelectorAll');
+
+    try {
+      await userEvent.click(fileHeader(largeFile));
+      await waitFor(() => expect(screen.queryByText(lastAddedLine)).toBeNull());
+      await nextFrames();
+      await expect(search.mock.calls.length).toBeLessThanOrEqual(1);
+    } finally {
+      search.mockRestore();
+    }
   },
 };
 

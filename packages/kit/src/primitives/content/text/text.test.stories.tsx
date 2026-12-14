@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { memo, Profiler, useState, type ReactElement } from 'react';
+import { Dimensions } from 'react-native';
 import { useLocaleContext } from 'react-native-web';
-import { expect } from 'storybook/test';
+import { expect, spyOn } from 'storybook/test';
 import { renderCounter } from '#mocks/render-counts';
 import { Text } from './text';
 
@@ -97,5 +98,40 @@ export const TypographyDoesNotCreateHeadings: Story = {
     await expect(canvas.getByText('Context usage')).toBeVisible();
     await expect(canvas.getByText('Column label')).toBeVisible();
     await expect(canvas.queryAllByRole('heading')).toHaveLength(0);
+  },
+};
+
+const manyLines = Array.from({ length: 200 }, (_, index) => `Line ${index}`);
+
+function MountedLines(): ReactElement {
+  const [shown, show] = useState(false);
+
+  return (
+    <>
+      <button onClick={() => show(!shown)}>Toggle lines</button>
+      {shown && manyLines.map((line) => <Text key={line}>{line}</Text>)}
+    </>
+  );
+}
+
+/*
+ * A long diff is hundreds of Texts. Each listening to Dimensions on its own made unmounting them cost a long frame,
+ * since React Native Web drops a listener by filtering all of them.
+ */
+export const ManyTextsShareOneDimensionsListener: Story = {
+  render: () => <MountedLines />,
+  play: async ({ canvas, userEvent }) => {
+    const listen = spyOn(Dimensions, 'addEventListener');
+
+    try {
+      const toggle = canvas.getByRole('button', { name: 'Toggle lines' });
+      await userEvent.click(toggle);
+      await expect(await canvas.findByText('Line 199')).toBeVisible();
+      await userEvent.click(toggle);
+      await expect(canvas.queryByText('Line 199')).toBeNull();
+      await expect(listen.mock.calls.length).toBeLessThanOrEqual(1);
+    } finally {
+      listen.mockRestore();
+    }
   },
 };

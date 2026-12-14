@@ -10,7 +10,7 @@ export type { CodeSection, CodeSectionsProps } from './code-sections';
 
 export { resourceIcon, resourceName } from './resource-name';
 
-export { DiffScroll, useDiffContentHeight } from './diff-hunks';
+export { DiffLinesHeld, DiffScroll, useDiffContentHeight } from './diff-hunks';
 
 export { syntaxRuns } from './code-highlight/syntax-runs';
 

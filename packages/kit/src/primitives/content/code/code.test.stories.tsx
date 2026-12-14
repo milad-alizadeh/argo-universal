@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { type JSX, useState } from 'react';
 import { expect, spyOn, waitFor } from 'storybook/test';
 import { layoutWidths, settleLayout } from '#mocks/story-layout';
-import { Code } from './index';
+import { Code, DiffLinesHeld, DiffScroll } from './index';
 
 const meta = {
   title: 'Tests/Design System/Primitives/Content/Code',
@@ -158,5 +159,58 @@ export const RepeatedCopyRestartsFeedback: Story = {
       clearTimeoutSpy.mockRestore();
       clipboard.mockRestore();
     }
+  },
+};
+
+const longDiffLines = 300;
+
+const longDiff = [
+  {
+    header: `@@ -0,0 +1,${longDiffLines} @@`,
+    lines: Array.from({ length: longDiffLines }, (_, index) => ({
+      kind: 'added' as const,
+      number: index + 1,
+      text: `line ${index + 1}`,
+    })),
+  },
+];
+
+function HeldDiff(): JSX.Element {
+  const [held, hold] = useState(true);
+
+  return (
+    <>
+      <button onClick={() => hold(false)}>Release</button>
+      <DiffLinesHeld value={held}>
+        <DiffScroll hunks={longDiff} inline={false} path="long.ts" />
+      </DiffLinesHeld>
+    </>
+  );
+}
+
+const diffHeight = (canvasElement: HTMLElement): number =>
+  canvasElement
+    .querySelector('[data-testid="diff-scroll"]')
+    ?.getBoundingClientRect().height ?? 0;
+
+/*
+ * A long diff that mounts while something moves draws its first screen only, at the whole diff's height, and draws
+ * the rest once released, without changing that height.
+ */
+export const LongDiffDrawsTheRestOnceReleased: Story = {
+  render: () => <HeldDiff />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(await canvas.findAllByTestId('diff-line')).not.toHaveLength(0);
+
+    const drawn = canvas.getAllByTestId('diff-line').length;
+    const height = diffHeight(canvasElement);
+
+    await expect(drawn).toBeLessThan(longDiffLines);
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Release' }));
+    await waitFor(() =>
+      expect(canvas.getAllByTestId('diff-line')).toHaveLength(longDiffLines),
+    );
+    await expect(diffHeight(canvasElement)).toBeCloseTo(height, 0);
   },
 };

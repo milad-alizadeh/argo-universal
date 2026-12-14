@@ -4,10 +4,34 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 // Legend List draws each sticky header in a cell with an inline z-index of this and up; no other row has one.
 const stickyZIndex = 1000;
 
-const stickyCells = (node: Element): HTMLElement[] =>
+const isStickyCell = (cell: Element): cell is HTMLElement =>
+  cell instanceof HTMLElement && Number(cell.style.zIndex) >= stickyZIndex;
+
+const findStickyCells = (node: Element): HTMLElement[] =>
   [...node.querySelectorAll<HTMLElement>('[style*="z-index"]')].filter(
-    (cell) => Number(cell.style.zIndex) >= stickyZIndex,
+    isStickyCell,
   );
+
+/*
+ * Every cell is a child of one row container, so once a sticky cell is found only that container's children are read.
+ * Searching the whole list instead reads every line of every open diff, on each style a fold writes.
+ */
+function stickyCellReader(node: Element): () => HTMLElement[] {
+  let rows: Element | null = null;
+
+  return () => {
+    if (rows?.parentElement && node.contains(rows)) {
+      const cells = [...rows.children].filter(isStickyCell);
+
+      if (cells.length) return cells;
+    }
+
+    const cells = findStickyCells(node);
+    rows = cells[0]?.parentElement ?? null;
+
+    return cells;
+  };
+}
 
 // How far up a cell is already pushed.
 const pushOf = (cell: HTMLElement): number =>
@@ -44,8 +68,7 @@ function nextTop(stuck: HTMLElement, cells: HTMLElement[]): number {
  * slides over it (#2051). The stuck header is pushed up by however far the next one reaches into it, as on iOS and
  * Android, where its Reanimated build does the same.
  */
-function pushStuckHeader(node: Element): void {
-  const cells = stickyCells(node);
+function pushStuckHeader(cells: HTMLElement[]): void {
   const stuck = cells.find((cell) => cell.style.position === 'sticky');
   const others = cells.filter((cell) => cell !== stuck);
 
@@ -70,9 +93,10 @@ const styleChanges: MutationObserverInit = {
  */
 function watchNode(node: Element): () => void {
   const observer = new MutationObserver(() => push());
+  const stickyCells = stickyCellReader(node);
 
   const push = (): void => {
-    pushStuckHeader(node);
+    pushStuckHeader(stickyCells());
     observer.takeRecords();
   };
 

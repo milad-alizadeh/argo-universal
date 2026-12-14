@@ -1,4 +1,7 @@
-import { useDiffContentHeight } from '@repo/kit/primitives/content/code';
+import {
+  DiffLinesHeld,
+  useDiffContentHeight,
+} from '@repo/kit/primitives/content/code';
 import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
@@ -95,22 +98,25 @@ export function FileList(props: FileListProps): React.JSX.Element {
   };
 
   return (
-    <List<FileRow>
-      {...rows}
-      {...identity}
-      {...listEnd({ ...props, ...reads }, open.folded)}
-      header={props.header}
-      getFixedItemSize={getFixedItemSize}
-      /*
-       * Legend List draws every row again and forgets every fixed size when this changes, so it holds only what all
-       * rows read: their context and the line spacing. A landing page changes its own file's lines item, whose size
-       * the list reads again as that row lays out; pages load only for a file whose lines are drawn.
-       */
-      extraData={useMemo(
-        () => ({ context: rows.extraData, diffHeight }),
-        [rows.extraData, diffHeight],
-      )}
-    />
+    // A diff that mounts while a file folds draws its first screen and waits for the fold to end to draw the rest.
+    <DiffLinesHeld value={rows.moving}>
+      <List<FileRow>
+        {...rows}
+        {...identity}
+        {...listEnd({ ...props, ...reads }, open.folded)}
+        header={props.header}
+        getFixedItemSize={getFixedItemSize}
+        /*
+         * Legend List draws every row again and forgets every fixed size when this changes, so it holds only what all
+         * rows read: their context and the line spacing. A landing page changes its own file's lines item, whose size
+         * the list reads again as that row lays out; pages load only for a file whose lines are drawn.
+         */
+        extraData={useMemo(
+          () => ({ context: rows.extraData, diffHeight }),
+          [rows.extraData, diffHeight],
+        )}
+      />
+    </DiffLinesHeld>
   );
 }
 
@@ -135,6 +141,8 @@ function useDiffReads(
 
 interface Rows {
   ref: FoldScroll['ref'];
+  // A file is folding or opening.
+  moving: boolean;
   items: FileRow[];
   stickyHeaderIndices: number[];
   alwaysRender: { keys: string[] };
@@ -219,6 +227,7 @@ function useRows(
 
   return {
     ref,
+    moving: moving.items !== lists.items,
     items: moving.items,
     stickyHeaderIndices: lists.sticky,
     // A zero-height opening body must stay mounted to advance its animation.
