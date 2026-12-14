@@ -23,6 +23,10 @@ const fieldGroupProps = z.object({
 
 const fieldGroupSectionProps = z.object({
   title: z.string().optional().describe('The heading above the section.'),
+  subtitle: z
+    .string()
+    .optional()
+    .describe('A question or explanation under the heading, above the rows.'),
   footer: z.string().optional().describe('Supporting text below the section.'),
 });
 

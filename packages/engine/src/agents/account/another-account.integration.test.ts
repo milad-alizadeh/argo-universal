@@ -1,10 +1,18 @@
-import { stat } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import {
   scriptedAccount,
   signedInAs,
 } from '@repo/mocks/agent/account-scenario';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { sessionProcessesOf } from '#mocks/scripted-agent';
 import { accountDirectoryVariable, vendorRegistryIds } from '../vendor';
@@ -18,6 +26,75 @@ const work = signedInAs('Claude Max', 'you@work.example');
 const sessionInput = { ...emptySessionInput, agent };
 
 const accountScenario = { ...scriptedAccount(work), steps: [] };
+
+let userHome = '';
+
+beforeEach(async () => {
+  userHome = await mkdtemp(join(tmpdir(), 'argo-user-home-'));
+  vi.stubEnv('HOME', userHome);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+const currentDirectory = async (home: string): Promise<string> =>
+  (
+    await readFile(
+      join(home, 'agents', 'account-homes', agent, 'current'),
+      'utf8',
+    )
+  ).trim();
+
+const transcriptDirectory = 'projects';
+
+const transcriptsOf = (directory: string): Promise<string[]> =>
+  readdir(join(directory, transcriptDirectory), { recursive: true });
+
+it('resumes a Session started before the switch: the next account reads its transcript', async () => {
+  const host = await startAcpEngine(accountScenario, undefined, agent);
+  const before = join(userHome, '.claude', transcriptDirectory, 'checkout');
+  await mkdir(before, { recursive: true });
+  await writeFile(join(before, 'session-1.jsonl'), '{}\n');
+
+  await host.caller.agent.signInWithAnotherAccount({ agent });
+
+  expect(await transcriptsOf(await currentDirectory(host.home))).toContain(
+    join('checkout', 'session-1.jsonl'),
+  );
+});
+
+it('keeps one transcript folder across every later switch', async () => {
+  const host = await startAcpEngine(accountScenario, undefined, agent);
+
+  await host.caller.agent.signInWithAnotherAccount({ agent });
+  const second = await currentDirectory(host.home);
+  const transcript = 'session-2.jsonl';
+  await writeFile(join(second, transcriptDirectory, transcript), '{}\n');
+  await host.caller.agent.signInWithAnotherAccount({ agent });
+
+  expect({
+    third: await transcriptsOf(await currentDirectory(host.home)),
+    cli: await transcriptsOf(join(userHome, '.claude')),
+  }).toEqual({ third: [transcript], cli: [transcript] });
+});
+
+it('shares the transcripts of the directory the person set before the first switch', async () => {
+  const host = await startAcpEngine(accountScenario, undefined, agent);
+  const chosen = await mkdtemp(join(tmpdir(), 'argo-claude-config-'));
+  await mkdir(join(chosen, transcriptDirectory));
+  await writeFile(join(chosen, transcriptDirectory, 'session-3.jsonl'), '{}\n');
+  await host.caller.agent.setEnvironment({
+    id: agent,
+    env: { [directoryVariable]: chosen },
+  });
+
+  await host.caller.agent.signInWithAnotherAccount({ agent });
+
+  expect(await transcriptsOf(await currentDirectory(host.home))).toEqual([
+    'session-3.jsonl',
+  ]);
+});
 
 it('leaves a running Session on its directory when the next process uses another', async () => {
   const host = await startAcpEngine(accountScenario, undefined, agent);

@@ -74,7 +74,7 @@ function useDrawnItems(items: FeedProps['items']): FeedViewItem[] {
 
 function useFeedEntries(
   props: FeedProps,
-): Pick<FeedListProps, 'entries' | 'newestKey'> {
+): Pick<FeedListProps, 'entries' | 'newestKey' | 'turnRunning'> {
   const { liveHeader, liveToolCall, sessionId } = props;
   const drawnItems = useDrawnItems(props.items);
 
@@ -86,7 +86,11 @@ function useFeedEntries(
   const turnRunning = liveHeader !== null;
   const visible = useExitingLiveHeader(entries, sessionId, turnRunning);
 
-  return { entries: visible, newestKey: newestKeyOf(drawnItems) };
+  return {
+    entries: visible,
+    newestKey: newestKeyOf(drawnItems),
+    turnRunning,
+  };
 }
 
 // What a Feed read without a Composer leaves for one at its end.

@@ -10,6 +10,7 @@ import { ElicitationForm } from './elicitation-form';
 import {
   answeredElicitation,
   choiceFieldsElicitation,
+  describedQuestionElicitation,
   formFieldsElicitation,
   longQuestionElicitation,
   multipleChoiceElicitation,
@@ -76,6 +77,9 @@ export const TextField: Story = { args: textFieldElicitation };
 export const FormFields: Story = { args: formFieldsElicitation };
 
 export const ChoiceFields: Story = { args: choiceFieldsElicitation };
+
+// A choice's question reads under its title, above its options.
+export const DescribedQuestion: Story = { args: describedQuestionElicitation };
 
 export const Submitting: Story = { args: submittingElicitation };
 
