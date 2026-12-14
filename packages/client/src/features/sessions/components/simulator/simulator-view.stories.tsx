@@ -7,6 +7,7 @@ import { SimulatorView } from './simulator-view';
 import {
   AppScreen,
   agentDriving,
+  notStarted,
   oneApp,
   poolLeases,
   installedBuild,
@@ -20,6 +21,7 @@ import {
   startingCached,
   startingNative,
   tablet,
+  waitingAtCap,
 } from './simulator-view-fixtures';
 
 type Props = { simulator: SessionSimulator; compact?: boolean };
@@ -38,6 +40,7 @@ function Frame({ simulator, compact }: Props): ReactElement {
 const simulator = {
   status: agentDriving,
   onOpen: fn(),
+  onStart: fn(),
   onSelect: fn(),
   onPlay: fn(),
   onShutdown: fn(),
@@ -158,3 +161,11 @@ export const PhoneFailed: Story = {
 export const PhoneReconnecting: Story = {
   args: { compact: true, ...withStatus(reconnecting) },
 };
+
+export const WaitingAtCap: Story = { args: withStatus(waitingAtCap) };
+
+export const PhoneWaitingAtCap: Story = {
+  args: { compact: true, ...withStatus(waitingAtCap) },
+};
+
+export const NotStarted: Story = { args: withStatus(notStarted) };

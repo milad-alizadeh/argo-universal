@@ -24,7 +24,7 @@ import {
   defaultPoolSettings,
   type PoolSettings,
 } from './simulator-pool-settings';
-import type { DevicePool } from './simulator-ports';
+import type { DevicePool, LeaseProgress } from './simulator-ports';
 
 // What the pool asks of `simctl`, only ever about devices it lists or made.
 export interface PoolHost {
@@ -94,15 +94,19 @@ export class SimulatorPool implements DevicePool {
    * The device this Checkout leases, lending or making one when it has none, and booted. At the cap of leased devices it waits,
    * outside the queue so a lease can end, and is refused with the reason once `leaseWaitMs` is up.
    */
-  public async lease(checkout: RunCheckout): Promise<string> {
+  public async lease(
+    checkout: RunCheckout,
+    progress?: LeaseProgress,
+  ): Promise<string> {
     this.asking += 1;
 
     try {
       return await untilLent({
-        attempt: () => this.exclusive(() => this.tryLease(checkout)),
+        attempt: () => this.exclusive(() => this.tryLease(checkout, progress)),
         refuseWhenClosing: () => this.refuseWhenClosing(),
         waiters: this.waiters,
         settings: this.settings,
+        onWait: progress?.waiting,
       });
     } finally {
       this.asking -= 1;
@@ -115,13 +119,17 @@ export class SimulatorPool implements DevicePool {
   }
 
   // One go at leasing: the device, booted, or what is in use when the Mac is at the cap.
-  private async tryLease(checkout: RunCheckout): Promise<LeaseAttempt> {
+  private async tryLease(
+    checkout: RunCheckout,
+    progress: LeaseProgress | undefined,
+  ): Promise<LeaseAttempt> {
     const record = await this.read();
     const lent = await this.lend(record, checkout);
 
     if ('held' in lent) return lent;
 
     this.lentAt = this.now();
+    progress?.booting();
     await this.register();
     await this.bootLent(record, lent);
 

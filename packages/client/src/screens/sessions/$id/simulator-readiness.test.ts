@@ -87,6 +87,18 @@ it('does not tell again as the same opening moves through its steps', () => {
   expect(beganOpening(starting, { ...starting, steps: [] })).toBe(false);
 });
 
+const waiting: SimulatorPhase = {
+  kind: 'waiting',
+  held: 3,
+  cap: 3,
+  refusedAt: 0,
+};
+
+it('tells once when a device waits at the cap and then starts', () => {
+  expect(beganOpening(null, waiting)).toBe(true);
+  expect(beganOpening(waiting, starting)).toBe(false);
+});
+
 it('does not tell for a device that is already live or reconnecting', () => {
   expect(beganOpening(null, { kind: 'live' })).toBe(false);
   expect(beganOpening(null, { kind: 'reconnecting', attempts: 1 })).toBe(false);

@@ -1,7 +1,11 @@
 import type { SimulatorPhase } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { holderKey } from './simulator-pool-plan';
-import type { DevicePool, SimulatorsInput } from './simulator-ports';
+import type {
+  DevicePool,
+  LeaseProgress,
+  SimulatorsInput,
+} from './simulator-ports';
 import { StartFailure } from './simulator-start';
 import {
   type CheckoutSimulator,
@@ -16,6 +20,8 @@ interface Choice {
   named?: string;
   // The device this Checkout shows or last showed since the Server started.
   selected: string | null;
+  // Told what a pool lease waits for, and when its device starts to boot.
+  progress: LeaseProgress | undefined;
 }
 
 // Whether another Checkout leases the device.
@@ -50,7 +56,7 @@ async function stillMine(
 async function chooseDevice(
   { host, pool, play }: Pick<SimulatorsInput, 'host' | 'pool' | 'play'>,
   checkout: RunCheckout,
-  { named, selected }: Choice,
+  { named, selected, progress }: Choice,
 ): Promise<string> {
   const listed = await host.list();
 
@@ -78,7 +84,7 @@ async function chooseDevice(
   )
     return selected;
 
-  return pool.lease(checkout).catch((error: Error) => {
+  return pool.lease(checkout, progress).catch((error: Error) => {
     throw refusal(error.message);
   });
 }
@@ -89,23 +95,42 @@ interface ShownChoice {
   show: (phase: SimulatorPhase) => void;
 }
 
+// Nothing shows on the device yet, or only why the last opening failed.
+const blankOf = ({ phase, connection }: CheckoutSimulator): boolean =>
+  connection === undefined && (phase === null || phase.kind === 'failed');
+
 /*
- * A pool lease can wait for a free device. While nothing shows yet, the device step shows meanwhile, and a refusal
- * shows why on the failure card as well as to the caller.
+ * A pool lease can wait for a free device. While nothing shows yet, the device step shows meanwhile; while the Mac is at its
+ * cap, the wait shows instead, until the lease is lent and its device boots. A refusal shows why on the failure card as well
+ * as to the caller.
  */
 export async function chooseShownDevice(
   input: Pick<SimulatorsInput, 'host' | 'pool' | 'play'>,
   checkout: RunCheckout,
   { named, state, show }: ShownChoice,
 ): Promise<string> {
-  const blank = state.phase === null;
+  const blank = blankOf(state);
+  let waited = false;
 
   if (blank && input.pool) show(startingAt('boot'));
+
+  const progress: LeaseProgress | undefined = blank
+    ? {
+        waiting: (wait) => {
+          waited = true;
+          show({ kind: 'waiting', ...wait });
+        },
+        booting: () => {
+          if (waited) show(startingAt('boot'));
+        },
+      }
+    : undefined;
 
   try {
     return await chooseDevice(input, checkout, {
       named,
       selected: state.selected,
+      progress,
     });
   } catch (error) {
     if (blank) show(failureOf(new StartFailure('boot', error), null));

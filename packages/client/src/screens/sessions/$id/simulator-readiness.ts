@@ -2,9 +2,13 @@ import type { SimulatorPhase, SimulatorStatus } from '@repo/contracts';
 
 type Phase = SimulatorPhase | null | undefined;
 
+// Starting a device, or waiting at the Mac's cap to start one.
+const opening = (phase: Phase): boolean =>
+  phase?.kind === 'starting' || phase?.kind === 'waiting';
+
 // A device begins to open, whoever opened it: an Agent's lease, Play or the person's own pick.
 export const beganOpening = (previous: Phase, next: Phase): boolean =>
-  next?.kind === 'starting' && previous?.kind !== 'starting';
+  opening(next) && !opening(previous);
 
 export interface SimulatorReadiness {
   frameDevice: string | null;
