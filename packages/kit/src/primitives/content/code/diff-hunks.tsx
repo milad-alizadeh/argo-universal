@@ -1,5 +1,14 @@
 import type * as React from 'react';
-import { type ReactNode, useCallback, useMemo } from 'react';
+import {
+  createContext,
+  memo,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { View } from 'react-native';
 import { withOccurrenceKeys } from '#kit/occurrence-keys';
 import { cn } from '#kit/utils';
@@ -90,7 +99,8 @@ function CodeLine(props: LineProps & { height: number }): React.JSX.Element {
   );
 }
 
-function DiffHunk({
+// A hunk already drawn keeps its identity, so drawing more lines or a fold's start and end redraw only the hunk that changed.
+const DiffHunk = memo(function DiffHunk({
   hunk,
   inline,
   path,
@@ -112,14 +122,73 @@ function DiffHunk({
       ))}
     </View>
   );
+});
+
+// Lines enough to fill a tall window, drawn when a diff mounts.
+const firstLines = 80;
+
+// Lines added on each frame after that, few enough to keep a scroll through them smooth.
+const linesPerFrame = 40;
+
+/*
+ * True while something on screen is moving, such as a file folding in a list of diffs. A diff mounted meanwhile draws
+ * only its first screen of lines, and the rest once the motion ends, so the motion keeps its frames.
+ */
+export const DiffLinesHeld = createContext(false);
+
+const lineCount = (hunks: readonly Hunk[]): number =>
+  hunks.reduce((count, hunk) => count + hunk.lines.length, 0);
+
+function firstHunks(hunks: readonly Hunk[], limit: number): readonly Hunk[] {
+  const drawn: Hunk[] = [];
+  let room = limit;
+
+  for (const hunk of hunks) {
+    if (hunk.lines.length > room)
+      return [...drawn, { ...hunk, lines: hunk.lines.slice(0, room) }];
+
+    drawn.push(hunk);
+    room -= hunk.lines.length;
+  }
+
+  return hunks;
 }
 
+/*
+ * Mounting every line of a long diff at once held one frame for as long as the diff was long, so opening a file, or a
+ * fold that brought the next file into view, stalled its motion. A diff draws its first screen at once and the rest a
+ * few lines a frame, once nothing holds it.
+ */
+function useDrawnLines(total: number): number {
+  // Never fewer than the first screen, so a diff that grows within it, such as a preview shown in full, draws at once.
+  const [drawn, draw] = useState(firstLines);
+  const held = use(DiffLinesHeld);
+
+  useEffect(() => {
+    if (held || drawn >= total) return;
+
+    const frame = requestAnimationFrame(() =>
+      draw((last) => last + linesPerFrame),
+    );
+
+    return (): void => cancelAnimationFrame(frame);
+  }, [drawn, held, total]);
+
+  return drawn;
+}
+
+// Until every line is drawn the list keeps the whole diff's height, so nothing below it moves.
 function HunkList({ hunks, inline, path }: HunksProps): React.JSX.Element {
   const lineHeight = useSpacingStep(diffLineStep);
+  const contentHeight = useDiffContentHeight();
+  const drawn = firstHunks(hunks, useDrawnLines(lineCount(hunks)));
 
   return (
-    <View className={cn('min-w-full', gapClass[diffHunkGap])}>
-      {withOccurrenceKeys(hunks, (hunk) => hunk.header).map(
+    <View
+      className={cn('min-w-full', gapClass[diffHunkGap])}
+      style={drawn === hunks ? undefined : { minHeight: contentHeight(hunks) }}
+    >
+      {withOccurrenceKeys(drawn, (hunk) => hunk.header).map(
         ({ item: hunk, key }) => (
           <DiffHunk
             key={key}

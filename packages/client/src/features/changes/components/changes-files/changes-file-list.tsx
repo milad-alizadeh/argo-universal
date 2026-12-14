@@ -1,4 +1,7 @@
-import { useDiffContentHeight } from '@repo/kit/primitives/content/code';
+import {
+  DiffLinesHeld,
+  useDiffContentHeight,
+} from '@repo/kit/primitives/content/code';
 import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
@@ -79,7 +82,7 @@ const identity = {
 export function FileList(props: FileListProps): React.JSX.Element {
   const open = useOpenFiles(props);
   const reads = useDiffReads(props, open.folded);
-  const rows = useRows({ ...props, ...reads }, open);
+  const { folding, ...rows } = useRows({ ...props, ...reads }, open);
   const diffHeight = useLineHeight();
 
   // A long scrolled file must never stand in for the height of the unmeasured diffs above it.
@@ -95,22 +98,24 @@ export function FileList(props: FileListProps): React.JSX.Element {
   };
 
   return (
-    <List<FileRow>
-      {...rows}
-      {...identity}
-      {...listEnd({ ...props, ...reads }, open.folded)}
-      header={props.header}
-      getFixedItemSize={getFixedItemSize}
-      /*
-       * Legend List draws every row again and forgets every fixed size when this changes, so it holds only what all
-       * rows read: their context and the line spacing. A landing page changes its own file's lines item, whose size
-       * the list reads again as that row lays out; pages load only for a file whose lines are drawn.
-       */
-      extraData={useMemo(
-        () => ({ context: rows.extraData, diffHeight }),
-        [rows.extraData, diffHeight],
-      )}
-    />
+    <DiffLinesHeld value={folding}>
+      <List<FileRow>
+        {...rows}
+        {...identity}
+        {...listEnd({ ...props, ...reads }, open.folded)}
+        header={props.header}
+        getFixedItemSize={getFixedItemSize}
+        /*
+         * Legend List draws every row again and forgets every fixed size when this changes, so it holds only what all
+         * rows read: their context and the line spacing. A landing page changes its own file's lines item, whose size
+         * the list reads again as that row lays out; pages load only for a file whose lines are drawn.
+         */
+        extraData={useMemo(
+          () => ({ context: rows.extraData, diffHeight }),
+          [rows.extraData, diffHeight],
+        )}
+      />
+    </DiffLinesHeld>
   );
 }
 
@@ -135,6 +140,7 @@ function useDiffReads(
 
 interface Rows {
   ref: FoldScroll['ref'];
+  folding: boolean;
   items: FileRow[];
   stickyHeaderIndices: number[];
   alwaysRender: { keys: string[] };
@@ -219,6 +225,7 @@ function useRows(
 
   return {
     ref,
+    folding: moving.items !== lists.items,
     items: moving.items,
     stickyHeaderIndices: lists.sticky,
     // A zero-height opening body must stay mounted to advance its animation.

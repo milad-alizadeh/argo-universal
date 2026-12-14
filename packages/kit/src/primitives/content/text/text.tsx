@@ -105,15 +105,40 @@ function textClassName(
   );
 }
 
-function subscribeFontScale(onChange: () => void): () => void {
-  const subscription = Dimensions.addEventListener('change', onChange);
+const fontScaleReaders = new Set<() => void>();
 
-  return () => subscription.remove();
+let fontScaleSubscription: { remove: () => void } | undefined;
+
+/*
+ * Every Text reads the font scale, so a diff of a few hundred lines holds a thousand readers. They share one
+ * Dimensions listener: React Native Web drops a listener by filtering all of them, which made unmounting such a diff
+ * cost a long frame.
+ */
+function subscribeFontScale(onChange: () => void): () => void {
+  fontScaleReaders.add(onChange);
+  fontScaleSubscription ??= Dimensions.addEventListener('change', () => {
+    for (const read of fontScaleReaders) read();
+  });
+
+  return () => {
+    fontScaleReaders.delete(onChange);
+
+    if (fontScaleReaders.size) return;
+
+    fontScaleSubscription?.remove();
+    fontScaleSubscription = undefined;
+  };
 }
+
+// The web draws text at the browser's own size, so only native text redraws when the font scale changes.
+const ignoreFontScale = (): (() => void) => () => {};
+
+const subscribeNativeFontScale =
+  Platform.OS === 'web' ? ignoreFontScale : subscribeFontScale;
 
 function useNativeTextKey(): number | undefined {
   const fontScale = React.useSyncExternalStore(
-    subscribeFontScale,
+    subscribeNativeFontScale,
     () => PixelRatio.getFontScale(),
     () => 1,
   );
