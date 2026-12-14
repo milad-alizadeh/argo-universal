@@ -172,10 +172,15 @@ const prepareAnotherAccount = async (
   input: InstalledAgentsInput,
   id: string,
 ): Promise<void> => {
-  if (!readAgentServer(input.database, id))
-    throw notInstalledError(`Agent "${id}" is not installed.`);
+  const agent = readAgentServer(input.database, id);
 
-  await beginAnotherAccount(input.home, id);
+  if (!agent) throw notInstalledError(`Agent "${id}" is not installed.`);
+
+  // The account launch runs in the Server's home folder, so its login shell names the directory new processes used.
+  await beginAnotherAccount(input.home, id, {
+    ...definedEnvironment(await shellEnvironment(input.home)),
+    ...agent.env,
+  });
 };
 
 // The Project's main Checkout is the Agent's folder and the source of its login-shell env (ADR-0004).
