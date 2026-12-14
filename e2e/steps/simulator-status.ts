@@ -318,8 +318,24 @@ Then('the Simulator has made no open requests', ({ page }) => {
   expect(prepared(page).opens).toBe(0);
 });
 
-When('the current Simulator reports that no device is open', ({ page }) => {
-  const fixture = prepared(page);
+// Only a device this Checkout already leases opens by itself (ADR-0074).
+When(
+  'the current Simulator reports that its leased device is not open',
+  ({ page }) => {
+    const fixture = prepared(page);
 
-  fixture.watch?.(fixture.initial);
-});
+    fixture.watch?.({
+      ...fixture.initial,
+      devices: fixture.initial.devices.map((device) => ({
+        ...device,
+        use: {
+          kind: 'leased',
+          project: 'Argo',
+          session: null,
+          checkout: 'main',
+          current: true,
+        },
+      })),
+    });
+  },
+);

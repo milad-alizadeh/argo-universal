@@ -20,6 +20,7 @@ function StillScreen(): ReactElement {
 const simulator = {
   status: poolLeases,
   onOpen: fn(),
+  onStart: fn(),
   onSelect: fn(),
   onPlay: fn(),
   onShutdown: fn(),

@@ -11,8 +11,10 @@ import Animated from 'react-native-reanimated';
 import { SimulatorSkinFrame } from './simulator-skin-frame';
 import {
   MetroStopped,
+  NotStarted,
   StartupFailure,
   StartupStatus,
+  WaitingForSimulator,
 } from './simulator-stage-states';
 import type {
   SessionSimulator,
@@ -20,6 +22,7 @@ import type {
   Size,
 } from './simulator-types';
 import { useFrameReveal, type FrameReveal } from './use-frame-reveal';
+import { isEmpty, reopens } from './use-open-device';
 
 // Real Xcode skin proportions, so the loading area holds the frame's place before the skin arrives.
 const iphoneSkinWidth = 454;
@@ -120,19 +123,23 @@ function Message({
   simulator: SessionSimulator;
   phase: SimulatorPhase;
 }): ReactElement | null {
-  const { status, onOpenTerminal, onSelect, onPlay } = simulator;
+  const { status, onOpenTerminal, onSelect, onPlay, onStart } = simulator;
 
   switch (phase.kind) {
     case 'starting':
       return <StartupStatus steps={phase.steps} />;
+    case 'waiting':
+      return <WaitingForSimulator {...phase} devices={status.devices} />;
     case 'failed':
       return (
         <StartupFailure
           {...phase}
           onOpenTerminal={onOpenTerminal}
           onTryAgain={() => {
-            if (status.build !== 'metro')
-              return status.selected && onSelect(status.selected);
+            // A lease that was refused opened no device, so it is asked for again.
+            if (status.selected === null) return onStart();
+
+            if (status.build !== 'metro') return onSelect(status.selected);
 
             // A build that failed is built again, not skipped for a cached one.
             return phase.step === 'build' && simulator.onRebuildNative
@@ -172,7 +179,11 @@ function Screen({
     <View
       className={`flex-1 items-center justify-center bg-scrim/90 ${compact ? '' : 'rounded-2xl'}`}
     >
-      {phase && <Message simulator={simulator} phase={phase} />}
+      {phase ? (
+        <Message simulator={simulator} phase={phase} />
+      ) : (
+        isEmpty(simulator.status) && <NotStarted onStart={simulator.onStart} />
+      )}
     </View>
   );
 }
@@ -221,7 +232,7 @@ function deriveStageState({
   skin,
 }: Pick<SessionSimulator, 'status' | 'skin'>): StageState {
   const open = status.devices.find(({ udid }) => udid === status.selected);
-  const opening = status.selected === null && status.phase === null;
+  const opening = reopens(status);
   const readySkin = skin?.kind === 'ready' ? skin.skin : null;
 
   return {

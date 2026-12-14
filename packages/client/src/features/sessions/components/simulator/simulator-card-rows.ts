@@ -19,6 +19,7 @@ export interface SimulatorCardRow {
 
 const phaseStatus: Record<SimulatorPhase['kind'], RunConfigurationStatus> = {
   starting: 'starting',
+  waiting: 'starting',
   reconnecting: 'starting',
   choose: 'starting',
   live: 'ready',

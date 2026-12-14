@@ -1,4 +1,9 @@
-import type { SimulatorStep, SimulatorStepName } from '@repo/contracts';
+import type {
+  SimulatorDevice,
+  SimulatorPhase,
+  SimulatorStep,
+  SimulatorStepName,
+} from '@repo/contracts';
 import { Button } from '@repo/kit/primitives/actions/button';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
@@ -114,6 +119,79 @@ export function StartupFailure({
       >
         <OnDark ink="quiet">Try again</OnDark>
       </Pressable>
+    </View>
+  );
+}
+
+// Nothing is open and this Checkout holds no device, so a device is lent only when the person asks (ADR-0074).
+export function NotStarted({ onStart }: { onStart: () => void }): ReactElement {
+  return (
+    <View className="items-center px-4">
+      <Button label="Start Simulator" size="sm" onPress={onStart} />
+    </View>
+  );
+}
+
+const inUseLine = ({ name, use }: SimulatorDevice): string | null => {
+  if (use?.kind === 'outside') return `${name} · booted outside Argo`;
+
+  if (use?.kind === 'leased' && !use.current)
+    return [use.session ?? use.checkout, use.project]
+      .filter(Boolean)
+      .join(' · ');
+
+  return null;
+};
+
+const clockTime = (at: number): string =>
+  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+/*
+ * The Mac is at its cap of Simulators in use, so the lease waits for one to end. Who holds each is named, and a Simulator
+ * booted outside Argo is one only the person can shut down, from the More menu (ADR-0074).
+ */
+export function WaitingForSimulator({
+  held,
+  cap,
+  refusedAt,
+  devices,
+}: Omit<Extract<SimulatorPhase, { kind: 'waiting' }>, 'kind'> & {
+  devices: readonly SimulatorDevice[];
+}): ReactElement {
+  const inUse = devices
+    .filter(({ booted }) => booted)
+    .flatMap((device) => {
+      const line = inUseLine(device);
+
+      return line === null ? [] : [{ udid: device.udid, line }];
+    });
+
+  const outside = devices.some(({ use }) => use?.kind === 'outside');
+
+  return (
+    <View
+      className="w-full items-center gap-2 px-4"
+      accessibilityLiveRegion="polite"
+    >
+      <Spinner accessibilityLabel="Waiting for a free Simulator" />
+      <OnDark heading>Waiting for a free Simulator</OnDark>
+      <OnDark ink="quiet">
+        {`This Mac allows ${cap} Simulators at once and has ${held} in use.`}
+      </OnDark>
+      {inUse.length > 0 && (
+        <View accessibilityRole="list" className="w-full items-center gap-1">
+          {inUse.map(({ udid, line }) => (
+            <OnDark key={udid} ink="quiet" lines={1}>
+              {line}
+            </OnDark>
+          ))}
+        </View>
+      )}
+      <OnDark ink="quiet">
+        {outside
+          ? `Shut one down from More to make room, or wait until ${clockTime(refusedAt)}.`
+          : `Waits until ${clockTime(refusedAt)} for a Session or Run to end.`}
+      </OnDark>
     </View>
   );
 }

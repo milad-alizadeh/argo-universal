@@ -204,7 +204,7 @@ function useSimulatorErrorToast(
 
 type SimulatorLaunch = Pick<
   SessionSimulator,
-  'onSelect' | 'onOpen' | 'onPlay'
+  'onSelect' | 'onOpen' | 'onStart' | 'onPlay'
 > & {
   select: { error: { message: string } | null };
   play: { error: { message: string } | null };
@@ -232,6 +232,7 @@ function useSimulatorLaunch(
     play,
     onSelect: (device) => selectDevice({ sessionId, udid: device }),
     onOpen: open,
+    onStart: () => selectDevice({ sessionId }),
     onPlay: (runName) => {
       openingFromRun.current = true;
       playApp(
@@ -312,7 +313,7 @@ export function useSessionSimulator(
   );
 
   const launch = useSimulatorLaunch(sessionId, status);
-  const { onOpen, onPlay, onSelect } = launch;
+  const { onOpen, onStart, onPlay, onSelect } = launch;
 
   const { error: lifecycleError, ...lifecycle } = useDeviceLifecycle(
     sessionId,
@@ -343,6 +344,7 @@ export function useSessionSimulator(
     status,
     skin: useSimulatorSkin(udid),
     onOpen: autoOpenReady ? onOpen : waitToOpen,
+    onStart,
     onPlay,
     onSelect,
     ...lifecycle,

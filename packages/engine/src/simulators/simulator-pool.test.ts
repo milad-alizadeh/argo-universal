@@ -9,6 +9,7 @@ import {
   type PoolDevice,
   type PoolRecord,
 } from './simulator-pool-plan';
+import type { LeaseWait } from './simulator-ports';
 
 const template = { deviceType: 'iPhone-18-Pro', runtime: 'iOS-27-2' };
 
@@ -451,6 +452,37 @@ it('refuses a lease still held up past the wait, saying why', async () => {
     /has 1 Simulators in use, booted or leased, and allows 1/u,
   );
   expect(await pool.lease(first)).toBe('NEW1');
+});
+
+it('reports what holds a lease up at the cap, then its boot once another lease ends', async () => {
+  const mac = fakeMac();
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    settings: { maxLeased: 1, spares: 0, keep: 0 },
+  });
+
+  await pool.lease(first);
+
+  const seen: (LeaseWait | 'booting')[] = [];
+
+  const waiting = pool.lease(second, {
+    waiting: (wait) => seen.push(wait),
+    booting: () => seen.push('booting'),
+  });
+
+  await expect.poll(() => seen.length).toBeGreaterThan(0);
+  expect(seen[0]).toEqual({
+    held: 1,
+    cap: 1,
+    refusedAt: expect.any(Number),
+  });
+
+  await pool.release(first);
+  await waiting;
+
+  expect(seen.at(-1)).toBe('booting');
 });
 
 it('gives back a lease whose device would not boot', async () => {

@@ -146,6 +146,44 @@ export const outsideSimulators: SimulatorStatus = {
   selected: 'argo-pool-1',
 };
 
+// Another Checkout's lease and two Simulators booted outside Argo fill the Mac's cap; this Checkout holds nothing.
+const atCapDevices = [
+  poolDevice(2, leasedBy('Add Android Maestro flow', 'calm-harbor', false)),
+  outsideDevice('Silverstone'),
+  outsideDevice('Baku · spare'),
+  poolDevice(3, { kind: 'spare' }),
+  ipadPro13,
+];
+
+// When the waiting lease is refused.
+const refusedAt = Date.UTC(2026, 11, 14, 11, 36);
+
+export const waitingAtCap: SimulatorStatus = {
+  ...live,
+  devices: atCapDevices,
+  selected: null,
+  build: null,
+  phase: { kind: 'waiting', held: 3, cap: 3, refusedAt },
+};
+
+// Nothing open, and no device this Checkout leases to reopen: the person starts one.
+export const notStarted: SimulatorStatus = {
+  ...waitingAtCap,
+  phase: null,
+};
+
+// The lease was refused at the cap, so no device opened.
+export const leaseRefused: SimulatorStatus = {
+  ...waitingAtCap,
+  phase: {
+    kind: 'failed',
+    step: 'boot',
+    reason:
+      'This Mac has 3 Simulators in use, booted or leased, and allows 3; none ended in time.',
+    runName: null,
+  },
+};
+
 export const agentDriving: SimulatorStatus = live;
 
 export const personInControl: SimulatorStatus = { ...live, control: 'person' };

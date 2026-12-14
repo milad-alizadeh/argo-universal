@@ -11,6 +11,8 @@ import {
   AppScreen,
   agentDriving,
   buildFailed,
+  leaseRefused,
+  notStarted,
   oneApp,
   metroFailed,
   outsideSimulators,
@@ -23,11 +25,13 @@ import {
   tablet,
   liveMetroStopped,
   liveOpeningApp,
+  waitingAtCap,
 } from './simulator-view-fixtures';
 
 const simulator = {
   status: agentDriving,
   onOpen: fn(),
+  onStart: fn(),
   onSelect: fn(),
   onPlay: fn(),
   onShutdown: fn(),
@@ -571,10 +575,76 @@ export const HoldsTheTabletFramesPlaceWhileLoading: Story = {
     }),
 };
 
+const startLabel = 'Start Simulator';
+
+// Nothing open, with a device this Checkout leases, as after a Server restart: the view reopens it.
 const openingEmpty: SimulatorStatus = {
   ...agentDriving,
+  devices: poolLeases.devices,
   selected: null,
   phase: null,
+};
+
+export const ReopensTheDeviceThisCheckoutLeases: Story = {
+  args: { simulator: { ...simulator, status: openingEmpty } },
+  play: async ({ args, canvas }) => {
+    await waitFor(() => expect(args.simulator.onOpen).toHaveBeenCalledOnce());
+    await expect(canvas.queryByRole('button', { name: startLabel })).toBeNull();
+  },
+};
+
+// Opening the view never lends a device by itself; the person's Start does.
+export const StartsASimulatorOnlyWhenAsked: Story = {
+  args: { simulator: { ...simulator, status: notStarted } },
+  play: async ({ args, canvas, userEvent }) => {
+    const start = await canvas.findByRole('button', { name: startLabel });
+    await expect(args.simulator.onOpen).not.toHaveBeenCalled();
+    await expect(canvas.queryByRole('progressbar')).toBeNull();
+
+    await userEvent.click(start);
+    await expect(args.simulator.onStart).toHaveBeenCalledOnce();
+  },
+};
+
+const outsideName = 'Silverstone';
+
+// Who holds each Simulator at the cap is named on the device, and every line stays on its screen.
+export const NamesWhatHoldsTheMacAtItsCap: Story = {
+  args: { simulator: { ...simulator, status: waitingAtCap } },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('progressbar', {
+        name: 'Waiting for a free Simulator',
+      }),
+    ).toBeVisible();
+    await expect(canvas.queryByText('Booting device')).toBeNull();
+
+    const screenBox = canvas
+      .getByLabelText('Simulator screen')
+      .getBoundingClientRect();
+
+    const lines = within(canvas.getByRole('list')).getAllByText(/./u);
+    const named = lines.map((line) => line.textContent).join(' ');
+    await expect(named).toContain(outsideName);
+    await expect(named).toContain('Add Android Maestro flow');
+
+    for (const line of lines) {
+      const box = line.getBoundingClientRect();
+      await expect(box.left).toBeGreaterThanOrEqual(screenBox.left);
+      await expect(box.right).toBeLessThanOrEqual(screenBox.right);
+    }
+  },
+};
+
+export const TryAgainAfterARefusedLeaseAsksAgain: Story = {
+  args: { simulator: { ...simulator, status: leaseRefused } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Try again' }),
+    );
+    await expect(args.simulator.onStart).toHaveBeenCalledOnce();
+    await expect(args.simulator.onSelect).not.toHaveBeenCalled();
+  },
 };
 
 export const ShowsAPlainLoadingStateOnCompactBeforeADeviceOpens: Story = {
