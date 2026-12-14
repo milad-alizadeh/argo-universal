@@ -102,15 +102,15 @@ const runs: ArgoInstruction = {
     'Background commands remain fine for one-off work such as builds and test runs, as Background Tasks says.',
 };
 
-// An Agent detached a release build with `nohup … > file &`: the command it ran ended at once, so its Background Task showed Exit 0 while the build ran and streamed nothing (#3264).
+// An Agent detached a release build with `nohup … > file 2>&1 &`: the command it ran ended at once, so its Background Task showed Exit 0 while the build ran and streamed nothing (#3264).
 const backgroundTasks: ArgoInstruction = {
   name: 'Background Tasks',
   text:
-    "Start a long one-off command, such as a build or a test run, with your own tool's background mode, such as Bash with run_in_background or a background Shell. " +
-    'Only then does Argo show it as a running Background Task, stream its output and record its real exit status. ' +
+    "Start a long one-off command, such as a build or a test run, with your own tool's background mode, such as Bash with run_in_background or a background `Shell` command. " +
+    'Argo then shows it as a running Background Task, streams its output and records its real exit status. If your tool has no background mode, run it in the foreground. ' +
     'Never detach it inside the command with `nohup`, a trailing `&`, `disown` or `setsid`, and never send its output only to a file: ' +
-    'the command you ran ends at once, so the Background Task shows it done while it still runs, Argo may stop what it left behind, and Argo never reads that file. ' +
-    "Read its output with your tool's own way of reading a background command.",
+    'the command you ran ends at once, so the Background Task shows it done while it still runs and Argo never reads that file. ' +
+    'When Argo runs the command itself, it also stops whatever the command left running.',
 };
 
 // Agents made a Simulator per task with `simctl create` and never deleted it: 281 GB on one Mac (ADR-0074).
