@@ -8,7 +8,9 @@ import type { SessionSimulator } from './simulator-types';
 import {
   AppScreen,
   agentDriving,
+  notStarted,
   personInControl,
+  poolLeases,
   startingNative,
 } from './simulator-view-fixtures';
 
@@ -28,6 +30,7 @@ function Frame(props: Props): ReactElement {
 const simulator = {
   status: agentDriving,
   onOpen: fn(),
+  onStart: fn(),
   onSelect: fn(),
   onPlay: fn(),
   onShutdown: fn(),
@@ -144,15 +147,31 @@ export const OffersNoControlsWhileTheDeviceStarts: Story = {
   },
 };
 
-export const OpensTheDeviceTheServerPicksWhenNoneIsOpen: Story = {
+export const ReopensTheDeviceThisCheckoutLeasesWhenNoneIsOpen: Story = {
   args: {
     simulator: {
       ...simulator,
-      status: { ...agentDriving, phase: null, selected: null },
+      status: {
+        ...agentDriving,
+        devices: poolLeases.devices,
+        phase: null,
+        selected: null,
+      },
     },
   },
   play: async ({ args }) => {
     await waitFor(() => expect(args.simulator.onOpen).toHaveBeenCalledTimes(1));
+  },
+};
+
+export const StartsADeviceOnlyWhenAskedOnAPhone: Story = {
+  args: { simulator: { ...simulator, status: notStarted } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Start Simulator' }),
+    );
+    await expect(args.simulator.onStart).toHaveBeenCalledOnce();
+    await expect(args.simulator.onOpen).not.toHaveBeenCalled();
   },
 };
 

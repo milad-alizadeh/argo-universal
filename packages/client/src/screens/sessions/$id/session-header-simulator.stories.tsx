@@ -23,6 +23,7 @@ function StillScreen(): ReactElement {
 const simulator = {
   status: agentDriving,
   onOpen: fn(),
+  onStart: fn(),
   onSelect: fn(),
   onPlay: fn(),
   onShutdown: fn(),

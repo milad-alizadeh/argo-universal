@@ -326,3 +326,89 @@ it('shows the device step while the lease waits for a free device', async () => 
   await opened;
   expect((await simulators.status(mine)).selected).toBe(secondIphone.udid);
 });
+
+const atCap = { held: 3, cap: 3, refusedAt: 120_000 };
+
+interface CappedPool {
+  pool: DevicePool;
+  boot: () => void;
+  lend: (udid: string) => void;
+}
+
+// A pool held at the Mac's cap: each lease reports the wait, then boots and lends when the test says so.
+function cappedPool(): CappedPool {
+  const pool = stubPool();
+  let progress: Parameters<DevicePool['lease']>[1];
+  let lend: ((udid: string) => void) | undefined;
+
+  return {
+    pool: {
+      ...pool,
+      lease: (_checkout, reported) => {
+        progress = reported;
+        reported?.waiting(atCap);
+
+        return new Promise((resolve) => {
+          lend = resolve;
+        });
+      },
+    },
+    boot: () => progress?.booting(),
+    lend: (udid) => lend?.(udid),
+  };
+}
+
+it('shows the wait while the Mac is at its cap, then the device step once the lease is lent', async () => {
+  const fake = createFakeSimulators([iphone, secondIphone, ipad], fixtureApp);
+  const capped = cappedPool();
+
+  const simulators = new Simulators({
+    ...fake.input,
+    pool: capped.pool,
+    holders,
+  });
+
+  const opened = simulators.select(mine, {});
+
+  await expect
+    .poll(async () => (await simulators.status(mine)).phase)
+    .toEqual({ kind: 'waiting', ...atCap });
+
+  capped.boot();
+  expect((await simulators.status(mine)).phase).toMatchObject({
+    kind: 'starting',
+    steps: expect.arrayContaining([
+      expect.objectContaining({ step: 'boot', state: 'current' }),
+    ]),
+  });
+
+  capped.lend(secondIphone.udid);
+  await opened;
+  expect((await simulators.status(mine)).selected).toBe(secondIphone.udid);
+});
+
+it('shows the wait when Try again follows a refused lease', async () => {
+  const fake = createFakeSimulators([iphone, secondIphone, ipad], fixtureApp);
+  const capped = cappedPool();
+  let refuse = true;
+
+  const pool: DevicePool = {
+    ...capped.pool,
+    lease: (checkout, progress) =>
+      refuse
+        ? Promise.reject(new Error('This Mac has 3 Simulators in use'))
+        : capped.pool.lease(checkout, progress),
+  };
+
+  const simulators = new Simulators({ ...fake.input, pool, holders });
+
+  await expect(simulators.select(mine, {})).rejects.toThrow('in use');
+  expect((await simulators.status(mine)).phase?.kind).toBe('failed');
+
+  refuse = false;
+  void simulators.select(mine, {});
+
+  await expect
+    .poll(async () => (await simulators.status(mine)).phase)
+    .toEqual({ kind: 'waiting', ...atCap });
+});

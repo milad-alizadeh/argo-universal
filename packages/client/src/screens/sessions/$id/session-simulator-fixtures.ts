@@ -80,6 +80,7 @@ const noop = (): void => {};
 export const leasedSimulator: SessionSimulator = {
   status: poolLeases,
   onOpen: noop,
+  onStart: noop,
   onSelect: noop,
   onPlay: noop,
   onShutdown: noop,

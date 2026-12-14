@@ -29,5 +29,5 @@ Feature: Warm Simulator status
     When the current Simulator reports an already open device
     Then the Simulator shows its selected device
     And the Simulator has made no open requests
-    When the current Simulator reports that no device is open
+    When the current Simulator reports that its leased device is not open
     Then the Simulator has made one automatic open request

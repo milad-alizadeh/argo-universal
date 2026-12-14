@@ -18,8 +18,10 @@ export interface SessionSimulator {
     status: RunStatusResult['configurations'][number]['status'];
     onStart: () => void;
   };
-  // Opens the device the Server picks. Called when the view shows with none open.
+  // Reopens the device this Checkout leases. Called when the view shows with none open.
   onOpen: () => void;
+  // Leases a device and opens it: the person's Start, and Try again after a lease was refused.
+  onStart: () => void;
   // Opens a device. The same call is Try again after a failure.
   onSelect: (udid: string) => void;
   // Starts or reuses the Checkout's Metro Run and opens the app on the open device. The same call is Try again after a failure.

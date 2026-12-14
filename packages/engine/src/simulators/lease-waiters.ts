@@ -1,5 +1,6 @@
 import type { Crowded } from './simulator-pool-plan';
 import { fullMessage, type PoolSettings } from './simulator-pool-settings';
+import type { LeaseWait } from './simulator-ports';
 
 // A lease waiting for a device looks again this often, since a Simulator elsewhere may have been shut down.
 const recheckMs = 5000;
@@ -36,6 +37,8 @@ interface Waiting {
   refuseWhenClosing: () => void;
   waiters: LeaseWaiters;
   settings: Pick<PoolSettings, 'leaseWaitMs' | 'maxLeased'>;
+  // Told what holds the lease up each time it has to wait.
+  onWait?: (wait: LeaseWait) => void;
 }
 
 /*
@@ -47,6 +50,7 @@ export async function untilLent({
   refuseWhenClosing,
   waiters,
   settings,
+  onWait,
 }: Waiting): Promise<string> {
   const giveUp = Date.now() + settings.leaseWaitMs;
 
@@ -63,6 +67,7 @@ export async function untilLent({
 
     if (left <= 0) throw new Error(fullMessage(tried, settings.maxLeased));
 
+    onWait?.({ held: tried.held, cap: settings.maxLeased, refusedAt: giveUp });
     await waiters.wait(Math.min(left, recheckMs));
   }
 }

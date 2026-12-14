@@ -1,5 +1,9 @@
 import { basename } from 'node:path';
-import type { SimulatorDevice, SimulatorTouchPhase } from '@repo/contracts';
+import type {
+  SimulatorDevice,
+  SimulatorPhase,
+  SimulatorTouchPhase,
+} from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import type { PlayPorts, PlayTarget } from './play-ports';
 
@@ -69,9 +73,21 @@ export interface CheckoutApps {
   find: (checkout: RunCheckout) => Promise<CheckoutApp | undefined>;
 }
 
+// A lease held up at the Mac's cap: how many Simulators are in use, the cap, and when the lease is refused.
+export type LeaseWait = Omit<
+  Extract<SimulatorPhase, { kind: 'waiting' }>,
+  'kind'
+>;
+
+// What a lease reports as it goes: each look while it waits at the cap, then the boot of the device it was lent.
+export interface LeaseProgress {
+  waiting: (wait: LeaseWait) => void;
+  booting: () => void;
+}
+
 // The Simulator Pool as the Simulators use it (ADR-0074).
 export interface DevicePool {
-  lease: (checkout: RunCheckout) => Promise<string>;
+  lease: (checkout: RunCheckout, progress?: LeaseProgress) => Promise<string>;
   leased: (checkout: RunCheckout) => Promise<string | undefined>;
   holder: (udid: string) => Promise<RunCheckout | undefined>;
   owns: (udid: string) => Promise<boolean>;

@@ -82,6 +82,14 @@ export const SimulatorPhase = z.discriminatedUnion('kind', [
     kind: z.literal('starting'),
     steps: z.array(SimulatorStep),
   }),
+  // The Mac is at its cap of Simulators in use (ADR-0074), so the lease waits for one to end and is refused at `refusedAt`.
+  z.strictObject({
+    kind: z.literal('waiting'),
+    // Simulators in use, booted or leased; it can pass the cap, so it is not read as `N of N`.
+    held: z.int(),
+    cap: z.int(),
+    refusedAt: z.int(),
+  }),
   z.strictObject({ kind: z.literal('live') }),
   z.strictObject({
     kind: z.literal('failed'),
