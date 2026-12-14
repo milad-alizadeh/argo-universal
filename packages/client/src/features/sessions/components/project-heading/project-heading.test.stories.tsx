@@ -45,7 +45,7 @@ async function openMenu(target: HTMLElement): Promise<void> {
   await userEvent.pointer({ keys: '[MouseRight]', target });
 }
 
-// A wide window draws both Actions as buttons beside the name, each running its own.
+// A wide window draws New Session as a button beside the name; Project settings waits in the overflow menu.
 export const Buttons: Story = {
   beforeEach: () => settleLayout('wide'),
   play: async ({ canvas }) => {
@@ -53,7 +53,11 @@ export const Buttons: Story = {
       await canvas.findByRole('button', button(newSession)),
     );
     await expect(onAdd).toHaveBeenCalledOnce();
-    await userEvent.click(canvas.getByRole('button', button(projectSettings)));
+    await expect(
+      canvas.queryByRole('button', button(projectSettings)),
+    ).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await body.findByRole('menuitem', projectSettings));
     await expect(onProjectSettings).toHaveBeenCalledOnce();
   },
 };

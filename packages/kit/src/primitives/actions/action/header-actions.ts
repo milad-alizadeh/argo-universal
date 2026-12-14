@@ -25,7 +25,7 @@ export interface HeaderActionSplit {
 
 /*
  * The one rule for a header's Actions on every platform. `groups` come from `orderedGroups`, so danger Actions are
- * already their own last group. Danger Actions and Actions without an icon are never in the header itself. When every entry is safe and fits the
+ * already their own last group. Danger, `menuOnly` and icon-less Actions are never in the header itself. When every entry is safe and fits the
  * slots, all are in the header; otherwise the first safe entries, submenus among them in declared order, fill every
  * slot but one, and the last opens the overflow menu with the rest, where a submenu nests its Sections.
  */
@@ -41,7 +41,9 @@ export function splitHeaderActions(
 }
 
 const headerEntry = (entry: DeclaredEntry): entry is HeaderEntry =>
-  !isDanger(entry) && entry.icon !== undefined;
+  !isDanger(entry) &&
+  entry.icon !== undefined &&
+  !('menuOnly' in entry && entry.menuOnly);
 
 export const isIconAction = (action: DeclaredAction): action is IconAction =>
   action.icon !== undefined;

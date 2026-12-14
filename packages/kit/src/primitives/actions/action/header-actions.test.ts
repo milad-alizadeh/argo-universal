@@ -8,8 +8,12 @@ import {
 } from './action-declarations';
 import { splitHeaderActions } from './header-actions';
 
-function action(id: string, tone?: 'danger'): DeclaredAction {
-  return { id, label: id, icon: 'add', onPress: () => {}, tone };
+function action(
+  id: string,
+  tone?: 'danger',
+  menuOnly?: boolean,
+): DeclaredAction {
+  return { id, label: id, icon: 'add', onPress: () => {}, tone, menuOnly };
 }
 
 function submenu(id: string): DeclaredSubmenu {
@@ -63,6 +67,17 @@ describe('splitHeaderActions', () => {
 
     expect(ids(split.direct)).toEqual(['open']);
     expect(sections(split.overflow)).toEqual([[undefined, ['delete']]]);
+  });
+
+  it('keeps a menuOnly Action in the overflow menu', () => {
+    const groups = [
+      { actions: [action('settings', undefined, true), action('open')] },
+    ];
+
+    const split = splitHeaderActions(groups, 3);
+
+    expect(ids(split.direct)).toEqual(['open']);
+    expect(sections(split.overflow)).toEqual([[undefined, ['settings']]]);
   });
 
   it('leaves an Action without an icon in the overflow menu', () => {

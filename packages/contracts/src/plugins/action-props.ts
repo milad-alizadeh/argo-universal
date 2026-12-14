@@ -34,6 +34,12 @@ export const actionProps = z.object({
     .literal('danger')
     .optional()
     .describe('Destructive Actions appear last in their own Section.'),
+  menuOnly: z
+    .boolean()
+    .optional()
+    .describe(
+      'Keep the Action in the overflow menu, never as a header button.',
+    ),
   disabled: z
     .boolean()
     .optional()

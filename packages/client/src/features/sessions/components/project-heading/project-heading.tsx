@@ -23,11 +23,16 @@ function FolderIcon({ collapsed }: { collapsed: boolean }): React.JSX.Element {
 // Desktop and web draw the heading as a sidebar section.
 const sidebarHeading = Platform.OS === 'web';
 
-type OfferedAction = { label: string; icon: IconName; tone?: 'danger' };
+type OfferedAction = {
+  label: string;
+  icon: IconName;
+  tone?: 'danger';
+  menuOnly?: boolean;
+};
 
 // An Action the list offers only when it has something to run.
 function offered(
-  { label, icon, tone }: OfferedAction,
+  { label, icon, tone, menuOnly }: OfferedAction,
   onPress?: () => void,
 ): React.ReactNode {
   return (
@@ -37,17 +42,18 @@ function offered(
         label={label}
         icon={icon}
         tone={tone}
+        menuOnly={menuOnly}
         onPress={onPress}
       />
     )
   );
 }
 
-// New Session, then Project settings, then Remove Project, each only when the list offers it. Remove is a danger Action, so a wide header keeps it in its overflow menu.
+// New Session, then Project settings, then Remove Project, each only when the list offers it. Settings and Remove stay in the overflow menu, so a wide header shows only New Session.
 const projectActions = (props: ProjectHeadingProps): React.ReactNode => [
   offered({ label: 'New Session', icon: 'new-session' }, props.onAdd),
   offered(
-    { label: 'Project settings', icon: 'settings' },
+    { label: 'Project settings', icon: 'settings', menuOnly: true },
     props.onProjectSettings,
   ),
   offered(
