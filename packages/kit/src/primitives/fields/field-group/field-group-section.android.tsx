@@ -13,7 +13,6 @@ import {
   footerInsets,
   headedTitleInsets,
   rowSpacing,
-  subtitleInsets,
   titleInsets,
 } from './field-group-caption-insets';
 import { Caption } from './field-group-caption.android';
@@ -42,7 +41,7 @@ export function FieldGroupSection(props: FieldGroupSectionProps): ReactElement {
           'heading',
         )}
       />
-      <Caption {...caption(props.subtitle, subtitleInsets, 'secondary')} />
+      <Caption {...caption(props.subtitle, titleInsets, 'secondary')} />
       <Rows>{props.children}</Rows>
       <Caption {...caption(props.footer, footerInsets, 'secondary')} />
     </Column>
