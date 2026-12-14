@@ -15,7 +15,7 @@ const choiceAt = (
 };
 
 /*
- * A field's description is its section's footer, so the section ends there; fields without one share a card. A choice
+ * A text field's description is its section's footer, so the section ends there; fields without one share a card. A choice
  * is a section of its own, headed by its title and question, since its options are rows that would run into its
  * neighbours'.
  */
