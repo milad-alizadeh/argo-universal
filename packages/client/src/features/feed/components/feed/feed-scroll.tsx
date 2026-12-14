@@ -35,7 +35,7 @@ import { LoadingEarlier } from './loading-earlier';
 import { useFeedOnScroll } from './use-feed-position-save';
 import { useFeedRowData } from './use-feed-row-data';
 import { useFeedRowSize } from './use-feed-row-size';
-import { type PinnedPrompt, usePinnedPrompt } from './use-pinned-prompt';
+import { type Pinning, usePinnedPrompt } from './use-pinned-prompt';
 
 // In screens from the end: only a reader at the very end follows the Composer.
 const followThreshold = 0.02;
@@ -150,14 +150,20 @@ const followLoadedRows = {
 const isLive = ({ entry }: FeedRowData): boolean =>
   entry.type === 'live_header';
 
+/*
+ * A Prompt whose answer outgrew its room never goes back to following loaded rows: the list sits at its end as the room
+ * empties, so following rows from there would scroll with every later line of the answer and push the Prompt out of view.
+ */
 function endFollowing(
   opensAtStart: boolean | undefined,
-  pinnedPrompt: PinnedPrompt,
+  pinning: Pinning,
   rows: readonly FeedRowData[],
 ): LegendListProps<FeedRowData>['maintainScrollAtEnd'] {
   if (opensAtStart) return false;
 
-  return pinnedPrompt || rows.some(isLive) ? followComposer : followLoadedRows;
+  return pinning.space || pinning.letGo || rows.some(isLive)
+    ? followComposer
+    : followLoadedRows;
 }
 
 // SessionColumn owns each row's side gutter, and the footer clears the Composer, so the content adds neither.
@@ -254,7 +260,9 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     opensAway: props.opening.initialScrollIndex !== undefined,
   });
 
-  const pinnedPrompt = withoutComposer ? undefined : pinned;
+  const pinning: Pinning = withoutComposer
+    ? { space: undefined, letGo: false }
+    : pinned;
 
   return {
     ...feedListProps,
@@ -264,8 +272,8 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     data,
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
-    maintainScrollAtEnd: endFollowing(props.opensAtStart, pinnedPrompt, data),
-    anchoredEndSpace: pinnedPrompt,
+    maintainScrollAtEnd: endFollowing(props.opensAtStart, pinning, data),
+    anchoredEndSpace: pinning.space,
     alignItemsAtEnd: props.alignItemsAtEnd ?? false,
     onStartReached: props.onStartReached,
     onScroll: useFeedOnScroll(props.sessionId, props.list),

@@ -180,17 +180,43 @@ export interface PinnedPromptPlace {
   opensAway: boolean;
 }
 
+// The room kept below the newest Prompt, and whether that Prompt's answer outgrew its room and let go.
+export interface Pinning {
+  space: PinnedPrompt;
+  letGo: boolean;
+}
+
 export function usePinnedPrompt(
   list: FeedList,
   rows: readonly FeedRowData[],
-  { offset, atEnd, opensAway }: PinnedPromptPlace,
+  place: PinnedPromptPlace,
+): Pinning {
+  const [outgrown, setOutgrown] = useState<string>();
+  const prompt = rows.findLast(isPrompt);
+  const letGo = prompt !== undefined && rowKey(prompt) === outgrown;
+
+  return {
+    space: usePinnedSpace(list, rows, { place, outgrown, setOutgrown }),
+    letGo,
+  };
+}
+
+interface Outgrowing {
+  place: PinnedPromptPlace;
+  outgrown: string | undefined;
+  setOutgrown: (key: string) => void;
+}
+
+function usePinnedSpace(
+  list: FeedList,
+  rows: readonly FeedRowData[],
+  { place: { offset, atEnd, opensAway }, outgrown, setOutgrown }: Outgrowing,
 ): PinnedPrompt {
   const anchorIndex = rows.findLastIndex(isPrompt);
   const prompt = rows[anchorIndex];
   const room = roomFor(rows, anchorIndex, useOpenedOn(rows, opensAway));
   const key = prompt && rowKey(prompt);
   const arrivedAway = useArrivedAway(key, atEnd);
-  const [outgrown, setOutgrown] = useState<string>();
 
   const onReady = useScrollIntoPlace(list, {
     offset,
