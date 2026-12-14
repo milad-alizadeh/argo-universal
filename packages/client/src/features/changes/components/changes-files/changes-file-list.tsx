@@ -82,7 +82,7 @@ const identity = {
 export function FileList(props: FileListProps): React.JSX.Element {
   const open = useOpenFiles(props);
   const reads = useDiffReads(props, open.folded);
-  const rows = useRows({ ...props, ...reads }, open);
+  const { folding, ...rows } = useRows({ ...props, ...reads }, open);
   const diffHeight = useLineHeight();
 
   // A long scrolled file must never stand in for the height of the unmeasured diffs above it.
@@ -98,8 +98,7 @@ export function FileList(props: FileListProps): React.JSX.Element {
   };
 
   return (
-    // A diff that mounts while a file folds draws its first screen and waits for the fold to end to draw the rest.
-    <DiffLinesHeld value={rows.moving}>
+    <DiffLinesHeld value={folding}>
       <List<FileRow>
         {...rows}
         {...identity}
@@ -141,8 +140,7 @@ function useDiffReads(
 
 interface Rows {
   ref: FoldScroll['ref'];
-  // A file is folding or opening.
-  moving: boolean;
+  folding: boolean;
   items: FileRow[];
   stickyHeaderIndices: number[];
   alwaysRender: { keys: string[] };
@@ -227,7 +225,7 @@ function useRows(
 
   return {
     ref,
-    moving: moving.items !== lists.items,
+    folding: moving.items !== lists.items,
     items: moving.items,
     stickyHeaderIndices: lists.sticky,
     // A zero-height opening body must stay mounted to advance its animation.

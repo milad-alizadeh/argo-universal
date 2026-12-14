@@ -118,7 +118,7 @@ function MountedLines(): ReactElement {
  * A long diff is hundreds of Texts. Each listening to Dimensions on its own made unmounting them cost a long frame,
  * since React Native Web drops a listener by filtering all of them.
  */
-export const ManyTextsShareOneDimensionsListener: Story = {
+export const ManyTextsAddAtMostOneDimensionsListener: Story = {
   render: () => <MountedLines />,
   play: async ({ canvas, userEvent }) => {
     const listen = spyOn(Dimensions, 'addEventListener');

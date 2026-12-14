@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import {
   createContext,
+  memo,
   type ReactNode,
   use,
   useCallback,
@@ -98,7 +99,8 @@ function CodeLine(props: LineProps & { height: number }): React.JSX.Element {
   );
 }
 
-function DiffHunk({
+// A hunk already drawn keeps its identity, so drawing more lines or a fold's start and end redraw only the hunk that changed.
+const DiffHunk = memo(function DiffHunk({
   hunk,
   inline,
   path,
@@ -120,7 +122,7 @@ function DiffHunk({
       ))}
     </View>
   );
-}
+});
 
 // Lines enough to fill a tall window, drawn when a diff mounts.
 const firstLines = 80;
@@ -137,7 +139,6 @@ export const DiffLinesHeld = createContext(false);
 const lineCount = (hunks: readonly Hunk[]): number =>
   hunks.reduce((count, hunk) => count + hunk.lines.length, 0);
 
-// The first `limit` lines of the hunks, or the hunks themselves when they hold no more.
 function firstHunks(hunks: readonly Hunk[], limit: number): readonly Hunk[] {
   const drawn: Hunk[] = [];
   let room = limit;
