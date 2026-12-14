@@ -28,6 +28,7 @@ export function MenuSection(props: FieldGroupSectionProps): ReactElement {
   return (
     <View>
       <MenuCaption inset="pb-1" text={props.title} role={titleRole} />
+      <MenuCaption inset="pb-2" text={props.subtitle} role="secondary" />
       <View className={menuRowsClassName}>{menuRows(props.children)}</View>
       <MenuCaption inset="pt-2" text={props.footer} role="secondary" />
     </View>

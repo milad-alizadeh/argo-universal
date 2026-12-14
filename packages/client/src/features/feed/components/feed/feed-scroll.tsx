@@ -35,7 +35,7 @@ import { LoadingEarlier } from './loading-earlier';
 import { useFeedOnScroll } from './use-feed-position-save';
 import { useFeedRowData } from './use-feed-row-data';
 import { useFeedRowSize } from './use-feed-row-size';
-import { type Pinning, usePinnedPrompt } from './use-pinned-prompt';
+import { type PinnedPrompt, usePinnedPrompt } from './use-pinned-prompt';
 
 // In screens from the end: only a reader at the very end follows the Composer.
 const followThreshold = 0.02;
@@ -147,23 +147,18 @@ const followLoadedRows = {
   on: { ...followComposer.on, itemLayout: true },
 } as const;
 
-const isLive = ({ entry }: FeedRowData): boolean =>
-  entry.type === 'live_header';
-
 /*
- * A Prompt whose answer outgrew its room never goes back to following loaded rows: the list sits at its end as the room
- * empties, so following rows from there would scroll with every later line of the answer and push the Prompt out of view.
+ * The Turn runs while the Feed has a live header, not while the live header has a row: an answer streaming at the end
+ * hides that row, and read from the rows, a Prompt letting go at the end would leave the Feed following the answer.
  */
 function endFollowing(
   opensAtStart: boolean | undefined,
-  pinning: Pinning,
-  rows: readonly FeedRowData[],
+  pinnedPrompt: PinnedPrompt,
+  turnRunning: boolean,
 ): LegendListProps<FeedRowData>['maintainScrollAtEnd'] {
   if (opensAtStart) return false;
 
-  return pinning.space || pinning.letGo || rows.some(isLive)
-    ? followComposer
-    : followLoadedRows;
+  return pinnedPrompt || turnRunning ? followComposer : followLoadedRows;
 }
 
 // SessionColumn owns each row's side gutter, and the footer clears the Composer, so the content adds neither.
@@ -234,6 +229,8 @@ export interface FeedScrollProps extends EntryDrawing {
   onStartReached: () => void;
   // Older rows are paging in above.
   loadingOlder: boolean;
+  // The Session's Turn is running.
+  turnRunning: boolean;
   // Whether the reader is at the Feed's end, where its bottom fade is shallower.
   atEnd: boolean;
   // The Feed does not follow its end, for a Feed read without a Composer.
@@ -260,9 +257,7 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     opensAway: props.opening.initialScrollIndex !== undefined,
   });
 
-  const pinning: Pinning = withoutComposer
-    ? { space: undefined, letGo: false }
-    : pinned;
+  const pinnedPrompt = withoutComposer ? undefined : pinned;
 
   return {
     ...feedListProps,
@@ -272,8 +267,12 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     data,
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
-    maintainScrollAtEnd: endFollowing(props.opensAtStart, pinning, data),
-    anchoredEndSpace: pinning.space,
+    maintainScrollAtEnd: endFollowing(
+      props.opensAtStart,
+      pinnedPrompt,
+      props.turnRunning,
+    ),
+    anchoredEndSpace: pinnedPrompt,
     alignItemsAtEnd: props.alignItemsAtEnd ?? false,
     onStartReached: props.onStartReached,
     onScroll: useFeedOnScroll(props.sessionId, props.list),

@@ -3,6 +3,7 @@ import {
   nextWorkValues,
   questionsRequest,
 } from '../../../../../mocks/elicitation-questions';
+import { claudeDescribedRequest } from '../../../../../mocks/requests/elicitation/claude-elicitation';
 import {
   configurationRequest,
   configurationValues,
@@ -54,6 +55,12 @@ export const formFieldsElicitation = {
 export const choiceFieldsElicitation = {
   ...open,
   request: emptyAnswersRequest,
+} satisfies ElicitationFixture;
+
+// A Claude question with an Other field: the question is the choice's description, read before its options.
+export const describedQuestionElicitation = {
+  ...open,
+  request: claudeDescribedRequest,
 } satisfies ElicitationFixture;
 
 // The recorded Elicitation, its answer on its way to the Agent.

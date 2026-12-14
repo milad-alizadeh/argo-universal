@@ -179,8 +179,8 @@ const keyboardButton = { name: 'Keyboard' };
 
 // Take control fills the row, with the keyboard circle beside it at the end, the same height and level with it.
 export const SetsTheControlsSideBySide: Story = {
+  // The buttons can still be sizing when the story first draws, so the boxes are read again until they settle.
   play: async ({ canvas }) => {
-    // On a cold page the row is still laying out when the story starts, so the buttons are read once they agree.
     await waitFor(async () => {
       const control = canvas
         .getByRole('button', takeControl)
