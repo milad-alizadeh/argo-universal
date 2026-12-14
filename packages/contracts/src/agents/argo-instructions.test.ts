@@ -184,6 +184,27 @@ it("asks the Agent to start the Project's app through Runs, naming every Operati
     expect(runs).toContain(word);
 });
 
+// An Agent ran a release build as `nohup … > file 2>&1 &`: its Background Task showed Exit 0 at once and streamed nothing (#3264).
+it('tells the Agent to run a build as its own background command, never detached or sent only to a file', () => {
+  const names = argoInstructions.map(({ name }) => name);
+  const backgroundTasks = argoInstructions.find(
+    ({ name }) => name === 'Background Tasks',
+  )?.text;
+
+  expect(names.indexOf('Background Tasks')).toBe(names.indexOf('Runs') + 1);
+
+  for (const phrase of [
+    'run_in_background',
+    'background Shell',
+    '`nohup`',
+    '`&`',
+    '`disown`',
+    '`setsid`',
+    'only to a file',
+  ])
+    expect(backgroundTasks).toContain(phrase);
+});
+
 // Delegated work skipped the repository's own workflow skills, which only a person could type.
 it("asks the Agent to look up the target repository's Slash commands and begin a fitting Prompt with one, naming none", () => {
   const skills = argoInstructions.find(
