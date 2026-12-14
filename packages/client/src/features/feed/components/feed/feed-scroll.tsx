@@ -147,17 +147,18 @@ const followLoadedRows = {
   on: { ...followComposer.on, itemLayout: true },
 } as const;
 
-const isLive = ({ entry }: FeedRowData): boolean =>
-  entry.type === 'live_header';
-
+/*
+ * The Turn runs while the Feed has a live header, not while the live header has a row: an answer streaming at the end
+ * hides that row, and read from the rows, a Prompt letting go at the end would leave the Feed following the answer.
+ */
 function endFollowing(
   opensAtStart: boolean | undefined,
   pinnedPrompt: PinnedPrompt,
-  rows: readonly FeedRowData[],
+  turnRunning: boolean,
 ): LegendListProps<FeedRowData>['maintainScrollAtEnd'] {
   if (opensAtStart) return false;
 
-  return pinnedPrompt || rows.some(isLive) ? followComposer : followLoadedRows;
+  return pinnedPrompt || turnRunning ? followComposer : followLoadedRows;
 }
 
 // SessionColumn owns each row's side gutter, and the footer clears the Composer, so the content adds neither.
@@ -228,6 +229,8 @@ export interface FeedScrollProps extends EntryDrawing {
   onStartReached: () => void;
   // Older rows are paging in above.
   loadingOlder: boolean;
+  // The Session's Turn is running.
+  turnRunning: boolean;
   // Whether the reader is at the Feed's end, where its bottom fade is shallower.
   atEnd: boolean;
   // The Feed does not follow its end, for a Feed read without a Composer.
@@ -264,7 +267,11 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     data,
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
-    maintainScrollAtEnd: endFollowing(props.opensAtStart, pinnedPrompt, data),
+    maintainScrollAtEnd: endFollowing(
+      props.opensAtStart,
+      pinnedPrompt,
+      props.turnRunning,
+    ),
     anchoredEndSpace: pinnedPrompt,
     alignItemsAtEnd: props.alignItemsAtEnd ?? false,
     onStartReached: props.onStartReached,
