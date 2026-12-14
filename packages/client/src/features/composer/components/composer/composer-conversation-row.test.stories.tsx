@@ -186,7 +186,8 @@ export const IosConnectingShowsInTheField: Story = {
     await expect(field).toContainElement(
       canvas.getByRole('progressbar', { name: 'Connecting' }),
     );
-    await expect(canvas.getByTestId(endButtonId)).toBeVisible();
+    // The call buttons fade in, so the End button is read again until it shows.
+    await waitFor(() => expect(canvas.getByTestId(endButtonId)).toBeVisible());
     await expect(
       canvas.queryByTestId(microphoneButtonId),
     ).not.toBeInTheDocument();
