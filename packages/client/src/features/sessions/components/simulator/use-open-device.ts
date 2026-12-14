@@ -6,7 +6,7 @@ import type { SessionSimulator } from './simulator-types';
  * Whether the view opens a device by itself: only the one this Checkout already leases, which costs no new Simulator.
  * Otherwise the person starts one, so a Session that never needs a Simulator never takes a place at the Mac's cap (ADR-0074).
  */
-export const opensByItself = ({
+const opensByItself = ({
   devices,
 }: Pick<SimulatorStatus, 'devices'>): boolean =>
   devices.some(({ use }) => use?.kind === 'leased' && use.current);
