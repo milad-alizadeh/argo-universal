@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Easing } from 'react-native-reanimated';
 import {
   type ChangesItem,
@@ -73,12 +73,18 @@ interface MovingFiles {
   setOpen: OpenFiles['setOpen'];
 }
 
+/*
+ * iOS and Android fold at once, so the fold motion below runs on the web only.
+ * A JS-driven height on every frame leaves the native list drawing rows at their old and new places.
+ */
+const nativeFoldsAtOnce = Platform.OS !== 'web';
+
 // Only a press starts motion. Initial loads, pagination and restored folds keep their fixed sizes.
 export function useFileFold(
   items: ChangesItem[],
   commit: OpenFiles['setOpen'],
 ): MovingFiles {
-  const reduced = useReducedMotionNow();
+  const instant = useReducedMotionNow() || nativeFoldsAtOnce;
   const [folds, change] = useState(() => new Map<string, Fold>());
   const current = useRef(items);
   useLayoutEffect(() => {
@@ -89,7 +95,7 @@ export function useFileFold(
     (path, open) => {
       const closing = new Map<string, DiffItem>();
 
-      if (!open && !reduced) {
+      if (!open && !instant) {
         for (const row of current.current)
           if (isDiffItem(row) && row.kind !== 'more' && row.file.path === path)
             closing.set(row.key, row);
@@ -111,14 +117,14 @@ export function useFileFold(
       change((active) => {
         const next = new Map(active);
 
-        if (reduced || (!open && !closing.size)) next.delete(path);
+        if (instant || (!open && !closing.size)) next.delete(path);
         else next.set(path, fold);
 
         return next;
       });
       commit(path, open);
     },
-    [commit, reduced],
+    [commit, instant],
   );
 
   const rows = useMemo(() => movingRows(items, folds), [items, folds]);
