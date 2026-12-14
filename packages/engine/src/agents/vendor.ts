@@ -29,6 +29,10 @@ type VendorDefaults = {
   cli?: string;
   // The environment variable whose directory keeps this Agent's account apart from another (ADR-0080).
   accountDirectory?: string;
+  // Where the account directory is when that variable is unset, under the user's home folder.
+  defaultAccountDirectory?: string;
+  // The folder in the account directory that keeps Session transcripts; every account shares it so any can resume a Session.
+  transcriptDirectory?: string;
   // The model that predicts Follow-up suggestions until the user picks one; a value from the Agent's own model list.
   suggestionModel?: SuggestionModelChoice;
   // How the Agent's own Auto-compact takes a token count, so it compacts inside a Turn too; none when it cannot (ADR-0081).
@@ -52,6 +56,8 @@ const vendors = new Map<string, VendorDefaults>([
       suggestionModel: { type: 'model', value: 'haiku' },
       cli: 'claude',
       accountDirectory: 'CLAUDE_CONFIG_DIR',
+      defaultAccountDirectory: '.claude',
+      transcriptDirectory: 'projects',
       autoCompactEnvironment: (
         tokens,
       ): Readonly<Record<string, string>> | undefined =>
@@ -65,6 +71,8 @@ const vendors = new Map<string, VendorDefaults>([
     {
       cli: 'codex',
       accountDirectory: 'CODEX_HOME',
+      defaultAccountDirectory: '.codex',
+      transcriptDirectory: 'sessions',
     },
   ],
 ]);
@@ -134,6 +142,17 @@ export const accountCliOf = (registryId: string): { cli?: string } => {
 export const accountDirectoryVariable = (
   registryId: string,
 ): string | undefined => defaultsOf(registryId).accountDirectory;
+
+export const accountTranscriptsOf = (
+  registryId: string,
+): { defaultDirectory: string; folder: string } | undefined => {
+  const { defaultAccountDirectory, transcriptDirectory } =
+    defaultsOf(registryId);
+
+  return defaultAccountDirectory && transcriptDirectory
+    ? { defaultDirectory: defaultAccountDirectory, folder: transcriptDirectory }
+    : undefined;
+};
 
 export const defaultSuggestionModel = (
   registryId: string,

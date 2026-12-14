@@ -6,6 +6,7 @@ ADR-0079 made a switch Sign out, then Sign in. Sign out is ACP `logout`, which c
 
 - **Sign in with another account** is an item in the Usage detail's Manage menu. It is offered when the Agent can keep a second account apart from one already running: Claude by `CLAUDE_CONFIG_DIR`, Codex by `CODEX_HOME`.
 - Argo gives that sign-in a new directory and points new processes at it. It does not call `logout`, and it does not stop a process a Session is using.
+- The new directory shares the previous account's Session transcripts: Claude's `projects`, Codex's `sessions`. Before the first switch, the previous account is the directory the Agent's launch environment names (its saved variable over the login shell), or the Agent's own default. Without that sharing, a Session whose process restarts on the new account cannot resume, and the Agent answers "Resource not found".
 - A Session already running keeps the process and the account it started with. A new Session uses the account signed in next. The person finishes that sign-in on the Agent's page.
 - This amends ADR-0079 for this one action. Sign out stays ACP `logout` of the directory new Sessions use. It does not sign out a Session still on an earlier directory, nor the terminal program once that program and Argo no longer share a directory.
 - A saved launch variable for the directory applies until this action. After it, new processes use the directory of the account just signed in to.

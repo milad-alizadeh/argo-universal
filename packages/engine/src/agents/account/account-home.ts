@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, realpath, rename, symlink, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join, sep } from 'node:path';
-import { accountDirectoryVariable } from '../vendor';
+import { accountDirectoryVariable, accountTranscriptsOf } from '../vendor';
 
 const homesRoot = (home: string, agent: string): string =>
   join(home, 'agents', 'account-homes', agent);
@@ -45,9 +46,35 @@ export function accountHomeEnvironment(
   return directory ? { [variable]: directory } : {};
 }
 
+// The new directory's transcript folder is the previous account's, so a Session started on any account resumes on the next.
+const shareTranscripts = async (
+  home: string,
+  agent: string,
+  next: { directory: string; chosen: string | undefined },
+): Promise<void> => {
+  const transcripts = accountTranscriptsOf(agent);
+
+  if (!transcripts) return;
+
+  // Before Argo's first switch, new processes use the directory the launch environment names, or the Agent's own default.
+  const previous =
+    readCurrent(home, agent) ??
+    (next.chosen || join(homedir(), transcripts.defaultDirectory));
+
+  const shared = join(previous, transcripts.folder);
+
+  await mkdir(shared, { recursive: true, mode: 0o700 });
+  await symlink(
+    await realpath(shared),
+    join(next.directory, transcripts.folder),
+    'dir',
+  );
+};
+
 export async function beginAnotherAccount(
   home: string,
   agent: string,
+  launchEnvironment: Readonly<Record<string, string>>,
 ): Promise<void> {
   const variable = accountDirectoryVariable(agent);
 
@@ -60,6 +87,10 @@ export async function beginAnotherAccount(
   const directory = join(root, randomUUID());
 
   await mkdir(directory, { recursive: true, mode: 0o700 });
+  await shareTranscripts(home, agent, {
+    directory,
+    chosen: launchEnvironment[variable],
+  });
   const draft = join(root, 'current.next');
 
   await writeFile(draft, directory, { encoding: 'utf8', mode: 0o600 });
