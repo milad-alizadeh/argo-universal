@@ -1,7 +1,11 @@
 import { cn } from '@repo/kit/utils';
 import type { JSX } from 'react';
 import { View } from 'react-native';
-import { contextZone, fullPercent, smartZonePercent } from '../../utils/status';
+import {
+  fullPercent,
+  type ContextMeterZone,
+  type ContextZone,
+} from '../../utils/status';
 
 export const successBackgroundClassName = 'bg-success';
 
@@ -9,19 +13,21 @@ export const warningBackgroundClassName = 'bg-warning';
 
 interface MeterProps {
   percent: number;
-  warning?: boolean;
+  // A Context meter tints its fill by zone and marks where the smart zone ends, when that falls inside the window.
+  zone?: ContextMeterZone;
   className?: string;
 }
 
-function MeterFill({ percent, warning }: MeterProps): JSX.Element {
-  const zoneColor =
-    contextZone(percent) === 'smart'
-      ? successBackgroundClassName
-      : warningBackgroundClassName;
+export const zoneBackgroundClassName = (zone: ContextZone): string =>
+  zone === 'smart' ? successBackgroundClassName : warningBackgroundClassName;
 
+function MeterFill({ percent, zone }: MeterProps): JSX.Element {
   return (
     <View
-      className={cn('h-full rounded-full bg-foreground', warning && zoneColor)}
+      className={cn(
+        'h-full rounded-full bg-foreground',
+        zone && zoneBackgroundClassName(zone.current),
+      )}
       style={{ width: `${Math.max(0, Math.min(fullPercent, percent))}%` }}
     />
   );
@@ -31,7 +37,7 @@ function MeterFill({ percent, warning }: MeterProps): JSX.Element {
 const trackClassName = 'h-1.5 rounded-full bg-foreground/10 overflow-hidden';
 
 export function Meter(props: MeterProps): JSX.Element {
-  const { percent, warning = false, className } = props;
+  const { percent, zone, className } = props;
 
   return (
     <View
@@ -41,17 +47,19 @@ export function Meter(props: MeterProps): JSX.Element {
       aria-valuenow={percent}
       className={cn(trackClassName, className)}
     >
-      <MeterFill percent={percent} warning={warning} />
-      {warning && <SmartZoneBoundary />}
+      <MeterFill percent={percent} zone={zone} />
+      {zone?.boundaryPercent !== undefined && (
+        <SmartZoneBoundary percent={zone.boundaryPercent} />
+      )}
     </View>
   );
 }
 
-function SmartZoneBoundary(): JSX.Element {
+function SmartZoneBoundary({ percent }: { percent: number }): JSX.Element {
   return (
     <View
       className="absolute top-0 bottom-0 w-0.5 bg-foreground/30"
-      style={{ left: `${smartZonePercent}%` }}
+      style={{ left: `${percent}%` }}
     />
   );
 }

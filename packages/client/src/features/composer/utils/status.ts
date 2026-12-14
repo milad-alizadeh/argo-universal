@@ -4,7 +4,8 @@ export const fullPercent = 100;
 
 export const nearlyFullPercent = 90;
 
-export const smartZonePercent = 20;
+// Where the smart zone ends, in tokens: past it, extra history distracts the Agent whatever the window's size.
+export const smartZoneTokens = 100_000;
 
 export const maximumTodoStepsHeight = 264;
 
@@ -62,8 +63,32 @@ export function contextDescription(context: ComposerContext): string {
   );
 }
 
-export function contextZone(percent: number): 'smart' | 'dumb' {
-  return percent < smartZonePercent ? 'smart' : 'dumb';
+export type ContextZone = 'smart' | 'dumb';
+
+export function contextZone({ used }: Pick<ContextUsage, 'used'>): ContextZone {
+  return used < smartZoneTokens ? 'smart' : 'dumb';
+}
+
+// Where the smart zone ends along the window, or nothing when the whole window is smart.
+export function smartZoneBoundaryPercent({
+  size,
+}: Pick<ContextUsage, 'size'>): number | undefined {
+  return size > smartZoneTokens
+    ? (smartZoneTokens / size) * fullPercent
+    : undefined;
+}
+
+// What a Context meter draws of the zones: the zone the Session is in and where the smart zone ends.
+export type ContextMeterZone = {
+  current: ContextZone;
+  boundaryPercent?: number;
+};
+
+export function contextMeterZone(context: ContextUsage): ContextMeterZone {
+  return {
+    current: contextZone(context),
+    boundaryPercent: smartZoneBoundaryPercent(context),
+  };
 }
 
 export function contextUsedLabel(context: ComposerContext): string {

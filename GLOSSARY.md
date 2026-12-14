@@ -620,6 +620,14 @@ _Avoid_: Prompt, pending action
 A point where the Agent condensed the Session history so that the Session can continue.
 _Avoid_: Summarisation, context reset
 
+**Auto-compact**:
+The Server setting that makes Sessions compact on their own once their context reaches a count of tokens, on every Agent (ADR-0081). None leaves each Agent its own default.
+_Avoid_: Auto-compaction threshold, compact percentage
+
+**Smart zone**:
+The first 100k tokens of a Session's context, where the Agent follows instructions best; past it is the dumb zone, whatever the window's size.
+_Avoid_: Context percentage
+
 **Unread**:
 An idle Session with an Agent message that nobody has seen in its Feed on any App. Idle means no Turn runs or is about to start and the Agent reports no background work; for 2 s after its last background task ends, a Session still counts as working, since Claude Code starts its follow-up Turn only then.
 _Avoid_: New, unseen

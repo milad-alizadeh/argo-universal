@@ -84,7 +84,7 @@ async function expectOpenedContext(
 ): Promise<void> {
   if (width >= wideBreakpoint()) {
     await waitFor(() =>
-      expect(overlay.getByText('Smart zone · below 20%')).toBeVisible(),
+      expect(overlay.getByText('Smart zone · below 100k tokens')).toBeVisible(),
     );
 
     return;
