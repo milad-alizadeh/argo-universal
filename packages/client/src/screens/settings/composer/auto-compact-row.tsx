@@ -9,7 +9,7 @@ export const autoCompactFooter =
 type PickerOption = { value: string; label: string };
 
 // Counts the person picks from; a count stored another way keeps its own row.
-export const autoCompactCounts: readonly { tokens: number }[] = [
+const autoCompactCounts: readonly { tokens: number }[] = [
   { tokens: 50_000 },
   { tokens: 100_000 },
   { tokens: 150_000 },
