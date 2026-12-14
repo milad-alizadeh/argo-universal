@@ -11,7 +11,9 @@ import { ButtonCard } from './field-group-button-card.android';
 import {
   caption,
   footerInsets,
+  headedTitleInsets,
   rowSpacing,
+  subtitleInsets,
   titleInsets,
 } from './field-group-caption-insets';
 import { Caption } from './field-group-caption.android';
@@ -19,8 +21,8 @@ import type { FieldGroupSectionProps } from './field-group-section';
 import { markedSection } from './field-group-section-mark';
 
 /*
- * A copy of Expo UI's Android FieldGroup.Section (FieldSection.android.tsx): the title, then a 2dp-spaced column
- * of rows, then the footer. The one change is that each row is drawn as itself (field-row-list-item.android.tsx)
+ * A copy of Expo UI's Android FieldGroup.Section (FieldSection.android.tsx): the title and any subtitle, then a
+ * 2dp-spaced column of rows, then the footer. The one change is that each row is drawn as itself (field-row-list-item.android.tsx)
  * instead of inside a ListItem headline; the Section only tells it where it sits. A Button gets a card of its
  * own, as Expo's Section gives every child. Each child is one row, as on the other platforms (see
  * FieldGroupSectionProps).
@@ -33,7 +35,14 @@ export function FieldGroupSection(props: FieldGroupSectionProps): ReactElement {
       verticalArrangement={{ spacedBy: headingSpacing }}
       modifiers={[fillMaxWidth()]}
     >
-      <Caption {...caption(props.title, titleInsets, 'heading')} />
+      <Caption
+        {...caption(
+          props.title,
+          props.subtitle ? headedTitleInsets : titleInsets,
+          'heading',
+        )}
+      />
+      <Caption {...caption(props.subtitle, subtitleInsets, 'secondary')} />
       <Rows>{props.children}</Rows>
       <Caption {...caption(props.footer, footerInsets, 'secondary')} />
     </Column>

@@ -1,13 +1,13 @@
 import { FieldGroup as ExpoFieldGroup } from '@expo/ui';
 import type { ReactElement, ReactNode } from 'react';
-import { Platform, View } from 'react-native';
 import { flattenedChildren } from '#kit/flattened-children';
-import { useInMenu, useListPlace } from '#kit/list-place';
+import { useInMenu } from '#kit/list-place';
 import { NativeText } from '#primitives/content/native-text';
 import { expandInlinePickers } from '#primitives/fields/field-picker';
 import type { FieldGroupKitProps } from '../../kit-props';
 import { MenuSection } from './field-group-menu';
 import { sectionRows } from './field-group-rows';
+import { SectionHeading } from './field-group-section-heading';
 import { markedSection } from './field-group-section-mark';
 
 export type FieldGroupSectionProps =
@@ -31,7 +31,7 @@ export type FieldGroupSectionProps =
   };
 
 /*
- * Expo UI's FieldGroup.Section, its title and footer in its header and footer slots in the kit's type roles. Each
+ * Expo UI's FieldGroup.Section, its title and subtitle in its header slot and its footer in its footer slot. Each
  * child is one row; see `children` on FieldGroupSectionProps.
  */
 export function FieldGroupSection(props: FieldGroupSectionProps): ReactElement {
@@ -45,35 +45,22 @@ markedSection(FieldGroupSection);
 export function sectionElement(props: FieldGroupSectionProps): ReactElement {
   return (
     <ExpoFieldGroup.Section>
-      {sectionTitle(props.title)}
+      {sectionHeader(props)}
       {sectionRows(expandInlinePickers(flattenedChildren(props.children)))}
       {sectionFooter(props.footer)}
     </ExpoFieldGroup.Section>
   );
 }
 
-const titleRole = 'heading';
-
 // Called, not rendered: Expo finds the header and footer slots by element type.
-function sectionTitle(title: string | undefined): ReactNode {
-  if (!title) return null;
+function sectionHeader(props: FieldGroupSectionProps): ReactNode {
+  if (!props.title && !props.subtitle) return null;
 
   return (
     <ExpoFieldGroup.SectionHeader>
-      <SectionTitle title={title} />
+      <SectionHeading title={props.title} subtitle={props.subtitle} />
     </ExpoFieldGroup.SectionHeader>
   );
-}
-
-// Expo's web header pads its title 16 in from the card; in a sheet's inset its title starts on the cards' edge instead.
-const onCardEdge = { marginLeft: -16 };
-
-function SectionTitle({ title }: { title: string }): ReactElement {
-  const place = useListPlace();
-  const text = <NativeText role={titleRole}>{title}</NativeText>;
-  const flush = Platform.OS === 'web' && place === 'inset';
-
-  return flush ? <View style={onCardEdge}>{text}</View> : text;
 }
 
 function sectionFooter(footer: string | undefined): ReactNode {

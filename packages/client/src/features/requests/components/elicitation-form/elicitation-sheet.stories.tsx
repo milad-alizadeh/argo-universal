@@ -4,6 +4,7 @@ import { useState, type ReactElement } from 'react';
 import { action } from 'storybook/actions';
 import type { ElicitationFormProps } from './elicitation-form';
 import {
+  describedQuestionElicitation,
   formFieldsElicitation,
   manyChoicesElicitation,
   multipleChoiceElicitation,
@@ -63,6 +64,9 @@ export const MultipleChoice: Story = { args: multipleChoiceElicitation };
 export const TextField: Story = { args: textFieldElicitation };
 
 export const FormFields: Story = { args: formFieldsElicitation };
+
+// A choice's question reads under its title, above its options.
+export const DescribedQuestion: Story = { args: describedQuestionElicitation };
 
 // Answering closes the sheet, as it does over a Session.
 function InteractiveSheet(props: ElicitationFormProps): ReactElement {

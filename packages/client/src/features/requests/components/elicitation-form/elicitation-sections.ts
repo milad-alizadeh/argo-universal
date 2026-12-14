@@ -16,7 +16,8 @@ const choiceAt = (
 
 /*
  * A field's description is its section's footer, so the section ends there; fields without one share a card. A choice
- * is a section of its own, headed by its title, since its options are rows that would run into its neighbours'.
+ * is a section of its own, headed by its title and question, since its options are rows that would run into its
+ * neighbours'.
  */
 const startsSection = (
   index: number,
@@ -74,12 +75,25 @@ const shownErrors = (props: SectionFields, meta: FieldMeta): string =>
     .filter(Boolean)
     .join('\n');
 
-// The shown errors stand in for the section's hint as its footer.
+// A choice's description is its question, read under its title before its options.
+export function sectionSubtitle(
+  entries: readonly ElicitationEntry[],
+): string | undefined {
+  return choiceAt(0, entries) ? entries[0]?.property.description : undefined;
+}
+
+// A field's description is a hint below it; the shown errors stand in for it.
 export function sectionFooter(
   props: SectionFields,
   meta: FieldMeta,
 ): string | undefined {
   const errors = shownErrors(props, meta);
+  const last = props.entries.length - 1;
 
-  return errors || props.entries.at(-1)?.property.description;
+  return (
+    errors ||
+    (choiceAt(last, props.entries)
+      ? undefined
+      : props.entries[last]?.property.description)
+  );
 }
