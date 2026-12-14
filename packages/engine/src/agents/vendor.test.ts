@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   seededEnvironment,
+  vendorAutoCompactEnvironment,
   vendorRegistryIds,
   vendorSessionEnvironment,
 } from './vendor';
@@ -50,3 +51,21 @@ it('adds nothing for any other Agent', () => {
     ),
   ).toBeUndefined();
 });
+
+// Claude takes the Auto-compact count as its own window, so it compacts inside a Turn too (ADR-0081).
+it('gives Claude the Auto-compact count as its auto-compact window', () => {
+  expect(
+    vendorAutoCompactEnvironment(vendorRegistryIds.claude, 150_000),
+  ).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '150000' });
+});
+
+it.each([
+  { registryId: vendorRegistryIds.claude, tokens: 50_000 },
+  { registryId: vendorRegistryIds.claude, tokens: null },
+  { registryId: vendorRegistryIds.codex, tokens: 150_000 },
+])(
+  'adds nothing for $registryId at $tokens tokens; Argo compacts at the Turn end',
+  ({ registryId, tokens }) => {
+    expect(vendorAutoCompactEnvironment(registryId, tokens)).toEqual({});
+  },
+);

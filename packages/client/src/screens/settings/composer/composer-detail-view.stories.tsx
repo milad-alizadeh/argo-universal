@@ -6,7 +6,11 @@ import {
   ComposerDetailView,
   type ComposerDetailViewProps,
 } from './composer-detail-view';
-import { suggestionModels } from './composer-detail-view-fixtures';
+import {
+  autoCompact,
+  suggestionModels,
+  unlistedAutoCompact,
+} from './composer-detail-view-fixtures';
 
 const meta = {
   title: 'Screens/Settings/Composer',
@@ -14,13 +18,16 @@ const meta = {
   render: (args): React.JSX.Element => <ComposerWithState {...args} />,
   argTypes: {
     suggestionModels: { control: false },
+    autoCompact: { control: false },
     followUpSuggestions: { control: 'boolean' },
   },
   parameters: { screenPreview: true },
   args: {
     followUpSuggestions: true,
     suggestionModels,
+    autoCompact,
     onFollowUpSuggestionsChange: action('choose Follow-up suggestions'),
+    onAutoCompactChange: action('choose Auto-compact'),
     onSuggestionModelChange: action('choose suggestion model'),
   },
 } satisfies Meta<typeof ComposerDetailView>;
@@ -32,6 +39,7 @@ type Story = StoryObj<typeof meta>;
 function ComposerWithState(args: ComposerDetailViewProps): React.JSX.Element {
   const [enabled, setEnabled] = useState(args.followUpSuggestions);
   const [models, setModels] = useState(args.suggestionModels);
+  const [compact, setCompact] = useState(args.autoCompact);
 
   return (
     <ComposerDetailView
@@ -50,6 +58,11 @@ function ComposerWithState(args: ComposerDetailViewProps): React.JSX.Element {
         );
         args.onSuggestionModelChange?.(id, choice);
       }}
+      autoCompact={compact}
+      onAutoCompactChange={(next) => {
+        setCompact(next);
+        args.onAutoCompactChange?.(next);
+      }}
     />
   );
 }
@@ -59,3 +72,11 @@ export const Composer: Story = {};
 export const SuggestionsOff: Story = { args: { followUpSuggestions: false } };
 
 export const NoAgentsYet: Story = { args: { suggestionModels: undefined } };
+
+export const AutoCompactAgentDefault: Story = {
+  args: { autoCompact: { tokens: null } },
+};
+
+export const AutoCompactUnlistedCount: Story = {
+  args: { autoCompact: unlistedAutoCompact },
+};

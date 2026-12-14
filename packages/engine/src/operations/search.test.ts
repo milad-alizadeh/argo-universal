@@ -20,6 +20,8 @@ const appOnly = new Set([
   'run.updateSettings',
   'agent.listGrants',
   'agent.revokeGrant',
+  'agent.getAutoCompact',
+  'agent.setAutoCompact',
   'simulator.select',
   'simulator.shutdown',
   'simulator.takeControl',

@@ -138,6 +138,30 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      getAutoCompact: authenticatedAppProcedure
+        .input(operations['agent.getAutoCompact'].params)
+        .output(operations['agent.getAutoCompact'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.getAutoCompact',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      setAutoCompact: authenticatedAppProcedure
+        .input(operations['agent.setAutoCompact'].params)
+        .output(operations['agent.setAutoCompact'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.setAutoCompact',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       list: publicProcedure
         .input(operations['agent.list'].params)
         .output(operations['agent.list'].result)

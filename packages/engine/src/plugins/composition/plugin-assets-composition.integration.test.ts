@@ -48,7 +48,8 @@ it('keeps an old hash immutable after the file changes and the Server restarts',
   });
 
   expect(Buffer.from(await response.arrayBuffer())).toEqual(image);
-});
+  // Two Server starts take about 5 s on a busy runner, the default limit.
+}, 30_000);
 
 it('answers a matching content hash without retransmitting the body', async () => {
   const { assetUrl } = await assetProbe();

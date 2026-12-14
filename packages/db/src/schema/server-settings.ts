@@ -10,6 +10,8 @@ export const serverSettings = snakeCase.table(
     keepRunningAfterQuit: integer({ mode: 'boolean' }).notNull().default(false),
     // Whether Sessions keep a checklist of their steps (ADR-0053).
     todoList: integer({ mode: 'boolean' }).notNull().default(true),
+    // The context token count at which Sessions compact on their own; null leaves each Agent its default (ADR-0081).
+    autoCompactTokens: integer(),
     // Whether Conversations are offered in the Composer (ADR-0064).
     conversations: integer({ mode: 'boolean' }).notNull().default(true),
     // The Conversation provider the next call uses; null until chosen. Its voice is the ChatGPT account's (ADR-0064).

@@ -4,6 +4,7 @@ import { agentAccessOperations } from './agent-access';
 import { agentAccountOperations } from './agent-account';
 import { agentUsageOperations } from './agent-usage';
 import { appOperations } from './app';
+import { autoCompactOperations } from './auto-compact';
 import { chartOperations } from './chart';
 import { conversationOperations } from './conversation';
 import { conversationDeviceOperations } from './conversation-devices';
@@ -113,6 +114,7 @@ export const operations = {
   ...readerOperations,
   ...sessionOperations,
   ...todoListOperations,
+  ...autoCompactOperations,
   ...conversationOperations,
   ...conversationSettingsOperations,
   ...conversationDeviceOperations,

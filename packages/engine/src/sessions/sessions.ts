@@ -1,4 +1,5 @@
 import type {
+  AutoCompactSetting,
   SentPromptSender,
   SessionListCompactOutput,
   SessionListInput,
@@ -12,12 +13,14 @@ import type {
   PluginWithdrawAnswer,
 } from '@repo/contracts/plugins/argo-calls';
 import { TRPCError } from '@trpc/server';
+import { readAutoCompact } from '../auto-compact';
 import { readProjectCheckoutChoice } from '../projects';
 import {
   archiveSessionFromPlugin,
   type PluginArchive,
 } from './archive/plugin-archive';
 import { SessionArchives } from './archive/session-archives';
+import { AutoCompactWatch, compactCommand } from './auto-compact-watch';
 import { ConversationSessionWork } from './conversation-session-work';
 import { startSessionCreation } from './creation/session-creation';
 import { createSessionList, type SessionList } from './list/session-list';
@@ -30,6 +33,7 @@ import {
 import { DelegatedResults } from './orchestration/results';
 import { ProjectSchedules } from './project-schedules';
 import type { NativeStart, NativeStartRequest } from './prompt-sender';
+import { submitAppPrompt } from './queue-commands';
 import { requireNoTurn } from './restart/restart-session';
 import { createSessionRouter } from './router';
 import { Schedules } from './schedules';
@@ -113,11 +117,42 @@ export class Sessions {
       : this.list.listCompact(input);
   }
 
-  public startDelegatedResults(
+  // The Engine's background work over every Session: delegated results and Auto-compact.
+  public startWatchers(
+    signal: AbortSignal,
+    log: (message: string) => void,
+  ): void {
+    this.startDelegatedResults(signal, log);
+    this.startAutoCompact(signal, log);
+  }
+
+  private startDelegatedResults(
     signal: AbortSignal,
     log: (message: string) => void,
   ): void {
     new DelegatedResults(this.sources, signal, log).start();
+  }
+  // Compacts a Session whose context reached the Auto-compact count when its Turn ends (ADR-0081).
+  private startAutoCompact(
+    signal: AbortSignal,
+    log: (message: string) => void,
+  ): void {
+    const watch = new AutoCompactWatch(
+      {
+        open: this.sources.open,
+        setting: (): AutoCompactSetting =>
+          readAutoCompact(this.sources.database),
+        compact: async (sessionId): Promise<void> => {
+          await submitAppPrompt(this.sources, {
+            sessionId,
+            prompt: [{ type: 'text', text: compactCommand }],
+          });
+        },
+      },
+      log,
+    );
+
+    watch.start(signal);
   }
   // Gives each Project Schedule stored before ADR-0067 its one Session.
   public startScheduleMigration(log: (message: string) => void): void {

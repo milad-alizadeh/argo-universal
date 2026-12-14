@@ -4,6 +4,7 @@ import {
   contextUsedLabel,
   compactNumber,
   contextPercent,
+  contextZone,
 } from '../../utils/status';
 import { ComposerPopover } from '../composer-popover/composer-popover';
 import { ContextContent } from './context-content';
@@ -23,7 +24,12 @@ function createContextTrigger(props: ContextControlProps): JSX.Element {
   return createStatusControlTrigger({
     ...props,
     label: 'Context',
-    leading: <ContextRing percent={contextPercent(props.context)} />,
+    leading: (
+      <ContextRing
+        percent={contextPercent(props.context)}
+        zone={contextZone(props.context)}
+      />
+    ),
     detail: props.wide
       ? `${contextUsedLabel(props.context)} / ${compactNumber(props.context.size)}`
       : undefined,

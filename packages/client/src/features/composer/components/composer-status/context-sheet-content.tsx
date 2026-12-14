@@ -8,6 +8,7 @@ import {
   contextDescription,
   contextUsedLabel,
   compactNumber,
+  contextMeterZone,
   contextZone,
 } from '../../utils/status';
 import { contextZones } from './context-zones';
@@ -58,14 +59,14 @@ function TokensRow({
   context,
   percent,
 }: Pick<ContextSheetContentProps, 'context' | 'percent'>): JSX.Element {
-  const zone = contextZone(percent) === 'smart' ? 'Smart zone' : 'Dumb zone';
+  const zone = contextZone(context) === 'smart' ? 'Smart zone' : 'Dumb zone';
 
   return (
     <ListItem
       title={`${contextUsedLabel(context)} / ${compactNumber(context.size)} tokens`}
       value={`${percent}% · ${zone}`}
       description={contextDescription(context)}
-      control={<Meter percent={percent} warning />}
+      control={<Meter percent={percent} zone={contextMeterZone(context)} />}
     />
   );
 }

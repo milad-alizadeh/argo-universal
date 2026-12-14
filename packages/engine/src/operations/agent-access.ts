@@ -6,6 +6,7 @@ import {
   revokeOperationGrant,
   setAgentAccess,
 } from '../agent-access';
+import { readAutoCompact, setAutoCompact } from '../auto-compact';
 import { readTodoList, setTodoList } from '../todo-list';
 import type { OperationImplementations, OperationsDeps } from './operations';
 
@@ -16,6 +17,8 @@ type AgentAccessImplementations = Pick<
   | 'agent.installInstructions'
   | 'agent.getTodoList'
   | 'agent.setTodoList'
+  | 'agent.getAutoCompact'
+  | 'agent.setAutoCompact'
   | 'agent.listGrants'
   | 'agent.revokeGrant'
 >;
@@ -32,6 +35,9 @@ export function createAgentAccessOperations(
     'agent.getTodoList': async () => readTodoList(deps.database),
     'agent.setTodoList': ({ enabled }) =>
       setTodoList(deps.database, deps.databaseWriter, enabled),
+    'agent.getAutoCompact': async () => readAutoCompact(deps.database),
+    'agent.setAutoCompact': (setting) =>
+      setAutoCompact(deps.database, deps.databaseWriter, setting),
     'agent.listGrants': async () => readOperationGrants(deps.database),
     'agent.revokeGrant': (key) =>
       revokeOperationGrant(deps.databaseWriter, key),

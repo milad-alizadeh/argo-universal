@@ -1,22 +1,24 @@
 import { cn } from '@repo/kit/utils';
 import type { JSX } from 'react';
 import { View } from 'react-native';
-import { smartZonePercent } from '../../utils/status';
+import { compactNumber, smartZoneTokens } from '../../utils/status';
 import {
   successBackgroundClassName,
   warningBackgroundClassName,
 } from './status-meter';
 import { StatusText } from './status-text';
 
+const boundary = `${compactNumber(smartZoneTokens)} tokens`;
+
 export const contextZones = [
   {
-    label: `Smart zone · below ${smartZonePercent}%`,
+    label: `Smart zone · below ${boundary}`,
     explanation: 'Focused context helps the Agent follow instructions.',
     color: successBackgroundClassName,
     tone: 'success',
   },
   {
-    label: `Dumb zone · ${smartZonePercent}% and up`,
+    label: `Dumb zone · ${boundary} and up`,
     explanation: 'Extra history can distract the Agent, even with space left.',
     color: warningBackgroundClassName,
     tone: 'warning',

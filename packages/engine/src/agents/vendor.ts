@@ -31,7 +31,14 @@ type VendorDefaults = {
   accountDirectory?: string;
   // The model that predicts Follow-up suggestions until the user picks one; a value from the Agent's own model list.
   suggestionModel?: SuggestionModelChoice;
+  // How the Agent's own Auto-compact takes a token count, so it compacts inside a Turn too; none when it cannot (ADR-0081).
+  autoCompactEnvironment?: (
+    tokens: number,
+  ) => Readonly<Record<string, string>> | undefined;
 };
+
+// Claude Code ignores an auto-compact window below this many tokens.
+const claudeMinimumAutoCompactWindow = 100_000;
 
 const vendors = new Map<string, VendorDefaults>([
   [
@@ -45,6 +52,12 @@ const vendors = new Map<string, VendorDefaults>([
       suggestionModel: { type: 'model', value: 'haiku' },
       cli: 'claude',
       accountDirectory: 'CLAUDE_CONFIG_DIR',
+      autoCompactEnvironment: (
+        tokens,
+      ): Readonly<Record<string, string>> | undefined =>
+        tokens >= claudeMinimumAutoCompactWindow
+          ? { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(tokens) }
+          : undefined,
     },
   ],
   [
@@ -96,6 +109,15 @@ export const vendorEnvironment = (
   launch: Pick<AgentLaunch, 'registryId'>,
 ): Readonly<Record<string, string>> =>
   defaultsOf(launch.registryId).launchEnvironment ?? {};
+
+// What a launch adds for the Auto-compact count: the Agent's own setting when it has one; Argo compacts the rest at a Turn's end.
+export const vendorAutoCompactEnvironment = (
+  registryId: string,
+  tokens: number | null,
+): Readonly<Record<string, string>> =>
+  (tokens !== null &&
+    defaultsOf(registryId).autoCompactEnvironment?.(tokens)) ||
+  {};
 
 export const terminalSuccessPatterns = (
   launch: Pick<AgentLaunch, 'agentId'>,

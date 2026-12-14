@@ -3,11 +3,8 @@ import type { JSX } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { withUniwind } from 'uniwind';
-import { contextZone, fullPercent } from '../../utils/status';
-import {
-  successBackgroundClassName,
-  warningBackgroundClassName,
-} from './status-meter';
+import { fullPercent, type ContextZone } from '../../utils/status';
+import { zoneBackgroundClassName } from './status-meter';
 
 const contextRingRadius = 5.5;
 
@@ -31,11 +28,13 @@ const ThemedCircle = withUniwind(Circle, {
 const remainingPercent = (percent: number): number =>
   Math.max(0, Math.min(fullPercent, fullPercent - percent));
 
-function RemainingContextArc({ percent }: { percent: number }): JSX.Element {
-  const strokeClassName =
-    contextZone(percent) === 'smart'
-      ? successBackgroundClassName
-      : warningBackgroundClassName;
+interface ContextRingProps {
+  percent: number;
+  zone: ContextZone;
+}
+
+function RemainingContextArc({ percent, zone }: ContextRingProps): JSX.Element {
+  const strokeClassName = zoneBackgroundClassName(zone);
 
   const strokeDasharray = `${(circumference * remainingPercent(percent)) / fullPercent} ${circumference}`;
 
@@ -49,7 +48,7 @@ function RemainingContextArc({ percent }: { percent: number }): JSX.Element {
   return <ThemedCircle {...circleProps} {...arcProps} />;
 }
 
-export function ContextRing({ percent }: { percent: number }): JSX.Element {
+export function ContextRing({ percent, zone }: ContextRingProps): JSX.Element {
   return (
     <IconSlot>
       <View className="h-full w-full">
@@ -57,7 +56,7 @@ export function ContextRing({ percent }: { percent: number }): JSX.Element {
           <ThemedCircle {...circleProps} strokeClassName="bg-border" />
           {/* A zero-length dash with a round cap still paints a dot, so a full window draws no arc. */}
           {remainingPercent(percent) > 0 && (
-            <RemainingContextArc percent={percent} />
+            <RemainingContextArc percent={percent} zone={zone} />
           )}
         </Svg>
       </View>

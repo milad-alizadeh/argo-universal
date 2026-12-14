@@ -60,6 +60,8 @@ export * from './turn';
 
 export * from './declare-subagent-role';
 
+export * from './auto-compact';
+
 export * from './todos';
 
 export * from './subagent';

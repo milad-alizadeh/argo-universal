@@ -6,6 +6,7 @@ import {
 import type { Database } from '@repo/db';
 import { shellEnvironment } from '@repo/process/login-environment';
 import { TRPCError } from '@trpc/server';
+import { readAutoCompact } from '../../auto-compact';
 import { readProjectPath } from '../../projects';
 import {
   accountHomeEnvironment,
@@ -18,6 +19,7 @@ import { getEntryCommand, getRegistryEntry } from '../launch/get-command';
 import type { InstallPorts } from '../launch/ports';
 import type { CommandInput, RegistryCommand } from '../launch/types';
 import type { RegistryActor } from '../registry/registry-machine';
+import { vendorAutoCompactEnvironment } from '../vendor';
 import { readAgentServer } from './agent-servers-sql';
 
 // A Registry Agent the user installed on this Server: its agent_servers row.
@@ -154,7 +156,12 @@ const resolveLaunch = async (
   return {
     ...launch,
     cwd,
+    // The person's saved env goes over the Auto-compact count, so a value they set themselves wins.
     env: {
+      ...vendorAutoCompactEnvironment(
+        subject.agent.id,
+        readAutoCompact(input.database).tokens,
+      ),
       ...launch.env,
       ...accountHomeEnvironment(input.home, subject.agent.id),
     },

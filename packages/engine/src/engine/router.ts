@@ -89,7 +89,7 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
   if (deps.sessionCommandSignal) {
     const log = deps.logSessionResult ?? ((): void => {});
 
-    sessions.startDelegatedResults(deps.sessionCommandSignal, log);
+    sessions.startWatchers(deps.sessionCommandSignal, log);
     sessions.startScheduleMigration(log);
   }
 
