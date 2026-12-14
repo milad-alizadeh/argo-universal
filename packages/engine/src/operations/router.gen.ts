@@ -138,7 +138,7 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
-      getAutoCompact: publicProcedure
+      getAutoCompact: authenticatedAppProcedure
         .input(operations['agent.getAutoCompact'].params)
         .output(operations['agent.getAutoCompact'].result)
         .query(({ input, ctx }) =>

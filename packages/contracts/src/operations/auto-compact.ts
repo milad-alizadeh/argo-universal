@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { AutoCompactSetting } from '../sessions/auto-compact';
 import type { OperationDefinition } from './index';
 
-// When Sessions compact on their own (ADR-0081): read by anyone, changed by the person.
+// When Sessions compact on their own (ADR-0081): the person's choice, read and changed from the App only.
 export const autoCompactOperations = {
   'agent.getAutoCompact': {
     id: 'agent.getAutoCompact',
@@ -13,7 +13,7 @@ export const autoCompactOperations = {
     params: z.strictObject({}).default({}),
     result: AutoCompactSetting,
     tier: 'read',
-    policy: 'allow',
+    policy: 'person-only',
     keywords: ['settings', 'compact', 'compaction', 'context', 'tokens'],
   },
   'agent.setAutoCompact': {
@@ -25,7 +25,7 @@ export const autoCompactOperations = {
     params: AutoCompactSetting,
     result: AutoCompactSetting,
     tier: 'act',
-    policy: 'allow',
+    policy: 'person-only',
     keywords: ['settings', 'compact', 'compaction', 'context', 'tokens'],
   },
 } as const satisfies Record<string, OperationDefinition>;
