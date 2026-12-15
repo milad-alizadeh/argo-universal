@@ -132,3 +132,20 @@ export const imageAnswer = {
     ],
   },
 } satisfies AgentMessageProps;
+
+// An answer with a pipe table: short columns beside a column of prose, wider than a phone.
+const tableText = [
+  'Here is where each workstream stands.\n',
+  '| # | Workstream | Owner | PRs | What changed |',
+  '| --- | --- | --- | ---: | --- |',
+  '| 1 | Sessions & Schedules | Design | 3 | Merged the calendar view with the activity timeline so upcoming events and recent changes sit in one place. |',
+  '| 2 | Search | Platform | 12 | Added date and status filters and kept the current results visible while the next page loads. |',
+  '| 3 | Settings | Design | 1 | Moved notifications into their own page. |',
+].join('\n');
+
+export const tableAnswer = {
+  row: {
+    ...answeredMessage.row,
+    content: [{ type: 'text', text: tableText }],
+  },
+} satisfies AgentMessageProps;

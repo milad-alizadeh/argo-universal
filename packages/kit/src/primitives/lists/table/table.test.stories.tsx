@@ -167,3 +167,31 @@ export const ScrollKeepsTheGridAtCompactWidths: Story = {
     ).toBeVisible();
   },
 };
+
+function scrollerOf(element: HTMLElement | null): HTMLElement {
+  if (!element) throw new Error('Expected the table to scroll');
+
+  if (getComputedStyle(element).overflowX === 'auto') return element;
+
+  return scrollerOf(element.parentElement);
+}
+
+// No column stays pinned: the first column scrolls away with the rest.
+export const CompactScrollMovesEveryColumn: Story = {
+  render: () => <PlatformsTable />,
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+
+    const first = await canvas.findByText('Android');
+    const before = first.getBoundingClientRect().left;
+    const scroller = scrollerOf(first);
+    await expect(
+      scroller.contains(canvas.getByText('Waits on Material 3')),
+    ).toBe(true);
+
+    scroller.scrollLeft = scroller.scrollWidth;
+    await waitFor(() =>
+      expect(first.getBoundingClientRect().left).toBeLessThan(before),
+    );
+  },
+};

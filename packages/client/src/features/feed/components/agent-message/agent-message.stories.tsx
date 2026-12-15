@@ -13,6 +13,7 @@ import {
   rolesChart,
   streamingChart,
   streamingMessage,
+  tableAnswer,
 } from './agent-message-fixtures';
 
 const meta = {
@@ -58,6 +59,8 @@ const feedWidth: Story['decorators'] = [
 ];
 
 export const ImageAnswer: Story = { args: imageAnswer, decorators: feedWidth };
+
+export const TableAnswer: Story = { args: tableAnswer, decorators: feedWidth };
 
 export const ChartAnswer: Story = { args: chartAnswer, decorators: feedWidth };
 

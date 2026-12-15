@@ -14,12 +14,13 @@ export type TableCellProps = KitProps<'Table.Cell'>;
 export type TableColumn = KitProps<'Table'>['columns'][number] & {
   /** Rich content in place of the plain title; the title remains its sort label. */
   header?: ReactNode;
-  /** Kit-only: the column's share of the row, in place of its width token, for a Table whose content decides its columns. */
+  /**
+   * Kit-only, for a scrolling Table whose content decides its columns: in place of its width token, the column is as
+   * wide as its widest cell. Above zero it holds prose, and wraps at that share of the room the other columns leave.
+   */
   grow?: number;
-  /** Kit-only: the width a grown column never goes under. */
+  /** Kit-only: the width a prose column never goes under. */
   minWidth?: number;
-  /** Kit-only: trailing padding added to a content-sized column's text width. */
-  paddingEnd?: number;
 };
 
 export type TableSort = NonNullable<TableProps['sort']>;

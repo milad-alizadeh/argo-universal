@@ -4,7 +4,7 @@ import { columnWidths } from './table-widths';
 const grows = (rows: string[][]): number[] =>
   columnWidths(rows).map((width) => width.grow);
 
-it('fixes short columns at their content widths when there is prose', () => {
+it('leaves short columns to their content widths when there is prose', () => {
   const [number, workstream] = columnWidths([
     ['#', 'Workstream', 'Current state'],
     [
@@ -14,8 +14,8 @@ it('fixes short columns at their content widths when there is prose', () => {
     ],
   ]);
 
-  expect(number).toEqual({ grow: 0, minWidth: 51 });
-  expect(workstream).toEqual({ grow: 0, minWidth: 170 });
+  expect(number).toEqual({ grow: 0 });
+  expect(workstream).toEqual({ grow: 0 });
 });
 
 it('gives a column just past the short-column cutoff room to grow', () => {
@@ -36,14 +36,13 @@ it('keeps equal columns equal', () => {
   expect(left).toBe(right);
 });
 
-it('lets the last column fill the remaining width when every column is short', () => {
-  const [first, last] = columnWidths([
-    ['Name', 'Value'],
-    ['Size', 'Small'],
-  ]);
-
-  expect(first?.grow).toBe(0);
-  expect(last?.grow).toBeGreaterThan(0);
+it('gives no column a share when every column is short', () => {
+  expect(
+    grows([
+      ['Name', 'Value'],
+      ['Size', 'Small'],
+    ]),
+  ).toEqual([0, 0]);
 });
 
 it('counts a heading when it is longer than every cell', () => {
@@ -62,10 +61,10 @@ it('stops a column of prose from widening without end', () => {
   expect(grows([[short, long]])).toEqual(grows([[long, long]]));
 });
 
-it('keeps a minimum width for a column with nothing in it', () => {
-  const [empty] = columnWidths([['', 'Value']]);
+it('keeps a minimum width for a prose column', () => {
+  const [prose] = columnWidths([['A long sentence about what is left to do.']]);
 
-  expect(empty?.minWidth).toBeGreaterThan(0);
+  expect(prose?.minWidth).toBeGreaterThan(0);
 });
 
 it('reads a row with missing cells as empty there', () => {
