@@ -78,7 +78,7 @@ function parse(stdout: string): Answer | null {
 }
 
 // An error whose message an Agent can act on: the helper's own, or why it gave none.
-export class EventKitError extends Error {
+class EventKitError extends Error {
   constructor(
     message: string,
     readonly code: string,

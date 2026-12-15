@@ -6,7 +6,7 @@ import type { Json } from '../eventkit';
 // What the fake answers one verb with: its JSON and exit code, as argo-eventkit writes them.
 export type FakeAnswer = { stdout: string; exit?: number };
 
-export type FakeCall = { verb: string; input: unknown };
+type FakeCall = { verb: string; input: unknown };
 
 export type FakeEventKit = {
   // The folder to put first on the test Server's PATH.
