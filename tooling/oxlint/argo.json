@@ -286,7 +286,11 @@
       "files": [
         "packages/client/src/features/conversation/stores/conversation-live-activity-layout.tsx"
       ],
-      "rules": { "argo/icon-size": "off", "max-lines-per-function": "off" }
+      "rules": {
+        "argo/icon-size": "off",
+        "max-lines-per-function": "off",
+        "unicorn/consistent-function-scoping": "off"
+      }
     },
     {
       // A screen leaves its spacing to Screen, List and FieldGroup, as a Plugin's page must; a missing gap becomes a scaffold prop in @repo/kit.
