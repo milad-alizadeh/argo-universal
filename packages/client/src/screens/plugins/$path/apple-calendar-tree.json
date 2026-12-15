@@ -1,0 +1,70 @@
+{
+  "type": "Screen",
+  "key": "0",
+  "props": { "title": "Apple Calendar" },
+  "children": [
+    {
+      "type": "Stack",
+      "key": "0",
+      "props": { "gap": 3, "direction": "column" },
+      "children": [
+        {
+          "type": "FieldGroup",
+          "key": "0",
+          "props": {},
+          "children": [
+            {
+              "type": "FieldGroup.Section",
+              "key": "0",
+              "props": {
+                "title": "Access on this Mac",
+                "footer": "Connect asks macOS once. Keep the Argo app open while you answer."
+              },
+              "children": [
+                {
+                  "type": "FieldGroup.Value",
+                  "key": "0",
+                  "props": {
+                    "title": "Calendar",
+                    "leading": "calendar",
+                    "value": "Not asked yet",
+                    "dot": "neutral"
+                  },
+                  "children": [],
+                  "slots": {}
+                },
+                {
+                  "type": "FieldGroup.Value",
+                  "key": "1",
+                  "props": {
+                    "title": "Reminders",
+                    "leading": "checklist",
+                    "value": "Not asked yet",
+                    "dot": "neutral"
+                  },
+                  "children": [],
+                  "slots": {}
+                }
+              ],
+              "slots": {}
+            }
+          ],
+          "slots": {}
+        },
+        {
+          "type": "Button",
+          "key": "1",
+          "props": {
+            "label": "Connect",
+            "variant": "primary",
+            "onPress": { "operation": "connect", "args": {} }
+          },
+          "children": [],
+          "slots": {}
+        }
+      ],
+      "slots": {}
+    }
+  ],
+  "slots": {}
+}

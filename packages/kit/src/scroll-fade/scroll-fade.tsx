@@ -5,6 +5,7 @@ import {
   type ScrollViewProps,
 } from 'react-native';
 import { useClaimColumn } from '#kit/content-column/content-column';
+import { useScreenScroll } from '#kit/screen-scroll';
 import { cn } from '#kit/utils';
 import { ScrollFadeFrame } from './scroll-fade-frame-view';
 import type { ScrollFadeOptions } from './scroll-fade-options';
@@ -68,6 +69,11 @@ export function ScrollFadeView({
   ref,
   ...props
 }: ScrollFadeViewProps): JSX.Element {
+  useScreenScroll(
+    !fitContent &&
+      !props.horizontal &&
+      props.contentInsetAdjustmentBehavior === 'automatic',
+  );
   const { frame, scroll, attachScrollView } = useScrollFade(props);
   const classNames = useSizing({ ...props, fitContent, className });
 

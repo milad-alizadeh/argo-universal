@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { ColumnScope } from '#kit/content-column/content-column';
+import { ScreenScrollContext } from '#kit/screen-scroll';
 import {
   SelectionModeScope,
   useClaimedSelectionMode,
@@ -20,6 +21,7 @@ import { PageOptionsSheet } from './screen-page-options';
 import type { ScreenHeaderPlanned, ScreenProps } from './screen-props';
 import { ShortcutAnchors } from './screen-shortcut-anchors';
 import { useHeaderDrawing } from './use-header-drawing';
+import { useScreenInsets } from './use-screen-insets';
 
 // Search text is always the caller's: an App's state, or a Plugin's field in Plugin controls.
 export function Screen(props: ScreenProps): ReactElement {
@@ -75,15 +77,19 @@ const drawingClass =
 // Web: the window paints the content colour, so the sidebar's shadow falls on it uncovered. iOS: the stack paints it, as a painted view here would hide the list from the large title.
 function ScreenDrawing(props: ScreenHeaderPlanned): ReactElement {
   const aside = useAsideFrame(props.width);
+  const { style, claim } = useScreenInsets(props);
 
   return (
     <View
       testID={props.testID}
       onLayout={aside.onLayout}
       className={drawingClass}
+      style={style}
     >
       <ShortcutAnchors anchors={props.declaration.anchors} />
-      <ScreenColumns {...props} layout={aside} />
+      <ScreenScrollContext value={claim}>
+        <ScreenColumns {...props} layout={aside} />
+      </ScreenScrollContext>
       <ScreenEnd {...props} />
     </View>
   );

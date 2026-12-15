@@ -8,6 +8,7 @@ import {
   useStackColumn,
 } from '#kit/content-column/content-column';
 import { flattenedChildren } from '#kit/flattened-children';
+import { ScreenScrollContext } from '#kit/screen-scroll';
 import { useSizeClassValue } from '#kit/use-size-class/use-size-class-value';
 import { gapClass } from '#primitives/layout/spacing';
 import { cn } from '../../../utils';
@@ -54,7 +55,9 @@ function StackLayout(props: ResolvedStack): ReactElement {
   const layout = useStackColumn();
 
   return layout && props.direction === 'column' ? (
-    <ColumnStack {...props} layout={layout} />
+    <ScreenScrollContext value={null}>
+      <ColumnStack {...props} layout={layout} />
+    </ScreenScrollContext>
   ) : (
     <View className={cn(classesOf(props), layout && fillClass(layout.state))}>
       {props.children}

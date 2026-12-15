@@ -4,6 +4,7 @@ import {
   fieldGroupColumnStyle,
   useClaimColumn,
 } from '#kit/content-column/content-column';
+import { useScreenScroll } from '#kit/screen-scroll';
 import { Host, InsideHostContext } from '#primitives/native/host';
 import { ListEmpty } from './list-data';
 import { useMovableReading } from './list-movable-reading';
@@ -35,6 +36,7 @@ function NativeHost(props: {
   children: ReactNode;
   accessibilityLabel?: string;
 }): ReactElement {
+  useScreenScroll(true);
   const column = fieldGroupColumnStyle(useClaimColumn('grouped'));
 
   return (
