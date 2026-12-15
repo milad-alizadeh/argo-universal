@@ -13,10 +13,15 @@ import {
 } from '../../../../mocks/run-configurations';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { idleSession } from './session-detail-view.mocks';
-import { recordRun } from './session-run-inspector-fixtures';
+import { recordRun, outputText } from './session-run-inspector-fixtures';
 import { openWorkbench } from './session-workbench-sheet.test.mocks';
 
-const webPicker = 'Terminal, web';
+const [webRun, docsRun] = workbenchRuns;
+
+if (webRun?.status !== 'ready' || docsRun?.status !== 'stopped')
+  throw new Error('Recorded catalog needs a ready Run and a stopped one.');
+
+const webPicker = `Terminal, ${webRun.name}`;
 
 const start = fn<(name: string) => void>();
 
@@ -58,7 +63,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const ControlsRunsAndOpensTheTerminalFullScreen: Story = {
+export const ControlsRunsAndOpensTheTerminalInTheSheet: Story = {
   play: async (context) => {
     const sheet = await openPhoneRuns(context);
 
@@ -77,25 +82,18 @@ export const ControlsRunsAndOpensTheTerminalFullScreen: Story = {
       sheet.getByRole('button', { name: /^Open web Terminal,/ }),
     );
 
-    // The Terminal takes the Feed's place; the sheet leaves it in view.
+    // The Runs list stays one Back action away.
     await expect(
-      await context.canvas.findByRole('button', { name: webPicker }),
+      await sheet.findByRole('button', { name: webPicker }),
     ).toBeVisible();
+    await expect(sheet.getByText('http://localhost:3100')).toBeVisible();
     await expect(
-      context.canvas.getByText('http://localhost:3100'),
-    ).toBeVisible();
-    await expect(
-      context.canvas.queryByRole('link', { name: 'http://localhost:3100' }),
+      sheet.queryByRole('link', { name: 'http://localhost:3100' }),
     ).toBeNull();
 
-    await sendTerminalKeys(context.canvas, context.userEvent);
+    await sendTerminalKeys(sheet, context.userEvent);
   },
 };
-
-const [webRun, docsRun] = workbenchRuns;
-
-if (webRun?.status !== 'ready' || docsRun?.status !== 'stopped')
-  throw new Error('Recorded catalog needs a ready Run and a stopped one.');
 
 // The Runs section names each Run with its state, not a count, and a Run's row opens its Terminal.
 export const ListsEachRunAndOpensItsTerminal: Story = {
@@ -116,10 +114,42 @@ export const ListsEachRunAndOpensItsTerminal: Story = {
     await settleOverlays(web);
     await context.userEvent.click(web);
 
+    const picker = await sheet.findByRole('button', { name: webPicker });
+    const back = sheet.getByRole('button', { name: 'Back to Workbench' });
+
+    const region = await sheet.findByRole('region', {
+      name: `${webRun.name} Terminal`,
+    });
+
+    await settleOverlays(picker);
+
+    const restart = sheet.getByRole('button', {
+      name: `Restart ${webRun.name}`,
+    });
+
+    const stopButton = sheet.getByRole('button', {
+      name: `Stop ${webRun.name}`,
+    });
+
+    await expect(restart.getBoundingClientRect().right).toBeLessThanOrEqual(
+      stopButton.getBoundingClientRect().left,
+    );
+
+    const line = await within(region).findByText(outputText);
+
+    await expect(line).toBeVisible();
+    await expect(picker.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      back.getBoundingClientRect().bottom,
+    );
+    await expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      picker.getBoundingClientRect().bottom,
+    );
+    await expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      region.getBoundingClientRect().bottom,
+    );
+    await context.userEvent.click(back);
     await expect(
-      await context.canvas.findByRole('button', {
-        name: `Terminal, ${webRun.name}`,
-      }),
+      await sheet.findByRole('link', { name: /^Manage Runs/ }),
     ).toBeVisible();
   },
 };
@@ -135,18 +165,15 @@ export const HidesARunTerminalWithoutStoppingIt: Story = {
       sheet.getByRole('button', { name: /^Open web Terminal,/ }),
     );
     await expect(
-      await context.canvas.findByRole('button', { name: webPicker }),
+      await sheet.findByRole('button', { name: webPicker }),
     ).toBeVisible();
-    await expect(
-      context.canvas.queryByRole('button', { name: /^Close$/ }),
-    ).toBeNull();
+    const back = sheet.getByRole('button', { name: 'Back to Runs' });
 
-    await context.userEvent.click(
-      context.canvas.getByRole('button', { name: 'Hide Terminal' }),
-    );
+    await settleOverlays(back);
+    await context.userEvent.click(back);
     await expect(
-      context.canvas.queryByRole('button', { name: webPicker }),
-    ).toBeNull();
+      await sheet.findByRole('button', { name: /^Open web Terminal,/ }),
+    ).toBeVisible();
     await expect(stop).not.toHaveBeenCalled();
   },
 };

@@ -89,19 +89,16 @@ export function sessionTitleBarActions(
 
 interface CompactSessionActions {
   workbench?: () => void;
-  // Argo's own icons before the Workbench's, such as Hide Terminal while a Terminal is shown.
-  beside?: readonly React.JSX.Element[];
 }
 
 // The phone's header: the Plugins' icons, the Workbench icon and ⋯ with the Session and Plugin Actions.
 export function sessionHeaderActions(
   menu: SessionMenu | undefined,
   plugins: SessionPluginActions,
-  { workbench, beside = [] }: CompactSessionActions = {},
+  { workbench }: CompactSessionActions = {},
 ): React.JSX.Element[] {
   return [
     ...plugins.beside.map(pluginAction),
-    ...beside,
     ...workbenchAction(workbench),
     ...moreAction(menu, plugins.menu),
   ];

@@ -1,11 +1,10 @@
-import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
 import {
   Menu,
   MenuTrigger,
   type MenuAction,
 } from '@repo/kit/primitives/overlays/menu';
+import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
 import type { SessionPanels, SessionRuns } from '#features/sessions';
 import { openNewShell } from './sections/runs-section';
 import {
@@ -18,7 +17,7 @@ import {
 
 interface PhoneTerminalProps {
   controls: SessionRuns;
-  panels: SessionPanels;
+  panels: Pick<SessionPanels, 'select' | 'close'>;
   // The Terminal the view shows.
   tabKey: string;
 }
@@ -75,19 +74,18 @@ function TerminalPicker({
   );
 }
 
-// A phone shows one Terminal full screen in the Feed's place, from the header's Terminal icon or a Run's row.
-export function PhoneTerminal(props: PhoneTerminalProps): ReactElement | null {
-  return <PhoneTerminalView {...props} top={useFloatingHeaderHeight()} />;
-}
-
-// Unlike the Feed, a Terminal has no native scroller to inset its content under a floating header.
-export function PhoneTerminalView(
-  props: PhoneTerminalProps & { top: number },
-): ReactElement | null {
+// The picker switches Terminals without pushing another sheet page.
+export function PhoneTerminal(props: PhoneTerminalProps): ReactElement {
   const { controls, panels, tabKey } = props;
   const tab = terminalTabOf(controls, tabKey);
 
-  if (!tab) return null;
+  if (!tab)
+    return (
+      <EmptyState
+        icon="terminal"
+        title="This Terminal is no longer available"
+      />
+    );
 
   const close = (): void => {
     endTerminalTab(controls, tab);
@@ -95,15 +93,14 @@ export function PhoneTerminalView(
   };
 
   return (
-    <View className="min-h-0 flex-1" style={{ marginTop: props.top }}>
-      <TerminalTabBody
-        tab={tab}
-        controls={controls}
-        visible
-        compact
-        onClose={close}
-        picker={<TerminalPicker {...props} title={tab.title} />}
-      />
-    </View>
+    <TerminalTabBody
+      key={tab.key}
+      tab={tab}
+      controls={controls}
+      visible
+      compact
+      onClose={close}
+      picker={<TerminalPicker {...props} title={tab.title} />}
+    />
   );
 }

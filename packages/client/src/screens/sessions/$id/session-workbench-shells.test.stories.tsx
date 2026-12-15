@@ -4,7 +4,7 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { withStack } from '@repo/kit/story-stack';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState, type ReactElement } from 'react';
-import { expect, fn, screen, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import {
   partiallyReadyGroup,
   workbenchRuns,
@@ -122,7 +122,9 @@ const firstShell = 'Shell 1';
 type PhoneContext = Parameters<NonNullable<Story['play']>>[0];
 
 // A phone opens a new Terminal from the Workbench sheet's Runs page; its header has no Terminal menu.
-async function openNewPhoneTerminal(context: PhoneContext): Promise<void> {
+async function openNewPhoneTerminal(
+  context: PhoneContext,
+): Promise<ReturnType<typeof within>> {
   const sheet = await openWorkbench(context);
   const row = sheet.getByRole('link', { name: /^Manage Runs/ });
 
@@ -131,6 +133,12 @@ async function openNewPhoneTerminal(context: PhoneContext): Promise<void> {
   await context.userEvent.click(
     await sheet.findByRole('button', { name: newTerminal }),
   );
+
+  await settleOverlays(
+    await sheet.findByRole('button', { name: /Terminal, Shell 1/ }),
+  );
+
+  return sheet;
 }
 
 const reopenFirstShell = 'Open Shell 1';
@@ -263,99 +271,43 @@ const phone = {
   beforeEach: (): Promise<void> => settleLayout('phone'),
 } satisfies Partial<Story>;
 
-export const OpensFullScreenFromThePhoneRunsSheet: Story = {
+export const ClosesTheShellAndReturnsToRuns: Story = {
   ...phone,
   args: { closed: fn() },
   play: async (context) => {
-    const sheet = await openWorkbench(context);
-    const row = sheet.getByRole('link', { name: /^Manage Runs/ });
+    const sheet = await openNewPhoneTerminal(context);
 
-    await settleOverlays(row);
-    await context.userEvent.click(row);
-    await expect(await sheet.findByText(newTerminal)).toBeVisible();
-    await context.userEvent.click(
-      await sheet.findByRole('button', { name: newTerminal }),
-    );
-
-    // The Terminal takes the Feed's place, and the sheet leaves it in view.
-    const picker = await context.canvas.findByRole('button', {
-      name: new RegExp(firstShell),
-    });
-
-    await expect(picker).toBeVisible();
-    await expect(
-      screen.queryByRole('dialog', { name: 'Workbench' }),
-    ).toBeNull();
     await expect(context.args.closed).not.toHaveBeenCalled();
-
-    await context.userEvent.click(
-      context.canvas.getByRole('button', { name: /^Close$/ }),
-    );
+    await context.userEvent.click(sheet.getByRole('button', { name: 'Close' }));
     await expect(context.args.closed).toHaveBeenCalledWith('shell-1');
     await expect(
-      context.canvas.queryByRole('button', { name: new RegExp(firstShell) }),
+      await sheet.findByRole('button', { name: 'Stop dev group' }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByRole('button', { name: /^Open web Terminal,/ }),
+    ).toBeVisible();
+    await expect(
+      sheet.queryByRole('button', { name: reopenFirstShell }),
     ).toBeNull();
-
-    // The Runs list and group stay as they were.
-    const again = await openWorkbench(context);
-    const manage = again.getByRole('link', { name: /^Manage Runs/ });
-
-    await settleOverlays(manage);
-    await context.userEvent.click(manage);
-    await expect(
-      await again.findByRole('button', { name: 'Stop dev group' }),
-    ).toBeVisible();
-    await expect(
-      again.getByRole('button', { name: /^Open web Terminal,/ }),
-    ).toBeVisible();
   },
 };
 
 export const ReopensAHiddenPhoneShellFromItsRow: Story = {
   ...phone,
   play: async (context) => {
-    await openNewPhoneTerminal(context);
+    const sheet = await openNewPhoneTerminal(context);
+
     await context.userEvent.click(
-      await context.canvas.findByRole('button', { name: hideTerminal }),
+      sheet.getByRole('button', { name: 'Back to Runs' }),
     );
     await expect(context.args.closed).not.toHaveBeenCalled();
-
-    const sheet = await openWorkbench(context);
-    const manage = sheet.getByRole('link', { name: /^Manage Runs/ });
-
-    await settleOverlays(manage);
-    await context.userEvent.click(manage);
 
     const row = await sheet.findByRole('button', { name: reopenFirstShell });
 
     await settleOverlays(row);
     await context.userEvent.click(row);
     await expect(
-      await context.canvas.findByRole('button', {
-        name: new RegExp(firstShell),
-      }),
-    ).toBeVisible();
-  },
-};
-
-// The header offers no Terminal menu on a phone, only Hide Terminal while one is shown.
-export const HidesThePhoneTerminalFromTheHeader: Story = {
-  ...phone,
-  play: async (context) => {
-    const { canvas } = context;
-
-    await expect(
-      await canvas.findByRole('button', { name: 'Workbench' }),
-    ).toBeVisible();
-    await expect(
-      canvas.queryByRole('button', { name: terminalIcon }),
-    ).toBeNull();
-    await openNewPhoneTerminal(context);
-    await expect(
-      await canvas.findByRole('button', { name: new RegExp(firstShell) }),
-    ).toBeVisible();
-    await expect(
-      canvas.getByRole('button', { name: hideTerminal }),
+      await sheet.findByRole('button', { name: new RegExp(firstShell) }),
     ).toBeVisible();
   },
 };
@@ -365,13 +317,10 @@ export const SwitchesTerminalsFromThePhonePicker: Story = {
   play: async (context) => {
     const { canvas, userEvent } = context;
 
-    await openNewPhoneTerminal(context);
+    const sheet = await openNewPhoneTerminal(context);
 
-    const picker = await canvas.findByRole('button', {
-      name: new RegExp(firstShell),
-    });
+    const picker = sheet.getByRole('button', { name: new RegExp(firstShell) });
 
-    await settleOverlays(picker);
     await userEvent.click(picker);
 
     const run = await within(document.body).findByRole('menuitemradio', {
@@ -381,17 +330,16 @@ export const SwitchesTerminalsFromThePhonePicker: Story = {
     await settleOverlays(run);
     await userEvent.click(run);
     await expect(
-      await canvas.findByRole('button', { name: /^Terminal, web/ }),
+      await sheet.findByRole('button', { name: /^Terminal, web/ }),
     ).toBeVisible();
-
-    // Hiding the Terminal leaves the Run running and the shell open.
-    await userEvent.click(canvas.getByRole('button', { name: hideTerminal }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Back to Runs' }));
     await expect(
-      canvas.queryByRole('button', { name: /^Terminal, / }),
-    ).toBeNull();
+      await sheet.findByRole('button', { name: reopenFirstShell }),
+    ).toBeVisible();
     await expect(
-      canvas.queryByRole('button', { name: showTerminal }),
+      canvas.queryByRole('button', { name: hideTerminal }),
     ).toBeNull();
+    await expect(context.args.closed).not.toHaveBeenCalled();
   },
 };
 

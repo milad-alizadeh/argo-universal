@@ -1,7 +1,8 @@
 import type { ShellTerminal } from '@repo/contracts';
-import { Sheet } from '@repo/kit/primitives/overlays/sheet';
-import type { ReactElement } from 'react';
+import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
+import { useState, type ReactElement } from 'react';
 import { type SessionRuns, WorkbenchRuns } from '#features/sessions';
+import { PhoneTerminal } from './session-phone-terminal';
 import {
   runTabKey,
   shellTabKey,
@@ -10,23 +11,30 @@ import {
 
 export const workbenchRunsKey = 'runs';
 
-// A Terminal opens full screen, in the Feed's place.
+export const workbenchTerminalKey = 'terminal';
+
 export type OpenTerminal = (key: TerminalKey) => void;
 
-export function WorkbenchRunList({
+function WorkbenchRunList({
   runs,
   onOpenTerminal,
 }: {
   runs: SessionRuns;
   onOpenTerminal: OpenTerminal;
 }): ReactElement {
-  const openShell = ({ id }: ShellTerminal): void =>
-    onOpenTerminal(shellTabKey(id));
+  const { push } = useSheet();
+
+  const open = (key: TerminalKey): void => {
+    onOpenTerminal(key);
+    push(workbenchTerminalKey);
+  };
+
+  const openShell = ({ id }: ShellTerminal): void => open(shellTabKey(id));
 
   return (
     <WorkbenchRuns
       {...runs}
-      onOpen={(name) => onOpenTerminal(runTabKey(name))}
+      onOpen={(name) => open(runTabKey(name))}
       shells={{
         rows: runs.shells ?? [],
         onOpen: openShell,
@@ -36,21 +44,58 @@ export function WorkbenchRunList({
   );
 }
 
-// The page that starts and stops the Runs and opens a Terminal, behind the Runs section's rows.
-export function workbenchRunsPage(
-  runs: SessionRuns | undefined,
-  onOpenTerminal: OpenTerminal,
-): ReactElement[] {
-  if (!runs) return [];
+interface WorkbenchRunPages {
+  pages: ReactElement[];
+  onOpenTerminal: OpenTerminal;
+}
 
-  return [
-    <Sheet.Screen
-      key={workbenchRunsKey}
-      name={workbenchRunsKey}
-      title="Runs"
-      keepsHeaderInset
-    >
-      <WorkbenchRunList runs={runs} onOpenTerminal={onOpenTerminal} />
-    </Sheet.Screen>,
-  ];
+// Both the overview and Manage Runs push the same Terminal page.
+export function useWorkbenchRunPages(runs?: SessionRuns): WorkbenchRunPages {
+  const [terminal, select] = useState<string | null>(null);
+
+  const pages = runs
+    ? [
+        <Sheet.Screen
+          key={workbenchRunsKey}
+          name={workbenchRunsKey}
+          title="Runs"
+          keepsHeaderInset
+        >
+          <WorkbenchRunList runs={runs} onOpenTerminal={select} />
+        </Sheet.Screen>,
+        <Sheet.Screen
+          key={workbenchTerminalKey}
+          name={workbenchTerminalKey}
+          title="Terminal"
+          keepsHeaderInset
+          onExit={() => select(null)}
+        >
+          {terminal && (
+            <TerminalPage runs={runs} tabKey={terminal} select={select} />
+          )}
+        </Sheet.Screen>,
+      ]
+    : [];
+
+  return { pages, onOpenTerminal: select };
+}
+
+function TerminalPage({
+  runs,
+  tabKey,
+  select,
+}: {
+  runs: SessionRuns;
+  tabKey: string;
+  select: (key: string) => void;
+}): ReactElement {
+  const { back } = useSheet();
+
+  return (
+    <PhoneTerminal
+      controls={runs}
+      panels={{ select, close: back }}
+      tabKey={tabKey}
+    />
+  );
 }

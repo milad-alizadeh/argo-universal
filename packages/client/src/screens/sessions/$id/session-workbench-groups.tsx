@@ -40,6 +40,7 @@ import {
 import { pluginGroup } from './session-workbench-plugin-group';
 import {
   type OpenTerminal,
+  workbenchTerminalKey,
   workbenchRunsKey,
 } from './session-workbench-run-pages';
 import {
@@ -148,7 +149,7 @@ const tasksGroup = (
     ? previewGroup(tasksPreview(shells), onVisit)
     : { key: shellsFacts.key, title: shellsFacts.title, rows: [] };
 
-// A named Run opens its Terminal full screen.
+// Run and shell rows select the Terminal before pushing its page.
 const runRow =
   (onOpenTerminal: OpenTerminal) =>
   (run: RunConfigurationRow): WorkbenchRow => ({
@@ -160,10 +161,10 @@ const runRow =
       tone: runStatusTone[run.status],
     },
     value: run.port === null ? undefined : `:${run.port}`,
-    navigate: () => onOpenTerminal(runTabKey(run.name)),
+    opens: workbenchTerminalKey,
+    onPress: () => onOpenTerminal(runTabKey(run.name)),
   });
 
-// A Terminal the person opened opens full screen.
 const terminalRow =
   (onOpenTerminal: OpenTerminal) =>
   (shell: ShellTerminal): WorkbenchRow => ({
@@ -171,7 +172,8 @@ const terminalRow =
     label: shell.name,
     leading: 'terminal',
     value: shell.cwd,
-    navigate: () => onOpenTerminal(shellTabKey(shell.id)),
+    opens: workbenchTerminalKey,
+    onPress: () => onOpenTerminal(shellTabKey(shell.id)),
   });
 
 function defaultGroupRow({ defaultGroup, runs }: SessionRuns): WorkbenchRow[] {
