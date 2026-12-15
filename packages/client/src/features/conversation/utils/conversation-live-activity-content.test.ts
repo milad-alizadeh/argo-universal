@@ -8,10 +8,6 @@ import {
   liveActivityPress,
   liveActivityStep,
   liveActivityTokens,
-  stillWave,
-  waveBarCount,
-  waveBars,
-  waveStepMs,
   type LiveActivityContent,
 } from './conversation-live-activity-content';
 
@@ -111,33 +107,6 @@ describe("the Conversation Live Activity's content", () => {
     });
   });
 
-  it("hands a live call its wave's heights and how long a step lasts", () => {
-    const wave = waveBars(1, 0);
-
-    const live = liveActivityContent(
-      { conversationId: 'c1', microphoneMuted: false, wave },
-      colors,
-      pair,
-    );
-
-    expect(live?.wave).toBe(wave);
-    expect(live?.waveStepSeconds).toBe(waveStepMs / 1000);
-  });
-
-  it("rests a muted call's wave as dots, whatever it hears", () => {
-    const muted = liveActivityContent(
-      { conversationId: 'c1', microphoneMuted: true, wave: waveBars(1, 0) },
-      colors,
-      pair,
-    );
-
-    expect(muted?.wave).toBe(stillWave);
-  });
-
-  it('rests the wave as dots before the call has a level', () => {
-    expect(contentOf('c1', false)?.wave).toBe(stillWave);
-  });
-
   it("sits a muted mic on a wash of the danger colour, stronger on the dark theme's ground", () => {
     const themes = {
       light: colors.light && { ...colors.light, danger: fn('rgb', 200, 0, 10) },
@@ -184,74 +153,29 @@ describe("the Conversation Live Activity's content", () => {
     expect(muted?.endTarget).toBe(live?.endTarget);
   });
 
+  /*
+   * iOS ignores a Live Activity's animation modifiers and cross-fades every update in its own timing, so a wave fed
+   * the call's level a few times a second flashes instead of moving (#3238). The content carries nothing the call's
+   * sound changes, so speech sends the Live Activity no update; only a mute or a new call does.
+   */
+  it("hands over nothing that changes with the call's sound", () => {
+    expect(Object.keys(contentOf('c1', false) ?? {}).sort()).toEqual([
+      'endTarget',
+      'island',
+      'lockScreen',
+      'microphoneLabel',
+      'microphoneMuted',
+      'microphoneSymbol',
+      'microphoneTarget',
+      'title',
+    ]);
+  });
+
   it('draws nothing without a Conversation, or before both themes have their colours', () => {
     expect(contentOf(undefined, false)).toBeUndefined();
     expect(
       contentOf('c1', false, { ...colors, dark: undefined }),
     ).toBeUndefined();
-  });
-});
-
-// Whether each bar stands clearly apart from the one before it.
-const gapsOf = (bars: readonly number[]): boolean[] =>
-  bars.slice(1).map((height, bar) => Math.abs(height - (bars[bar] ?? 0)) > 0.1);
-
-describe("the wave's bars", () => {
-  const steps = Array.from({ length: 40 }, (_, step) => step);
-
-  it('is six bars', () => {
-    expect(waveBars(0.5, 0)).toHaveLength(waveBarCount);
-    expect(waveBarCount).toBe(6);
-  });
-
-  it('rests every bar as a dot when the call is silent', () => {
-    expect(waveBars(0, 3)).toBe(stillWave);
-    expect(waveBars(0.001, 3)).toBe(stillWave);
-    expect(stillWave).toEqual([0, 0, 0, 0, 0, 0]);
-  });
-
-  it('keeps every bar between a dot and full height', () => {
-    for (const step of steps) {
-      for (const height of waveBars(1, step)) {
-        expect(height).toBeGreaterThan(0);
-        expect(height).toBeLessThanOrEqual(1);
-      }
-    }
-  });
-
-  it('stands a louder call taller, bar for bar', () => {
-    const quiet = waveBars(0.05, 4);
-    const loud = waveBars(0.6, 4);
-
-    for (const [bar, height] of loud.entries())
-      expect(height).toBeGreaterThan(quiet[bar] ?? 1);
-  });
-
-  it('stands neighbours at clearly different heights at most steps', () => {
-    const apart = steps.flatMap((step) => gapsOf(waveBars(1, step)));
-
-    const share = apart.filter(Boolean).length / apart.length;
-
-    expect(share).toBeGreaterThan(0.75);
-  });
-
-  it('moves every bar at every step, each through its own dips and peaks', () => {
-    const heights = steps.map((step) => waveBars(0.6, step));
-    const peak = Math.max(...heights.flat());
-
-    for (let bar = 0; bar < waveBarCount; bar++) {
-      const own = heights.map((bars) => bars[bar] ?? 0);
-
-      for (const [step, height] of own.slice(1).entries())
-        expect(height).not.toBe(own[step]);
-
-      expect(Math.max(...own)).toBeGreaterThan(0.9 * peak);
-      expect(Math.min(...own)).toBeLessThan(0.4 * peak);
-    }
-  });
-
-  it('gives the same heights for the same level and step', () => {
-    expect(waveBars(0.3, 7)).toEqual(waveBars(0.3, 7));
   });
 });
 

@@ -4,7 +4,7 @@ import {
   type LiveActivity,
 } from 'expo-widgets';
 import type * as React from 'react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { DynamicColorIOS, type ColorValue } from 'react-native';
 import { ScopedTheme, useCSSVariable } from 'uniwind';
 import {
@@ -13,18 +13,12 @@ import {
   liveActivityPress,
   liveActivityStep,
   liveActivityTokens,
-  stillWave,
   type LiveActivityColors,
   type Adapt,
   type LiveActivityContent,
 } from '../utils/conversation-live-activity-content';
 import type { ConversationLiveActivityProps } from './conversation-live-activity';
 import { conversationLiveActivityLayout } from './conversation-live-activity-layout';
-import {
-  phoneVoiceLevel,
-  readPhoneLevelsInBackground,
-} from './phone-conversation-environment';
-import { runWaveBars, waveMoves } from './wave-bars';
 
 type Content = LiveActivityContent<ColorValue>;
 
@@ -88,25 +82,6 @@ function useShown(
   return current;
 }
 
-// The heights of the wave's bars while it moves, read from the call's level, and dots once it stops.
-function useWaveBars(moving: boolean): readonly number[] {
-  const [bars, setBars] = useState(stillWave);
-
-  useEffect(() => {
-    if (!moving) return;
-
-    readPhoneLevelsInBackground(true);
-    const stop = runWaveBars(phoneVoiceLevel, setBars);
-
-    return (): void => {
-      stop();
-      readPhoneLevelsInBackground(false);
-    };
-  }, [moving]);
-
-  return bars;
-}
-
 type ShownProps = ConversationLiveActivityProps & {
   light: LiveActivityColors | undefined;
 };
@@ -121,17 +96,14 @@ function ShownLiveActivity({
 }: ShownProps): null {
   const dark = useThemeColors();
 
-  // A muted call's wave rests as dots, so it reads no level and sends no update for one.
-  const wave = useWaveBars(waveMoves(conversationId, microphoneMuted));
-
   const content = useMemo(
     () =>
       liveActivityContent(
-        { conversationId, microphoneMuted, wave },
+        { conversationId, microphoneMuted },
         { light, dark },
         adapt,
       ),
-    [conversationId, microphoneMuted, wave, light, dark],
+    [conversationId, microphoneMuted, light, dark],
   );
 
   const current = useShown(active, content);
