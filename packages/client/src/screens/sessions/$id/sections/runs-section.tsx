@@ -44,7 +44,7 @@ export function terminalSection(
 
 export function openNewShell(
   controls: SessionRuns | undefined,
-  panels: SessionPanels | undefined,
+  panels: Pick<SessionPanels, 'select'> | undefined,
 ): (() => void) | undefined {
   const open = controls?.openShell;
 

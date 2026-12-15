@@ -23,6 +23,7 @@ import {
 } from './sections/session-sections';
 import type { SessionInspectorContent } from './session-inspector-content';
 import { RetainedInspectorPages } from './session-inspector-pages';
+import { PhoneTerminal } from './session-phone-terminal';
 import { endTerminalTab, terminalTabOf } from './session-terminal-tabs';
 
 export type { SessionInspectorContent } from './session-inspector-content';
@@ -119,6 +120,16 @@ const phoneSection = (
 const phonePage = (
   props: SessionInspectorProps,
 ): SectionPhonePage | undefined => {
+  // A direct link or a resize can bring a selected Inspector tab to a phone outside Workbench.
+  const { panels, runs } = props;
+  const key = panels.state.shown;
+
+  if (runs && key && terminalTabOf(runs, key))
+    return {
+      sheetHeader: null,
+      body: <PhoneTerminal controls={runs} panels={panels} tabKey={key} />,
+    };
+
   const section = phoneSection(props);
 
   return section?.phone?.(props, sectionTab(props.panels, section.key));

@@ -5,7 +5,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import type { SessionBarProps, SessionPanels } from '#features/sessions';
+import type { SessionBarProps } from '#features/sessions';
 import { useScreenFocused } from '#lib/product/navigation/navigation';
 import type { SessionInspectorContent } from './session-inspector-content';
 import { SessionWorkbenchSheet } from './session-workbench-sheet';
@@ -17,7 +17,6 @@ interface WorkbenchPresentation {
 
 export function useSessionWorkbench(
   content: SessionInspectorContent,
-  panels: SessionPanels,
   bar?: SessionBarProps,
 ): WorkbenchPresentation {
   const focused = useScreenFocused();
@@ -33,11 +32,6 @@ export function useSessionWorkbench(
       content,
       bar,
       open: focused && open,
-      // A Terminal opens full screen, so the sheet leaves it in view.
-      onOpenTerminal: (key) => {
-        panels.select(key);
-        setOpen(false);
-      },
       onOpenChange: setOpen,
     }),
   };

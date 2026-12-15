@@ -3,7 +3,6 @@ import {
   useErrorToast,
 } from '@repo/kit/primitives/overlays/toast';
 import { NativeInspectorPlace } from '@repo/kit/primitives/scaffolds/inspector';
-import { SizeClass } from '@repo/kit/size-class/size-class';
 import type * as React from 'react';
 import { use, useMemo } from 'react';
 import type { ComposerProps } from '#features/composer';
@@ -32,8 +31,7 @@ import {
 } from './session-inspector';
 import { useInspectorContent } from './session-inspector-content';
 import { sessionParts } from './session-layout-parts';
-import { PhoneTerminal } from './session-phone-terminal';
-import { runTabKey, terminalTabOf } from './session-terminal-tabs';
+import { runTabKey } from './session-terminal-tabs';
 import { useWorkPanels } from './session-work-panels';
 import { useInspectorPanels } from './use-inspector-panels';
 import { usePhoneSheet } from './use-phone-sheet';
@@ -47,8 +45,6 @@ export interface OpenSessionViewProps extends SessionInspectorContent {
   composer: ComposerProps;
   inspectorPanels?: SessionPanels;
   onOpenWorkbench?: () => void;
-  // Whether a phone shows the Session's views now, which a blur dismisses.
-  phoneVisible?: boolean;
   // Pushes the Simulator as its own screen on a phone's stack.
   onShowSimulator?: () => void;
   // Files dropped on the Session's pane attach to the draft.
@@ -95,7 +91,6 @@ type OpenHeaderPage = { state: 'open' } & Pick<
   | 'simulator'
   | 'inspectorPanels'
   | 'onOpenWorkbench'
-  | 'phoneVisible'
   | 'onShowSimulator'
 > & { opensAtStart: boolean };
 
@@ -147,7 +142,7 @@ function OpenSessionView(session: HeadedSession): React.JSX.Element {
 
   const linked = useTerminalLink(opened, phone.panels);
   const props = { ...opened, ...linked };
-  const workbench = useSessionWorkbench(props, phone.panels, props.bar);
+  const workbench = useSessionWorkbench(props, props.bar);
   const header = useOpenHeader(props, phone, workbench);
 
   return (
@@ -211,7 +206,7 @@ function useOpenHeader(
   phone: PhoneSheet,
   workbench: ReturnType<typeof useSessionWorkbench>,
 ): OpenHeaderPage {
-  const { panels, visible } = phone;
+  const { panels } = phone;
   const { opensAtStart = false } = feed;
   const { open } = workbench;
 
@@ -222,21 +217,11 @@ function useOpenHeader(
       runs,
       simulator,
       inspectorPanels: panels,
-      phoneVisible: visible,
       onShowSimulator,
       onOpenWorkbench: open,
       opensAtStart,
     }),
-    [
-      header,
-      runs,
-      simulator,
-      panels,
-      visible,
-      open,
-      opensAtStart,
-      onShowSimulator,
-    ],
+    [header, runs, simulator, panels, open, opensAtStart, onShowSimulator],
   );
 }
 
@@ -265,11 +250,11 @@ function OpenSessionBody({
     [content, panels, bar],
   );
 
-  const layout = withPhoneTerminal(
-    sessionParts(withWork(props, work), { panels, workbench, wide }),
-    props,
-    phone,
-  );
+  const layout = sessionParts(withWork(props, work), {
+    panels,
+    workbench,
+    wide,
+  });
 
   return (
     <>
@@ -304,33 +289,3 @@ const withWork = (
   feed: work.feed,
   subagents: work.subagents,
 });
-
-// The view that takes the Feed's place on a phone: the Terminal its panels hold. The Simulator is its own pushed screen.
-function phoneView(
-  { runs }: Pick<SessionInspectorContent, 'runs'>,
-  { panels }: PhoneSheet,
-): React.ReactElement | undefined {
-  const { shown } = panels.state;
-
-  if (runs && shown && terminalTabOf(runs, shown))
-    return <PhoneTerminal controls={runs} panels={panels} tabKey={shown} />;
-
-  return undefined;
-}
-
-// A phone shows the Simulator or the Terminal its panels hold in the Feed's place, with no Composer. Only one holds the slot.
-function withPhoneTerminal(
-  layout: React.ComponentProps<typeof SessionLayout>,
-  content: Pick<SessionInspectorContent, 'runs' | 'simulator'>,
-  phone: PhoneSheet,
-): React.ComponentProps<typeof SessionLayout> {
-  const view = phone.visible ? phoneView(content, phone) : undefined;
-
-  if (!view) return layout;
-
-  return {
-    ...layout,
-    feed: <SizeClass compact={view} wide={layout.feed} />,
-    composer: <SizeClass compact={null} wide={layout.composer} />,
-  };
-}

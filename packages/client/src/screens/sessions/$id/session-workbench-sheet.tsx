@@ -5,10 +5,7 @@ import type { SessionBarProps } from '#features/sessions';
 import type { SessionInspectorContent } from './session-inspector-content';
 import { workbenchBarGroups } from './session-workbench-bar';
 import { workbenchGroups } from './session-workbench-groups';
-import {
-  type OpenTerminal,
-  workbenchRunsPage,
-} from './session-workbench-run-pages';
+import { useWorkbenchRunPages } from './session-workbench-run-pages';
 import {
   WorkbenchOverview,
   type WorkbenchGroup,
@@ -19,7 +16,6 @@ interface WorkbenchSheetProps {
   content: SessionInspectorContent;
   bar?: SessionBarProps;
   open: boolean;
-  onOpenTerminal: OpenTerminal;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -36,10 +32,11 @@ const sheetFrame = {
 export function SessionWorkbenchSheet({
   content,
   bar,
-  onOpenTerminal,
   ...presentation
 }: WorkbenchSheetProps): ReactElement {
   const [visited, setVisited] = useState<WorkbenchRow>();
+
+  const { pages, onOpenTerminal } = useWorkbenchRunPages(content.runs);
 
   const groups = [
     ...workbenchGroups(content, {
@@ -55,7 +52,7 @@ export function SessionWorkbenchSheet({
         <WorkbenchOverview groups={groups} onVisit={setVisited} />
       </Sheet.Screen>
       {workbenchDetails(groups, visited)}
-      {workbenchRunsPage(content.runs, onOpenTerminal)}
+      {pages}
     </Sheet>
   );
 }

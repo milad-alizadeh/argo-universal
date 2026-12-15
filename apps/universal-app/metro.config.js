@@ -14,6 +14,12 @@ const { withUniwindConfig } = require('uniwind/metro');
 /** @type {MetroConfig} */
 const config = getDefaultConfig(__dirname);
 
+/*
+ * Expo embeds absolute file URLs in DOM components. Metro keys transforms by relative path,
+ * so another Checkout could otherwise supply a Terminal pointing at a deleted worktree.
+ */
+config.cacheVersion = `${config.cacheVersion}:${config.projectRoot}`;
+
 // `build:profiling`: a production web build whose Profiler still reports timings, which plain react-dom/client strips.
 const profiling = process.env.ARGO_PROFILING_BUILD === '1';
 

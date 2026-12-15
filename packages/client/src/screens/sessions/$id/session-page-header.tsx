@@ -147,20 +147,6 @@ function terminalActions(props: SessionHeaderPage): React.JSX.Element[] {
   ];
 }
 
-/*
- * While a Terminal takes the Feed's place on a phone, its icon hides it again. Opening one is the Workbench sheet's,
- * so the icon is not there otherwise. A blurred phone shows no Terminal, so it offers nothing to hide.
- */
-function phoneTerminalHide(props: SessionHeaderPage): React.JSX.Element[] {
-  if (props.state !== 'open' || !props.inspectorPanels) return [];
-
-  if (props.phoneVisible === false) return [];
-
-  const entry = terminalEntry(props.runs, props.inspectorPanels.state);
-
-  return entry.kind === 'hide' ? terminalActions(props) : [];
-}
-
 // The Simulator icon shows or hides the device preview. A Checkout with no app and no device has nothing to toggle.
 function simulatorActions(props: SessionHeaderPage): React.JSX.Element[] {
   if (props.state !== 'open' || !props.inspectorPanels) return [];
@@ -194,7 +180,6 @@ function compactHeader(props: SessionHeaderPage): React.JSX.Element {
       title={sessionPageTitle(props)}
       actions={sessionHeaderActions(menuOf(props), pluginActionsOf(props), {
         workbench: props.state === 'open' ? props.onOpenWorkbench : undefined,
-        beside: phoneTerminalHide(props),
       })}
     />
   );

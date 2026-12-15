@@ -3,6 +3,7 @@ import {
   MenuTrigger,
   type MenuAction,
 } from '@repo/kit/primitives/overlays/menu';
+import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import type { ReactElement } from 'react';
 import type { SessionPanels, SessionRuns } from '#features/sessions';
 import { openNewShell } from './sections/runs-section';
@@ -16,7 +17,7 @@ import {
 
 interface PhoneTerminalProps {
   controls: SessionRuns;
-  panels: SessionPanels;
+  panels: Pick<SessionPanels, 'select' | 'close'>;
   // The Terminal the view shows.
   tabKey: string;
 }
@@ -73,12 +74,18 @@ function TerminalPicker({
   );
 }
 
-// A phone shows one Terminal full screen in the Feed's place, from the header's Terminal icon or a Run's row.
-export function PhoneTerminal(props: PhoneTerminalProps): ReactElement | null {
+// The picker switches Terminals without pushing another sheet page.
+export function PhoneTerminal(props: PhoneTerminalProps): ReactElement {
   const { controls, panels, tabKey } = props;
   const tab = terminalTabOf(controls, tabKey);
 
-  if (!tab) return null;
+  if (!tab)
+    return (
+      <EmptyState
+        icon="terminal"
+        title="This Terminal is no longer available"
+      />
+    );
 
   const close = (): void => {
     endTerminalTab(controls, tab);
@@ -87,6 +94,7 @@ export function PhoneTerminal(props: PhoneTerminalProps): ReactElement | null {
 
   return (
     <TerminalTabBody
+      key={tab.key}
       tab={tab}
       controls={controls}
       visible

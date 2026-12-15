@@ -2,11 +2,13 @@ import { Sheet } from '@repo/kit/primitives/overlays/sheet';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { shellTerminalActions } from './session-shell-terminal-fixtures';
-import { WorkbenchRunList } from './session-workbench-run-pages';
+import { useWorkbenchRunPages } from './session-workbench-run-pages';
 
 const noChange = (): void => {};
 
 function PhoneShells(): ReactElement {
+  const { pages } = useWorkbenchRunPages(shellTerminalActions);
+
   return (
     <Sheet
       label="Workbench"
@@ -15,12 +17,7 @@ function PhoneShells(): ReactElement {
       open
       onOpenChange={noChange}
     >
-      <Sheet.Screen name="runs" title="Runs" keepsHeaderInset>
-        <WorkbenchRunList
-          runs={shellTerminalActions}
-          onOpenTerminal={noChange}
-        />
-      </Sheet.Screen>
+      {pages}
     </Sheet>
   );
 }

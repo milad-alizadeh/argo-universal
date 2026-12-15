@@ -17,7 +17,7 @@ const panels = (shown: string): SessionPanels => ({
   hide: (): void => {},
 });
 
-// The Terminal a phone shows full screen in the Feed's place, named by its picker.
+// The Terminal a phone shows in the Workbench sheet.
 const meta = {
   title: 'Screens/Sessions/Session/PhoneTerminal',
   // A screen part whose props are Session controls, which docgen cannot read.

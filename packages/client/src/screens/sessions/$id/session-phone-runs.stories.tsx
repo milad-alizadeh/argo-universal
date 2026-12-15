@@ -11,7 +11,7 @@ import {
   createPhoneRunLog,
   runActions,
 } from './session-run-inspector-fixtures';
-import { WorkbenchRunList } from './session-workbench-run-pages';
+import { useWorkbenchRunPages } from './session-workbench-run-pages';
 import { SessionWorkbenchSheet } from './session-workbench-sheet';
 
 type Page = 'before' | 'overview' | 'list' | 'group';
@@ -55,6 +55,8 @@ const groupControls: SessionRuns = {
 function OpenRuns({ page }: { page: Page }): ReactElement {
   const shown = page === 'group' ? groupControls : controls;
 
+  const { pages } = useWorkbenchRunPages(shown);
+
   return (
     <Sheet
       open
@@ -63,9 +65,7 @@ function OpenRuns({ page }: { page: Page }): ReactElement {
       detents={['large']}
       contentScrolls
     >
-      <Sheet.Screen name="runs" title="Runs" keepsHeaderInset>
-        <WorkbenchRunList runs={shown} onOpenTerminal={(): void => {}} />
-      </Sheet.Screen>
+      {pages}
     </Sheet>
   );
 }
@@ -79,7 +79,6 @@ function PhoneRunsPreview({ page }: { page: Page }): ReactElement {
           runs: page === 'overview' ? controls : undefined,
         }}
         open
-        onOpenTerminal={(): void => {}}
         onOpenChange={(): void => {}}
       />
     );
@@ -124,7 +123,6 @@ export const DraftUnavailable: StoryObj<{
         },
       }}
       open
-      onOpenTerminal={(): void => {}}
       onOpenChange={(): void => {}}
     />
   ),

@@ -19,6 +19,8 @@ type Props = {
   picker?: ReactElement;
 };
 
+const phoneAction = { diameter: 32, hitSize: 44, material: 'plain' } as const;
+
 function RunHeader({ run, controls, compact, picker }: Props): ReactElement {
   const { name, status } = run;
   const active = runIsActive(run);
@@ -45,6 +47,7 @@ function RunHeader({ run, controls, compact, picker }: Props): ReactElement {
           icon="retry"
           variant="ghost"
           size="sm"
+          insetCircle={compact ? phoneAction : undefined}
           accessibilityLabel={`Restart ${name}`}
           onPress={() => controls.onRestart(name)}
         />
@@ -52,6 +55,7 @@ function RunHeader({ run, controls, compact, picker }: Props): ReactElement {
           icon="stop"
           variant="ghost"
           size="sm"
+          insetCircle={compact ? phoneAction : undefined}
           danger
           disabled={!active}
           accessibilityLabel={`Stop ${name}`}
