@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { VitePlugin } from '@electron-forge/plugin-vite';
@@ -34,7 +34,12 @@ const helpersDirectory = path.join(desktopDirectory, '.native/helpers');
 
 const architecture = process.arch === 'arm64' ? 'arm64' : 'x86_64';
 
-function buildSwift(source: string, output: string): void {
+// Builds one helper from every Swift file in its folder under native/.
+function buildSwift(folder: string, output: string): void {
+  const sources = readdirSync(path.join(desktopDirectory, folder))
+    .filter((file) => file.endsWith('.swift'))
+    .map((file) => path.join(desktopDirectory, folder, file));
+
   mkdirSync(path.dirname(output), { recursive: true });
   execFileSync('/usr/bin/xcrun', [
     'swiftc',
@@ -43,7 +48,7 @@ function buildSwift(source: string, output: string): void {
     '5',
     '-target',
     `${architecture}-apple-macos15.0`,
-    path.join(desktopDirectory, source),
+    ...sources,
     '-o',
     output,
   ]);
@@ -52,11 +57,8 @@ function buildSwift(source: string, output: string): void {
 // Builds the helpers on macOS, the only system with the picker and EventKit; elsewhere the App offers neither.
 function buildNativeHelpers(): void {
   if (process.platform !== 'darwin') return;
-  buildSwift('native/screen-share/main.swift', screenShareHelper);
-  buildSwift(
-    'native/eventkit/main.swift',
-    path.join(helpersDirectory, eventKitHelper),
-  );
+  buildSwift('native/screen-share', screenShareHelper);
+  buildSwift('native/eventkit', path.join(helpersDirectory, eventKitHelper));
 }
 
 const config: ForgeConfig = {

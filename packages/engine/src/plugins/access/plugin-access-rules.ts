@@ -12,6 +12,7 @@ import {
   isRefusedVariable,
   type ProcessCapability,
 } from '@repo/contracts/plugins';
+import { helpersFolderVariable } from '../../server-runtime';
 import { CapabilityRefusal } from './capability-refusal';
 
 // The folders a resolved path may sit in, resolved themselves so symlinks in their own paths compare equal.
@@ -19,9 +20,6 @@ export type Roots = { data: string; projects: string[]; code: string | null };
 
 // The Server's variables every child gets (ADR-0030); everything else must be declared.
 const inheritedVariables = ['PATH', 'HOME', 'LANG', 'TMPDIR'];
-
-// The folder of programs Argo signs for Plugins, which the desktop App names to the Server (ADR-0082).
-export const helpersFolderVariable = 'ARGO_HELPERS_DIR';
 
 const missingCodes = new Set(['ENOENT', 'ENOTDIR']);
 

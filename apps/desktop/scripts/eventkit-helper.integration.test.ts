@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -26,6 +26,8 @@ const standup = {
   end: '2026-12-15T09:15+01:00',
 };
 
+const sources = path.join(import.meta.dirname, '../native/eventkit');
+
 // The real argo-eventkit, built as forge.config.mts builds it. No verb here asks macOS for access.
 describe.runIf(process.platform === 'darwin')('argo-eventkit', () => {
   const helper = path.join(
@@ -38,7 +40,9 @@ describe.runIf(process.platform === 'darwin')('argo-eventkit', () => {
       'swiftc',
       '-swift-version',
       '5',
-      path.join(import.meta.dirname, '../native/eventkit/main.swift'),
+      ...readdirSync(sources)
+        .filter((file) => file.endsWith('.swift'))
+        .map((file) => path.join(sources, file)),
       '-o',
       helper,
     ]);
@@ -59,7 +63,11 @@ describe.runIf(process.platform === 'darwin')('argo-eventkit', () => {
     expect(exit).toBe(0);
     expect(answer).toMatchObject({
       ok: true,
-      result: { events: expect.any(String), reminders: expect.any(String) },
+      result: {
+        events: expect.any(String),
+        reminders: expect.any(String),
+        attributed: expect.any(Boolean),
+      },
     });
   });
 
@@ -73,6 +81,16 @@ describe.runIf(process.platform === 'darwin')('argo-eventkit', () => {
       },
       message:
         'start must be ISO 8601 with an offset, such as 2026-12-15T09:00:00+01:00, or a date such as 2026-12-15.',
+    },
+    'a reminder with no title': {
+      verb: createReminder,
+      input: { due: '2026-12-15' },
+      message: 'title is required.',
+    },
+    'a timed event with no end': {
+      verb: createEvent,
+      input: { title: 'Dentist', start: '2026-12-15T09:00+01:00' },
+      message: 'end is required.',
     },
     'a date that does not exist': {
       verb: createReminder,

@@ -98,9 +98,13 @@ export async function eventKit(
       input: JSON.stringify(input),
       timeoutMs: helperTimeoutMs,
     })
-    .catch((): null => null);
+    .catch((error: Error) => {
+      // Only a program PATH lacks means the Server has no helper; a refusal says why itself.
+      if (error.message.includes('ENOENT'))
+        throw new EventKitError(missingHelper, 'missing');
 
-  if (!run) throw new EventKitError(missingHelper, 'missing');
+      throw error;
+    });
 
   if (run.timedOut)
     throw new EventKitError(

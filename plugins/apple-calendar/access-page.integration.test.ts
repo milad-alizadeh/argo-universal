@@ -91,3 +91,26 @@ it(
   },
   timeoutMs,
 );
+
+it(
+  'says to restart the Server from the Argo app once macOS holds the helper responsible for itself',
+  async () => {
+    const { test, eventKit } = await start();
+
+    eventKit.answer(
+      status,
+      ok({
+        events: 'notDetermined',
+        reminders: 'notDetermined',
+        attributed: false,
+      }),
+    );
+    const page = await open(test);
+
+    expect(page.find((node) => node.type === 'Callout').props.description).toBe(
+      "Argo's Server is running without the Argo app, so macOS will not let it use Calendar or Reminders. Quit the Server and start it again from the Argo app.",
+    );
+    expect(() => page.find(connect)).toThrow(absent);
+  },
+  timeoutMs,
+);

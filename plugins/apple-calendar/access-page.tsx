@@ -10,8 +10,22 @@ import {
 import type { JSX } from '@argo/plugin-kit/jsx-runtime';
 import { eventKit, type Json } from './eventkit';
 
+// What macOS says of Argo's access, as argo-eventkit names it; `unanswered` is a prompt nobody answered in time.
+const statuses = [
+  'fullAccess',
+  'notDetermined',
+  'unanswered',
+  'writeOnly',
+  'denied',
+  'restricted',
+] as const;
+
+type Status = (typeof statuses)[number];
+
+type Statuses = { events: Status; reminders: Status };
+
 type Access =
-  | { kind: 'read'; events: string; reminders: string }
+  | ({ kind: 'read'; attributed: boolean } & Statuses)
   | { kind: 'failed'; reason: string };
 
 type Shown = {
@@ -19,30 +33,34 @@ type Shown = {
   dot: 'success' | 'neutral' | 'warning' | 'danger';
 };
 
-// What macOS's answer means to the person.
-const shown = (status: string): Shown => {
-  switch (status) {
-    case 'fullAccess':
-      return { value: 'Allowed', dot: 'success' };
-    case 'notDetermined':
-      return { value: 'Not asked yet', dot: 'neutral' };
-    case 'unanswered':
-      return { value: 'Not answered', dot: 'neutral' };
-    case 'writeOnly':
-      return { value: 'Add only', dot: 'warning' };
-    default:
-      return { value: 'Not allowed', dot: 'danger' };
-  }
+const shown: Record<Status, Shown> = {
+  fullAccess: { value: 'Allowed', dot: 'success' },
+  notDetermined: { value: 'Not asked yet', dot: 'neutral' },
+  unanswered: { value: 'Not answered', dot: 'neutral' },
+  writeOnly: { value: 'Add only', dot: 'warning' },
+  denied: { value: 'Not allowed', dot: 'danger' },
+  restricted: { value: 'Not allowed', dot: 'danger' },
 };
 
-// One status from argo-eventkit's `access.status` answer.
-function statusOf(answer: Json, key: 'events' | 'reminders'): string {
+const isStatus = (value: Json | undefined): value is Status =>
+  statuses.some((status) => status === value);
+
+// One status from argo-eventkit's `access.status` answer; one it does not name counts as refused.
+function statusOf(answer: Json, key: keyof Statuses): Status {
   if (typeof answer !== 'object' || answer === null || Array.isArray(answer))
-    return 'unknown';
+    return 'denied';
 
   const status = answer[key];
 
-  return typeof status === 'string' ? status : 'unknown';
+  return isStatus(status) ? status : 'denied';
+}
+
+// Whether macOS holds Argo.app responsible for the helper, as it does only while the app that started the Server runs.
+function attributedOf(answer: Json): boolean {
+  if (typeof answer !== 'object' || answer === null || Array.isArray(answer))
+    return true;
+
+  return answer.attributed !== false;
 }
 
 async function readAccess(argo: Argo): Promise<Access> {
@@ -51,6 +69,7 @@ async function readAccess(argo: Argo): Promise<Access> {
 
     return {
       kind: 'read',
+      attributed: attributedOf(answer),
       events: statusOf(answer, 'events'),
       reminders: statusOf(answer, 'reminders'),
     };
@@ -61,6 +80,9 @@ async function readAccess(argo: Argo): Promise<Access> {
     };
   }
 }
+
+const restartFromApp =
+  "Argo's Server is running without the Argo app, so macOS will not let it use Calendar or Reminders. Quit the Server and start it again from the Argo app.";
 
 function Failed({ reason, to }: { reason: string; to: PageTo }): JSX.Element {
   return (
@@ -75,55 +97,41 @@ function Failed({ reason, to }: { reason: string; to: PageTo }): JSX.Element {
   );
 }
 
-function footer(events: string, reminders: string): string {
-  const statuses = [events, reminders];
+const both = ({ events, reminders }: Statuses): Status[] => [events, reminders];
 
-  if (statuses.every((status) => status === 'fullAccess'))
+const unasked = (access: Statuses): boolean =>
+  both(access).some(
+    (status) => status === 'notDetermined' || status === 'unanswered',
+  );
+
+function footer(access: Statuses): string {
+  if (both(access).every((status) => status === 'fullAccess'))
     return 'Agents can read and change your calendars and reminders. Changes reach your iPhone through iCloud.';
 
-  if (
-    statuses.some(
-      (status) => status === 'notDetermined' || status === 'unanswered',
-    )
-  )
+  if (unasked(access))
     return 'Connect asks macOS once. Keep the Argo app open while you answer.';
 
   return 'Allow Argo in System Settings › Privacy & Security › Calendars and Reminders, with the Argo app open.';
 }
 
-function Read({
-  events,
-  reminders,
-  to,
-}: {
-  events: string;
-  reminders: string;
-  to: PageTo;
-}): JSX.Element {
-  const asking = [events, reminders].some(
-    (status) => status === 'notDetermined' || status === 'unanswered',
-  );
-
+function Read({ access, to }: { access: Statuses; to: PageTo }): JSX.Element {
   return (
     <Stack direction="column" gap={3}>
       <FieldGroup>
-        <FieldGroup.Section
-          title="Access on this Mac"
-          footer={footer(events, reminders)}
-        >
+        <FieldGroup.Section title="Access on this Mac" footer={footer(access)}>
           <FieldGroup.Value
             title="Calendar"
             leading="calendar"
-            {...shown(events)}
+            {...shown[access.events]}
           />
           <FieldGroup.Value
             title="Reminders"
             leading="checklist"
-            {...shown(reminders)}
+            {...shown[access.reminders]}
           />
         </FieldGroup.Section>
       </FieldGroup>
-      {asking ? (
+      {unasked(access) ? (
         <Button
           label="Connect"
           variant="primary"
@@ -134,18 +142,21 @@ function Read({
   );
 }
 
+function body(access: Access, to: PageTo): JSX.Element {
+  if (access.kind === 'failed')
+    return <Failed reason={access.reason} to={to} />;
+
+  if (!access.attributed) return <Failed reason={restartFromApp} to={to} />;
+
+  return <Read access={access} to={to} />;
+}
+
 // Shows what macOS allows Argo, and offers Connect, the one call that makes macOS ask.
 export function defineAccessPage(argo: Argo): void {
   argo.pages.define('/', {
     load: () => readAccess(argo),
     render: (access, to) => (
-      <Screen title="Apple Calendar">
-        {access.kind === 'failed' ? (
-          <Failed reason={access.reason} to={to} />
-        ) : (
-          <Read events={access.events} reminders={access.reminders} to={to} />
-        )}
-      </Screen>
+      <Screen title="Apple Calendar">{body(access, to)}</Screen>
     ),
   });
 }

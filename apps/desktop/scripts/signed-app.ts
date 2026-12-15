@@ -75,6 +75,9 @@ type Check = [holds: boolean, problem: string];
 // The flags `codesign -dv` names, as in `flags=0x10000(runtime)`.
 const flags = /flags=0x[0-9a-f]+\(([^)]*)\)/;
 
+const signedByTeam = ({ signature }: SignedCode): boolean =>
+  signature.split('\n').includes(`TeamIdentifier=${appleTeam}`);
+
 const hardened = (signature: string): boolean =>
   flags.exec(signature)?.[1]?.split(',').includes('runtime') ?? false;
 
@@ -115,7 +118,7 @@ const eventKitChecks = (
     'It does not say why it asks for Reminders access.',
   ],
   [
-    new Set(eventKit.signature.split('\n')).has(`TeamIdentifier=${appleTeam}`),
+    signedByTeam(eventKit),
     `The EventKit helper is not signed by team ${appleTeam}.`,
   ],
   ...runtimeChecks('The EventKit helper', eventKit, eventKitEntitlements),
@@ -127,10 +130,7 @@ export function signedAppProblems(facts: AppFacts): string[] {
   const declared = Declared.parse(info);
 
   const checks: Check[] = [
-    [
-      signed.has(`TeamIdentifier=${appleTeam}`),
-      `It is not signed by team ${appleTeam}.`,
-    ],
+    [signedByTeam(app), `It is not signed by team ${appleTeam}.`],
     [
       signed.has(`Identifier=${bundleId}`),
       `Its signature is not for ${bundleId}.`,

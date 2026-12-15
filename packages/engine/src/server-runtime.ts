@@ -13,7 +13,8 @@ import { ServerAddress } from '@repo/contracts';
 import { productCompatibility } from '@repo/contracts/product-identity';
 import { jsonCodec } from './lib/json-codec';
 
-export { helpersFolderVariable } from './plugins/access/plugin-access-rules';
+// The folder of programs Argo signs for Plugins, which the desktop App names to the Server (ADR-0082).
+export const helpersFolderVariable = 'ARGO_HELPERS_DIR';
 
 const serverAddressFile = 'server.json';
 

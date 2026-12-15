@@ -66,7 +66,7 @@
           },
           "dueTo": {
             "type": "string",
-            "description": "Only reminders due at or before this: ISO 8601 with an offset, such as 2026-12-15T09:00:00+01:00, or a date such as 2026-12-15."
+            "description": "Only reminders due at or before this: ISO 8601 with an offset, or a date, which includes that whole day."
           },
           "search": {
             "type": "string",
@@ -232,7 +232,7 @@
           },
           "to": {
             "type": "string",
-            "description": "The end of the range, at most four years after from.",
+            "description": "The end of the range, at most four years after from; a date alone includes that whole day.",
             "required": true
           },
           "calendarIds": {
@@ -284,7 +284,7 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "An IANA time zone such as Europe/London; defaults to the start's offset."
+            "description": "An IANA time zone such as Europe/London; defaults to this Mac's."
           },
           "location": {
             "type": "string",
@@ -359,7 +359,7 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "An IANA time zone such as Europe/London; defaults to the start's offset."
+            "description": "An IANA time zone such as Europe/London; defaults to this Mac's."
           },
           "location": {
             "type": "string",
