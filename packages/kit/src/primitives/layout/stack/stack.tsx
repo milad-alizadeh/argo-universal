@@ -54,14 +54,22 @@ function ResponsiveStack(props: StackProps): ReactElement {
 function StackLayout(props: ResolvedStack): ReactElement {
   const layout = useStackColumn();
 
-  return layout && props.direction === 'column' ? (
+  /*
+   * Even a full-width or horizontal Stack can put a button beside a form.
+   * The form scrolls only its own rows, not the rest of the page.
+   */
+  return (
     <ScreenScrollContext value={null}>
-      <ColumnStack {...props} layout={layout} />
+      {layout && props.direction === 'column' ? (
+        <ColumnStack {...props} layout={layout} />
+      ) : (
+        <View
+          className={cn(classesOf(props), layout && fillClass(layout.state))}
+        >
+          {props.children}
+        </View>
+      )}
     </ScreenScrollContext>
-  ) : (
-    <View className={cn(classesOf(props), layout && fillClass(layout.state))}>
-      {props.children}
-    </View>
   );
 }
 

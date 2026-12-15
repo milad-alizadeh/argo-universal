@@ -16,7 +16,9 @@ interface PageLayout {
  * Sheet pages, list columns and previews have their own frame. Only a
  * navigator entry reaches the device edges.
  */
-export function useScreenInsets(props: ScreenHeaderPlanned): PageLayout {
+export function useScreenInsets(
+  props: Pick<ScreenHeaderPlanned, 'plan' | 'edges' | 'immersive' | 'footer'>,
+): PageLayout {
   const { top, bottom } = useSafeAreaInsets();
   const header = useFloatingHeaderHeight();
   const [scrolls, setScrolls] = useState(0);

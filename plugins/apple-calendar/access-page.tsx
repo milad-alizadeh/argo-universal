@@ -116,29 +116,29 @@ function footer(access: Statuses): string {
 
 function Read({ access, to }: { access: Statuses; to: PageTo }): JSX.Element {
   return (
-    <Stack direction="column" gap={3}>
-      <FieldGroup>
-        <FieldGroup.Section title="Access on this Mac" footer={footer(access)}>
-          <FieldGroup.Value
-            title="Calendar"
-            leading="calendar"
-            {...shown[access.events]}
-          />
-          <FieldGroup.Value
-            title="Reminders"
-            leading="checklist"
-            {...shown[access.reminders]}
+    <FieldGroup>
+      <FieldGroup.Section footer={footer(access)}>
+        <FieldGroup.Value
+          title="Calendar"
+          leading="calendar"
+          {...shown[access.events]}
+        />
+        <FieldGroup.Value
+          title="Reminders"
+          leading="checklist"
+          {...shown[access.reminders]}
+        />
+      </FieldGroup.Section>
+      {unasked(access) ? (
+        <FieldGroup.Section>
+          <Button
+            label="Connect"
+            variant="primary"
+            onPress={to.run('connect', {})}
           />
         </FieldGroup.Section>
-      </FieldGroup>
-      {unasked(access) ? (
-        <Button
-          label="Connect"
-          variant="primary"
-          onPress={to.run('connect', {})}
-        />
       ) : null}
-    </Stack>
+    </FieldGroup>
   );
 }
 

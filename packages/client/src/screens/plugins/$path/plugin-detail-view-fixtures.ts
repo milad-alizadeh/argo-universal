@@ -1,7 +1,8 @@
 import { WireNode } from '@repo/contracts/plugins/wire';
 import { Platform } from 'react-native';
 import { loadingTree } from '#features/plugins';
-import calendarTree from './apple-calendar-tree.json' with { type: 'json' };
+import calendarErrorTree from './apple-calendar-error-tree.json' with { type: 'json' };
+import calendarTree from './apple-calendar-access-tree.json' with { type: 'json' };
 import githubAccessTree from './github-access-tree.json' with { type: 'json' };
 import homeC2 from './home-c2-fixture.json';
 import homePower from './home-power-pending-fixture.json';
@@ -115,4 +116,7 @@ export const homeNoScenes = homeEditorFixture(WireNode.parse(homeC2.empty));
 export const homeOffLight = { root: WireNode.parse(homeC2.off) };
 
 export const githubAccess = { root: WireNode.parse(githubAccessTree) };
+
 export const appleCalendar = { root: WireNode.parse(calendarTree) };
+
+export const calendarUnavailable = { root: WireNode.parse(calendarErrorTree) };

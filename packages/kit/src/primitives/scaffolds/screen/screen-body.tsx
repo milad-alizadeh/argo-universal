@@ -116,7 +116,11 @@ const firstPartInset = (first?: boolean): string | undefined =>
   first ? 'pt-2 wide:pt-0' : undefined;
 
 const fabClearance = (props: PartProps, wide: boolean): string | false =>
-  !wide && hasFab(props) && 'android:pb-22';
+  !wide &&
+  hasFab(props) &&
+  (props.edges?.includes('bottom') === false
+    ? 'android:pb-safe-offset-22'
+    : 'android:pb-22');
 
 // Android's FAB, which the body's end clears.
 const hasFab = (props: PartProps): boolean =>

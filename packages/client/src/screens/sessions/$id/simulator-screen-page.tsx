@@ -13,7 +13,7 @@ import {
 /*
  * The native header names the open device as its menu's checked row does; the menu switches to another device. Close
  * is the sheet's one way out, since no swipe dismisses it. While the person drives the device the page goes immersive,
- * and the view's own menu holds Close.
+ * and the view's own menu holds Close. The image fills the device and its overlay controls inset themselves.
  */
 function SimulatorPage({
   simulator,
@@ -28,6 +28,7 @@ function SimulatorPage({
     <Screen
       title={title ?? 'Simulator'}
       titleMenu={menu}
+      edges={[]}
       immersive={isPersonDriving(simulator)}
       actions={<Action label="Close" icon="close" onPress={close} />}
     >

@@ -1,0 +1,34 @@
+{
+  "type": "Screen",
+  "key": "0",
+  "props": { "title": "Apple Calendar" },
+  "children": [
+    {
+      "type": "Stack",
+      "key": "0",
+      "props": { "gap": 3, "direction": "column" },
+      "children": [
+        {
+          "type": "Callout",
+          "key": "0",
+          "props": {
+            "tone": "danger",
+            "title": "Calendar and Reminders are unavailable",
+            "description": "Argo's Server is running without the Argo app, so macOS will not let it use Calendar or Reminders. Quit the Server and start it again from the Argo app."
+          },
+          "children": [],
+          "slots": {}
+        },
+        {
+          "type": "Button",
+          "key": "1",
+          "props": { "label": "Try again", "onPress": { "pageState": {} } },
+          "children": [],
+          "slots": {}
+        }
+      ],
+      "slots": {}
+    }
+  ],
+  "slots": {}
+}

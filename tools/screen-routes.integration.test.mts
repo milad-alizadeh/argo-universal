@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from '@babel/parser';
-import type { Statement } from '@babel/types';
+import {
+  traverseFast,
+  type ReturnStatement,
+  type Statement,
+} from '@babel/types';
 import { expect, it } from 'vitest';
 
 const app = join(import.meta.dirname, '../apps/universal-app/src/app');
@@ -70,9 +74,10 @@ function safeRoute(code: string): boolean {
 
   if (entry?.type !== 'FunctionDeclaration') return false;
 
-  const returns = entry.body.body.filter(
-    (item) => item.type === 'ReturnStatement',
-  );
+  const returns: ReturnStatement[] = [];
+  traverseFast(entry.body, (node) => {
+    if (node.type === 'ReturnStatement') returns.push(node);
+  });
 
   const root = returns[0]?.argument;
 
@@ -122,4 +127,13 @@ it('rejects an unframed page even if a child is called Screen', () => {
   expect(
     safeRoute('export default function Page(){ return <ForgottenScreen /> }'),
   ).toBe(false);
+});
+
+it('rejects an unframed early return before a Screen', () => {
+  const code = `
+    import { Screen } from '@repo/kit/primitives/scaffolds/screen';
+    export default function Page(){ if (loading) return <View />; return <Screen />; }
+  `;
+
+  expect(safeRoute(code)).toBe(false);
 });
