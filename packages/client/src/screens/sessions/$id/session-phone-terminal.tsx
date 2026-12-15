@@ -1,9 +1,11 @@
+import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
 import {
   Menu,
   MenuTrigger,
   type MenuAction,
 } from '@repo/kit/primitives/overlays/menu';
 import type { ReactElement } from 'react';
+import { View } from 'react-native';
 import type { SessionPanels, SessionRuns } from '#features/sessions';
 import { openNewShell } from './sections/runs-section';
 import {
@@ -75,6 +77,13 @@ function TerminalPicker({
 
 // A phone shows one Terminal full screen in the Feed's place, from the header's Terminal icon or a Run's row.
 export function PhoneTerminal(props: PhoneTerminalProps): ReactElement | null {
+  return <PhoneTerminalView {...props} top={useFloatingHeaderHeight()} />;
+}
+
+// Unlike the Feed, a Terminal has no native scroller to inset its content under a floating header.
+export function PhoneTerminalView(
+  props: PhoneTerminalProps & { top: number },
+): ReactElement | null {
   const { controls, panels, tabKey } = props;
   const tab = terminalTabOf(controls, tabKey);
 
@@ -86,13 +95,15 @@ export function PhoneTerminal(props: PhoneTerminalProps): ReactElement | null {
   };
 
   return (
-    <TerminalTabBody
-      tab={tab}
-      controls={controls}
-      visible
-      compact
-      onClose={close}
-      picker={<TerminalPicker {...props} title={tab.title} />}
-    />
+    <View className="min-h-0 flex-1" style={{ marginTop: props.top }}>
+      <TerminalTabBody
+        tab={tab}
+        controls={controls}
+        visible
+        compact
+        onClose={close}
+        picker={<TerminalPicker {...props} title={tab.title} />}
+      />
+    </View>
   );
 }
