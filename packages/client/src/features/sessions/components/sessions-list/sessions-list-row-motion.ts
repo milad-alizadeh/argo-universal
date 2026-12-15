@@ -15,19 +15,19 @@ export function rowFade(animate?: boolean): Partial<typeof fades> {
 }
 
 /*
- * A flat web row sits
- * 2 above the next, its hover and selected tints at the menu-row radius; a Project's last row sits 20 above the next
- * Project's heading.
+ * A flat web row's hover and selected tints take the menu-row radius; the List sets its rows apart (`rowsApart`), and a
+ * Project's last row sits 20 above the next Project's heading. The row does not clip, so a tree's rail runs on across
+ * the gap to the next row.
  */
 const sectionEnd = 'web:mb-4.5 web:wide:mb-sidebar-section-gap';
 
-const flatRow = 'web:overflow-hidden web:rounded-xl';
+const flatRow = 'web:rounded-xl';
 
 function rowClassName(closing?: boolean, endsSection?: boolean): string {
   return cn(
     'web:transition-opacity web:duration-150',
     flatRow,
-    endsSection ? sectionEnd : 'web:mb-0.5',
+    endsSection && sectionEnd,
     closing && 'opacity-0',
   );
 }

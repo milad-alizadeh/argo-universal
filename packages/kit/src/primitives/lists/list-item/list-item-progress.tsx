@@ -49,7 +49,7 @@ export function ItemProgress({
 
   if (!depth) return <View className={place}>{bar}</View>;
 
-  const { lane } = treeLanes('sidebar', true);
+  const { lane } = treeLanes('sidebar', { leading: true });
 
   return (
     <View className={`${place} flex-row`}>

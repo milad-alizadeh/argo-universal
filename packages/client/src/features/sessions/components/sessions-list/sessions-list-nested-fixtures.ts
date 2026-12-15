@@ -47,3 +47,26 @@ export const nestedTodos = {
     plan: todoProgress,
   })),
 };
+
+// A parent with two started Sessions, the first of which started one of its own: the rail branches, runs past the first's child, and ends at the second.
+const firstBranch = {
+  ...child,
+  sessionId: 'first-branch',
+  title: 'Trace the failing test',
+  activityAt: 400,
+  createdAt: 400,
+};
+
+const firstBranchChild = {
+  ...descendant,
+  sessionId: 'first-branch-child',
+  title: 'Bisect the commits',
+  startedBySessionId: firstBranch.sessionId,
+  activityAt: 350,
+  createdAt: 350,
+};
+
+export const nestedBranches = {
+  ...sessionsListProps,
+  sessions: [firstBranch, firstBranchChild, child, parent],
+};

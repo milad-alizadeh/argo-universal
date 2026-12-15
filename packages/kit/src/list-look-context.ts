@@ -13,7 +13,7 @@ export const ListLookContext = createContext<ListLook | null>(null);
 
 type Declared = Pick<
   ListLookInput,
-  'appearance' | 'density' | 'onPhones' | 'fit'
+  'appearance' | 'density' | 'onPhones' | 'fit' | 'rowsApart'
 >;
 
 type Where = Pick<ListLookInput, 'place' | 'wide'>;
@@ -34,7 +34,7 @@ function useWhere(): Where {
  * row a new look, and every row would draw again. A field added to `PhoneOverrides` is read here as well.
  */
 export function useDeclaredListLook(declared: Declared): ListLook {
-  const { appearance, density, fit } = declared;
+  const { appearance, density, fit, rowsApart } = declared;
   const phoneAppearance = declared.onPhones?.appearance;
   const phonePadding = declared.onPhones?.padding;
   const where = useWhere();
@@ -45,8 +45,20 @@ export function useDeclaredListLook(declared: Declared): ListLook {
         ? undefined
         : { appearance: phoneAppearance, padding: phonePadding };
 
-    return lookOf({ appearance, density, onPhones, fit }, where, true);
-  }, [appearance, density, phoneAppearance, phonePadding, fit, where]);
+    return lookOf(
+      { appearance, density, onPhones, fit, rowsApart },
+      where,
+      true,
+    );
+  }, [
+    appearance,
+    density,
+    phoneAppearance,
+    phonePadding,
+    fit,
+    rowsApart,
+    where,
+  ]);
 }
 
 const outsideLooks = new Map<string, ListLook>();
