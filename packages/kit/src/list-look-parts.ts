@@ -7,6 +7,7 @@ import {
   type ListInsets,
 } from './list-look-insets';
 import {
+  drawingOf,
   platformFactsOf,
   type Drawing,
   type PhoneDrawing,
@@ -38,6 +39,8 @@ export interface ListLookInput {
   wide: boolean;
   // The look is a List's own; a part outside any List draws a plain look of its own place.
   inList: boolean;
+  // The List's rows sit apart, as tiles, where the web draws them.
+  rowsApart?: boolean;
 }
 
 export interface PlaceLook {
@@ -86,6 +89,10 @@ export interface InsetLook {
 export interface PlatformLook extends Omit<PlatformFacts, 'treeCapable'> {
   // Only a wide desktop or web window draws the tree: lanes, rails and folding.
   treeDrawn: boolean;
+  // Rows sit apart, as tiles, with a gap below each but a section's last (list-row-gap.ts): only the web draws it.
+  rowsApart: boolean;
+  // A drawn tree's rails run across the gaps between rows that sit apart, so those rows do not clip them.
+  railsCrossGaps: boolean;
 }
 
 export const densityOf = (
@@ -151,6 +158,13 @@ export function platformLook(
   menu: boolean,
 ): PlatformLook {
   const { treeCapable, ...facts } = platformFactsOf(input.platform);
+  const treeDrawn = treeCapable && input.wide && !menu;
+  const rowsApart = !!input.rowsApart && drawingOf(input.platform) === 'web';
 
-  return { ...facts, treeDrawn: treeCapable && input.wide && !menu };
+  return {
+    ...facts,
+    treeDrawn,
+    rowsApart,
+    railsCrossGaps: treeDrawn && rowsApart,
+  };
 }

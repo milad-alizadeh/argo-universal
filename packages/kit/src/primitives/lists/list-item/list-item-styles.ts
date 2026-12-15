@@ -1,5 +1,6 @@
 import type { ListPosition } from '../../../list-context';
 import type { ListLook } from '../../../list-look';
+import { rowGap } from '../../../list-row-gap';
 import { cn } from '../../../utils';
 import { laneInsets, type InsetLane } from './list-item-lane';
 import type { ListItemProps } from './list-item-props';
@@ -45,9 +46,26 @@ const menuGaps = {
 type SurfaceState = Pick<ListItemProps, 'selected' | 'tone' | 'sidebar'>;
 
 // Paper's SettingsList: a sidebar row is its own rounded tile, flat on the glass.
-const sidebarSurface = 'relative overflow-hidden rounded-xl';
+const sidebarSurface = 'relative rounded-xl';
+
+const separatedPositions = new Set<ListPosition>(['first', 'middle']);
+
+/*
+ * A row clips to its corners, unless a tree's rails run across the gaps between its List's rows: then a rail runs on
+ * past the row into the gap below it, and the row's tints take its corners themselves (`web:rounded-inherit`).
+ */
+const overflowClass = ({ look }: ItemDrawing): string | undefined =>
+  look.railsCrossGaps ? undefined : 'overflow-hidden';
+
+// Rows that sit apart leave the gap below each row but its section's last.
+const gapBelow = ({ look, position }: ItemDrawing): string | undefined =>
+  look.rowsApart && separatedPositions.has(position) ? rowGap.below : undefined;
 
 export function itemSurface(drawing: ItemDrawing, state: SurfaceState): string {
+  return cn(surfaceOf(drawing, state), gapBelow(drawing));
+}
+
+function surfaceOf(drawing: ItemDrawing, state: SurfaceState): string {
   if (drawing.look.menu)
     return cn(
       'relative overflow-hidden rounded-xl',
@@ -65,7 +83,7 @@ function ownTile(
   drawing: ItemDrawing,
   state: SurfaceState,
 ): string | undefined {
-  if (drawing.look.sidebar) return sidebarSurface;
+  if (drawing.look.sidebar) return cn(sidebarSurface, overflowClass(drawing));
 
   return compactTile(drawing, state) ? compactSurface : undefined;
 }
@@ -101,14 +119,13 @@ function rowSurface(
 ): string {
   // On the web the row's corners come from the frame around it; its press inherits them, so its focus ring follows.
   return cn(
-    'relative overflow-hidden web:rounded-inherit',
+    'relative web:rounded-inherit',
+    overflowClass(drawing),
     tone !== 'muted' && surfaceClasses(drawing.look),
     corners(drawing, tone),
     selected && 'web:wide:shadow-none',
   );
 }
-
-const separatedPositions = new Set<ListPosition>(['first', 'middle']);
 
 // A popover's rows and a sidebar's sit apart, as tiles.
 const tiled = (drawing: ItemDrawing): boolean =>
@@ -125,8 +142,8 @@ const separatorDrawing = {
   end: 'right-4',
 };
 
-// A selected row's tint fills the row edge to edge.
-export const selectionTint = 'absolute inset-0 bg-selected';
+// A selected row's tint fills the row edge to edge, in the row's corners.
+export const selectionTint = 'absolute inset-0 bg-selected web:rounded-inherit';
 
 export function itemSeparator(
   drawing: ItemDrawing,

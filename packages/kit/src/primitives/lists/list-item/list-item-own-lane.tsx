@@ -29,7 +29,10 @@ function OwnLaneContent({ tree, lanes }: OwnLaneProps): ReactNode {
       )}
       {tree.startsRail && (
         <RailColumn lanes={lanes}>
-          <View pointerEvents="none" className={cn(railClass, lanes.rail)} />
+          <View
+            pointerEvents="none"
+            className={cn(railClass, lanes.rail, lanes.ownRunsOn)}
+          />
         </RailColumn>
       )}
     </>

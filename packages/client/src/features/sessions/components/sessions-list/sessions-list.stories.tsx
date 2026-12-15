@@ -11,7 +11,11 @@ import {
   projectWithoutSessions,
   sessionsByProject,
 } from './sessions-list-fixtures';
-import { nestedSessions, nestedTodos } from './sessions-list-nested-fixtures';
+import {
+  nestedBranches,
+  nestedSessions,
+  nestedTodos,
+} from './sessions-list-nested-fixtures';
 
 const meta = {
   title: 'Sessions/SessionsList',
@@ -70,6 +74,8 @@ export const ByProject: Story = { args: sessionsByProject };
 export const DelegatedWork: Story = { args: nestedSessions };
 
 export const DelegatedWorkWithTodos: Story = { args: nestedTodos };
+
+export const DelegatedWorkBranches: Story = { args: nestedBranches };
 
 export const ProjectWithoutSessions: Story = { args: projectWithoutSessions };
 

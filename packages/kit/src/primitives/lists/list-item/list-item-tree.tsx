@@ -23,7 +23,7 @@ function ThroughLane({
   return (
     <View pointerEvents="none" className={lanes.lane}>
       {runs ? (
-        <View className={cn(railStart, lanes.rail, 'inset-y-0')} />
+        <View className={cn(railStart, lanes.rail, lanes.runsOn)} />
       ) : null}
     </View>
   );
@@ -45,15 +45,20 @@ function ThroughLanes(
   );
 }
 
-const parentRail = ({ last, lanes }: InLanes<{ last: boolean }>): string =>
-  cn(railStart, lanes.rail, last ? lanes.lastRail : 'inset-y-0');
-
-// The parent's rail beside this row, with a stub across towards the row; a last child's rail ends there.
-function ParentLane(props: InLanes<{ last: boolean }>): ReactElement {
+function ParentRail({ lanes }: InLanes<object>): ReactElement {
   return (
-    <View pointerEvents="none" className={props.lanes.lane}>
-      <View className={parentRail(props)} />
-      <View className={props.lanes.stub} />
+    <>
+      <View className={cn(railStart, lanes.rail, lanes.runsOn)} />
+      <View className={lanes.stub} />
+    </>
+  );
+}
+
+// The parent's rail beside this row; beside its last child the rail ends in an elbow across towards the row.
+function ParentLane({ last, lanes }: InLanes<{ last: boolean }>): ReactElement {
+  return (
+    <View pointerEvents="none" className={lanes.lane}>
+      {last ? <View className={lanes.elbow} /> : <ParentRail lanes={lanes} />}
     </View>
   );
 }
@@ -70,18 +75,24 @@ interface TreeLaneProps {
  */
 export function TreeLane(props: TreeLaneProps): ReactNode {
   const tree = useTreeRow();
-  const { treeDrawn: drawn } = useListLook();
+  const { treeDrawn: drawn, railsCrossGaps } = useListLook();
 
   if (!tree || !drawn) return null;
 
-  return <RowOfLanes tree={tree} {...props} />;
+  return <RowOfLanes tree={tree} crossesGaps={railsCrossGaps} {...props} />;
 }
 
 const rowOfLanes = 'flex-row self-stretch';
 
-function RowOfLanes(props: TreeLaneProps & { tree: TreeRow }): ReactElement {
-  const { tree, row } = props;
-  const lanes = treeLanes(props.layout, hasLeading(row));
+interface RowOfLanesProps extends TreeLaneProps {
+  tree: TreeRow;
+  crossesGaps: boolean;
+}
+
+function RowOfLanes(props: RowOfLanesProps): ReactElement {
+  const { tree, row, crossesGaps } = props;
+  const leading = hasLeading(row);
+  const lanes = treeLanes(props.layout, { leading, crossesGaps });
 
   return (
     <View pointerEvents="box-none" className={cn(rowOfLanes, lanes.own.lanes)}>

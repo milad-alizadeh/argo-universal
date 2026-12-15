@@ -58,6 +58,8 @@ export type ListProps<Item> = KitProps<'List', string, ReactNode, Item> &
     accessibilityRole?: 'list' | 'radiogroup';
     accessibilityLabel?: string;
     fit?: boolean;
+    // Kit-only: the rows sit apart, as tiles, on the web; a drawn tree's rails run across the gaps.
+    rowsApart?: boolean;
     // Kit-only: what the phones draw in place of `appearance` and `padding`, so a caller never asks the platform.
     onPhones?: PhoneOverrides;
     // The header scrolls sideways and runs to the List's edges; it is drawn as a `ListHeaderRow`, which takes the gutter.
