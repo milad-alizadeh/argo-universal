@@ -49,9 +49,11 @@ type Story = StoryObj<typeof meta>;
 export const KeepsRunOutputBelowTheFloatingHeader: Story = {
   play: async ({ canvas }) => {
     const header = canvas.getByTestId('header');
-    const picker = await canvas.findByRole('button', { name: 'Terminal, web' });
+    const picker = await canvas.findByRole('button', {
+      name: `Terminal, ${webRun.name}`,
+    });
     const terminal = await canvas.findByRole('region', {
-      name: 'web Terminal',
+      name: `${webRun.name} Terminal`,
     });
     const line = await within(terminal).findByText(outputText);
 
