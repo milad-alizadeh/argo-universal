@@ -113,7 +113,11 @@ export const WideCodeScrollsInContentSizedItemWide: Story = {
   decorators: [contentSized],
 };
 
-// A table in a content-sized column on a phone is left out: at that width the Table's pinned first column covers its scrolled columns whether or not it sits in a list.
+export const WideTableScrollsInContentSizedItemPhone: Story = {
+  ...scrollsInItem(wideTable, lastColumn, 'phone'),
+  decorators: [contentSized],
+};
+
 export const WideTableScrollsInContentSizedItemWide: Story = {
   ...scrollsInItem(wideTable, lastColumn, 'wide'),
   decorators: [contentSized],

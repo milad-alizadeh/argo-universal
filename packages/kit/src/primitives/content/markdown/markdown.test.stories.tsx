@@ -30,7 +30,8 @@ export const TableContent: Story = {
     await expect(
       canvas.getByRole('columnheader', { name: 'Name' }),
     ).toBeVisible();
-    await expect(canvas.getByRole('cell', { name: 'Item' })).toBeVisible();
+    // The first cell names its whole row, since the cells sit in columns rather than rows.
+    await expect(canvas.getByRole('cell', { name: /Item/ })).toBeVisible();
     await expect(canvas.getByRole('cell', { name: '42' })).toBeVisible();
   },
 };

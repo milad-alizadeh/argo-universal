@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { settleLayout } from '#mocks/story-layout';
 import { Button } from '#primitives/actions/button';
 import { canPointAt } from '../../../../mocks/point-hit';
@@ -73,13 +73,12 @@ export const WideTablesKeepEveryColumnReachable: Story = {
     text: '| Component | Platform | Status | Owner | Updated | Coverage | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n| Table primitive row | iOS and Android both | Waiting on review | Design systems team | Three days ago | Partially covered | Last column |',
   },
   play: async ({ canvas }) => {
-    await settleLayout('tablet');
+    await settleLayout('phone');
     const last = canvas.getByText('Last column');
     const scroller = horizontalScroller(last);
     scroller.scrollLeft = scroller.scrollWidth;
     await waitFor(() => expect(scroller.scrollLeft).toBeGreaterThan(0));
     await waitFor(() => expect(canPointAt(last)).toBe(true));
-    await expect(canvas.getByText('Table primitive row')).toBeVisible();
   },
 };
 
@@ -175,5 +174,73 @@ export const TableTextIsSelectable: Story = {
     await settleLayout('wide');
     const cell = canvas.getByText('Small');
     await expect(getComputedStyle(cell).userSelect).not.toBe('none');
+  },
+};
+
+// The box the text itself fills, not the cell around it, which can be wider.
+function textBox(element: HTMLElement): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+
+  return range.getBoundingClientRect();
+}
+
+// The space between the end of a column's widest text and the start of the next column's text, for each pair.
+function columnGaps(
+  columns: readonly (readonly string[])[],
+  canvasElement: HTMLElement,
+): number[] {
+  const boxes = columns.map((texts) =>
+    texts.map((text) => textBox(within(canvasElement).getByText(text))),
+  );
+
+  return boxes.slice(1).map((next, index) => {
+    const end = Math.max(...(boxes[index] ?? []).map((box) => box.right));
+    const start = Math.min(...next.map((box) => box.left));
+
+    return Math.round(start - end);
+  });
+}
+
+export const ColumnsFitTheirContent: Story = {
+  args: {
+    text: '| Tool | Server | Tokens |\n| --- | --- | --- |\n| Read | claude.ai Datadog | 412 |\n| Bash | GitHub | 9 |',
+  },
+  play: async ({ canvasElement }) => {
+    const columns = [
+      ['Tool', 'Read', 'Bash'],
+      ['Server', 'claude.ai Datadog', 'GitHub'],
+      ['Tokens', '412', '9'],
+    ];
+
+    for (const layout of ['wide', 'phone'] as const) {
+      await settleLayout(layout);
+      // Each column ends where its widest text ends, so every pair of columns is the same distance apart.
+      await waitFor(() => {
+        const gaps = columnGaps(columns, canvasElement);
+
+        return expect(
+          Math.max(...gaps) - Math.min(...gaps),
+        ).toBeLessThanOrEqual(1);
+      });
+    }
+  },
+};
+
+export const FirstColumnScrollsWithTheRest: Story = {
+  args: {
+    text: '| Component | Platform | Status | Owner | Updated | Coverage | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n| Table primitive row | iOS and Android both | Waiting on review | Design systems team | Three days ago | Partially covered | Last column |',
+  },
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+    const first = canvas.getByText('Table primitive row');
+    const scroller = horizontalScroller(canvas.getByText('Last column'));
+    await expect(scroller.contains(first)).toBe(true);
+
+    const before = first.getBoundingClientRect().left;
+    scroller.scrollLeft = scroller.scrollWidth;
+    await waitFor(() =>
+      expect(first.getBoundingClientRect().left).toBeLessThan(before),
+    );
   },
 };

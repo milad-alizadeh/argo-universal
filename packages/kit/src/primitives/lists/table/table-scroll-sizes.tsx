@@ -8,19 +8,18 @@ import {
 } from 'react';
 import { View, type LayoutChangeEvent, type ViewProps } from 'react-native';
 
-type RowSides = Partial<Record<'pinned' | 'scrolled', number>>;
-
-type RowSizes = ReadonlyMap<string, RowSides>;
+// Each row's height as each column measured it.
+type RowSizes = ReadonlyMap<string, ReadonlyMap<string, number>>;
 
 interface Measurement {
   row: string;
-  side: 'pinned' | 'scrolled';
+  column: string;
   height: number;
 }
 
 interface Sizes {
   rows: RowSizes;
-  measure: (row: string, side: 'pinned' | 'scrolled', height: number) => void;
+  measure: (measurement: Measurement) => void;
 }
 
 const ScrollSizes = createContext<Sizes>({
@@ -28,7 +27,10 @@ const ScrollSizes = createContext<Sizes>({
   measure: () => {},
 });
 
-// Each side measures its natural content; both use the taller result, including after text or width changes.
+/*
+ * The columns are laid out side by side, so a row is one cell in each. Each cell measures its natural content and the
+ * row takes the tallest, including after text or width changes.
+ */
 export function ScrollRowSizes({
   children,
 }: {
@@ -36,8 +38,8 @@ export function ScrollRowSizes({
 }): ReactElement {
   const [rows, setRows] = useState<RowSizes>(new Map());
 
-  const measure = useCallback<Sizes['measure']>((row, side, height) => {
-    setRows((current) => measuredRows(current, { row, side, height }));
+  const measure = useCallback<Sizes['measure']>((measurement) => {
+    setRows((current) => measuredRows(current, measurement));
   }, []);
 
   return <ScrollSizes value={{ rows, measure }}>{children}</ScrollSizes>;
@@ -46,25 +48,26 @@ export function ScrollRowSizes({
 export function useScrollRowHeight(row: string): number | undefined {
   const sizes = use(ScrollSizes).rows.get(row);
 
-  return sizes && tallestSide(sizes);
+  return sizes && Math.max(...sizes.values());
 }
 
 interface RowProps extends ViewProps {
   row: string;
-  side: 'pinned' | 'scrolled';
+  column: string;
   contentClassName: string;
 }
 
-export function MeasuredScrollRow(props: RowProps): ReactElement {
-  const { row, side, children, contentClassName, ...view } = props;
+// One cell, as tall as its row; its content starts at the top, so a wrapping cell grows down beside one-line cells.
+export function MeasuredScrollCell(props: RowProps): ReactElement {
+  const { row, column, children, contentClassName, ...view } = props;
   const { measure } = use(ScrollSizes);
   const height = useScrollRowHeight(row);
 
   const onLayout = (event: LayoutChangeEvent): void =>
-    measure(row, side, event.nativeEvent.layout.height);
+    measure({ row, column, height: event.nativeEvent.layout.height });
 
   return (
-    <View {...view} className="justify-center" style={{ height }}>
+    <View {...view} style={{ height }}>
       <View onLayout={onLayout} className={contentClassName}>
         {children}
       </View>
@@ -74,12 +77,11 @@ export function MeasuredScrollRow(props: RowProps): ReactElement {
 
 function measuredRows(
   current: RowSizes,
-  { row, side, height }: Measurement,
+  { row, column, height }: Measurement,
 ): RowSizes {
-  if (current.get(row)?.[side] === height) return current;
+  const columns = current.get(row);
 
-  return new Map(current).set(row, { ...current.get(row), [side]: height });
+  if (columns?.get(column) === height) return current;
+
+  return new Map(current).set(row, new Map(columns).set(column, height));
 }
-
-const tallestSide = (sizes: RowSides): number =>
-  Math.max(sizes.pinned ?? 0, sizes.scrolled ?? 0);

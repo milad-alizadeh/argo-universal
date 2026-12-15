@@ -2,23 +2,21 @@ import type { ReactElement, ReactNode } from 'react';
 import { useSizeClass } from '../../../use-size-class/use-size-class';
 import { TableGrid } from './table-grid';
 import { TableList } from './table-list';
-import { TableOverflow } from './table-overflow';
 import type { TableProps } from './table-props';
 import { TableCellPart, TableRowPart, tableRows } from './table-rows';
-import type { TableRow } from './table-rows';
 import { TableScroll } from './table-scroll';
 
 /*
  * Foundations / Table: columns on regular widths; at compact widths a List of ListItems whose rows push their Row
- * detail, or with compactLayout "scroll" the same grid scrolling sideways.
+ * detail, or with compactLayout "scroll" the grid scrolling sideways. overflow "scroll" scrolls it at every width.
  */
 export function Table(props: TableProps): ReactElement {
   const compact = useSizeClass() === 'compact';
   const rows = tableRows(tableChildren(props), props.columns);
 
-  if (!compact) return regularTable(props, rows);
+  if (scrolls(props, compact)) return <TableScroll {...props} rows={rows} />;
 
-  if (scrollsCompact(props)) return <TableScroll {...props} rows={rows} />;
+  if (!compact) return <TableGrid {...props} rows={rows} />;
 
   return <TableList {...props} rows={rows} />;
 }
@@ -30,16 +28,5 @@ Table.Row = TableRowPart;
 
 Table.Cell = TableCellPart;
 
-function regularTable(
-  props: TableProps,
-  rows: readonly TableRow[],
-): ReactElement {
-  return props.overflow === 'scroll' ? (
-    <TableOverflow {...props} rows={rows} />
-  ) : (
-    <TableGrid {...props} rows={rows} />
-  );
-}
-
-const scrollsCompact = (props: TableProps): boolean =>
-  props.overflow === 'scroll' || props.compactLayout === 'scroll';
+const scrolls = (props: TableProps, compact: boolean): boolean =>
+  props.overflow === 'scroll' || (compact && props.compactLayout === 'scroll');

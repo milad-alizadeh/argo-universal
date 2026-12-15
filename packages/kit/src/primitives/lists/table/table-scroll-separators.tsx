@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { TableRow } from './table-rows';
 import { useScrollRowHeight } from './table-scroll-sizes';
 
-// Laid over both columns and the fades so separators stay unbroken.
+// Laid over the scrolled columns so separators run unbroken across the row.
 export function Separators({ rows }: { rows: readonly TableRow[] }): ReactNode {
   return (
     <View

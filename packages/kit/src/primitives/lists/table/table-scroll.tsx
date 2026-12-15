@@ -3,12 +3,13 @@ import { View } from 'react-native';
 import { ScrollFadeView } from '../../../scroll-fade/scroll-fade';
 import { trayClassName } from '../../../tray-surface';
 import { wrapKitDrawing } from '../../../wrapped-component';
-import { CellContent, columnClass, scrolledColumnStyle } from './table-cell';
+import { CellContent, columnClass } from './table-cell';
 import { HeaderCell } from './table-header';
 import type { TableColumn, TableProps } from './table-props';
 import { cellOf, type TableRow } from './table-rows';
 import { Separators } from './table-scroll-separators';
-import { MeasuredScrollRow, ScrollRowSizes } from './table-scroll-sizes';
+import { MeasuredScrollCell, ScrollRowSizes } from './table-scroll-sizes';
+import { useScrollWidths, type ScrollWidths } from './table-scroll-widths';
 
 type ScrollProps = TableProps & {
   rows: readonly TableRow[];
@@ -17,11 +18,14 @@ type ScrollProps = TableProps & {
 const trayClass = `relative overflow-hidden ${trayClassName}`;
 
 /*
- * compactLayout "scroll", a Markdown pipe table's: the grid stays at compact widths, its first column pinned and the
- * rest scrolling sideways in the tray. Separators run unbroken across the scrolled columns.
- * Both sides expose their contents so links remain available to assistive technology.
+ * A Markdown pipe table at every width, and compactLayout "scroll" at compact widths: the whole grid, first column
+ * included, scrolls sideways as one in the tray. The columns sit side by side, each as wide as its widest cell, and
+ * each row is as tall as its tallest cell. Separators run unbroken across the row. Every cell stays in the
+ * accessibility tree, so links remain reachable.
  */
 export function TableScroll(props: ScrollProps): ReactElement {
+  const widths = useScrollWidths(props.columns);
+
   return (
     <View
       role="table"
@@ -30,20 +34,25 @@ export function TableScroll(props: ScrollProps): ReactElement {
     >
       <ScrollRowSizes>
         <CardBackground />
-        <Columns {...props} />
+        <View onLayout={widths.onViewport}>
+          <ScrollFadeView
+            horizontal
+            contentContainerClassName="items-start"
+            contentContainerStyle={widths.contentStyle}
+          >
+            {props.columns.map((column, index) => (
+              <Column
+                key={column.id}
+                {...props}
+                column={column}
+                first={index === 0}
+                widths={widths}
+              />
+            ))}
+          </ScrollFadeView>
+        </View>
         <Separators rows={props.rows} />
       </ScrollRowSizes>
-    </View>
-  );
-}
-
-function Columns(props: ScrollProps): ReactElement {
-  const [pinned, ...scrolled] = props.columns;
-
-  return (
-    <View className="flex-row">
-      {pinned ? <PinnedColumn {...props} column={pinned} /> : null}
-      <ScrolledColumns {...props} columns={scrolled} />
     </View>
   );
 }
@@ -58,124 +67,55 @@ function CardBackground(): ReactElement {
   );
 }
 
-type ColumnProps = ScrollProps & { column: TableColumn };
+type ColumnProps = ScrollProps & {
+  column: TableColumn;
+  first: boolean;
+  widths: ScrollWidths;
+};
 
-// The pinned column's leading padding, `pl-3` on its header and cells: 12px.
-const pinnedInset = 12;
+// A column sized by its content takes no width class: the widest of its heading and cells decides it.
+const scrollColumnClass = (column: TableColumn): string =>
+  column.grow === undefined ? columnClass(column, false) : 'shrink-0';
 
-function PinnedColumn(props: ColumnProps): ReactElement {
+function Column(props: ColumnProps): ReactElement {
+  const { column, widths } = props;
+
   return (
     <View
-      className={columnClass(props.column, false)}
-      style={scrolledColumnStyle(props.column, pinnedInset)}
+      onLayout={widths.onColumn(column.id)}
+      className={scrollColumnClass(column)}
+      style={widths.proseStyle(column)}
     >
-      <HeaderCell {...props} className="h-8 justify-center pl-3" />
+      <HeaderCell {...props} className="h-8 justify-center" />
       {props.rows.map((row) => (
-        <PinnedCell key={row.key} column={props.column} row={row} />
+        <Cell key={row.key} column={column} row={row} first={props.first} />
       ))}
     </View>
   );
 }
 
-interface CellRowProps {
+interface CellProps {
   column: TableColumn;
   row: TableRow;
+  first: boolean;
 }
 
-function PinnedCell({ column, row }: CellRowProps): ReactElement {
+// The first column's cell names its row for assistive technology, as a row of the grid does.
+function Cell({ column, row, first }: CellProps): ReactElement {
   const cell = cellOf(row, column);
 
   return (
-    <MeasuredScrollRow
+    <MeasuredScrollCell
       row={row.key}
-      side="pinned"
-      accessibilityLabel={row.accessibilityLabel}
-      contentClassName="min-h-12 shrink-0 justify-center py-3 pl-3"
+      column={column.id}
+      role="cell"
+      accessibilityLabel={first ? row.accessibilityLabel : undefined}
+      contentClassName="min-h-12 py-3"
     >
       {wrapKitDrawing(
         cell.wrap,
-        <CellContent cell={cell} column={column} first />,
+        <CellContent cell={cell} column={column} first={first} />,
       )}
-    </MeasuredScrollRow>
+    </MeasuredScrollCell>
   );
 }
-
-// Scrolled cells stay in the accessibility tree, including their links and controls.
-function ScrolledColumns(props: ScrollProps): ReactElement {
-  return (
-    <ScrollFadeView
-      horizontal
-      className="flex-1"
-      contentContainerClassName="pl-4 pr-3"
-    >
-      <ScrolledGrid {...props} />
-    </ScrollFadeView>
-  );
-}
-
-// One column of rows: a horizontal ScrollView lays its own children out in a row.
-function ScrolledGrid(props: ScrollProps): ReactElement {
-  return (
-    <View>
-      <ScrolledHeader {...props} />
-      {props.rows.map((row) => (
-        <ScrolledRow key={row.key} columns={props.columns} row={row} />
-      ))}
-    </View>
-  );
-}
-
-function ScrolledHeader(props: ScrollProps): ReactElement {
-  return (
-    <View className="h-8 flex-row items-center gap-4">
-      {props.columns.map((column) => (
-        <HeaderCell
-          key={column.id}
-          {...props}
-          column={column}
-          className={columnClass(column, false)}
-          style={scrolledColumnStyle(column)}
-        />
-      ))}
-    </View>
-  );
-}
-
-function ScrolledRow(props: {
-  columns: TableProps['columns'];
-  row: TableRow;
-}): ReactElement {
-  return (
-    <MeasuredScrollRow
-      row={props.row.key}
-      side="scrolled"
-      contentClassName="min-h-12 shrink-0 flex-row items-start gap-4 py-3"
-    >
-      {scrolledCells(props.columns, props.row)}
-    </MeasuredScrollRow>
-  );
-}
-
-function ScrolledCell({ column, row }: CellRowProps): ReactElement {
-  const cell = cellOf(row, column);
-
-  return (
-    <View
-      className={columnClass(column, false)}
-      style={scrolledColumnStyle(column)}
-    >
-      {wrapKitDrawing(
-        cell.wrap,
-        <CellContent cell={cell} column={column} first={false} />,
-      )}
-    </View>
-  );
-}
-
-const scrolledCells = (
-  columns: TableProps['columns'],
-  row: TableRow,
-): ReactElement[] =>
-  columns.map((column) => (
-    <ScrolledCell key={column.id} column={column} row={row} />
-  ));
