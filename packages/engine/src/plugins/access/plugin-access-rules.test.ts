@@ -12,10 +12,14 @@ const ghCapability = {
 
 const commandToken = 'command-token';
 
+const loginPath = '/login/bin:/usr/bin';
+
+const helpers = '/Applications/Argo.app/Contents/Resources/helpers';
+
 it('passes only declared host variables with the inherited process environment', () => {
   expect(
     childEnvironment({}, [ghCapability], {
-      PATH: '/login/bin:/usr/bin',
+      PATH: loginPath,
       HOME: '/home/user',
       LANG: 'en_GB.UTF-8',
       TMPDIR: '/tmp',
@@ -24,7 +28,7 @@ it('passes only declared host variables with the inherited process environment',
       OTHER: 'not passed',
     }),
   ).toEqual({
-    PATH: '/login/bin:/usr/bin',
+    PATH: loginPath,
     HOME: '/home/user',
     LANG: 'en_GB.UTF-8',
     TMPDIR: '/tmp',
@@ -45,4 +49,21 @@ it('refuses a requested variable without a matching declaration', () => {
   expect(() =>
     childEnvironment({ [ghToken]: commandToken }, [], { PATH: '/usr/bin' }),
   ).toThrow(`${ghToken} is not a declared variable`);
+});
+
+it("puts Argo's helper folder first on a command's PATH, without passing its name on", () => {
+  expect(
+    childEnvironment({}, [], {
+      PATH: loginPath,
+      ARGO_HELPERS_DIR: helpers,
+    }),
+  ).toEqual({
+    PATH: `${helpers}:${loginPath}`,
+  });
+});
+
+it('gives the PATH unchanged on a Server with no helper folder', () => {
+  expect(childEnvironment({}, [], { PATH: '/usr/bin' })).toEqual({
+    PATH: '/usr/bin',
+  });
 });

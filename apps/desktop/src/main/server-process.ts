@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { supervisorCommand } from '@repo/cli/supervisor-command';
 import type { ServerAddress } from '@repo/contracts';
 import {
+  helpersFolderVariable,
   readServerAddress,
   resolveRuntimeDirectory,
 } from '@repo/engine/server-runtime';
@@ -31,7 +32,18 @@ export function readLiveServerAddress(home: string): ServerAddress | null {
 export interface SupervisorPaths {
   home: string;
   cliDirectory: string;
+  // The programs Argo signs for Plugins, such as argo-eventkit; absent where the App ships none (ADR-0082).
+  helpersDirectory?: string;
 }
+
+// What the Supervisor runs with on top of this app's environment; its Engine inherits it.
+export const supervisorEnvironment = ({
+  home,
+  helpersDirectory,
+}: SupervisorPaths): NodeJS.ProcessEnv => ({
+  ARGO_HOME: home,
+  ...(helpersDirectory && { [helpersFolderVariable]: helpersDirectory }),
+});
 
 export interface SpawnReport {
   spawned: (pid: number) => void;
@@ -46,7 +58,7 @@ const SupervisorStarted = z.object({
 // A service that outlives this app; utilityProcess has no `detached`.
 const launchSupervisor = (paths: SupervisorPaths): ChildHandle =>
   startService(
-    supervisorCommand(paths.cliDirectory, { ARGO_HOME: paths.home }),
+    supervisorCommand(paths.cliDirectory, supervisorEnvironment(paths)),
   );
 
 // A Supervisor that cannot launch, as with no Node in PATH, is reported as one that exited, so its failure offers Retry.

@@ -1,6 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { appEntitlements, identityEntitlements } from './signed-app';
+import {
+  appEntitlements,
+  eventKitEntitlements,
+  identityEntitlements,
+} from './signed-app';
 import { appEntitlementsFile } from './signing';
 
 describe('the entitlements file Argo.app is signed with', () => {
@@ -15,7 +19,12 @@ describe('the entitlements file Argo.app is signed with', () => {
       );
 
       expect(JSON.parse(json)).toEqual({
-        ...Object.fromEntries(appEntitlements.map((key) => [key, true])),
+        ...Object.fromEntries(
+          [...appEntitlements, ...eventKitEntitlements].map((key) => [
+            key,
+            true,
+          ]),
+        ),
         ...identityEntitlements,
       });
     },

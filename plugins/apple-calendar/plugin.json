@@ -1,0 +1,490 @@
+{
+  "id": "apple-calendar",
+  "name": "Apple Calendar",
+  "version": "0.0.1",
+  "engines": {
+    "argo": ">=0.0.0 <1.0.0"
+  },
+  "main": "index.tsx",
+  "icon": {
+    "sf": "calendar",
+    "material": "calendar_month"
+  },
+  "contributes": {
+    "nav": [
+      {
+        "id": "apple-calendar",
+        "title": "Apple Calendar",
+        "path": "/"
+      }
+    ],
+    "instructions": "instructions.md",
+    "operations": [
+      {
+        "name": "connect",
+        "label": "Connect Apple Calendar and Reminders",
+        "icon": "key",
+        "description": "Asks macOS, on this Mac, to let Argo use Calendar and Reminders. The person presses it with the Argo app open; macOS asks them once.",
+        "tier": "act",
+        "policy": "person-only",
+        "keywords": [
+          "calendar",
+          "reminders",
+          "apple",
+          "access",
+          "permission",
+          "connect"
+        ]
+      },
+      {
+        "name": "listReminderLists",
+        "label": "List reminders lists",
+        "description": "Lists the person's Apple Reminders lists with their account (iCloud lists reach the iPhone) and which is the default.",
+        "tier": "read",
+        "policy": "allow",
+        "keywords": ["reminders", "lists", "apple"]
+      },
+      {
+        "name": "listReminders",
+        "label": "List reminders",
+        "description": "Lists Apple Reminders, open ones unless completed is true, soonest due first.",
+        "tier": "read",
+        "policy": "allow",
+        "keywords": ["reminders", "todo", "tasks", "due", "apple"],
+        "params": {
+          "listIds": {
+            "type": "string",
+            "description": "Only these lists, as comma-separated ids from listReminderLists."
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "true lists completed reminders instead of open ones."
+          },
+          "dueFrom": {
+            "type": "string",
+            "description": "Only reminders due at or after this: ISO 8601 with an offset, such as 2026-12-15T09:00:00+01:00, or a date such as 2026-12-15."
+          },
+          "dueTo": {
+            "type": "string",
+            "description": "Only reminders due at or before this: ISO 8601 with an offset, or a date, which includes that whole day."
+          },
+          "search": {
+            "type": "string",
+            "description": "Only reminders whose title or notes contain this text."
+          },
+          "limit": {
+            "type": "number",
+            "description": "At most this many; 100 by default."
+          }
+        }
+      },
+      {
+        "name": "createReminder",
+        "label": "Add a reminder",
+        "description": "Adds an Apple Reminder on this Mac; iCloud lists sync it to the person's iPhone.",
+        "tier": "act",
+        "policy": "allow",
+        "keywords": ["reminder", "remind", "todo", "task", "add", "apple"],
+        "params": {
+          "title": {
+            "type": "string",
+            "description": "The reminder's title.",
+            "required": true
+          },
+          "notes": {
+            "type": "string",
+            "description": "Notes shown under the title."
+          },
+          "listId": {
+            "type": "string",
+            "description": "The id of the reminders list, from listReminderLists. Defaults to the person's default list."
+          },
+          "due": {
+            "type": "string",
+            "description": "When it is due: ISO 8601 with an offset, such as 2026-12-15T09:00:00+01:00, or a date such as 2026-12-15. A date alone is due that day."
+          },
+          "priority": {
+            "type": "string",
+            "description": "none, high, medium or low."
+          },
+          "url": {
+            "type": "string",
+            "description": "A link kept with the reminder."
+          },
+          "alarms": {
+            "type": "string",
+            "description": "Alerts as whole minutes relative to the time, comma-separated, such as -15,-60."
+          },
+          "recurrence": {
+            "type": "string",
+            "description": "How it repeats, as an RFC 5545 RRULE using only FREQ, INTERVAL, BYDAY, BYMONTHDAY, COUNT and UNTIL, such as FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10. Needs a due date."
+          }
+        }
+      },
+      {
+        "name": "completeReminder",
+        "label": "Complete a reminder",
+        "description": "Marks an Apple Reminder done, or not done again with completed false.",
+        "tier": "act",
+        "policy": "allow",
+        "keywords": ["reminder", "complete", "done", "tick", "apple"],
+        "params": {
+          "id": {
+            "type": "string",
+            "description": "The reminder's id, from listReminders.",
+            "required": true
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "false marks it not done again; true by default."
+          }
+        }
+      },
+      {
+        "name": "updateReminder",
+        "label": "Change a reminder",
+        "description": "Changes the fields given of an Apple Reminder; the person is asked first.",
+        "tier": "act",
+        "policy": "ask",
+        "keywords": ["reminder", "edit", "change", "reschedule", "apple"],
+        "params": {
+          "id": {
+            "type": "string",
+            "description": "The reminder's id, from listReminders.",
+            "required": true
+          },
+          "title": {
+            "type": "string",
+            "description": "The reminder's title."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Notes shown under the title. An empty string clears it."
+          },
+          "listId": {
+            "type": "string",
+            "description": "Moves the reminder to this list, by id from listReminderLists."
+          },
+          "due": {
+            "type": "string",
+            "description": "When it is due: ISO 8601 with an offset, such as 2026-12-15T09:00:00+01:00, or a date such as 2026-12-15. A date alone is due that day. An empty string clears it."
+          },
+          "priority": {
+            "type": "string",
+            "description": "none, high, medium or low. An empty string clears it."
+          },
+          "url": {
+            "type": "string",
+            "description": "A link kept with the reminder. An empty string clears it."
+          },
+          "alarms": {
+            "type": "string",
+            "description": "Alerts as whole minutes relative to the time, comma-separated, such as -15,-60. An empty string clears it."
+          },
+          "recurrence": {
+            "type": "string",
+            "description": "How it repeats, as an RFC 5545 RRULE using only FREQ, INTERVAL, BYDAY, BYMONTHDAY, COUNT and UNTIL, such as FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10. Needs a due date. An empty string clears it."
+          }
+        }
+      },
+      {
+        "name": "deleteReminder",
+        "label": "Delete a reminder",
+        "description": "Deletes an Apple Reminder; the person is asked first.",
+        "tier": "act",
+        "policy": "ask",
+        "keywords": ["reminder", "delete", "remove", "apple"],
+        "params": {
+          "id": {
+            "type": "string",
+            "description": "The reminder's id, from listReminders.",
+            "required": true
+          }
+        }
+      },
+      {
+        "name": "listCalendars",
+        "label": "List calendars",
+        "description": "Lists the person's Apple calendars with their account (iCloud calendars reach the iPhone), whether each can be changed, and which is the default.",
+        "tier": "read",
+        "policy": "allow",
+        "keywords": ["calendar", "calendars", "apple"]
+      },
+      {
+        "name": "listEvents",
+        "label": "List events",
+        "description": "Lists Apple Calendar events between two times, each occurrence of a repeating event on its own.",
+        "tier": "read",
+        "policy": "allow",
+        "keywords": [
+          "calendar",
+          "events",
+          "agenda",
+          "schedule",
+          "meetings",
+          "apple"
+        ],
+        "params": {
+          "from": {
+            "type": "string",
+            "description": "The start of the range: ISO 8601 with an offset, such as 2026-12-15T09:00:00+01:00, or a date such as 2026-12-15.",
+            "required": true
+          },
+          "to": {
+            "type": "string",
+            "description": "The end of the range, at most four years after from; a date alone includes that whole day.",
+            "required": true
+          },
+          "calendarIds": {
+            "type": "string",
+            "description": "Only these calendars, as comma-separated ids from listCalendars."
+          },
+          "search": {
+            "type": "string",
+            "description": "Only events whose title, location or notes contain this text."
+          },
+          "limit": {
+            "type": "number",
+            "description": "At most this many; 200 by default."
+          }
+        }
+      },
+      {
+        "name": "createEvent",
+        "label": "Add an event",
+        "description": "Adds an event to Apple Calendar on this Mac; iCloud calendars sync it to the person's iPhone. Attendees cannot be invited.",
+        "tier": "act",
+        "policy": "allow",
+        "keywords": [
+          "calendar",
+          "event",
+          "meeting",
+          "schedule",
+          "add",
+          "apple"
+        ],
+        "params": {
+          "title": {
+            "type": "string",
+            "description": "The event's title.",
+            "required": true
+          },
+          "start": {
+            "type": "string",
+            "description": "When it starts: ISO 8601 with an offset, such as 2026-12-15T09:00:00+01:00, or a date such as 2026-12-15. A date alone makes an all-day event.",
+            "required": true
+          },
+          "end": {
+            "type": "string",
+            "description": "When it ends, in the same form as start. For an all-day event a date is its last day; it defaults to the start day."
+          },
+          "allDay": {
+            "type": "boolean",
+            "description": "Whether it lasts whole days."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "An IANA time zone such as Europe/London; defaults to this Mac's."
+          },
+          "location": {
+            "type": "string",
+            "description": "Where it is."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Notes shown with the event."
+          },
+          "url": {
+            "type": "string",
+            "description": "A link kept with the event."
+          },
+          "calendarId": {
+            "type": "string",
+            "description": "The id of the calendar, from listCalendars. Defaults to the person's default calendar."
+          },
+          "alarms": {
+            "type": "string",
+            "description": "Alerts as whole minutes relative to the time, comma-separated, such as -15,-60."
+          },
+          "recurrence": {
+            "type": "string",
+            "description": "How it repeats, as an RFC 5545 RRULE using only FREQ, INTERVAL, BYDAY, BYMONTHDAY, COUNT and UNTIL, such as FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10."
+          }
+        }
+      },
+      {
+        "name": "updateEvent",
+        "label": "Change an event",
+        "description": "Changes the fields given of an Apple Calendar event, or of one occurrence and optionally the later ones; the person is asked first.",
+        "tier": "act",
+        "policy": "ask",
+        "keywords": [
+          "calendar",
+          "event",
+          "edit",
+          "move",
+          "reschedule",
+          "apple"
+        ],
+        "params": {
+          "id": {
+            "type": "string",
+            "description": "The event's id, from listEvents.",
+            "required": true
+          },
+          "occurrenceStart": {
+            "type": "string",
+            "description": "The occurrenceStart listEvents gave, naming one occurrence; required for a repeating event."
+          },
+          "span": {
+            "type": "string",
+            "description": "this changes only this occurrence; future changes it and every later one.",
+            "choices": ["this", "future"]
+          },
+          "title": {
+            "type": "string",
+            "description": "The event's title."
+          },
+          "start": {
+            "type": "string",
+            "description": "When it starts: ISO 8601 with an offset, such as 2026-12-15T09:00:00+01:00, or a date such as 2026-12-15. A date alone makes an all-day event."
+          },
+          "end": {
+            "type": "string",
+            "description": "When it ends, in the same form as start. For an all-day event a date is its last day; it defaults to the start day."
+          },
+          "allDay": {
+            "type": "boolean",
+            "description": "Whether it lasts whole days."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "An IANA time zone such as Europe/London; defaults to this Mac's."
+          },
+          "location": {
+            "type": "string",
+            "description": "Where it is. An empty string clears it."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Notes shown with the event. An empty string clears it."
+          },
+          "url": {
+            "type": "string",
+            "description": "A link kept with the event. An empty string clears it."
+          },
+          "calendarId": {
+            "type": "string",
+            "description": "Moves the event to this calendar, by id from listCalendars."
+          },
+          "alarms": {
+            "type": "string",
+            "description": "Alerts as whole minutes relative to the time, comma-separated, such as -15,-60. An empty string clears it."
+          },
+          "recurrence": {
+            "type": "string",
+            "description": "How it repeats, as an RFC 5545 RRULE using only FREQ, INTERVAL, BYDAY, BYMONTHDAY, COUNT and UNTIL, such as FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10. An empty string clears it."
+          }
+        }
+      },
+      {
+        "name": "deleteEvent",
+        "label": "Delete an event",
+        "description": "Deletes an Apple Calendar event, or one occurrence and optionally the later ones; the person is asked first.",
+        "tier": "act",
+        "policy": "ask",
+        "keywords": [
+          "calendar",
+          "event",
+          "delete",
+          "cancel",
+          "remove",
+          "apple"
+        ],
+        "params": {
+          "id": {
+            "type": "string",
+            "description": "The event's id, from listEvents.",
+            "required": true
+          },
+          "occurrenceStart": {
+            "type": "string",
+            "description": "The occurrenceStart listEvents gave, naming one occurrence; required for a repeating event."
+          },
+          "span": {
+            "type": "string",
+            "description": "this changes only this occurrence; future changes it and every later one.",
+            "choices": ["this", "future"]
+          }
+        }
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["access.status"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["access.request"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["reminders.lists"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["reminders.list"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["reminders.create"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["reminders.complete"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["reminders.update"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["reminders.delete"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["calendar.calendars"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["calendar.events"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["calendar.create"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["calendar.update"]
+    },
+    {
+      "kind": "process:exec",
+      "command": "argo-eventkit",
+      "args": ["calendar.delete"]
+    }
+  ]
+}
