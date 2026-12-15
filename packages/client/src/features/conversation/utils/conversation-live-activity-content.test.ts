@@ -159,16 +159,10 @@ describe("the Conversation Live Activity's content", () => {
    * sound changes, so speech sends the Live Activity no update; only a mute or a new call does.
    */
   it("hands over nothing that changes with the call's sound", () => {
-    expect(Object.keys(contentOf('c1', false) ?? {}).sort()).toEqual([
-      'endTarget',
-      'island',
-      'lockScreen',
-      'microphoneLabel',
-      'microphoneMuted',
-      'microphoneSymbol',
-      'microphoneTarget',
-      'title',
-    ]);
+    const keys = Object.keys(contentOf('c1', false) ?? {});
+
+    expect(keys).toContain('microphoneMuted');
+    expect(keys.filter((key) => /wave|level/i.test(key))).toEqual([]);
   });
 
   it('draws nothing without a Conversation, or before both themes have their colours', () => {

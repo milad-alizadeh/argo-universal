@@ -53,7 +53,6 @@ export function conversationLiveActivityLayout(
     compactMicrophone: 18,
   };
 
-  // oxlint-disable-next-line unicorn/consistent-function-scoping -- expo-widgets runs this function's source on its own, so its helpers can't move out of it.
   const waveform = (look: Look, size: number): React.JSX.Element => (
     <Image systemName="waveform" size={size} color={look.waveform} />
   );
