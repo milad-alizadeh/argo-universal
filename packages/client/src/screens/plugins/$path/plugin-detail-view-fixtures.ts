@@ -1,8 +1,8 @@
 import { WireNode } from '@repo/contracts/plugins/wire';
 import { Platform } from 'react-native';
 import { loadingTree } from '#features/plugins';
-import calendarErrorTree from './apple-calendar-error-tree.json' with { type: 'json' };
 import calendarTree from './apple-calendar-access-tree.json' with { type: 'json' };
+import calendarErrorTree from './apple-calendar-error-tree.json' with { type: 'json' };
 import githubAccessTree from './github-access-tree.json' with { type: 'json' };
 import homeC2 from './home-c2-fixture.json';
 import homePower from './home-power-pending-fixture.json';
