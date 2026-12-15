@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { Platform, type ViewStyle } from 'react-native';
 import { useClaimColumn } from '#kit/content-column/content-column';
+import { useScreenScroll } from '#kit/screen-scroll';
 import { SheetScrollContext } from '#kit/scroll-surface';
 import { LegendListWithStickyHeaders } from './legend-list-with-sticky-headers';
 import { assignRef, useLegendScrollRef } from './legend-scroll-ref';
@@ -170,6 +171,11 @@ export function useScrollFadeList<T>(
   list: RefObject<LegendListRef | null>,
   { maxHeight, fitHeight, ...props }: Omit<ScrollFadeListProps<T>, 'ref'>,
 ): ScrollFadeListParts<T> {
+  useScreenScroll(
+    !props.horizontal &&
+      !capped({ maxHeight, fitHeight }) &&
+      props.contentInsetAdjustmentBehavior === 'automatic',
+  );
   const fading = useFadingList(props);
   const frame = useFrame(list, { maxHeight, fitHeight }, props.horizontal);
 

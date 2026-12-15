@@ -10,6 +10,8 @@ import {
   type PluginDetailViewProps,
 } from './plugin-detail-view';
 import {
+  appleCalendar,
+  calendarUnavailable,
   githubAccess,
   loading,
   loadingJiraList,
@@ -221,3 +223,9 @@ export const HomeNoScenes: StoryObj<typeof meta> = { args: homeNoScenes };
 export const HomeOffLight: StoryObj<typeof meta> = { args: homeOffLight };
 
 export const GitHubAccess: StoryObj<typeof meta> = { args: githubAccess };
+
+export const AppleCalendar: StoryObj<typeof meta> = { args: appleCalendar };
+
+export const CalendarUnavailable: StoryObj<typeof meta> = {
+  args: calendarUnavailable,
+};

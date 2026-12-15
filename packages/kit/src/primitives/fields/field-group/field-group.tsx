@@ -6,6 +6,7 @@ import {
   useClaimColumn,
 } from '#kit/content-column/content-column';
 import { useInAside, useInMenu } from '#kit/list-place';
+import { useScreenScroll } from '#kit/screen-scroll';
 import { useSheetHeaderClaim } from '#kit/sheet-header-claim';
 import { Host, InsideHostContext } from '#primitives/native/host';
 import type { FieldGroupKitProps } from '../../kit-props';
@@ -54,6 +55,7 @@ function FieldGroupRoot(props: FieldGroupProps): ReactElement {
  * and the padding on every platform.
  */
 function PageFieldGroup(props: FieldGroupProps): ReactElement {
+  useScreenScroll(true);
   const column = fieldGroupColumnStyle(useClaimColumn('grouped'));
 
   // The Form scrolls itself, so at a sheet page's top it scrolls under the header as a List does.

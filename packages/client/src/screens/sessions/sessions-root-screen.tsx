@@ -83,6 +83,11 @@ function screenProps(
   onNewSession: () => void,
 ): Omit<ScreenProps, 'children'> {
   return {
+    /*
+     * The list keeps the home indicator clear even when it moves to the sidebar.
+     * Its automatic scroll inset or the Server tabs own the top.
+     */
+    edges: [],
     title: sections.sessions.title,
     search: { label: searchSessionsLabel },
     value: viewState.query,

@@ -31,6 +31,25 @@ const row = (page: OpenPage, title: string): string => {
 };
 
 it(
+  'places Connect directly after the untitled access rows and their explanation',
+  async () => {
+    const { test, eventKit } = await start();
+    eventKit.answer(
+      status,
+      ok({ events: 'notDetermined', reminders: 'notDetermined' }),
+    );
+    const page = await open(test);
+    const group = page.find((node) => node.type === 'FieldGroup');
+    const [access, action] = group.children;
+
+    expect(access?.props.title).toBeUndefined();
+    expect(access?.props.footer).toContain('Connect asks macOS once');
+    expect(action?.children).toEqual([page.find(connect)]);
+  },
+  timeoutMs,
+);
+
+it(
   'shows that macOS has not been asked, and Connect asks it',
   async () => {
     const { test, eventKit } = await start();

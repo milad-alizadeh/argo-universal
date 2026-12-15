@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { View } from 'react-native';
 import { inColumn, useClaimColumn } from '#kit/content-column/content-column';
+import { ScreenScrollContext } from '#kit/screen-scroll';
 import { Text } from '#primitives/content/text';
 import { FieldGroup } from '#primitives/fields/field-group';
 import type { SignInProps } from './sign-in-props';
@@ -20,7 +21,9 @@ export function SignIn(props: SignInProps): React.JSX.Element {
         <SignInHeader {...props} />
         <LooseFooter {...props} />
       </View>
-      <SignInRows {...props} />
+      <ScreenScrollContext value={null}>
+        <SignInRows {...props} />
+      </ScreenScrollContext>
     </View>
   );
 }

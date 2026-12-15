@@ -8,6 +8,7 @@ import {
   useStackColumn,
 } from '#kit/content-column/content-column';
 import { flattenedChildren } from '#kit/flattened-children';
+import { ScreenScrollContext } from '#kit/screen-scroll';
 import { useSizeClassValue } from '#kit/use-size-class/use-size-class-value';
 import { gapClass } from '#primitives/layout/spacing';
 import { cn } from '../../../utils';
@@ -53,12 +54,22 @@ function ResponsiveStack(props: StackProps): ReactElement {
 function StackLayout(props: ResolvedStack): ReactElement {
   const layout = useStackColumn();
 
-  return layout && props.direction === 'column' ? (
-    <ColumnStack {...props} layout={layout} />
-  ) : (
-    <View className={cn(classesOf(props), layout && fillClass(layout.state))}>
-      {props.children}
-    </View>
+  /*
+   * Even a full-width or horizontal Stack can put a button beside a form.
+   * The form scrolls only its own rows, not the rest of the page.
+   */
+  return (
+    <ScreenScrollContext value={null}>
+      {layout && props.direction === 'column' ? (
+        <ColumnStack {...props} layout={layout} />
+      ) : (
+        <View
+          className={cn(classesOf(props), layout && fillClass(layout.state))}
+        >
+          {props.children}
+        </View>
+      )}
+    </ScreenScrollContext>
   );
 }
 

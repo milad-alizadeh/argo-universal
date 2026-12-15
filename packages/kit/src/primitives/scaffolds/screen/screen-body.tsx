@@ -1,7 +1,6 @@
 import { screenDefaults } from '@repo/contracts/kit-tokens';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import {
   ColumnPart,
   type ContentColumn,
@@ -9,6 +8,7 @@ import {
 } from '#kit/content-column/content-column';
 import { flattenedChildren } from '#kit/flattened-children';
 import { ScreenBleedContext } from '#kit/screen-bleed';
+import { ScreenScrollContext } from '#kit/screen-scroll';
 import { useWide } from '#kit/use-wide/use-wide';
 import { cn } from '#kit/utils';
 import { screenContentEnds, useScreenColumn } from './screen-column';
@@ -24,7 +24,9 @@ export function ScreenBody(props: ScreenHeaderInput): ReactElement {
   if (parts.length < 2) return <BodyPart {...props} />;
 
   return (
-    <View className="min-h-0 flex-1 gap-2">{screenParts(props, parts)}</View>
+    <ScreenScrollContext value={null}>
+      <View className="min-h-0 flex-1 gap-2">{screenParts(props, parts)}</View>
+    </ScreenScrollContext>
   );
 }
 
@@ -70,8 +72,7 @@ function BodyPart(props: PartProps): ReactElement {
 type PartViewProps = PartProps & { column: ContentColumn; layout: PartLayout };
 
 function PartView(props: PartViewProps): ReactElement {
-  const end = useLastPartEnd(props.last);
-  const style = props.layout.claimed ? undefined : { ...props.column, ...end };
+  const style = props.layout.claimed ? undefined : props.column;
 
   return (
     <View className={bodyClass(props, useWide())} style={style}>
@@ -80,15 +81,6 @@ function PartView(props: PartViewProps): ReactElement {
       </ScreenBleedContext>
     </View>
   );
-}
-
-// The last of several parts ends this far above the home indicator or Android's navigation bar.
-const partEnd = 24;
-
-function useLastPartEnd(last: boolean | undefined): ViewStyle | undefined {
-  const { bottom } = useSafeAreaInsets();
-
-  return last ? { paddingBottom: bottom + partEnd } : undefined;
 }
 
 function bodyClass(props: PartViewProps, wide: boolean): string {
@@ -113,14 +105,22 @@ function unclaimedClass(props: PartProps): string {
 
   return props.last === undefined
     ? cn('min-h-0 flex-1 w-full self-center', screenContentEnds)
-    : cn('w-full self-center', firstPartInset(props.first));
+    : cn(
+        'w-full self-center',
+        firstPartInset(props.first),
+        props.last && 'pb-6',
+      );
 }
 
 const firstPartInset = (first?: boolean): string | undefined =>
   first ? 'pt-2 wide:pt-0' : undefined;
 
 const fabClearance = (props: PartProps, wide: boolean): string | false =>
-  !wide && hasFab(props) && 'android:pb-safe-offset-22';
+  !wide &&
+  hasFab(props) &&
+  (props.edges?.includes('bottom') === false
+    ? 'android:pb-safe-offset-22'
+    : 'android:pb-22');
 
 // Android's FAB, which the body's end clears.
 const hasFab = (props: PartProps): boolean =>

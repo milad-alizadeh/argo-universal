@@ -20,6 +20,8 @@ export type ScreenProps = Omit<KitProps<'Screen'>, 'title'> & {
   onBlur?: () => void;
   onBack?: () => void;
   immersive?: boolean;
+  // App-only. A page that draws behind a bar deliberately leaves that edge out.
+  edges?: readonly ('top' | 'bottom')[];
 };
 
 // The header finished once for the two rooms a Screen can draw it in: its own heading, and the platform's stack and FAB.
