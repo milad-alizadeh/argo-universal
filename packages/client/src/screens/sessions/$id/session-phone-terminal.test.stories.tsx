@@ -13,6 +13,7 @@ import {
 import { runTabKey } from './session-terminal-keys';
 
 const top = 110;
+
 const tabKey = runTabKey(webRun.name);
 
 function UnderHeader(): ReactElement {
@@ -49,12 +50,15 @@ type Story = StoryObj<typeof meta>;
 export const KeepsRunOutputBelowTheFloatingHeader: Story = {
   play: async ({ canvas }) => {
     const header = canvas.getByTestId('header');
+
     const picker = await canvas.findByRole('button', {
       name: `Terminal, ${webRun.name}`,
     });
+
     const terminal = await canvas.findByRole('region', {
       name: `${webRun.name} Terminal`,
     });
+
     const line = await within(terminal).findByText(outputText);
 
     await expect(picker.getBoundingClientRect().top).toBeGreaterThanOrEqual(
