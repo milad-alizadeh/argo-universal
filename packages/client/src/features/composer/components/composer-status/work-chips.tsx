@@ -1,6 +1,6 @@
 import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
-import { PhonePill } from '@repo/kit/primitives/status/pill';
+import { TrayEntry } from '@repo/kit/primitives/status/pill';
 import type { JSX } from 'react';
 import type { ComposerStatusProps, ComposerWork } from '../../utils/status';
 
@@ -23,14 +23,15 @@ function WorkChipPill({
   ...props
 }: WorkChipProps & { work: ComposerWork }): JSX.Element {
   return (
-    <PhonePill
+    <TrayEntry
+      place="beside"
       role="button"
       accessibilityLabel={`${props.label}: ${work.count}`}
       disabled={props.disabled}
       onPress={work.onPress}
     >
       <WorkChipContent {...props} work={work} />
-    </PhonePill>
+    </TrayEntry>
   );
 }
 

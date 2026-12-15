@@ -1,12 +1,7 @@
 import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import { cn } from '@repo/kit/utils';
 import { useState, type JSX, type ReactNode } from 'react';
-import {
-  Platform,
-  View,
-  type LayoutChangeEvent,
-  type ViewStyle,
-} from 'react-native';
+import { Platform, View, type ViewStyle } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated from 'react-native-reanimated';
 import { ComposerDraftScroll } from './composer-draft-scroll';
@@ -22,7 +17,6 @@ interface ComposerKeyboardFieldProps {
   // The scroll follows the caret, as it does when attachments share it with the editor.
   followsCaret: boolean;
   children: ReactNode;
-  onFieldLayout?: (event: LayoutChangeEvent) => void;
 }
 
 const inputInset = 14;
@@ -90,7 +84,6 @@ export function ComposerKeyboardField({
   attachments,
   followsCaret,
   children,
-  onFieldLayout,
 }: ComposerKeyboardFieldProps): JSX.Element {
   const { sides, row, setLeadingWidth, setTrailingWidth } = useFieldInsets(
     rowHeight,
@@ -109,7 +102,6 @@ export function ComposerKeyboardField({
           <View
             className={cn('min-w-0 justify-center', textInset)}
             style={{ minHeight: rowHeight }}
-            onLayout={onFieldLayout}
           >
             {children}
           </View>

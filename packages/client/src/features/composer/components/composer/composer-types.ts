@@ -4,6 +4,7 @@ import type {
   SuggestionResource,
   SuggestionSource,
 } from '@repo/kit/primitives/controls/rich-textarea';
+import type { TrayEntryPlace } from '@repo/kit/primitives/status/pill';
 import type { ReactNode, RefCallback } from 'react';
 import type {
   ElicitationFormProps,
@@ -92,7 +93,11 @@ export interface ComposerProps {
   // A Session's sign-in or launch callout, in the request's tray; a request takes its place while one is open.
   callout?: ReactNode;
   writtenPlan?: WrittenPlanValue;
-  phonePill?: ReactNode;
+  /*
+   * The Checkout's changes, drawn where the tray puts it: riding the Todos row, or taking a row of its own.
+   * The Composer owns the placing, so the caller need not know what else the tray holds.
+   */
+  changes?: (place: TrayEntryPlace) => ReactNode;
   onDraftChange: (draft: ComposerDraft) => void;
   onAttachImages: () => void;
   onAttachCamera?: () => void;

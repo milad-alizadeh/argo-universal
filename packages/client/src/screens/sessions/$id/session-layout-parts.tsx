@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import { conversationIsOpenHere } from '#features/composer';
+import type { ComposerProps } from '#features/composer';
 import {
   ArchivedBanner,
   SessionBandClaim,
@@ -8,29 +9,28 @@ import {
   type SessionWorkbench,
 } from '#features/sessions';
 import type { SessionLayout } from '#lib/product/session-layout';
-import { phoneChangesPill, sessionFeed } from './session-changes-pill';
+import { sessionChanges, sessionFeed } from './session-changes-entry';
 import { SessionComposer } from './session-composer';
 import type { OpenSessionViewProps } from './session-detail-view';
 
-// What the page holds for the Session's layout: the Inspector's tabs, the Workbench the band claims, and whether the window is wide.
+// What the page holds for the Session's layout: the Inspector's tabs and the Workbench the band claims.
 interface PageHolds {
   panels: SessionPanels;
   workbench: SessionWorkbench;
-  wide: boolean;
 }
 
 // The Session bar's lines are Workbench cards, in the column on a wide window and in the Workbench sheet on a phone.
 export const sessionParts = (
   props: OpenSessionViewProps,
-  { panels, workbench, wide }: PageHolds,
+  { panels, workbench }: PageHolds,
 ): React.ComponentProps<typeof SessionLayout> => {
   const conversation = props.composer.conversation;
   const draft = hasDraft(props);
 
   return {
     header: bandClaim(props, workbench),
-    feed: sessionFeed(props, panels, wide),
-    composer: sessionBottom(props, phoneChangesPill(props, panels, wide)),
+    feed: sessionFeed(props),
+    composer: sessionBottom(props, sessionChanges(props, panels)),
     conversation:
       draft && conversationIsOpenHere(conversation) ? conversation : undefined,
     panel: props.signInTerminal && <TerminalSignIn {...props.signInTerminal} />,
@@ -49,7 +49,7 @@ const hasDraft = (props: OpenSessionViewProps): boolean => !props.archived;
 
 function sessionBottom(
   props: OpenSessionViewProps,
-  phonePill: React.ReactNode,
+  changes: ComposerProps['changes'],
 ): React.ReactNode {
   if (props.archived)
     return (
@@ -59,5 +59,5 @@ function sessionBottom(
       />
     );
 
-  return <SessionComposer {...props} phonePill={phonePill} />;
+  return <SessionComposer {...props} changes={changes} />;
 }

@@ -3,6 +3,7 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { fn } from 'storybook/test';
+import { ChangesEntry } from '#features/changes';
 import { SessionLayout } from '#lib/product/session-layout';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { queuedPrompts } from '../prompt-queue/prompt-queue-fixtures';
@@ -22,6 +23,8 @@ import {
   conversationMicMutedComposer,
   conversationReadyComposer,
   conversationSpeakerMutedComposer,
+  conversationChangesSummary,
+  conversationWithoutPlanComposer,
 } from './composer-conversation-fixtures';
 import { conversationIsOpenHere } from './composer-edge';
 import { ConversationComposerPreview } from './composer-surface';
@@ -185,6 +188,30 @@ export const IosConversationIdle = phoneConversation(
   'ios',
   conversationComposer,
 );
+
+// A connected call over a Checkout that has changes: Todos and Changes share the Composer's foot.
+export const IosConversationChanges = phoneConversation('ios', {
+  ...conversationComposer,
+  changes: (place) => (
+    <ChangesEntry
+      summary={conversationChangesSummary}
+      place={place}
+      onPress={fn()}
+    />
+  ),
+});
+
+// The Checkout has changes but the Agent has no Todos: Changes is all the tray holds.
+export const IosConversationChangesOnly = phoneConversation('ios', {
+  ...conversationWithoutPlanComposer,
+  changes: (place) => (
+    <ChangesEntry
+      summary={conversationChangesSummary}
+      place={place}
+      onPress={fn()}
+    />
+  ),
+});
 
 export const IosConversationTyping = phoneConversation(
   'ios',

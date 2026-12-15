@@ -19,7 +19,7 @@ import { sessionPageBar } from './session-detail-view-bar.mocks';
 import {
   changedLongSession,
   changedSession,
-} from './session-detail-view-changes-pill.mocks';
+} from './session-detail-view-changes-entry.mocks';
 import { ConversationRehearsal } from './session-detail-view-conversation-rehearsal.mocks';
 import { ConversationReplayView } from './session-detail-view-conversation-replay.mocks';
 import {
@@ -253,13 +253,13 @@ export const PluginActionsOnPhone: Story = {
 };
 
 // The Checkout has changes: the Composer's Changes pill shows their files and lines, centred above it.
-export const ChangesPill: Story = {
+export const ChangesEntry: Story = {
   args: changedSession,
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 
 // A long Feed scrolled to its end: the last row rests above the Changes pill, and Jump to latest is gone.
-export const ChangesPillAtFeedEnd: Story = {
+export const ChangesEntryAtFeedEnd: Story = {
   args: changedLongSession,
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };

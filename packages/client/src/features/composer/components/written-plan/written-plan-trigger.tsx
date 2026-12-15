@@ -1,7 +1,7 @@
 import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import { Pill } from '@repo/kit/primitives/status/pill';
-import { PhonePill } from '@repo/kit/primitives/status/pill';
+import { TrayEntry } from '@repo/kit/primitives/status/pill';
 import type * as React from 'react';
 import { View } from 'react-native';
 
@@ -27,7 +27,8 @@ export function WrittenPlanTrigger(
 
 function PhonePlanTrigger(props: WrittenPlanTriggerProps): React.JSX.Element {
   return (
-    <PhonePill
+    <TrayEntry
+      place="beside"
       role="button"
       accessibilityLabel="Written plan"
       aria-expanded={props.open}
@@ -35,7 +36,7 @@ function PhonePlanTrigger(props: WrittenPlanTriggerProps): React.JSX.Element {
     >
       <Icon name="file-text" />
       <Text role="control">Written plan</Text>
-    </PhonePill>
+    </TrayEntry>
   );
 }
 

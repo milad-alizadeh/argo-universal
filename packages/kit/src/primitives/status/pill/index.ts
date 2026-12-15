@@ -2,4 +2,4 @@ export { Pill } from './pill';
 
 export type { PillProps } from './pill-props';
 
-export { PhonePill } from './phone-pill';
+export { TrayEntry, type TrayEntryPlace } from './tray-entry';

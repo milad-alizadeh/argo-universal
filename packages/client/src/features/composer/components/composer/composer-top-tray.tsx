@@ -1,8 +1,4 @@
-import { useContext } from 'react';
 import type * as React from 'react';
-import { ScrollView, View } from 'react-native';
-import { useReportComposerPills } from '#lib/product/composer-cover';
-import { ComposerColumnGutter } from '#lib/product/session-column';
 import { ComposerTodos } from '../composer-status/composer-status';
 import { WrittenPlan } from '../written-plan/written-plan';
 import type {
@@ -28,50 +24,31 @@ function hasPlan(layout: Pick<PlanLayout, 'props'>): boolean {
   return Boolean(shownWrittenPlan(layout) || hasLivePlan(layout));
 }
 
-// The Session's file changes, a pill above a phone's tray. Everything else sits in the tray, as on a wide window.
-export function ComposerChangesPill(
-  layout: Pick<ComposerLayout, 'wide' | 'props'>,
+/*
+ * The Session's file changes, drawn in the Composer's tray on every width: a plain group riding the Todos row, or,
+ * with no Todos, the tray's own row with a disclosure to the Changes view. It draws no Pill — the tray is already
+ * the surface, and the Composer carries none anywhere (owner, 2026-12-15).
+ */
+export function ComposerChangesBeside(
+  layout: Pick<ComposerLayout, 'props'>,
+): React.ReactNode {
+  return layout.props.changes?.('beside') ?? null;
+}
+
+export function ComposerChangesRow(
+  layout: Pick<ComposerLayout, 'props'>,
 ): React.JSX.Element | null {
-  return layout.wide || !layout.props.phonePill ? null : (
-    <ComposerTypography compact>
-      <ChangesPillRow pill={layout.props.phonePill} />
-    </ComposerTypography>
-  );
+  const changes = layout.props.changes?.('own');
+
+  return changes ? (
+    <ComposerTypography compact>{changes}</ComposerTypography>
+  ) : null;
 }
 
-const phonePillInset = 8;
-
-// The pill scrolls through the column gutter while keeping its resting inset.
-function ChangesPillRow({
-  pill,
-}: {
-  pill: React.ReactNode;
-}): React.JSX.Element {
-  const gutter = useContext(ComposerColumnGutter);
-
-  return (
-    <View
-      className="pb-1 web:z-2"
-      style={{ marginHorizontal: -gutter }}
-      onLayout={useReportComposerPills()}
-    >
-      <ScrollView
-        {...phoneScrollProps}
-        contentContainerStyle={{ paddingHorizontal: gutter + phonePillInset }}
-      >
-        {pill}
-      </ScrollView>
-    </View>
-  );
-}
-
-const phoneScrollProps = {
-  className: 'flex-none',
-  horizontal: true,
-  showsHorizontalScrollIndicator: false,
-  contentContainerClassName:
-    'min-h-7 flex-grow flex-row items-center justify-center gap-2 py-2',
-} as const;
+// Whether the tray holds Changes at all, beside the Todos or as its own row.
+export const hasTrayChanges = (
+  layout: Pick<ComposerLayout, 'props'>,
+): boolean => Boolean(layout.props.changes);
 
 export function ComposerPlans(layout: PlanLayout): React.JSX.Element {
   return (
@@ -86,7 +63,11 @@ function ComposerLivePlan(layout: LivePlanLayout): React.JSX.Element | null {
   const entries = livePlan(layout);
 
   return entries?.length ? (
-    <ComposerTodos entries={entries} disabled={layout.inactive} />
+    <ComposerTodos
+      entries={entries}
+      disabled={layout.inactive}
+      trailing={layout.changes}
+    />
   ) : null;
 }
 

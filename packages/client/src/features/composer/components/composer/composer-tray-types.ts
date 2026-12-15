@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { ComposerLayout, ComposerProps } from './composer-types';
 
 export type WrittenPlanLayout = Pick<ComposerLayout, 'composerId'> & {
@@ -8,7 +9,9 @@ export type WrittenPlanLayout = Pick<ComposerLayout, 'composerId'> & {
 };
 
 export type LivePlanLayout = Pick<ComposerLayout, 'inactive'> & {
-  props: Pick<ComposerProps, 'status' | 'phonePill'>;
+  props: Pick<ComposerProps, 'status' | 'changes'>;
+  // The Changes chip a phone's Todos row carries; nothing on a wide window, or with no changes.
+  changes?: ReactNode;
 };
 
 export type PlanLayout = WrittenPlanLayout & LivePlanLayout;

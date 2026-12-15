@@ -1,7 +1,10 @@
 import type { ChangesSummary } from '@repo/contracts';
 import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
-import { PhonePill } from '@repo/kit/primitives/status/pill';
+import {
+  TrayEntry,
+  type TrayEntryPlace,
+} from '@repo/kit/primitives/status/pill';
 import type * as React from 'react';
 import type { ReactElement } from 'react';
 import { Pressable } from 'react-native';
@@ -19,9 +22,11 @@ export const hasChanges = (
   summary: ChangesSummary | undefined,
 ): summary is ChangesSummary => !!summary?.files;
 
-export interface ChangesPillProps {
+export interface ChangesEntryProps {
   // The Checkout's changes, as the Inspector's Files view counts them; never a pull request's.
   summary: ChangesSummary;
+  // Where the Composer's tray puts it: riding the Todos row, or taking a row of its own.
+  place: TrayEntryPlace;
   onPress: () => void;
 }
 
@@ -42,22 +47,22 @@ function LineTotals({ summary }: { summary: ChangesSummary }): ReactElement {
 const pressableProps = ({
   summary,
   onPress,
-}: ChangesPillProps): React.ComponentProps<typeof Pressable> => ({
+}: ChangesEntryProps): React.ComponentProps<typeof Pressable> => ({
   role: 'button',
   hitSlop: 6,
   accessibilityLabel: pillLabel(summary),
   onPress,
 });
 
-// The Composer's entry to the Changes: the Checkout's files and line totals, one press from the Inspector's Changes tab.
-export function ChangesPill(props: ChangesPillProps): ReactElement {
+// The Composer tray's entry to the Changes: the Checkout's files and line totals, one press from the Changes view.
+export function ChangesEntry(props: ChangesEntryProps): ReactElement {
   return (
-    <PhonePill {...pressableProps(props)}>
+    <TrayEntry place={props.place} {...pressableProps(props)}>
       <Icon name="diff" tone="neutral" />
       <Text role="control" tone="muted">
         {filesLabel(props.summary.files)}
       </Text>
       <LineTotals summary={props.summary} />
-    </PhonePill>
+    </TrayEntry>
   );
 }

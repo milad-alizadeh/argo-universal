@@ -11,7 +11,7 @@ import {
 import { Text } from '@repo/kit/primitives/content/text';
 import { Chevron } from '@repo/kit/primitives/status/chevron';
 import { cn } from '@repo/kit/utils';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 interface TodosTriggerProps {
@@ -19,6 +19,8 @@ interface TodosTriggerProps {
   disabled: boolean;
   expanded: boolean;
   toggle: () => void;
+  // What rides the row before its chevron: a phone's Changes chip, and nothing on a wide window.
+  trailing?: ReactNode;
 }
 
 function TodosIcon(): JSX.Element {
@@ -54,6 +56,7 @@ function TodosRow(props: TodosTriggerProps): JSX.Element {
       <IconSizeContext value={{ size: 'sm', fixed: true }}>
         <TodosIcon />
         <TodosRowWords {...props} />
+        {props.trailing}
         <Chevron direction={props.expanded ? 'down' : 'up'} />
       </IconSizeContext>
     </Pressable>
@@ -64,13 +67,17 @@ function todosProgressLabel(entries: PlanEntry[]): string {
   return `${startedPlanSteps(countPlanSteps(entries))}/${entries.length}`;
 }
 
-function TodosRowWords({ entries }: TodosTriggerProps): JSX.Element {
+/*
+ * The step under way gives the row's width up to whatever rides it: with the Changes totals there, the count alone
+ * says where the Plan stands, and a step cut to a letter or two says nothing.
+ */
+function TodosRowWords({ entries, trailing }: TodosTriggerProps): JSX.Element {
   const current = entries.find((entry) => entry.status === 'in_progress');
 
   return (
     <View className="min-w-0 flex-1 flex-row flex-nowrap items-center gap-1.5">
       <TodosRowProgress entries={entries} />
-      {current && <TodosRowStep content={current.content} />}
+      {current && !trailing && <TodosRowStep content={current.content} />}
     </View>
   );
 }

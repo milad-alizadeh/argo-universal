@@ -11,6 +11,6 @@ export type { ChangesRevision } from './source/changes-source';
 export type { ChangesViewProps } from './view/changes-view-props';
 
 export {
-  ChangesPill,
+  ChangesEntry,
   hasChanges,
-} from './components/changes-pill/changes-pill';
+} from './components/changes-entry/changes-entry';

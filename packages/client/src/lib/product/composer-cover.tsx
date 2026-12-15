@@ -6,7 +6,6 @@ import {
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useState,
 } from 'react';
 import {
@@ -32,14 +31,11 @@ const composerFadeDepth = {
 // The Feed's gap between its last row and the Composer.
 const feedEndGap = '--spacing-6';
 
-// How far a pill, and Jump to latest above the Composer, sit above what is under them, on every device.
+// How far Jump to latest sits above the Composer, on every device.
 export const overlayGap = 12;
 
 // Above the Feed's edge fades. On native a frame without a style of its own is flattened away, and its fades then compete with an overlay on one level.
 export const overlayLayer = scrollFadeLayer + 1;
-
-// How far a pill lifts what floats above the Composer, such as Jump to latest: nothing while no pill is drawn.
-export const ComposerPillLift = createContext(0);
 
 // How far the Composer covers the Feed's end: its overlap, or under iOS 26's glass Composer, the whole Composer area.
 export const ComposerCover = createContext(composerOverlap);
@@ -61,20 +57,16 @@ export function useGlassComposer(): boolean {
 export interface FeedEndClearance {
   // The space after the Feed's last row, so it rests above the Composer and the pill over it.
   endSpace: number;
-  // How far above the Feed's bottom edge the Composer's top lies, with its pills and trays, which the Feed's fade ends at.
+  // How far above the Feed's bottom edge the Composer's top lies, with its trays, which the Feed's fade ends at.
   composerTop: number;
-  // How far above the Feed's bottom edge the Composer card's own top lies, below its pills and trays, which the Feed's fade starts at.
+  // Where the Feed's fade starts. Nothing floats above the Composer any more, so this is its top.
   cardTop: number;
-  // The `bottom` of Jump to latest: one gap above the Composer's top and above the pill, when there is one.
+  // The `bottom` of Jump to latest: one gap above the Composer's top.
   floatingBottom: number;
-  // The `bottom` of a pill: one gap above the Composer's top, whatever lifts.
-  pillBottom: number;
 }
 
 export function useFeedEndClearance(): FeedEndClearance {
   const cover = useContext(ComposerCover);
-  const lift = useContext(ComposerPillLift);
-  const pills = useContext(ComposerPills);
   const gap = useSpacing(feedEndGap);
   const fade = useContext(ComposerFeedFade);
 
@@ -84,17 +76,11 @@ export function useFeedEndClearance(): FeedEndClearance {
       : undefined;
 
   return {
-    // The measured cover already reaches the top of the phone tray; the pill's lift clears the pill above it.
-    endSpace:
-      feedEndSpace({
-        cover,
-        gap,
-        gradualFadeEnd,
-      }) + lift,
+    // The measured cover already reaches the top of the Composer's tray.
+    endSpace: feedEndSpace({ cover, gap, gradualFadeEnd }),
     composerTop: cover,
-    cardTop: Math.max(cover - (pills ?? 0), 0),
-    floatingBottom: cover + lift + overlayGap,
-    pillBottom: cover + overlayGap,
+    cardTop: cover,
+    floatingBottom: cover + overlayGap,
   };
 }
 
@@ -103,37 +89,15 @@ function useComposerFadeDepth(atEnd: boolean): number {
   return useSpacing(atEnd ? composerFadeDepth.atEnd : composerFadeDepth.away);
 }
 
-// Height of the phone Composer's pill row. Undefined outside a Session layout.
-const ComposerPills = createContext<number | undefined>(undefined);
-
-const ReportComposerPills = createContext<(height: number) => void>(() => {});
-
-// Share the Composer's cover and the phone tray's measured presence with the Feed.
+// Share the Composer's cover with the Feed.
 export function ComposerCoverProvider(props: {
   cover: number;
   children: ReactNode;
 }): React.JSX.Element {
-  const [pills, setPills] = useState(0);
-
   return (
     <ComposerCover.Provider value={props.cover}>
-      <ReportComposerPills.Provider value={setPills}>
-        <ComposerPills.Provider value={pills}>
-          {props.children}
-        </ComposerPills.Provider>
-      </ReportComposerPills.Provider>
+      {props.children}
     </ComposerCover.Provider>
-  );
-}
-
-// For the pill row's layout, which the Feed's fade reads; the row reports none once it is gone.
-export function useReportComposerPills(): (event: LayoutChangeEvent) => void {
-  const report = useContext(ReportComposerPills);
-  useEffect(() => (): void => report(0), [report]);
-
-  return useCallback(
-    (event: LayoutChangeEvent) => report(event.nativeEvent.layout.height),
-    [report],
   );
 }
 

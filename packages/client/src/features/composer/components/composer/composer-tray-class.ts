@@ -10,6 +10,13 @@ import { glassMaterial } from '@repo/kit/primitives/content/liquid-glass';
  */
 export const composerTrayFrameClass = 'self-stretch mx-7 web:mx-4.5 web:z-2';
 
+/*
+ * A phone's tray takes its side inset from the field's own radius (`phoneTrayInset`), as a style rather than a
+ * class, so the inset follows the bar's height: its sides then meet the field's straight edges instead of landing
+ * short of them, which is where the sliver in the field's top corner came from.
+ */
+export const composerPhoneTrayFrameClass = 'self-stretch';
+
 export const composerTrayClass = `${composerTrayFrameClass} bg-tray shadow-tray ${glassMaterial.fill} ${glassMaterial.edge} ${glassMaterial.frost}`;
 
 // A tray's row of pills: the status tray's on a wide window, the top tray's on a phone.

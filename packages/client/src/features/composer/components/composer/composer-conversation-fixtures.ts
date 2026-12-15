@@ -1,3 +1,4 @@
+import type { ChangesSummary } from '@repo/contracts';
 import type { ComposerMockProps } from '../../../../../mocks/composer-mock';
 import { readyComposer, startedSessionComposer } from './composer-fixtures';
 
@@ -73,4 +74,17 @@ export const callElsewhereComposer = {
     title: 'Fix flaky Feed sync test',
     onOpen: noop,
   },
+} satisfies ComposerFixture;
+
+// A Checkout with changes to show: what the Session's layout hands the Composer for its tray.
+export const conversationChangesSummary = {
+  files: 24,
+  additions: 12_000,
+  deletions: 400,
+} satisfies ChangesSummary;
+
+// A connected call with no Todos, so Changes takes the tray's one row.
+export const conversationWithoutPlanComposer = {
+  ...conversationComposer,
+  status: { plan: [] },
 } satisfies ComposerFixture;
