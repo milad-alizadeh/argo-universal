@@ -13,6 +13,8 @@ import { ServerAddress } from '@repo/contracts';
 import { productCompatibility } from '@repo/contracts/product-identity';
 import { jsonCodec } from './lib/json-codec';
 
+export { helpersFolderVariable } from './plugins/access/plugin-access-rules';
+
 const serverAddressFile = 'server.json';
 
 const controlTokenFile = 'control.token';

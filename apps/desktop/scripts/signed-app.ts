@@ -22,6 +22,20 @@ const rendererEntitlements = [jit];
 // And the microphone a Conversation listens through, for the app and its plain helper.
 export const appEntitlements = [jit, 'com.apple.security.device.audio-input'];
 
+/*
+ * Calendars and Reminders, which a hardened process needs before EventKit asks macOS for them: the app's, as macOS
+ * asks and keeps the grant under it, and argo-eventkit's, which asks while attributed to it (ADR-0082).
+ */
+export const eventKitEntitlements = [
+  'com.apple.security.personal-information.calendars',
+  'com.apple.security.personal-information.reminders',
+];
+
+// Where the programs Argo signs for Plugins sit in the app (ADR-0082).
+export const helpersFolder = 'Contents/Resources/helpers';
+
+export const eventKitHelper = 'argo-eventkit';
+
 // Who the app is, for the app alone: macOS offers its Apple Handoff activities under this team (ADR-0076).
 export const identityEntitlements = {
   'com.apple.application-identifier': `${appleTeam}.${bundleId}`,
@@ -43,10 +57,13 @@ export interface AppFacts {
   app: SignedCode;
   helper: SignedCode;
   renderer: SignedCode;
+  eventKit: SignedCode;
 }
 
 // What the app declares; a key that is missing or malformed declares nothing.
 const Declared = z.object({
+  NSCalendarsFullAccessUsageDescription: z.string().catch(''),
+  NSRemindersFullAccessUsageDescription: z.string().catch(''),
   NSUserActivityTypes: z.array(z.string()).catch([]),
   CFBundleURLTypes: z
     .array(z.object({ CFBundleURLSchemes: z.array(z.string()) }))
@@ -84,8 +101,28 @@ function runtimeChecks(
   ];
 }
 
+// What macOS needs before argo-eventkit can ask for Calendars and Reminders under the app (ADR-0082).
+const eventKitChecks = (
+  declared: z.infer<typeof Declared>,
+  eventKit: SignedCode,
+): Check[] => [
+  [
+    declared.NSCalendarsFullAccessUsageDescription !== '',
+    'It does not say why it asks for Calendar access.',
+  ],
+  [
+    declared.NSRemindersFullAccessUsageDescription !== '',
+    'It does not say why it asks for Reminders access.',
+  ],
+  [
+    new Set(eventKit.signature.split('\n')).has(`TeamIdentifier=${appleTeam}`),
+    `The EventKit helper is not signed by team ${appleTeam}.`,
+  ],
+  ...runtimeChecks('The EventKit helper', eventKit, eventKitEntitlements),
+];
+
 export function signedAppProblems(facts: AppFacts): string[] {
-  const { info, profile, app, helper, renderer } = facts;
+  const { info, profile, app, helper, renderer, eventKit } = facts;
   const signed = new Set(app.signature.split('\n'));
   const declared = Declared.parse(info);
 
@@ -119,10 +156,12 @@ export function signedAppProblems(facts: AppFacts): string[] {
     ],
     ...runtimeChecks('The app', app, [
       ...appEntitlements,
+      ...eventKitEntitlements,
       ...named(identityEntitlements),
     ]),
     ...runtimeChecks('The helper', helper, appEntitlements),
     ...runtimeChecks('The Renderer helper', renderer, rendererEntitlements),
+    ...eventKitChecks(declared, eventKit),
   ];
 
   return checks.flatMap(([holds, problem]) => (holds ? [] : [problem]));
@@ -180,6 +219,7 @@ export function checkSignedApp(app: string): void {
     app: signedCode(app),
     helper: helper(`${productName} Helper`),
     renderer: helper(`${productName} Helper (Renderer)`),
+    eventKit: signedCode(path.join(app, helpersFolder, eventKitHelper)),
   });
 
   if (problems.length > 0)

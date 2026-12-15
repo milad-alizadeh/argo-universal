@@ -43,6 +43,14 @@ const appDirectory = app.getAppPath();
 
 const cliDirectory = path.join(appDirectory, '../cli');
 
+// Programs Argo signs for Plugins: in the packaged App's Resources, or built into `.native` for a development run (forge.config.mts, ADR-0082).
+const builtHelpers = app.isPackaged
+  ? path.join(process.resourcesPath, 'helpers')
+  : path.join(appDirectory, '.native', 'helpers');
+
+const helpersDirectory =
+  process.platform === 'darwin' ? builtHelpers : undefined;
+
 const webExportDirectory = path.join(appDirectory, '../universal-app/dist');
 
 const windowOrigin = webDevelopmentUrl
@@ -76,6 +84,7 @@ const server = createActor(serverConnectionMachine, {
   input: {
     home,
     cliDirectory,
+    ...(helpersDirectory && { helpersDirectory }),
     askToKeepSessions: async (running): Promise<boolean> => {
       const { response } = await dialog.showMessageBox({
         type: 'question',

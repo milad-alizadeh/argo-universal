@@ -9,6 +9,8 @@ const signature = [
   'TeamIdentifier=47PZ65GHW6',
 ].join('\n');
 
+const bundleId = 'dev.argo.desktop';
+
 const jit = { 'com.apple.security.cs.allow-jit': true };
 
 const listening = { ...jit, 'com.apple.security.device.audio-input': true };
@@ -18,7 +20,20 @@ const identified = {
   'com.apple.developer.team-identifier': '47PZ65GHW6',
 };
 
-const app = { signature, entitlements: { ...listening, ...identified } };
+const personal = {
+  'com.apple.security.personal-information.calendars': true,
+  'com.apple.security.personal-information.reminders': true,
+};
+
+const app = {
+  signature,
+  entitlements: { ...listening, ...personal, ...identified },
+};
+
+const eventKit = {
+  signature: signature.replace(bundleId, 'argo-eventkit'),
+  entitlements: personal,
+};
 
 const helper = { signature, entitlements: listening };
 
@@ -27,21 +42,33 @@ const renderer = { signature, entitlements: jit };
 const unhardened = signature.replace('0x10000(runtime)', '0x0(none)');
 
 const info = {
-  CFBundleIdentifier: 'dev.argo.desktop',
+  CFBundleIdentifier: bundleId,
   LSMinimumSystemVersion: '15.0',
   NSUserActivityTypes: ['app.argo.place'],
   CFBundleURLTypes: [{ CFBundleURLName: 'Argo', CFBundleURLSchemes: ['argo'] }],
+  NSCalendarsFullAccessUsageDescription:
+    'Agents read and change your Calendar.',
+  NSRemindersFullAccessUsageDescription:
+    'Agents read and change your Reminders.',
 };
 
 const problems = (facts: Partial<AppFacts>): string[] =>
-  signedAppProblems({ info, profile: true, app, helper, renderer, ...facts });
+  signedAppProblems({
+    info,
+    profile: true,
+    app,
+    helper,
+    renderer,
+    eventKit,
+    ...facts,
+  });
 
 const appSigned = (changed: string): Partial<AppFacts> => ({
   app: { ...app, signature: changed },
 });
 
 const notAsEntitled =
-  'The app is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input, com.apple.application-identifier="47PZ65GHW6.dev.argo.desktop", com.apple.developer.team-identifier="47PZ65GHW6".';
+  'The app is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input, com.apple.security.personal-information.calendars, com.apple.security.personal-information.reminders, com.apple.application-identifier="47PZ65GHW6.dev.argo.desktop", com.apple.developer.team-identifier="47PZ65GHW6".';
 
 const entitled = (
   entitlements: AppFacts['app']['entitlements'],
@@ -65,7 +92,7 @@ describe('the check of the built Argo.app', () => {
     ],
     [
       'another signed identifier',
-      appSigned(signature.replace('dev.argo.desktop', 'Electron')),
+      appSigned(signature.replace(bundleId, 'Electron')),
       'Its signature is not for dev.argo.desktop.',
     ],
     [
@@ -100,13 +127,14 @@ describe('the check of the built Argo.app', () => {
     ],
     [
       'no microphone entitlement',
-      entitled({ ...jit, ...identified }),
+      entitled({ ...jit, ...personal, ...identified }),
       notAsEntitled,
     ],
     [
       'no JIT entitlement',
       entitled({
         'com.apple.security.device.audio-input': true,
+        ...personal,
         ...identified,
       }),
       notAsEntitled,
@@ -120,7 +148,11 @@ describe('the check of the built Argo.app', () => {
       notAsEntitled,
     ],
     // macOS then offers its activities without the team, and the iOS App shows nothing.
-    ['no identity entitlements', entitled(listening), notAsEntitled],
+    [
+      'no identity entitlements',
+      entitled({ ...listening, ...personal }),
+      notAsEntitled,
+    ],
     [
       'another application identifier',
       entitled({
@@ -150,6 +182,55 @@ describe('the check of the built Argo.app', () => {
       'a Renderer helper with the app’s entitlements',
       { renderer: { ...renderer, entitlements: listening } },
       'The Renderer helper is not entitled to exactly com.apple.security.cs.allow-jit.',
+    ],
+  ])('fails an app with %s', (_name, facts, problem) => {
+    expect(problems(facts)).toEqual([problem]);
+  });
+});
+
+describe('the check of what EventKit needs in Argo.app', () => {
+  it.each([
+    [
+      'no Calendars entitlement, without which macOS refuses EventKit access',
+      entitled({ ...listening, ...identified }),
+      notAsEntitled,
+    ],
+    [
+      'no Calendars usage description',
+      { info: { ...info, NSCalendarsFullAccessUsageDescription: undefined } },
+      'It does not say why it asks for Calendar access.',
+    ],
+    [
+      'no Reminders usage description',
+      { info: { ...info, NSRemindersFullAccessUsageDescription: '' } },
+      'It does not say why it asks for Reminders access.',
+    ],
+    [
+      'an EventKit helper of another team',
+      {
+        eventKit: {
+          ...eventKit,
+          signature: eventKit.signature.replace('47PZ65GHW6', 'not set'),
+        },
+      },
+      'The EventKit helper is not signed by team 47PZ65GHW6.',
+    ],
+    [
+      'an EventKit helper without the hardened runtime',
+      { eventKit: { ...eventKit, signature: unhardened } },
+      'The EventKit helper runs without the hardened runtime.',
+    ],
+    [
+      'an EventKit helper that disclaims nothing but lacks Reminders',
+      {
+        eventKit: {
+          ...eventKit,
+          entitlements: {
+            'com.apple.security.personal-information.calendars': true,
+          },
+        },
+      },
+      'The EventKit helper is not entitled to exactly com.apple.security.personal-information.calendars, com.apple.security.personal-information.reminders.',
     ],
   ])('fails an app with %s', (_name, facts, problem) => {
     expect(problems(facts)).toEqual([problem]);

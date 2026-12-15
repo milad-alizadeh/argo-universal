@@ -126,6 +126,7 @@ export interface CheckRunningInput {
 const serverInput = ({ context }: { context: ServerContext }): ServerInput => ({
   home: context.home,
   cliDirectory: context.cliDirectory,
+  helpersDirectory: context.helpersDirectory,
   askToKeepSessions: context.askToKeepSessions,
 });
 

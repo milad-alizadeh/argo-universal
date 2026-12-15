@@ -1,5 +1,13 @@
 import { realpath } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import {
+  basename,
+  delimiter,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  sep,
+} from 'node:path';
 import {
   isRefusedVariable,
   type ProcessCapability,
@@ -11,6 +19,9 @@ export type Roots = { data: string; projects: string[]; code: string | null };
 
 // The Server's variables every child gets (ADR-0030); everything else must be declared.
 const inheritedVariables = ['PATH', 'HOME', 'LANG', 'TMPDIR'];
+
+// The folder of programs Argo signs for Plugins, which the desktop App names to the Server (ADR-0082).
+export const helpersFolderVariable = 'ARGO_HELPERS_DIR';
 
 const missingCodes = new Set(['ENOENT', 'ENOTDIR']);
 
@@ -153,13 +164,31 @@ function allowVariable(name: string, declared: ReadonlySet<string>): void {
     throw new CapabilityRefusal(`${name} is not a declared variable`);
 }
 
+// Argo's helper folder comes first, so a program elsewhere on PATH never stands in for a helper (ADR-0082).
+const withHelpers = (
+  serverEnvironment: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv => {
+  const helpers = serverEnvironment[helpersFolderVariable];
+
+  if (!helpers) return serverEnvironment;
+
+  const path = [helpers, serverEnvironment.PATH]
+    .filter(Boolean)
+    .join(delimiter);
+
+  return { ...serverEnvironment, PATH: path };
+};
+
 const inherited = (
   serverEnvironment: NodeJS.ProcessEnv,
-): Record<string, string> =>
-  Object.fromEntries(
+): Record<string, string> => {
+  const environment = withHelpers(serverEnvironment);
+
+  return Object.fromEntries(
     inheritedVariables.flatMap((name) => {
-      const value = serverEnvironment[name];
+      const value = environment[name];
 
       return value === undefined ? [] : [[name, value]];
     }),
   );
+};

@@ -1,0 +1,10 @@
+{
+  "extends": "@argo/plugin-kit/tsconfig.test.json",
+  "include": [
+    "**/*.test.ts",
+    "mocks/**/*.ts",
+    "eventkit.ts",
+    "plugin.gen.d.ts",
+    "vitest.config.ts"
+  ]
+}

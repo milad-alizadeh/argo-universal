@@ -2,7 +2,12 @@ import path from 'node:path';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { productName } from '@repo/contracts/product-identity';
 import { macProvisioningProfile } from './provisioning-profile';
-import { appEntitlements, appFile } from './signed-app';
+import {
+  appEntitlements,
+  appFile,
+  eventKitEntitlements,
+  helpersFolder,
+} from './signed-app';
 import { keychainSigningIdentities, bundleId } from './signing-identity';
 
 type Packaging = NonNullable<ForgeConfig['packagerConfig']>;
@@ -18,14 +23,23 @@ const ownEntitlements = /\((GPU|Plugin|Renderer)\)\.app/;
  */
 const carried = `/${appFile}/Contents/Resources/`;
 
+// Except the programs Argo builds for Plugins, which are Argo's own and signed as the app is (ADR-0082).
+const helpers = `/${appFile}/${helpersFolder}/`;
+
 // The app's own entitlements: what its helpers have, and its identity.
 export const appEntitlementsFile = path.join(
   import.meta.dirname,
   'app-entitlements.plist',
 );
 
+// What the signer leaves with its publisher's signature.
+export const carriedAsPublished = (file: string): boolean =>
+  file.includes(carried) && !file.includes(helpers);
+
 const entitlementsFor = (file: string): string | string[] | undefined => {
   if (path.basename(file) === appFile) return appEntitlementsFile;
+
+  if (file.includes(helpers)) return [...eventKitEntitlements];
 
   return ownEntitlements.test(file) ? undefined : [...appEntitlements];
 };
@@ -39,7 +53,7 @@ export const argoSigning = (identity: string, profile: string): Signing => ({
   preAutoEntitlements: false,
   provisioningProfile: profile,
   preEmbedProvisioningProfile: true,
-  ignore: (file: string): boolean => file.includes(carried),
+  ignore: carriedAsPublished,
   optionsForFile: (file: string) => {
     const entitlements = entitlementsFor(file);
 
