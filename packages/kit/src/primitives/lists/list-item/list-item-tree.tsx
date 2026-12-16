@@ -45,20 +45,17 @@ function ThroughLanes(
   );
 }
 
-function ParentRail({ lanes }: InLanes<object>): ReactElement {
-  return (
-    <>
-      <View className={cn(railStart, lanes.rail, lanes.runsOn)} />
-      <View className={lanes.stub} />
-    </>
-  );
-}
-
-// The parent's rail beside this row; beside its last child the rail ends in an elbow across towards the row.
+/*
+ * The parent's rail beside this row, turning in an elbow across towards the row. Beside its last child the rail ends
+ * there; beside any other it runs on past the elbow to the next.
+ */
 function ParentLane({ last, lanes }: InLanes<{ last: boolean }>): ReactElement {
   return (
     <View pointerEvents="none" className={lanes.lane}>
-      {last ? <View className={lanes.elbow} /> : <ParentRail lanes={lanes} />}
+      {last ? null : (
+        <View className={cn(railStart, lanes.rail, lanes.runsOn)} />
+      )}
+      <View className={lanes.elbow} />
     </View>
   );
 }
