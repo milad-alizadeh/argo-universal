@@ -116,8 +116,8 @@ function inUseHere(record: PoolRecord, listed: readonly PoolDevice[]): number {
 }
 
 /*
- * The names of the booted Simulators the pool does not own: a person's own device, and one another tool such as arena-mobile's
- * Native Lane booted. Argo counts them and reports them, and never shuts one down or deletes it (ADR-0074).
+ * The names of the booted Simulators the pool does not own: a person's own device, and one some other tool on the Mac booted,
+ * whatever it is. Argo counts them and reports them, and never shuts one down or deletes it (ADR-0074).
  */
 export function outsideBooted(
   record: PoolRecord,
