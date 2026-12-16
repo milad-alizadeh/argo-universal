@@ -2,7 +2,13 @@ import { nextFrames } from '@repo/kit/mocks/next-frames';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
-import { expect, screen, waitFor } from 'storybook/test';
+import {
+  expect,
+  type MockInstance,
+  screen,
+  spyOn,
+  waitFor,
+} from 'storybook/test';
 import { cdp } from 'vitest/browser';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
 import { changesProps } from '../../../features/changes/view/changes-story.mocks';
@@ -16,8 +22,9 @@ import {
 } from './session-changes-scroll.test.mocks';
 import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
-  fileHeader,
   findFileHeader,
+  hundredsFirstFile,
+  hundredsOfChanges,
   manyChanges,
 } from './session-changes.test.mocks';
 
@@ -48,6 +55,8 @@ const fileOf = (lines: number, index: number): typeof recorded => ({
 });
 
 const longFiles = changesProps(fileLines.map(fileOf));
+
+const firstFile = '/repo/src/file-0.ts';
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesSticky',
@@ -136,7 +145,7 @@ const walkUp = (scroller: HTMLElement): Promise<number[]> =>
 // Down to the last file and back up, past diffs that landed on the way, some header is always at the top (#1895).
 export const HeaderStaysStuckBothWays: Story = {
   play: async () => {
-    await findFileHeader('/repo/src/file-0.ts');
+    await findFileHeader(firstFile);
     const scroller = await changesScroller();
 
     await expect(await walkDown(scroller)).toEqual([]);
@@ -156,14 +165,27 @@ export const FarDiffLoadsWithItsHeader: Story = {
   play: async () => {
     const lastFile = '/repo/src/module-60/index.ts';
 
-    await findFileHeader(lastFile);
+    await findFileHeader('/repo/src/module-1/index.ts');
     await spinnersGone();
     const scroller = await changesScroller();
 
     scroller.scrollTop = scroller.scrollHeight;
-    await nextFrames();
-    await expect(fileHeader(lastFile)).toBeInTheDocument();
+    await expect(await findFileHeader(lastFile)).toBeInTheDocument();
     await expect(spinners()).toHaveLength(0);
+  },
+};
+
+// Half the hundred and twenty files: more than a screen's worth of headers, far fewer than one per file.
+const nearbyHeaders = 60;
+
+// Each drawn header is laid out on every scroll, so a long Checkout draws the headers near the reader, not one per file.
+export const DrawsOnlyNearbyHeaders: Story = {
+  args: { changes: hundredsOfChanges },
+  play: async () => {
+    await findFileHeader(hundredsFirstFile);
+    await spinnersGone();
+
+    await expect(drawnHeaders().length).toBeLessThan(nearbyHeaders);
   },
 };
 
@@ -197,10 +219,50 @@ async function overlapsDown(scroller: HTMLElement): Promise<string[]> {
 // A stuck header gives way to the next one: as their edges meet it is pushed up, never drawn under (#2051).
 export const NextHeaderPushesTheStuckOne: Story = {
   play: async () => {
-    await findFileHeader('/repo/src/file-0.ts');
+    await findFileHeader(firstFile);
     const scroller = await changesScroller();
 
     await expect(await overlapsDown(scroller)).toEqual([]);
+  },
+};
+
+// Legend List's z-index for a sticky header's cell, and no other row's.
+const stickyZIndex = 1000;
+
+// Reads of a sticky cell's box since the spy began: each one lays the whole list out when a style has changed since the last.
+const stickyReads = (
+  boxes: MockInstance<Element['getBoundingClientRect']>,
+): number =>
+  boxes.mock.contexts.filter(
+    (cell) =>
+      cell instanceof HTMLElement && Number(cell.style.zIndex) >= stickyZIndex,
+  ).length;
+
+// An observer answers a style within the microtasks that follow it, before the list lays out or draws again.
+const observersAnswered = async (): Promise<void> => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
+
+// A row's own style, written by a code line or a fade, moves no header, so it doesn't measure the stuck one again.
+export const RowStyleLeavesTheStuckHeader: Story = {
+  play: async () => {
+    await findFileHeader(firstFile);
+    const scroller = await changesScroller();
+
+    scroller.scrollTop = wheelStep;
+    await waitFor(() => expect(holdsStuckHeader(scroller)).toBe(true));
+    const line = screen.getAllByTestId('diff-line')[0];
+    const boxes = spyOn(Element.prototype, 'getBoundingClientRect');
+
+    try {
+      if (line) line.style.opacity = '0.99';
+      await observersAnswered();
+
+      await expect(stickyReads(boxes)).toBe(0);
+    } finally {
+      boxes.mockRestore();
+    }
   },
 };
 

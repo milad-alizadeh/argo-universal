@@ -4,8 +4,11 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 // Legend List draws each sticky header in a cell with an inline z-index of this and up; no other row has one.
 const stickyZIndex = 1000;
 
+const isStickyZIndex = (zIndex: string | undefined): boolean =>
+  Number(zIndex ?? 0) >= stickyZIndex;
+
 const isStickyCell = (cell: Element): cell is HTMLElement =>
-  cell instanceof HTMLElement && Number(cell.style.zIndex) >= stickyZIndex;
+  cell instanceof HTMLElement && isStickyZIndex(cell.style.zIndex);
 
 const findStickyCells = (node: Element): HTMLElement[] =>
   [...node.querySelectorAll<HTMLElement>('[style*="z-index"]')].filter(
@@ -13,18 +16,16 @@ const findStickyCells = (node: Element): HTMLElement[] =>
   );
 
 /*
- * Every cell is a child of one row container, so once a sticky cell is found only that container's children are read.
- * Searching the whole list instead reads every line of every open diff, on each style a fold writes.
+ * Every cell is a child of one row container, so once a sticky cell is found only that container's children are read,
+ * even while none of them sticks. Searching the whole list instead reads every line of every open diff, on each style
+ * a fold writes.
  */
 function stickyCellReader(node: Element): () => HTMLElement[] {
   let rows: Element | null = null;
 
   return () => {
-    if (rows?.parentElement && node.contains(rows)) {
-      const cells = [...rows.children].filter(isStickyCell);
-
-      if (cells.length) return cells;
-    }
+    if (rows?.parentElement && node.contains(rows))
+      return [...rows.children].filter(isStickyCell);
 
     const cells = findStickyCells(node);
     rows = cells[0]?.parentElement ?? null;
@@ -85,14 +86,29 @@ const styleChanges: MutationObserverInit = {
   subtree: true,
   attributes: true,
   attributeFilter: ['style'],
+  attributeOldValue: true,
 };
 
+const wasSticky = (style: string | null): boolean =>
+  isStickyZIndex(/z-index:\s*(\d+)/.exec(style ?? '')?.[1]);
+
 /*
- * Watches one list node: each scroll, and each style Legend List writes as it swaps the stuck header or moves rows. The
- * styles a push writes itself are dropped, so they never call for another push (#2092).
+ * Only a sticky cell's own style places a header, so only a cell that is or was sticky calls for a push. A style written
+ * inside a row, by a code line or a fade, moves no header.
+ */
+const movesHeader = ({ target, oldValue }: MutationRecord): boolean =>
+  target instanceof HTMLElement &&
+  (isStickyCell(target) || wasSticky(oldValue));
+
+/*
+ * Watches one list node: each scroll, and each style Legend List writes as it swaps the stuck header or moves a header.
+ * The styles a push writes itself are dropped, so they never call for another push (#2092).
  */
 function watchNode(node: Element): () => void {
-  const observer = new MutationObserver(() => push());
+  const observer = new MutationObserver((records) => {
+    if (records.some(movesHeader)) push();
+  });
+
   const stickyCells = stickyCellReader(node);
 
   const push = (): void => {

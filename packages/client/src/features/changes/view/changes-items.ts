@@ -7,13 +7,15 @@ import { idle, settled } from './diff-pages-state';
  * a header per file, a separator between files, and under an opened file one row of every loaded page of its diff, so
  * the whole file scrolls sideways as one, then a status row when the load failed or the file has no lines to show. A
  * drawn `more` row, where a file's next page would go, asks for that page: the list draws rows only near the viewport.
- * Headers are always drawn, so they ask for nothing. Each file ends with an empty `end` row, where an opened file's
- * header stops sticking.
+ * Each file ends with an empty `end` row, where an opened file's header stops sticking.
  *
  * Every file holds the same rows whether it is open or folded and however many pages have loaded: a row with nothing
  * to show is an empty `gap`. A fold or a page then moves no other row to a new place in the list, and the list draws
- * again only the rows whose items changed. A row moved to a new place draws again, and every header and end is always
- * drawn (#1895), so with hundreds of files one press drew them all.
+ * again only the rows whose items changed.
+ *
+ * On the web, headers and ends are drawn only near the reader, like every other row (`FileList`): the list itself keeps
+ * the stuck header and the one before it drawn. Keeping every one drawn (#1895) laid out thousands of rows on each
+ * scroll of a long Checkout.
  */
 export type ChangesItem =
   | { kind: 'pendingHeader'; key: string; file: ChangedFile }
@@ -49,13 +51,11 @@ export interface ChangesItems {
   items: ChangesItem[];
   // The places in `items` of the opened files' headers and ends.
   sticky: number[];
-  // The rows the list keeps drawn, wherever it is scrolled: every header and every end.
-  drawn: string[];
 }
 
 /*
  * What a file's header shows of the reader's choices. They sit on the header's own item, so a press changes that one
- * item and the list draws that one row again; every other header and end stays drawn as it was (#1895).
+ * item and the list draws that one row again; every other drawn header and end stays as it was.
  */
 interface HeaderMarks {
   loading: boolean;
@@ -91,6 +91,8 @@ const gap = (slot: string, path: string): ChangesItem => ({
 });
 
 export const headerKey = (path: string): string => `header:${path}`;
+
+export const endKey = (path: string): string => `end:${path}`;
 
 const separatorBefore = (file: ChangedFile, index: number): ChangesItem[] =>
   index > 0 ? [{ kind: 'separator', key: `separator:${file.path}` }] : [];
@@ -150,7 +152,7 @@ const statusItem = (file: ChangedFile, diff: FileDiffPages): ChangesItem =>
 // Where an opened file's header is pushed off and stops sticking, so it never hangs over the folded files below.
 const endItem = (file: ChangedFile): ChangesItem => ({
   kind: 'end',
-  key: `end:${file.path}`,
+  key: endKey(file.path),
   path: file.path,
 });
 
@@ -218,11 +220,7 @@ export function changesItems(
 ): ChangesItems {
   const items = files.flatMap((file, index) => fileItems(file, lists, index));
 
-  return {
-    items,
-    sticky: stickyIndices(items, lists.folded),
-    drawn: items.flatMap((item) => (alwaysDrawn(item) ? [item.key] : [])),
-  };
+  return { items, sticky: stickyIndices(items, lists.folded) };
 }
 
 function sameItem(kept: ChangesItem, item: ChangesItem): boolean {
@@ -259,12 +257,6 @@ export function changesItemsKeeper(): (
     return { ...next, items: kept };
   };
 }
-
-// The list makes only a drawn row stick or push, and a row scrolled back to in one jump may not be drawn yet (#1895).
-const alwaysDrawn = (item: ChangesItem): boolean =>
-  item.kind === 'pendingHeader' ||
-  item.kind === 'header' ||
-  item.kind === 'end';
 
 const sticks = (item: ChangesItem, folded: ReadonlySet<string>): boolean =>
   (item.kind === 'end' && !folded.has(item.path)) ||

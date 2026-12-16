@@ -1,5 +1,5 @@
 import { layoutWidths } from '@repo/kit/mocks/story-layout';
-import { expect, screen, waitFor } from 'storybook/test';
+import { expect, screen, waitFor, within } from 'storybook/test';
 import type { FileDiff } from '#features/feed';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
 import { changesProps } from '../../../features/changes/view/changes-story.mocks';
@@ -219,6 +219,17 @@ export async function scrollUntil(
     },
     { timeout: 20_000, interval: 100 },
   );
+}
+
+// The Viewed mark beside a file's header: the nearest ancestor of the header that holds one.
+export function markOf(header: HTMLElement): HTMLElement {
+  for (let row = header.parentElement; row; row = row.parentElement) {
+    const mark = within(row).queryByRole('checkbox', { name: 'Viewed' });
+
+    if (mark) return mark;
+  }
+
+  throw new Error('Missing Viewed mark');
 }
 
 // The file list draws only the rows near the viewport, so a far file's header appears once the list scrolls to it.
