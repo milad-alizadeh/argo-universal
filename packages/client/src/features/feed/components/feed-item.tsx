@@ -10,7 +10,7 @@ import {
   type FeedViewItem,
 } from '../view/feed-view';
 import { ChildReply, ParentResult } from './child-reply';
-import { CommandRow } from './command-row/command-row';
+import { CommandTranscript } from './command-transcript/command-transcript';
 import { DelegatedFeedRow } from './delegated-feed-row';
 import { EditRow } from './edit-row/edit-row';
 import { FeedImageUrlContext } from './feed-image';
@@ -45,15 +45,10 @@ type ToolCall = Extract<FeedActivity, { type: 'tool_call' }>['row'];
 const hasContent = (row: ToolCall, type: string): boolean =>
   row.content.some((block) => block.type === type);
 
-const isCommand = (row: ToolCall): boolean =>
-  toolCallFacts(row).isCommand && hasContent(row, 'terminal');
-
 const isEdit = (row: ToolCall): boolean =>
   toolCallFacts(row).isEdit && hasContent(row, 'diff');
 
 function coreToolCallRow(row: ToolCall): React.JSX.Element {
-  if (isCommand(row)) return <CommandRow row={row} />;
-
   return isEdit(row) ? <EditRow row={row} /> : <ToolCallRow row={row} />;
 }
 
@@ -64,11 +59,18 @@ const explorationRow = (row: ToolCall): React.JSX.Element => (
   <ToolCallRow row={row} />
 );
 
-// Thoughts draw nothing in the Feed.
-const toolCallActivityRow = (
+// Thoughts draw nothing in the Feed; a command alone is a transcript of one, whose lines are Replaceable Slots.
+function toolCallActivityRow(
   activity: ToolCallActivity,
-): React.JSX.Element | null =>
-  activity.type === 'tool_call' ? toolCallRow(activity.row) : null;
+): React.JSX.Element | null {
+  if (activity.type !== 'tool_call') return null;
+
+  return toolCallFacts(activity.row).isCommand ? (
+    <CommandTranscript calls={[activity]} />
+  ) : (
+    toolCallRow(activity.row)
+  );
+}
 
 const FeedActivityRow = memo(function FeedActivityRow({
   activity,

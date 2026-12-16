@@ -11,7 +11,6 @@
         "packages/client/src/features/composer/components/composer-status/status-text.tsx",
         "packages/client/src/features/composer/components/start-session-in/server-location.tsx",
         "packages/client/src/features/connection/components/connection-banner/connection-banner.tsx",
-        "packages/client/src/features/feed/components/command-row/command-row.tsx",
         "packages/client/src/features/feed/components/diff-view/diff-file-header.tsx",
         "packages/client/src/features/feed/components/diff-view/diff-view.tsx",
         "packages/client/src/features/feed/components/edit-row/failed-edit.tsx",

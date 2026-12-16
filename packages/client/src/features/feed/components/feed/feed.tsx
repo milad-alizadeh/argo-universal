@@ -11,6 +11,7 @@ import { ComposerCover } from '#lib/product/composer-cover';
 import { NewSessionQuestion } from '#lib/product/new-session-question';
 import { useFeedTrayInset } from '#lib/product/session-column';
 import type { ImageUrl } from '../../hooks/use-blob-uri';
+import { FeedOutputModeProvider } from '../../stores/feed-output-mode';
 import type { FeedViewItem } from '../../view/feed-view';
 import { usePartialTranscripts } from '../../view/use-partial-transcripts';
 import { drawnFeedItems } from '../drawn-feed-item';
@@ -132,7 +133,11 @@ export function Feed({
 }: FeedProps): React.JSX.Element {
   const drawn = usePartialTranscripts(items, props.sessionId, partials);
 
-  return <DrawFeed {...props} items={drawn} />;
+  return (
+    <FeedOutputModeProvider>
+      <DrawFeed {...props} items={drawn} />
+    </FeedOutputModeProvider>
+  );
 }
 
 const DrawFeed = memo(function DrawFeed(
