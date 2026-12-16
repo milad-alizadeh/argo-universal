@@ -82,6 +82,10 @@ function LineText({ line, path }: LineProps): React.JSX.Element {
 
 const diffLineStep = 5;
 
+export function useDiffLineHeight(): number {
+  return useSpacingStep(diffLineStep);
+}
+
 const diffHunkGap = 6;
 
 function CodeLine(props: LineProps & { height: number }): React.JSX.Element {
@@ -179,7 +183,7 @@ function useDrawnLines(total: number): number {
 
 // Until every line is drawn the list keeps the whole diff's height, so nothing below it moves.
 function HunkList({ hunks, inline, path }: HunksProps): React.JSX.Element {
-  const lineHeight = useSpacingStep(diffLineStep);
+  const lineHeight = useDiffLineHeight();
   const contentHeight = useDiffContentHeight();
   const drawn = firstHunks(hunks, useDrawnLines(lineCount(hunks)));
 
@@ -236,7 +240,7 @@ export function DiffScroll(props: HunksProps): React.JSX.Element {
 
 // Non-inline diffs have one fixed-height row per line and a gap between hunks.
 export function useDiffContentHeight(): (hunks: readonly Hunk[]) => number {
-  const lineHeight = useSpacingStep(diffLineStep);
+  const lineHeight = useDiffLineHeight();
   const hunkGap = useSpacingStep(diffHunkGap);
 
   return useCallback(

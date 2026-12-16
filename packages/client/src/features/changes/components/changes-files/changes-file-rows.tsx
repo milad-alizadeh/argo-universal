@@ -1,10 +1,16 @@
 import { useViewability } from '@legendapp/list/react-native';
-import { DiffScroll } from '@repo/kit/primitives/content/code';
+import {
+  DiffScroll,
+  useDiffLineHeight,
+} from '@repo/kit/primitives/content/code';
+import { PathText } from '@repo/kit/primitives/content/path-text';
 import { Text } from '@repo/kit/primitives/content/text';
+import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { DiffFileHeader, isDeletedFile } from '#features/feed';
+import { diffLinesPerPage } from '../../source/changes-source';
 import { isSvgPath } from '../../view/changes-images';
 import type { ChangesItem } from '../../view/changes-items';
 import type {
@@ -62,6 +68,10 @@ export function ChangesRow({
   context,
 }: RowProps<ChangesItem['kind']>): React.JSX.Element {
   switch (item.kind) {
+    case 'pendingHeader':
+      return <PendingHeader path={item.file.path} />;
+    case 'pendingBody':
+      return <LoadingDiff file={item.file} />;
     case 'separator':
       return <SeparatorRow />;
     case 'end':
@@ -101,6 +111,34 @@ export function ChangesRow({
   }
 }
 
+function PendingHeader({ path }: { path: string }): React.JSX.Element {
+  return (
+    <View className="h-13 flex-row items-center bg-muted pl-11 pr-4 medium:h-11 medium:pl-9">
+      <PathText path={path} />
+    </View>
+  );
+}
+
+// Counts omit context and hunk gaps. Reserve only the changed lines that can fit on the first page.
+export function loadingHeight(file: ChangedFile, lineHeight: number): number {
+  const lines = Math.max(
+    1,
+    Math.min(diffLinesPerPage, file.added + file.removed),
+  );
+
+  return lines * lineHeight;
+}
+
+function LoadingDiff({ file }: { file: ChangedFile }): React.JSX.Element {
+  const height = loadingHeight(file, useDiffLineHeight());
+
+  return (
+    <View className="bg-card px-4 medium:bg-content" style={{ height }}>
+      {statusText('Loading diff…', 'muted')}
+    </View>
+  );
+}
+
 export const pageBoundaryHeight = 1;
 
 function SeparatorRow(): React.JSX.Element {
@@ -134,11 +172,15 @@ function HeaderRow({
         onViewedChange(path, next);
       }}
       accessory={
-        isSvgPath(path) && (
-          <SvgViewSwitch
-            lines={lines}
-            onLinesChange={(next) => setLines(path, next)}
-          />
+        item.loading ? (
+          <Spinner accessibilityLabel={`Loading diff for ${path}`} />
+        ) : (
+          isSvgPath(path) && (
+            <SvgViewSwitch
+              lines={lines}
+              onLinesChange={(next) => setLines(path, next)}
+            />
+          )
         )
       }
     />

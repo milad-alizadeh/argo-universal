@@ -40,6 +40,17 @@ const manyFiles = moduleFiles(60);
 if (fewFiles[0]?.path !== largeFile)
   throw new Error('Recorded catalog needs the long file first');
 
+const addedFile = fewFiles.find((file) => file.operation === 'add');
+
+const modifiedFile = fewFiles.find((file) => file.path === shortFile);
+
+if (!addedFile || !modifiedFile)
+  throw new Error('Recorded catalog needs an added and a modified file');
+
+export const addedPath = addedFile.path;
+
+export const twoFiles = changesProps([addedFile, modifiedFile]);
+
 const branchProps = { names: branchNames };
 
 export const fewChanges = { ...changesProps(fewFiles), branches: branchProps };

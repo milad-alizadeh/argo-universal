@@ -8,6 +8,8 @@ import {
 } from './session-changes-page.test.mocks';
 import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
+  addedPath,
+  twoFiles,
   drawnRows,
   fewChanges,
   firstDiff,
@@ -66,7 +68,7 @@ function FilePageStory(): JSX.Element {
 
 const firstPageArrived = new EventTarget();
 
-function FirstDiffStory(): JSX.Element {
+function FirstDiffStory({ pair = false }: { pair?: boolean }): JSX.Element {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const arrive = (): void => setReady(true);
@@ -75,7 +77,17 @@ function FirstDiffStory(): JSX.Element {
     return (): void => firstPageArrived.removeEventListener('load', arrive);
   }, []);
 
-  return <ChangesInspectorStory changes={ready ? fewChanges : firstDiff} />;
+  if (!pair)
+    return <ChangesInspectorStory changes={ready ? fewChanges : firstDiff} />;
+
+  const changes = ready
+    ? twoFiles
+    : {
+        ...twoFiles,
+        diffs: { ...twoFiles.diffs, [addedPath]: { pages: [], loading: true } },
+      };
+
+  return <ChangesInspectorStory changes={changes} />;
 }
 
 // The toolbar counts the whole comparison while the files arrive twenty at a time, until the last.
@@ -121,6 +133,26 @@ export const HeaderArrivesWithFirstDiffPage: Story = {
     await waitFor(() =>
       expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
     );
+  },
+};
+
+// A late first page must not move the next file under the reader's pointer.
+export const LaterFileReadyFirst: Story = {
+  render: () => <FirstDiffStory pair />,
+  play: async () => {
+    const next = await findFileHeader(shortFile);
+    await screen.findByRole('progressbar', { name: loadingMore });
+    const top = (): number => next.getBoundingClientRect().top;
+    const before = top();
+
+    firstPageArrived.dispatchEvent(new Event('load'));
+    await findFileHeader(addedPath);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('progressbar', { name: loadingMore }),
+      ).toBeNull(),
+    );
+    await expect(top()).toBe(before);
   },
 };
 
