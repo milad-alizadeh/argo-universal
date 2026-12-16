@@ -141,13 +141,17 @@ export const LaterFileReadyFirst: Story = {
   render: () => <FirstDiffStory pair />,
   play: async () => {
     const next = await findFileHeader(shortFile);
-    await screen.findByText('Loading diff…');
+    await screen.findByRole('progressbar', { name: loadingMore });
     const top = (): number => next.getBoundingClientRect().top;
     const before = top();
 
     firstPageArrived.dispatchEvent(new Event('load'));
     await findFileHeader(addedPath);
-    await waitFor(() => expect(screen.queryByText('Loading diff…')).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('progressbar', { name: loadingMore }),
+      ).toBeNull(),
+    );
     await expect(top()).toBe(before);
   },
 };

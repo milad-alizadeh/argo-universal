@@ -16,8 +16,8 @@ import { idle, settled } from './diff-pages-state';
  * drawn (#1895), so with hundreds of files one press drew them all.
  */
 export type ChangesItem =
-  | { kind: 'pending'; key: string; file: ChangedFile }
-  | { kind: 'loading'; key: string; file: ChangedFile }
+  | { kind: 'pendingHeader'; key: string; file: ChangedFile }
+  | { kind: 'pendingBody'; key: string; file: ChangedFile }
   | { kind: 'separator'; key: string }
   | { kind: 'end'; key: string; path: string }
   | { kind: 'gap'; key: string }
@@ -165,7 +165,7 @@ function diffItems(
   if (!diff)
     return [
       reserve
-        ? { kind: 'loading', key: `body:${path}`, file }
+        ? { kind: 'pendingBody', key: `body:${path}`, file }
         : gap('body', path),
       gap('more', path),
       gap('status', path),
@@ -202,7 +202,7 @@ function fileItems(
   return [
     ...separatorBefore(file, index),
     reserve
-      ? { kind: 'pending', key: headerKey(path), file }
+      ? { kind: 'pendingHeader', key: headerKey(path), file }
       : headerItem(file, lists, loading),
     ...diffItems(file, lists, { diff, reserve }),
     endItem(file),
@@ -262,11 +262,13 @@ export function changesItemsKeeper(): (
 
 // The list makes only a drawn row stick or push, and a row scrolled back to in one jump may not be drawn yet (#1895).
 const alwaysDrawn = (item: ChangesItem): boolean =>
-  item.kind === 'pending' || item.kind === 'header' || item.kind === 'end';
+  item.kind === 'pendingHeader' ||
+  item.kind === 'header' ||
+  item.kind === 'end';
 
 const sticks = (item: ChangesItem, folded: ReadonlySet<string>): boolean =>
   (item.kind === 'end' && !folded.has(item.path)) ||
-  ((item.kind === 'pending' || item.kind === 'header') &&
+  ((item.kind === 'pendingHeader' || item.kind === 'header') &&
     !folded.has(item.file.path));
 
 /*

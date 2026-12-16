@@ -26,7 +26,7 @@ import { fileHunks } from '../../view/file-hunks';
 import {
   ChangesRow,
   diffPageViewability,
-  loadingLines,
+  loadingHeight,
   pageBoundaryHeight,
   type RowContext,
   type ShownLines,
@@ -53,7 +53,8 @@ function useLineHeight(): (item: FileRow) => number | undefined {
 
   return useCallback(
     (item: FileRow) => {
-      if (item.kind === 'loading') return loadingLines(item.file) * lineHeight;
+      if (item.kind === 'pendingBody')
+        return loadingHeight(item.file, lineHeight);
 
       return item.kind === 'lines' ? height(fileHunks(item.pages)) : undefined;
     },

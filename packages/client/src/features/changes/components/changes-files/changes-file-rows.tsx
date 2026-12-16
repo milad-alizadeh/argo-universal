@@ -68,9 +68,9 @@ export function ChangesRow({
   context,
 }: RowProps<ChangesItem['kind']>): React.JSX.Element {
   switch (item.kind) {
-    case 'pending':
+    case 'pendingHeader':
       return <PendingHeader path={item.file.path} />;
-    case 'loading':
+    case 'pendingBody':
       return <LoadingDiff file={item.file} />;
     case 'separator':
       return <SeparatorRow />;
@@ -120,12 +120,17 @@ function PendingHeader({ path }: { path: string }): React.JSX.Element {
 }
 
 // Counts omit context and hunk gaps. Reserve only the changed lines that can fit on the first page.
-export function loadingLines(file: ChangedFile): number {
-  return Math.max(1, Math.min(diffLinesPerPage, file.added + file.removed));
+export function loadingHeight(file: ChangedFile, lineHeight: number): number {
+  const lines = Math.max(
+    1,
+    Math.min(diffLinesPerPage, file.added + file.removed),
+  );
+
+  return lines * lineHeight;
 }
 
 function LoadingDiff({ file }: { file: ChangedFile }): React.JSX.Element {
-  const height = loadingLines(file) * useDiffLineHeight();
+  const height = loadingHeight(file, useDiffLineHeight());
 
   return (
     <View className="bg-card px-4 medium:bg-content" style={{ height }}>

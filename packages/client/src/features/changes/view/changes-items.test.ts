@@ -165,7 +165,7 @@ describe('places in the list', () => {
     expect(keysOf(pending)).toEqual(keysOf(ready));
     expect(pending.drawn).toEqual(ready.drawn);
     expect(pending.items).toContainEqual(
-      expect.objectContaining({ kind: 'pending', key: 'header:/b' }),
+      expect.objectContaining({ kind: 'pendingHeader', key: 'header:/b' }),
     );
   });
 
