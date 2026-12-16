@@ -8,7 +8,7 @@ import { glassMaterial } from '@repo/kit/primitives/content/liquid-glass';
  * Each tray tucks under the card, so it is inset by the card's corner radius: any less and its side and hairline
  * show in the card's rounded corner. The web card is `rounded-2xl` (18px), a native one `rounded-sheet` (28px).
  */
-export const composerTrayFrameClass = 'self-stretch mx-7 web:mx-4.5 web:z-2';
+const composerTrayFrameClass = 'self-stretch mx-7 web:mx-4.5 web:z-2';
 
 /*
  * A phone's tray takes its side inset from the field's own radius (`phoneTrayInset`), as a style rather than a

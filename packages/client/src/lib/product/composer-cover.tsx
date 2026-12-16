@@ -32,7 +32,7 @@ const composerFadeDepth = {
 const feedEndGap = '--spacing-6';
 
 // How far Jump to latest sits above the Composer, on every device.
-export const overlayGap = 12;
+const overlayGap = 12;
 
 // Above the Feed's edge fades. On native a frame without a style of its own is flattened away, and its fades then compete with an overlay on one level.
 export const overlayLayer = scrollFadeLayer + 1;

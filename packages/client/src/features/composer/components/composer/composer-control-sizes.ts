@@ -20,11 +20,11 @@ export const conversationControlFadeDuration = 150;
  */
 export const phoneComposerBarHeight = 44;
 
-// The resting field is a capsule, so its radius is half the bar.
-export const phoneComposerBarRadius = phoneComposerBarHeight / 2;
-
-// The tray's side inset on a phone: the field's radius, where the tray's sides meet the field's straight edges.
-export const phoneTrayInset = phoneComposerBarRadius;
+/*
+ * The tray's side inset on a phone: the field's own radius, where the tray's sides meet the field's straight
+ * edges. The resting field is a capsule, so that radius is half the bar.
+ */
+export const phoneTrayInset = phoneComposerBarHeight / 2;
 
 // What stands between the tray and the field while a call is open here, where the tray no longer tucks under it.
 export const phoneTrayCallGap = 6;
