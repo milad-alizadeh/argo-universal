@@ -20,12 +20,16 @@ interface LaneSet {
   // A rail's box: its right border is the line.
   rail: string;
   /*
-   * A last child's turn from its parent's rail across towards the row: one box whose left and bottom borders are the
-   * rail and the stub, on the rail's line, so a rounded corner joins them.
+   * A child's turn from its parent's rail across towards the row: one box whose left and bottom borders are the rail
+   * and the stub, on the rail's line, so a rounded corner joins them. Beside a child that is not the last, the rail
+   * runs on behind it.
    */
   elbow: string;
-  // The stub from the parent's rail towards the row.
-  stub: string;
+  /*
+   * What the elbow takes beside a child that is not the last: only its turn, clear of the rail running on there, as the
+   * border colour is translucent in dark mode and a line drawn twice would show brighter.
+   */
+  onwardElbow: string;
   // That stub carried on across the child's own lane.
   ownStub: string;
   // The rail's column in the own lane, sized and positioned for the row.
@@ -43,13 +47,13 @@ const compactOwn: OwnLane = { lanes: '', box: 'w-4', above: 'flex-1' };
  * change one of those and change its set here.
  *
  * Paper "Issue row", a compact line: each level is a 16 lane. A rail is a 1px line 7 in from its lane's start, in the
- * border colour; a child's lane under its parent carries its rail and a stub across to its own lane, and a last
- * child's rail ends in an elbow there. The rail's box is 8 wide, so its right border lands on that line; an elbow's box
+ * border colour; a child's lane under its parent turns from its rail in an elbow across to its own lane, and a last
+ * child's rail ends there. The rail's box is 8 wide, so its right border lands on that line; an elbow's box
  * starts on that line, 7 in, and its left border is the rail. A parent's rail starts at the middle of its own line.
  *
  * A regular row reserves no lane of its own, so a tree never pushes its rows in. A parent's rail starts under its
  * leading mark and runs down from there, on the mark's centre. A child's lane is as wide as that mark and the
- * gap after it, so the child's mark starts where its parent's title does, and the stub meets the child's mark at its
+ * gap after it, so the child's mark starts where its parent's title does, and the elbow meets the child's mark at its
  * middle. The lanes give the row's gap back, since the mark follows them at once. A row with no leading mark keeps a
  * lane the mark's width for its rail, starting on its title's line.
  */
@@ -59,7 +63,7 @@ const laneSets = {
     rail: 'w-2 border-r border-border',
     elbow:
       'absolute top-0 bottom-1/2 right-0 left-1.75 -mb-px border-b border-l border-border',
-    stub: 'absolute top-1/2 right-0 left-2 h-px bg-border',
+    onwardElbow: 'left-2 border-l-0',
     ownStub: 'absolute inset-x-0 top-1/2 h-px bg-border',
     column: 'absolute inset-y-0 left-0 w-4',
     underMark: compactOwn,
@@ -70,7 +74,7 @@ const laneSets = {
     rail: 'w-3 border-r border-border',
     elbow:
       'absolute top-0 right-1.5 left-2.75 h-7 border-b border-l border-border wide-type:h-6.5',
-    stub: 'absolute top-7 right-1.5 left-3 -mt-px h-px bg-border wide-type:top-6.5',
+    onwardElbow: 'left-3 border-l-0',
     ownStub: 'hidden',
     column: 'grow w-6',
     underMark: {
@@ -86,11 +90,11 @@ const laneSets = {
     /*
      * The elbow turns on a curve, as the row's tile is rounded (rounded-xl, 14). The turn reaches 14 across and 20
      * down, so a radius of 14 would leave no straight stub into the row's mark; 8 (rounded-md) still reads as a curve
-     * on a 1px line and leaves 6 of stub.
+     * on a 1px line and leaves 6 of stub. Beside a child that is not the last, the elbow keeps only its curve, 8 tall.
      */
     elbow:
       'absolute top-0 right-1 left-1.75 h-5 rounded-bl-md border-b border-l border-border',
-    stub: 'absolute top-5 right-1 left-2 -mt-px h-px bg-border',
+    onwardElbow: 'top-3 h-2',
     ownStub: 'hidden',
     column: 'grow w-4',
     underMark: { lanes: '-my-2.5 -mr-2.5', box: 'w-0', above: 'h-7.5' },
