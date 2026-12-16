@@ -1,5 +1,5 @@
 import type { PlanEntry } from '@repo/contracts';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTodosReveal } from '../../hooks/use-todos-reveal';
@@ -9,6 +9,8 @@ import { createTodosTrigger } from './todos-trigger';
 export interface ComposerTodosProps {
   entries: PlanEntry[];
   disabled: boolean;
+  // What rides the row before its chevron: a phone's Changes chip.
+  trailing?: ReactNode;
 }
 
 type TodosReveal = ReturnType<typeof useTodosReveal>;

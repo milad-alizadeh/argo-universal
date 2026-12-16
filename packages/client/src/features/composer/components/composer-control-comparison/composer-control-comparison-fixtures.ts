@@ -2,7 +2,7 @@ import { defaultEffortConfiguration } from '../composer-configuration/composer-c
 import { runningWork } from '../composer-status/composer-status-fixtures';
 import { runningTodos } from '../composer-status/composer-todos-fixtures';
 import { smartZoneContext } from '../composer-status/context-control-fixtures';
-import type { ComposerPillComparisonProps } from './composer-pill-comparison.mocks';
+import type { ComposerControlComparisonProps } from './composer-control-comparison.mocks';
 
 export const sharedControls = {
   configuration: defaultEffortConfiguration.configuration,
@@ -17,4 +17,4 @@ export const sharedControls = {
   },
   entries: runningTodos.entries,
   disabled: false,
-} satisfies ComposerPillComparisonProps;
+} satisfies ComposerControlComparisonProps;

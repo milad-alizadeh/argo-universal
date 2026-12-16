@@ -14,7 +14,6 @@ import { oversizedAttachments, sendButtonState } from './composer-conditions';
 import { conversationIsOpenHere } from './composer-edge';
 import { useComposerLayout } from './composer-layout';
 import { ComposerTray } from './composer-tray';
-import { ComposerChangesPill } from './composer-trays';
 import type { ComposerProps } from './composer-types';
 import { ComposerTypography } from './composer-typography';
 
@@ -51,7 +50,6 @@ function ComposerBody(input: ComposerProps): React.JSX.Element {
 
   return (
     <View nativeID={layout.composerId} className={useComposerClass()}>
-      <ComposerChangesPill {...layout} />
       <ComposerTray {...layout} />
       <ComposerControls key={props.queueEdit?.id ?? 'draft'} {...layout} />
       {Platform.OS === 'web' ? (

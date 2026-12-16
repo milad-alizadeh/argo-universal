@@ -14,7 +14,7 @@ import {
   type ComposerStatusProps,
 } from '../composer-status/composer-status';
 
-export interface ComposerPillComparisonProps {
+export interface ComposerControlComparisonProps {
   configuration: ComposerConfigurationProps;
   status: ComposerStatusProps;
   entries: PlanEntry[];
@@ -28,8 +28,8 @@ const comparisonCaption = (
   </Text>
 );
 
-export function ComposerPillComparison(
-  props: ComposerPillComparisonProps,
+export function ComposerControlComparison(
+  props: ComposerControlComparisonProps,
 ): ReactElement {
   return (
     <View className="w-full gap-2">
@@ -46,7 +46,7 @@ export function ComposerPillComparison(
 function ComparisonRow({
   disabled = false,
   ...props
-}: ComposerPillComparisonProps): ReactElement {
+}: ComposerControlComparisonProps): ReactElement {
   const controls = { configuration: props.configuration, disabled };
   const status = { status: props.status, disabled };
 
@@ -62,7 +62,7 @@ function ComparisonRow({
 
 /* Clear themed space around the real menu trigger is the public paint audit's backdrop. */
 export function CompactMenuSurface(
-  props: ComposerPillComparisonProps,
+  props: ComposerControlComparisonProps,
 ): ReactElement {
   return (
     <View className="bg-card items-start p-10">

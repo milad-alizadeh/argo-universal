@@ -9,7 +9,7 @@ import {
   type JSX,
   type ReactNode,
 } from 'react';
-import { StyleSheet, View, type ViewProps } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import {
@@ -30,6 +30,7 @@ import {
   composerFieldControlSize,
   conversationControlGap,
   conversationControlFadeDuration,
+  phoneComposerBarHeight,
 } from './composer-control-sizes';
 import { ComposerCallPointer } from './composer-conversation-pointer';
 import { conversationIsOpenHere } from './composer-edge';
@@ -43,8 +44,6 @@ interface ConversationSurfaceProps {
   platform: 'ios' | 'android';
   ownsPrimary: boolean;
   keyboardOpen: boolean;
-  callDiameter: number;
-  onFieldLayout: ViewProps['onLayout'];
   layout: CardLayout;
   field: ComponentProps<typeof RichTextarea>;
   conversation: ComposerConversation | undefined;
@@ -63,7 +62,7 @@ const enter = FadeIn.duration(conversationControlFadeDuration).reduceMotion(
 const geometry = {
   ios: {
     gapWidth: conversationControlGap,
-    call: composerFieldControlSize.hitSize,
+    call: phoneComposerBarHeight,
   },
   android: {
     gapWidth: 8,
@@ -87,7 +86,7 @@ export function ConversationComposerSurface(
   const muteCount = platform === 'ios' && layout.wide ? 2 : 1;
   const trailingSlots = conversation?.kind === 'connected' ? muteCount : 0;
 
-  const callDiameter = platform === 'ios' ? props.callDiameter : size.call;
+  const callDiameter = size.call;
 
   const trailingWidth =
     callDiameter + trailingSlots * (callDiameter + size.gapWidth);
@@ -186,19 +185,12 @@ function ConversationDraft(props: DraftProps): JSX.Element {
   // A call open here holds the field to one row, whatever is written and whatever the keyboard does.
   const holdsOneRow = conversationIsOpenHere(layout.props.conversation);
 
-  // Measured while empty, at one line: the call's buttons take its height.
-  const measure =
-    platform === 'ios' && !conversationHasDraft(layout.props.draft)
-      ? props.onFieldLayout
-      : undefined;
-
   return (
     <ComposerKeyboardField
       rowHeight={geometry[platform].call}
       attachments={<ComposerAttachments {...layout} />}
       followsCaret={hasAttachments}
       expandsWithKeyboard={!holdsOneRow}
-      onFieldLayout={measure}
       leading={
         layout.props.queueEdit ? (
           <ComposerAttachmentOrCancel {...layout} />

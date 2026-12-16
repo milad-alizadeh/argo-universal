@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { SessionColumn } from '#lib/product/session-column';
-import { sharedControls } from './composer-pill-comparison-fixtures';
+import { sharedControls } from './composer-control-comparison-fixtures';
 import {
   CompactMenuSurface as CompactMenuSurfaceFixture,
-  ComposerPillComparison,
-} from './composer-pill-comparison.mocks';
+  ComposerControlComparison,
+} from './composer-control-comparison.mocks';
 
 const meta = {
-  title: 'Composer/ComposerPillComparison',
-  component: ComposerPillComparison,
+  title: 'Composer/ComposerControlComparison',
+  component: ComposerControlComparison,
   decorators: [
     (Story): ReactElement => (
       <SessionColumn>
@@ -24,7 +24,7 @@ const meta = {
     entries: { control: false },
     disabled: { control: 'boolean' },
   },
-} satisfies Meta<typeof ComposerPillComparison>;
+} satisfies Meta<typeof ComposerControlComparison>;
 
 export default meta;
 

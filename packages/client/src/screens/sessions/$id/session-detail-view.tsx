@@ -231,7 +231,6 @@ function OpenSessionBody({
   phone,
   ...props
 }: SessionBodyProps): React.JSX.Element {
-  const wide = useContentWide();
   const nativeInspector = use(NativeInspectorPlace);
 
   const work = useWorkPanels(
@@ -250,11 +249,7 @@ function OpenSessionBody({
     [content, panels, bar],
   );
 
-  const layout = sessionParts(withWork(props, work), {
-    panels,
-    workbench,
-    wide,
-  });
+  const layout = sessionParts(withWork(props, work), { panels, workbench });
 
   return (
     <>

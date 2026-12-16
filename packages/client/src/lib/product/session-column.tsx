@@ -41,7 +41,7 @@ type ColumnPaneProps = Pick<
   'fill' | 'shrink' | 'pointerEvents' | 'children'
 >;
 
-export const ComposerColumnGutter = createContext(0);
+const ComposerColumnGutter = createContext(0);
 
 export const WideColumnGutter = createContext<number | undefined>(undefined);
 

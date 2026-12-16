@@ -8,7 +8,14 @@ import { glassMaterial } from '@repo/kit/primitives/content/liquid-glass';
  * Each tray tucks under the card, so it is inset by the card's corner radius: any less and its side and hairline
  * show in the card's rounded corner. The web card is `rounded-2xl` (18px), a native one `rounded-sheet` (28px).
  */
-export const composerTrayFrameClass = 'self-stretch mx-7 web:mx-4.5 web:z-2';
+const composerTrayFrameClass = 'self-stretch mx-7 web:mx-4.5 web:z-2';
+
+/*
+ * A phone's tray takes its side inset from the field's own radius (`phoneTrayInset`), as a style rather than a
+ * class, so the inset follows the bar's height: its sides then meet the field's straight edges instead of landing
+ * short of them, which is where the sliver in the field's top corner came from.
+ */
+export const composerPhoneTrayFrameClass = 'self-stretch';
 
 export const composerTrayClass = `${composerTrayFrameClass} bg-tray shadow-tray ${glassMaterial.fill} ${glassMaterial.edge} ${glassMaterial.frost}`;
 

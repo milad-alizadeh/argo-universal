@@ -1,9 +1,8 @@
-import type { PlanEntry } from '@repo/contracts';
 import type { JSX } from 'react';
 import { View } from 'react-native';
 import { useContentWide } from '#lib/product/content-layout';
 import type { ComposerStatusProps } from '../../utils/status';
-import { StatusTodos } from './composer-todos';
+import { StatusTodos, type ComposerTodosProps } from './composer-todos';
 import { ContextControl } from './context-control';
 import { UsageControl } from './usage-control';
 import { WorkChips } from './work-chips';
@@ -16,10 +15,7 @@ export interface StatusControlsProps {
   disabled: boolean;
 }
 
-export function ComposerTodos(props: {
-  entries: PlanEntry[];
-  disabled: boolean;
-}): JSX.Element {
+export function ComposerTodos(props: ComposerTodosProps): JSX.Element {
   return <StatusTodos {...props} />;
 }
 

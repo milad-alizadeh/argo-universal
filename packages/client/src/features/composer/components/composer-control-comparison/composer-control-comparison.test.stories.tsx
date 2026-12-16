@@ -1,16 +1,13 @@
-import {
-  nativeGlassFixture,
-  nativeMaterialLabel,
-} from '@repo/kit/mocks/native-glass';
+import { nativeGlassFixture } from '@repo/kit/mocks/native-glass';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { LiquidGlassPlatform } from '@repo/kit/primitives/content/liquid-glass';
 import type { Decorator, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { sharedControls } from './composer-pill-comparison-fixtures';
+import { sharedControls } from './composer-control-comparison-fixtures';
 import comparisonMeta, {
   SharedControls,
-} from './composer-pill-comparison.stories';
+} from './composer-control-comparison.stories';
 
 const native = nativeGlassFixture();
 
@@ -22,7 +19,7 @@ const withNativeGlass: Decorator = (Story): ReactElement => (
 
 const meta = {
   ...comparisonMeta,
-  title: 'Tests/Composer/ComposerPillComparison',
+  title: 'Tests/Composer/ComposerControlComparison',
   globals: { mode: 'light' },
   decorators: [...comparisonMeta.decorators, withNativeGlass],
 };
@@ -108,30 +105,27 @@ export const ModelRetainsItsConfigurationOverlay: Story = {
   },
 };
 
-const glassControls = [agentsLabel, tasksLabel];
-
-const plainControls = [modelLabel, 'Mode', 'Context window'];
-
-// The Plan is the tray's own row on every width, never a glass pill.
-const materialGroups: [string[], string[]] = [
-  glassControls,
-  [...plainControls, 'Todos'],
+/*
+ * No control in the Composer area stands on a material of its own: the tray and the field are already surfaces,
+ * and the Composer carries no Pill anywhere (owner, 2026-12-15). Jump to latest, which floats over the Feed, is
+ * the one exception and lives outside this comparison.
+ */
+const plainControls = [
+  agentsLabel,
+  tasksLabel,
+  modelLabel,
+  'Mode',
+  'Context window',
+  'Todos',
 ];
 
 async function expectMaterialPolicy(
   canvas: ReturnType<typeof within>,
 ): Promise<void> {
-  const [glass, plain] = materialGroups;
+  for (const name of plainControls) {
+    const button = canvas.getByRole('button', { name });
 
-  for (const name of glass)
-    await waitFor(() =>
-      expect(
-        canvas.getByRole('button', { name }).closest('[role="group"]'),
-      ).toHaveAttribute('aria-label', nativeMaterialLabel),
-    );
-
-  for (const name of plain)
-    await expect(
-      within(canvas.getByRole('button', { name })).queryByRole('group'),
-    ).toBeNull();
+    await expect(within(button).queryByRole('group')).toBeNull();
+    await expect(button.closest('[role="group"]')).toBeNull();
+  }
 }

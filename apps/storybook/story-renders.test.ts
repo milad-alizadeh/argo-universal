@@ -82,7 +82,7 @@ const drawAuditedStory = async (
   story: ComposedStory,
 ): Promise<DrawnStory> => {
   if (
-    !file.endsWith('/composer-pill-comparison.stories.tsx') ||
+    !file.endsWith('/composer-control-comparison.stories.tsx') ||
     name !== 'CompactMenuSurface'
   )
     return drawStory(story);

@@ -16,8 +16,10 @@ import type {
 } from './composer-tray-types';
 
 export {
-  ComposerChangesPill,
+  ComposerChangesBeside,
+  ComposerChangesRow,
   ComposerPlans,
+  hasTrayChanges,
   hasTrayPlan,
 } from './composer-top-tray';
 

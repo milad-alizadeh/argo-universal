@@ -1,13 +1,13 @@
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import type * as React from 'react';
-import { createContext, useContext, useState } from 'react';
-import { Platform, View, type LayoutChangeEvent } from 'react-native';
+import { createContext, useContext } from 'react';
+import { Platform, View } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
-import { composerFieldControlSize } from './composer-control-sizes';
+import { phoneComposerBarHeight } from './composer-control-sizes';
 import { ConversationComposerSurface } from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { conversationIsOpenHere } from './composer-edge';
@@ -96,24 +96,22 @@ function MobileComposerSurface(
     nativeActions: boolean;
   },
 ): React.JSX.Element {
-  const [fieldHeight, setFieldHeight] = useState<number>(
-    composerFieldControlSize.hitSize,
-  );
-
   // A call open here keeps the Composer's size: the keyboard opens over it without resizing it.
   const keyboardOpen =
     useKeyboardState((state) => state.isVisible) &&
     !conversationIsOpenHere(props.layout.props.conversation);
 
-  const measure = (event: LayoutChangeEvent): void =>
-    setFieldHeight(event.nativeEvent.layout.height);
-
+  /*
+   * The field and the circles beside it take their height from the one bar constant rather than from the field's
+   * own layout. Measuring it put a React Native height on SwiftUI's glass row, so a fraction of a point between
+   * the two drew the circles off the field's baseline (#3272).
+   */
   return (
     <View className="relative w-full min-h-0 shrink">
       {props.nativeActions && (
         <NativeConversationActions
           layout={props.layout}
-          diameter={fieldHeight}
+          diameter={phoneComposerBarHeight}
           expanded={
             keyboardOpen || props.layout.props.draft.attachments.length > 0
           }
@@ -122,8 +120,6 @@ function MobileComposerSurface(
       <ConversationComposerSurface
         {...props}
         keyboardOpen={keyboardOpen}
-        callDiameter={fieldHeight}
-        onFieldLayout={measure}
         conversation={props.layout.props.conversation}
         ownsPrimary={props.nativeActions}
       />

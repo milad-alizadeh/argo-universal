@@ -1,7 +1,7 @@
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { View } from 'react-native';
-import { Composer } from '#features/composer';
+import { Composer, type ComposerProps } from '#features/composer';
 import { SessionCallout, StoppedTurnCallout } from '#features/sessions';
 import { filledClass, useSessionFill } from '#lib/product/session-fill';
 import { composerUnderQuestion } from './composer-under-question';
@@ -19,7 +19,7 @@ function composerCallout({
 type SessionComposerProps = Pick<
   OpenSessionViewProps,
   'elicitation' | 'composer' | 'callout' | 'stoppedTurn'
-> & { phonePill?: React.ReactNode };
+> & { changes?: ComposerProps['changes'] };
 
 export function SessionComposer(
   props: SessionComposerProps,
@@ -31,7 +31,7 @@ export function SessionComposer(
     <View className={cn('w-full items-center', filled && filledClass)}>
       <Composer
         {...composerUnderQuestion(props.composer, props.elicitation)}
-        phonePill={props.phonePill}
+        changes={props.changes}
         callout={composerCallout(props)}
       />
     </View>
