@@ -34,7 +34,7 @@ const editAndCommand = recordedFeedMocks.filter(
   (mock) => mock.recording === 'edit-and-command',
 );
 
-export const commandMocks = editAndCommand.map((mock) => ({
+const commandMocks = editAndCommand.map((mock) => ({
   agent: mock.agent,
   row: required(toolCallRows(mock.rows).find(isCommand), 'a command'),
 }));
