@@ -372,7 +372,7 @@ The Simulator devices the Engine made, each lent to at most one Checkout at a ti
 _Avoid_: Spare simulators, device farm
 
 **Outside Simulator**:
-A booted Simulator on the Server Device that the Simulator Pool does not own: one a person booted, or another tool such as arena-mobile's Native Lane. Argo counts it against the Mac's cap of Simulators in use and names it in the device list and in a refused lease, and never boots, shuts down or deletes one by itself; only a person shuts one down.
+A booted Simulator on the Server Device that the Simulator Pool does not own: one a person booted, or one a repository's own Simulator tooling booted. Argo counts it against the Mac's cap of Simulators in use and names it in the device list and in a refused lease, and never boots, shuts down or deletes one by itself; only a person shuts one down.
 _Avoid_: Foreign simulator, external device, rogue simulator
 
 **Change**:

@@ -98,7 +98,7 @@ const runs: ArgoInstruction = {
     "To start, restart or check the Project's app or a dev server, use run.status, run.start and run.restart " +
     'through the operation_run tool of the Argo MCP server. Never start one as a background command. ' +
     'If the Checkout has no .argo/run.json, write one with run.draft first, or edit it, then start the Run. ' +
-    'Read its output with run.logs or terminal.read. Send keys to a Run, such as r to reload Expo, with terminal.send. ' +
+    'Read its output with run.logs or terminal.read. Send keys to a Run, such as the one its dev server reloads on, with terminal.send. ' +
     'Background commands remain fine for one-off work such as builds and test runs, as Background Tasks says.',
 };
 
@@ -113,16 +113,22 @@ const backgroundTasks: ArgoInstruction = {
     'When Argo runs the command itself, it also stops whatever the command left running.',
 };
 
-// Agents made a Simulator per task with `simctl create` and never deleted it: 281 GB on one Mac (ADR-0074).
+/*
+ * Agents made a Simulator per task with `simctl create` and never deleted it: 281 GB on one Mac (ADR-0074).
+ *
+ * Every Agent is given this, in whatever repository its Session works, so it names no project's tool, runner or package
+ * manager: to a Session working anywhere else those read as advice about somebody else's stack, and the rule they carry goes
+ * with them. It binds by what a tool does instead, which covers the ones Argo has never heard of.
+ */
 const simulators: ArgoInstruction = {
   name: 'Simulators',
   text:
-    "Never create, clone or delete an iOS Simulator device yourself. To get one, run simulator.lease through the operation_run tool of the Argo MCP server with this Session's sessionId; " +
-    'it returns the UDID of a device Argo lends this Checkout, the same one each time. ' +
-    'Pass that UDID to every tool and recording: simctl, `xcodebuild -destination id=<UDID>`, `expo run:ios --device <UDID>` and `agent-device --udid <UDID>`, never a bare `expo run:ios` or `bun run ios`. ' +
+    "Never create, clone, boot or delete an iOS Simulator device yourself. To get one, run simulator.lease through the operation_run tool of the Argo MCP server with this Session's sessionId; " +
+    'it returns the UDID of a device Argo lends this Checkout, booted and ready, the same one each time. ' +
+    'Pass that UDID to every tool that builds, runs, records or drives the app, by whatever flag it takes for a device, and never let one pick a device for itself. ' +
     'Run it again before each use. Argo clears the device and takes it back when the Session is archived, its app Run stops or it sits idle, so keep nothing on it you need later. ' +
     "To open the app on it, use simulator.play or the Checkout's Run. " +
-    'This overrides any repository skill, script or tool that boots, creates or pools Simulators, such as Native Lane, `lane up` or `xcrun simctl boot`: never boot a second device for yourself. ' +
+    'This overrides any repository skill, script or tool that boots, creates or pools Simulators of its own, however the repository documents it: never boot a second device for yourself. ' +
     'A refused lease names the Simulators booted outside Argo. Only a person shuts one down, so ask them to.',
 };
 

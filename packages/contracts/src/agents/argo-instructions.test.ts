@@ -232,22 +232,67 @@ it('names agent.getUsage for usage questions and before choosing a model or star
   expect(argoInstructionsMarkdown()).toContain('## Usage limits');
 });
 
-// Sessions in arena-mobile followed its native-lane skill, booted their own devices and warm spares, and drove load to 150-400.
-it('overrides repository simulator tooling and tells the Agent to lease', () => {
+// Sessions followed a repository's own simulator tooling, booted their own devices and warm spares, and drove load to 150-400.
+it('overrides a repository\u2019s own simulator tooling and tells the Agent to lease', () => {
   const simulators = argoInstructions.find(
     ({ name }) => name === 'Simulators',
   )?.text;
 
   expect(simulators).toContain('overrides');
-  expect(simulators).toContain('Native Lane');
-  expect(simulators).toContain('lane up');
-  expect(simulators).toContain('xcrun simctl boot');
   expect(simulators).toContain('simulator.lease');
   expect(simulators).toContain('simulator.play');
   expect(simulators).toContain('second device');
 });
 
-// Native Lane's devices filled the Mac, and an Agent whose lease was refused had nothing to tell the person (ADR-0074).
+/*
+ * Argo serves any repository and knows none of them: an instruction every Agent is given may not name one project's tool,
+ * runner or package manager, or it reads as advice about somebody else's stack to a Session working anywhere else. Listing the
+ * names to keep out would tie this test to one setup in turn, so it tests the two shapes a named tool arrives in -- a command to
+ * run, and a proper noun -- and leaves the rule to say what a tool does rather than which tool it is.
+ */
+it('names no project\u2019s own tooling, so it reads the same in every repository', () => {
+  const simulators =
+    argoInstructions.find(({ name }) => name === 'Simulators')?.text ?? '';
+
+  // Every tool this instruction once named came as a command to run: `lane up`, `expo run:ios`, `bun run ios`.
+  expect(simulators).not.toContain('`');
+
+  /*
+   * What is left of a named tool is its proper noun, so every capitalised word must be one this instruction is allowed. A word
+   * opening a sentence is checked like any other: exempting those is how a guard lets a name through in the one position a
+   * product name most often takes.
+   */
+  const allowed = new Set([
+    // Argo's own vocabulary, as GLOSSARY.md defines it.
+    'Argo',
+    'Checkout',
+    'MCP',
+    'Run',
+    'Session',
+    'Simulator',
+    'Simulators',
+    'UDID',
+    // Ordinary words this instruction opens a sentence with.
+    'A',
+    'Never',
+    'Only',
+    'Pass',
+    'This',
+    'To',
+  ]);
+
+  const named = [...simulators.matchAll(/\b[A-Z][A-Za-z]+\b/gu)].flatMap(
+    ([word]) => (allowed.has(word) ? [] : [word]),
+  );
+
+  expect(named).toEqual([]);
+
+  // The rule still has to bite, so it names what such a tool does rather than which tool it is.
+  expect(simulators).toContain('boots, creates or pools');
+  expect(simulators).toContain('repository');
+});
+
+// An Agent whose lease was refused had nothing to tell the person about what was holding the Mac (ADR-0074).
 it('tells an Agent to report the Simulators booted outside Argo instead of acting on them', () => {
   const simulators = argoInstructions.find(
     ({ name }) => name === 'Simulators',
@@ -257,14 +302,12 @@ it('tells an Agent to report the Simulators booted outside Argo instead of actin
   expect(simulators).toContain('Only a person shuts one down');
 });
 
-// An arena-design-system Session leased nothing: agent-device made its own Simulator and `bun run ios` booted Xcode's default.
+// A Session leased nothing: its device tool made a Simulator of its own and its run script booted Xcode's default.
 it('points device tools and native builds at the leased Simulator', () => {
   const simulators = argoInstructions.find(
     ({ name }) => name === 'Simulators',
   )?.text;
 
-  expect(simulators).toContain('agent-device');
-  expect(simulators).toContain('--udid');
-  expect(simulators).toContain('expo run:ios --device');
-  expect(simulators).toContain('never a bare `expo run:ios` or `bun run ios`');
+  expect(simulators).toContain('UDID');
+  expect(simulators).toContain('never let one pick a device for itself');
 });
