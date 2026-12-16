@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { View } from 'react-native';
 import type { FeedActivity } from '../../view/feed-view';
-import { CommandRow } from '../command-row/command-row';
+import { CommandTranscript } from '../command-transcript/command-transcript';
 import { startedAt } from '../recorded-tool-calls.mocks';
 import { ToolCallRow } from '../tool-call-row/tool-call-row';
 
@@ -28,14 +28,9 @@ function RecordedCommand({
 }: {
   activity: ToolCallActivity;
 }): React.JSX.Element {
-  // As in the Feed, a command with no terminal draws as a plain Tool call row.
-  if (!activity.row.content.some((block) => block.type === 'terminal'))
-    return <ToolCallRow row={activity.row} />;
-
   return (
-    <CommandRow
-      row={activity.row}
-      awaitingApproval={activity.awaitingApproval}
+    <CommandTranscript
+      calls={[activity]}
       now={startedAt(activity.row) + 23000}
     />
   );

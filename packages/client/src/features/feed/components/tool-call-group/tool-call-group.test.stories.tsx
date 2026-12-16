@@ -112,18 +112,18 @@ export const Running: Story = {
       canvas.getByRole('button', { name: readFileTitle }),
     ).toBeVisible();
 
-    // Behind the read, the running command is a row of its own: its output stays closed under its own header.
+    // Behind the read, the running command is a row of its own: its output stays closed under its own line.
     const command = canvas.getByRole('button', { name: commandLine });
 
     await expect(command).toBeVisible();
-    await expect(canvas.queryByText('Shell')).not.toBeInTheDocument();
+    await expect(command).toHaveAttribute('aria-expanded', 'false');
     await expect(
       canvas
         .getByRole('button', { name: readFileTitle })
         .compareDocumentPosition(command) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     await userEvent.click(command);
-    await expect(await canvas.findByText('Shell')).toBeVisible();
+    await expect(command).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(group);
     await waitFor(() =>
       expect(canvas.queryAllByRole('button', { name: /^Read / })).toHaveLength(
@@ -314,6 +314,8 @@ const command = failedCommand.content.find(
 if (!command)
   throw new Error('Recorded catalog needs the failed shell command');
 
+const outputPreviewId = 'command-output-preview';
+
 export const FailedCommands: Story = {
   args: failedCommandsGroup,
   play: async ({ canvas, userEvent }) => {
@@ -334,13 +336,13 @@ export const FailedCommands: Story = {
     await expect(
       canvas.queryByRole('button', { name: 'Ran command' }),
     ).not.toBeInTheDocument();
-    await expect(canvas.queryByText('Shell')).not.toBeInTheDocument();
+    await expect(canvas.queryByTestId(outputPreviewId)).not.toBeInTheDocument();
     await userEvent.click(row);
-    await expect(canvas.getByText('Shell')).toBeVisible();
-    await expect(canvas.getByText('Exit 2')).toBeVisible();
+    await expect(canvas.getByTestId(outputPreviewId)).toBeVisible();
+    await expect(row).toHaveTextContent(/exit 2/);
     await userEvent.click(row);
     await waitFor(() =>
-      expect(canvas.queryByText('Shell')).not.toBeInTheDocument(),
+      expect(canvas.queryByTestId(outputPreviewId)).not.toBeInTheDocument(),
     );
   },
 };

@@ -9,7 +9,7 @@ import {
   recordedUserMessage,
 } from '../../../../lib/product/feed-message.mocks';
 import { toFeedView } from '../../view/to-feed-view';
-import { commandTitle } from '../command-row/command-row-play.mocks';
+import { commandTitle } from '../command-transcript/command-transcript-play.mocks';
 import { imageReadsGroup } from '../tool-call-group/tool-call-group-fixtures';
 import { completedCommand } from '../tool-call.mocks';
 import { Feed } from './feed';

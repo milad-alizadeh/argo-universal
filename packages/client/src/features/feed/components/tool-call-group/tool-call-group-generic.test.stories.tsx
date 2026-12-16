@@ -117,11 +117,14 @@ async function expectOwnRow({
   const command = canvas.getByRole('button', { name: verifyCommand });
 
   await expect(command).toBeVisible();
-  await expect(canvas.queryByTestId('code-text')).not.toBeInTheDocument();
+  await expect(command).toHaveTextContent('pnpm verify');
+  await expect(
+    canvas.queryByTestId('command-output-preview'),
+  ).not.toBeInTheDocument();
   await userEvent.click(command);
-  await expect(await canvas.findByTestId('code-text')).toHaveTextContent(
-    'pnpm verify',
-  );
+  await expect(
+    await canvas.findByTestId('command-output-preview'),
+  ).toBeVisible();
 }
 
 export const LiveCallAfterOthers: Story = {
@@ -163,7 +166,7 @@ function headerOwnership(width: number, followsOthers: boolean): Story {
       await expect(
         canvas.queryByRole('button', { name: verifyCommand }),
       ).not.toBeInTheDocument();
-      await expect(canvas.getByTestId('code-text')).toHaveTextContent(
+      await expect(canvas.getByTestId('command-text')).toHaveTextContent(
         'pnpm verify',
       );
     },

@@ -203,8 +203,11 @@ export const KeepsPlaceWhenRowOpens: Story = {
     );
 
     const triggerTop = trigger.getBoundingClientRect().top;
-    // The trigger's collapsible, which grows as it opens.
-    const collapsible = trigger.parentElement;
+
+    // The trigger's collapsible, which grows as it opens: a command's whole entry, or a disclosure's parent.
+    const collapsible =
+      trigger.closest<HTMLElement>('[data-testid="command-entry"]') ??
+      trigger.parentElement;
 
     if (!collapsible) throw new Error('No collapsible around the row');
     const heightBefore = collapsible.offsetHeight;

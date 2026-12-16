@@ -43,7 +43,7 @@ async function drawsToolContent({
   canvas,
   userEvent,
 }: FeedPlayContext): Promise<void> {
-  await userEvent.click(canvas.getByRole('button', { name: /Lookup/ }));
+  await userEvent.click(canvas.getByRole('button', { name: 'Lookup' }));
   await expect(canvas.getByText('Tool reference')).toBeVisible();
   await expect(canvas.getByText('Unsupported terminal content')).toBeVisible();
 }

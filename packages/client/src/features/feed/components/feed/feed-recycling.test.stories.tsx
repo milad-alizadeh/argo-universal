@@ -5,7 +5,7 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
 import type { FeedGroup, FeedToolCall } from '../../view/feed-view';
-import { commandTitle } from '../command-row/command-row-play.mocks';
+import { commandTitle } from '../command-transcript/command-transcript-play.mocks';
 import { completedCommand } from '../tool-call.mocks';
 import { expandedAttribute, openRow } from './feed-reader.mocks';
 import { FeedRow } from './feed-row';

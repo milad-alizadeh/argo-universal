@@ -4,7 +4,7 @@ import {
 } from '@repo/kit/primitives/content/code';
 import type * as React from 'react';
 import { type ReactNode, useMemo } from 'react';
-import { shellRuns } from './shell-runs';
+import { commandRuns, shellRuns } from './shell-runs';
 
 interface ShellCodeProps {
   command: string;
@@ -33,4 +33,4 @@ export function ShellCode({
   );
 }
 
-export { shellRuns };
+export { commandRuns, shellRuns };
