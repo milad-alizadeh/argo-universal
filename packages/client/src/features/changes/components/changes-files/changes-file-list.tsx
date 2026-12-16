@@ -1,6 +1,7 @@
 import {
   DiffLinesHeld,
   useDiffContentHeight,
+  useDiffLineHeight,
 } from '@repo/kit/primitives/content/code';
 import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
@@ -25,6 +26,7 @@ import { fileHunks } from '../../view/file-hunks';
 import {
   ChangesRow,
   diffPageViewability,
+  loadingLines,
   pageBoundaryHeight,
   type RowContext,
   type ShownLines,
@@ -47,11 +49,15 @@ const itemKey = (item: FileRow): string => item.key;
 
 function useLineHeight(): (item: FileRow) => number | undefined {
   const height = useDiffContentHeight();
+  const lineHeight = useDiffLineHeight();
 
   return useCallback(
-    (item: FileRow) =>
-      item.kind === 'lines' ? height(fileHunks(item.pages)) : undefined,
-    [height],
+    (item: FileRow) => {
+      if (item.kind === 'loading') return loadingLines(item.file) * lineHeight;
+
+      return item.kind === 'lines' ? height(fileHunks(item.pages)) : undefined;
+    },
+    [height, lineHeight],
   );
 }
 

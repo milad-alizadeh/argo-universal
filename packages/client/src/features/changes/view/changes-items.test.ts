@@ -154,6 +154,19 @@ describe('places in the list', () => {
     });
 
     expect(keysOf(expanded)).toEqual(keysOf(collapsed));
+    expect(expanded.items[0]).toMatchObject({ kind: 'header', loading: true });
+    expect(expanded.items[1]).toEqual(collapsed.items[1]);
+  });
+
+  it('reserve every slot while an earlier first page is pending', () => {
+    const pending = listWith(loading);
+    const ready = listWith(pagedDiff(false));
+
+    expect(keysOf(pending)).toEqual(keysOf(ready));
+    expect(pending.drawn).toEqual(ready.drawn);
+    expect(pending.items).toContainEqual(
+      expect.objectContaining({ kind: 'pending', key: 'header:/b' }),
+    );
   });
 
   it('still wait for the first diff page before an unseen open file enters', () => {

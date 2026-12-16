@@ -16,6 +16,8 @@ import { idle, settled } from './diff-pages-state';
  * drawn (#1895), so with hundreds of files one press drew them all.
  */
 export type ChangesItem =
+  | { kind: 'pending'; key: string; file: ChangedFile }
+  | { kind: 'loading'; key: string; file: ChangedFile }
   | { kind: 'separator'; key: string }
   | { kind: 'end'; key: string; path: string }
   | { kind: 'gap'; key: string }
@@ -56,6 +58,7 @@ export interface ChangesItems {
  * item and the list draws that one row again; every other header and end stays drawn as it was (#1895).
  */
 interface HeaderMarks {
+  loading: boolean;
   open: boolean;
   viewed: boolean;
   // An SVG shown as its lines rather than drawn.
@@ -92,7 +95,12 @@ export const headerKey = (path: string): string => `header:${path}`;
 const separatorBefore = (file: ChangedFile, index: number): ChangesItem[] =>
   index > 0 ? [{ kind: 'separator', key: `separator:${file.path}` }] : [];
 
-const headerItem = (file: ChangedFile, lists: Lists): ChangesItem => ({
+const headerItem = (
+  file: ChangedFile,
+  lists: Lists,
+  loading: boolean,
+): ChangesItem => ({
+  loading,
   kind: 'header',
   key: headerKey(file.path),
   file,
@@ -146,13 +154,22 @@ const endItem = (file: ChangedFile): ChangesItem => ({
   path: file.path,
 });
 
-// What an opened file's diff shows under its header; a folded file, or one still loading, holds the same places empty.
-function diffItems(file: ChangedFile, lists: Lists): ChangesItem[] {
+// Reserve space on first display only. A reopen animates from zero when the body arrives.
+function diffItems(
+  file: ChangedFile,
+  lists: Lists,
+  { diff, reserve }: { diff: FileDiffPages | undefined; reserve: boolean },
+): ChangesItem[] {
   const { path } = file;
-  const diff = lists.diffs[path];
 
-  if (lists.folded.has(path) || !diff)
-    return [gap('body', path), gap('more', path), gap('status', path)];
+  if (!diff)
+    return [
+      reserve
+        ? { kind: 'loading', key: `body:${path}`, file }
+        : gap('body', path),
+      gap('more', path),
+      gap('status', path),
+    ];
 
   const image = drawsImage(path, lists.lines);
 
@@ -163,29 +180,34 @@ function diffItems(file: ChangedFile, lists: Lists): ChangesItem[] {
   ];
 }
 
-// Open files enter the list with their first diff page or its error; a file already shown stays in place.
-function readyFile(
-  { path }: ChangedFile,
-  { folded, diffs, shown }: Pick<Lists, 'folded' | 'diffs' | 'shown'>,
-): boolean {
-  if (folded.has(path) || shown?.has(path)) return true;
+// A cached page stays usable during refresh. An error also settles the first read.
+function firstPage(diffs: Diffs, path: string): FileDiffPages | undefined {
+  const diff = Object.hasOwn(diffs, path) ? diffs[path] : undefined;
 
-  return Object.hasOwn(diffs, path) && firstPageReady(diffs[path]);
+  return diff?.loading && !diff.pages.length ? undefined : diff;
 }
 
-function firstPageReady(diff: FileDiffPages | undefined): boolean {
-  if (!diff) return false;
+// Keep every index stable when later files finish first. Reopened files keep their controls.
+function fileItems(
+  file: ChangedFile,
+  lists: Lists,
+  index: number,
+): ChangesItem[] {
+  const { path } = file;
+  const folded = lists.folded.has(path);
+  const diff = folded ? undefined : firstPage(lists.diffs, path);
+  const loading = !folded && !diff;
+  const reserve = loading && !lists.shown?.has(path);
 
-  return !diff.loading || diff.pages.length > 0;
-}
-
-const allItems = (files: readonly ChangedFile[], lists: Lists): ChangesItem[] =>
-  files.flatMap((file, index): ChangesItem[] => [
+  return [
     ...separatorBefore(file, index),
-    headerItem(file, lists),
-    ...diffItems(file, lists),
+    reserve
+      ? { kind: 'pending', key: headerKey(path), file }
+      : headerItem(file, lists, loading),
+    ...diffItems(file, lists, { diff, reserve }),
     endItem(file),
-  ]);
+  ];
+}
 
 // No SVG shows its lines: every one is drawn.
 export const noLines: ReadonlySet<string> = new Set();
@@ -194,8 +216,7 @@ export function changesItems(
   files: readonly ChangedFile[],
   lists: Lists,
 ): ChangesItems {
-  const ready = files.filter((file) => readyFile(file, lists));
-  const items = allItems(ready, lists);
+  const items = files.flatMap((file, index) => fileItems(file, lists, index));
 
   return {
     items,
@@ -241,11 +262,12 @@ export function changesItemsKeeper(): (
 
 // The list makes only a drawn row stick or push, and a row scrolled back to in one jump may not be drawn yet (#1895).
 const alwaysDrawn = (item: ChangesItem): boolean =>
-  item.kind === 'header' || item.kind === 'end';
+  item.kind === 'pending' || item.kind === 'header' || item.kind === 'end';
 
 const sticks = (item: ChangesItem, folded: ReadonlySet<string>): boolean =>
   (item.kind === 'end' && !folded.has(item.path)) ||
-  (item.kind === 'header' && !folded.has(item.file.path));
+  ((item.kind === 'pending' || item.kind === 'header') &&
+    !folded.has(item.file.path));
 
 /*
  * A folded file has nothing under its header to stick over, so its header stays in its place. On the web each handoff
