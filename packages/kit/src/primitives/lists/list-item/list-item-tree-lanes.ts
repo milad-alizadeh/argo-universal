@@ -25,6 +25,11 @@ interface LaneSet {
    * runs on behind it.
    */
   elbow: string;
+  /*
+   * What the elbow takes beside a child that is not the last: only its turn, clear of the rail running on there, as the
+   * border colour is translucent in dark mode and a line drawn twice would show brighter.
+   */
+  onwardElbow: string;
   // That stub carried on across the child's own lane.
   ownStub: string;
   // The rail's column in the own lane, sized and positioned for the row.
@@ -58,6 +63,7 @@ const laneSets = {
     rail: 'w-2 border-r border-border',
     elbow:
       'absolute top-0 bottom-1/2 right-0 left-1.75 -mb-px border-b border-l border-border',
+    onwardElbow: 'left-2 border-l-0',
     ownStub: 'absolute inset-x-0 top-1/2 h-px bg-border',
     column: 'absolute inset-y-0 left-0 w-4',
     underMark: compactOwn,
@@ -68,6 +74,7 @@ const laneSets = {
     rail: 'w-3 border-r border-border',
     elbow:
       'absolute top-0 right-1.5 left-2.75 h-7 border-b border-l border-border wide-type:h-6.5',
+    onwardElbow: 'left-3 border-l-0',
     ownStub: 'hidden',
     column: 'grow w-6',
     underMark: {
@@ -83,10 +90,11 @@ const laneSets = {
     /*
      * The elbow turns on a curve, as the row's tile is rounded (rounded-xl, 14). The turn reaches 14 across and 20
      * down, so a radius of 14 would leave no straight stub into the row's mark; 8 (rounded-md) still reads as a curve
-     * on a 1px line and leaves 6 of stub.
+     * on a 1px line and leaves 6 of stub. Beside a child that is not the last, the elbow keeps only its curve, 8 tall.
      */
     elbow:
       'absolute top-0 right-1 left-1.75 h-5 rounded-bl-md border-b border-l border-border',
+    onwardElbow: 'top-3 h-2',
     ownStub: 'hidden',
     column: 'grow w-4',
     underMark: { lanes: '-my-2.5 -mr-2.5', box: 'w-0', above: 'h-7.5' },
