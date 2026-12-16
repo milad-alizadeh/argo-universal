@@ -10,11 +10,13 @@ export type WrittenPlanLayout = Pick<ComposerLayout, 'composerId'> & {
 
 export type LivePlanLayout = Pick<ComposerLayout, 'inactive'> & {
   props: Pick<ComposerProps, 'status' | 'changes'>;
-  // The Changes chip a phone's Todos row carries; nothing on a wide window, or with no changes.
+  // The Changes entry the Todos row carries, on every width; nothing with no changes.
   changes?: ReactNode;
 };
 
-export type PlanLayout = WrittenPlanLayout & LivePlanLayout;
+export type PlanLayout = WrittenPlanLayout &
+  LivePlanLayout &
+  Pick<ComposerLayout, 'wide'>;
 
 export type StatusLayout = Pick<ComposerLayout, 'inactive'> & {
   props: Pick<ComposerProps, 'status'>;

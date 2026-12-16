@@ -36,13 +36,28 @@ export function ComposerChangesBeside(
 }
 
 export function ComposerChangesRow(
-  layout: Pick<ComposerLayout, 'props'>,
+  layout: Pick<ComposerLayout, 'props' | 'wide'>,
 ): React.JSX.Element | null {
   const changes = layout.props.changes?.('own');
 
   return changes ? (
-    <ComposerTypography compact>{changes}</ComposerTypography>
+    <TrayTypography wide={layout.wide}>{changes}</TrayTypography>
   ) : null;
+}
+
+/*
+ * A tray row reads at the same size as the controls under it, so the Composer's two halves sit on one type scale:
+ * Control on a phone, where ambient Body is 16/24 and would tower over the toolbar, and the window's own metrics
+ * on a wide one. This is the toolbar's own rule (`ComposerSurface`), applied above the card as well.
+ */
+function TrayTypography({
+  wide,
+  children,
+}: {
+  wide: boolean;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return <ComposerTypography compact={!wide}>{children}</ComposerTypography>;
 }
 
 // Whether the tray holds Changes at all, beside the Todos or as its own row.
@@ -52,10 +67,10 @@ export const hasTrayChanges = (
 
 export function ComposerPlans(layout: PlanLayout): React.JSX.Element {
   return (
-    <>
+    <TrayTypography wide={layout.wide}>
       <ComposerLivePlan {...layout} />
       <ComposerWrittenPlan {...layout} />
-    </>
+    </TrayTypography>
   );
 }
 
