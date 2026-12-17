@@ -303,6 +303,9 @@ it('ends the lease of a Checkout no Session owns any more on a sweep, however re
   const mac = fakeMac();
 
   const pool = new SimulatorPool({ host: mac.host, registry: mac.registry });
+  const ended: string[] = [];
+
+  pool.observe({ ended: (checkout) => ended.push(checkout.checkoutPath) });
 
   await pool.lease(first);
   await pool.lease(second);
@@ -314,6 +317,7 @@ it('ends the lease of a Checkout no Session owns any more on a sweep, however re
   expect(await pool.holder('NEW1')).toEqual(first);
   expect(await pool.holder('NEW2')).toBeUndefined();
   expect(mac.calls).toContain('uninstall NEW2');
+  expect(ended).toEqual([second.checkoutPath]);
 });
 
 it('shuts the spares down once no lease has been used for a while', async () => {
@@ -469,6 +473,80 @@ it('refuses a lease still held up past the wait, saying why', async () => {
     /has 1 Simulators in use, booted or leased, and allows 1/u,
   );
   expect(await pool.lease(first)).toBe('NEW1');
+});
+
+it("lends the stalest idle lease's device at the cap rather than making the lease wait", async () => {
+  let now = 0;
+  const mac = fakeMac();
+  const third = { projectId: 'p', checkoutPath: '/third' };
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    now: (): number => now,
+    settings: { maxLeased: 2, spares: 0, keep: 0, activeMs: 1000 },
+  });
+
+  const ended: string[] = [];
+
+  pool.observe({ ended: (checkout) => ended.push(checkout.checkoutPath) });
+
+  await pool.lease(first);
+  now = 100;
+  await pool.lease(second);
+  now = 5000;
+
+  expect(await pool.lease(third)).toBe('NEW1');
+  expect(ended).toEqual([first.checkoutPath]);
+  expect(await pool.holder('NEW1')).toEqual(third);
+  expect(await pool.leased(first)).toBeUndefined();
+  expect(await pool.holder('NEW2')).toEqual(second);
+  expect(mac.calls).toContain('uninstall NEW1');
+  expect(mac.calls.filter((call) => call.startsWith('create'))).toHaveLength(2);
+});
+
+it('keeps a lease that is being watched or was just used, and takes one no Session owns however recent', async () => {
+  let now = 0;
+  const mac = fakeMac();
+  const third = { projectId: 'p', checkoutPath: '/third' };
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    now: (): number => now,
+    settings: { maxLeased: 2, spares: 0, keep: 0, activeMs: 1000 },
+  });
+
+  pool.observe({
+    busy: (checkout) => checkout.checkoutPath === first.checkoutPath,
+    owned: (checkout) => checkout.checkoutPath !== second.checkoutPath,
+  });
+
+  await pool.lease(first);
+  await pool.lease(second);
+  now = 10;
+
+  expect(await pool.lease(third)).toBe('NEW2');
+  expect(await pool.holder('NEW1')).toEqual(first);
+});
+
+it('refuses only when every lease is in use, telling the Agent to wait and lease again without asking the person', async () => {
+  const mac = fakeMac([lane('LANE1', 'Silverstone')]);
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    settings: { maxLeased: 2, leaseWaitMs: 20, spares: 0, keep: 0 },
+  });
+
+  await pool.lease(first);
+
+  const refused = await pool.lease(second).catch((error: Error) => error);
+
+  expect(refused).toBeInstanceOf(Error);
+  expect((refused as Error).message).toMatch(/call simulator\.lease again/u);
+  expect((refused as Error).message).toMatch(/do not ask the person/u);
+  expect((refused as Error).message).not.toMatch(/ask them to/u);
 });
 
 it('reports what holds a lease up at the cap, then its boot once another lease ends', async () => {

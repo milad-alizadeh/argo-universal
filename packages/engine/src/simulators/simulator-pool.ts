@@ -14,6 +14,7 @@ import {
   pickDevice,
   type PoolDevice,
   planPool,
+  reclaimable,
   planSweep,
   recordLease,
   type PoolRecord,
@@ -68,6 +69,16 @@ export type Owned = (checkout: RunCheckout) => boolean;
 
 const everyoneOwned: Owned = () => true;
 
+// How the Simulators tell the pool which leases are in use and which a Session still owns, and hear of a lease it ended.
+export interface LeaseUse {
+  busy: InUse;
+  owned: Owned;
+  // A lease the pool ended by itself, on a sweep or to lend its device at the cap, so the Checkout's viewer lets it go.
+  ended: (checkout: RunCheckout, udid: string) => void;
+}
+
+const noOneTold = (): void => void 0;
+
 /*
  * The Simulator Pool (ADR-0074): devices the Engine made, each lent to at most one Checkout, cleared and returned when the lease
  * ends, with a shut-down spare and nothing beyond a cap. Every change runs one at a time, since the Engine is the only process
@@ -88,6 +99,11 @@ export class SimulatorPool implements DevicePool {
   private readonly gate: BootGate;
   private registered = false;
   private closing = false;
+  private use: LeaseUse = {
+    busy: noOneBusy,
+    owned: everyoneOwned,
+    ended: noOneTold,
+  };
 
   public constructor(private readonly input: PoolInput) {
     this.settings = { ...defaultPoolSettings, ...input.settings };
@@ -95,9 +111,15 @@ export class SimulatorPool implements DevicePool {
     this.gate = new BootGate(() => input.host.machine(), this.settings);
   }
 
+  // Tells the pool which leases are in use and which a Session owns, so a lease at the cap can take over an idle one.
+  public observe(use: Partial<LeaseUse>): void {
+    this.use = { ...this.use, ...use };
+  }
+
   /*
-   * The device this Checkout leases, lending or making one when it has none, and booted. At the cap of leased devices it waits,
-   * outside the queue so a lease can end, and is refused with the reason once `leaseWaitMs` is up.
+   * The device this Checkout leases, lending or making one when it has none, and booted. At the cap it takes over the lease of
+   * a Checkout no Session owns, else the stalest idle one; when every lease is in use it waits, outside the queue so a lease can
+   * end, and is refused with the reason once `leaseWaitMs` is up.
    */
   public async lease(
     checkout: RunCheckout,
@@ -263,17 +285,36 @@ export class SimulatorPool implements DevicePool {
     if (!template)
       throw new Error('This Mac has no iOS runtime with an iPhone Simulator.');
 
-    const listed = await this.input.host.list();
-    const pick = pickDevice(record, listed, { checkout, template });
+    let listed = await this.input.host.list();
+    let pick = pickDevice(record, listed, { checkout, template });
 
-    const crowded = crowding({
-      record,
-      listed,
-      pick,
-      cap: this.settings.maxLeased,
-    });
+    for (;;) {
+      const crowded = crowding({
+        record,
+        listed,
+        pick,
+        cap: this.settings.maxLeased,
+      });
 
-    if (crowded !== undefined) return crowded;
+      if (crowded === undefined) break;
+
+      const idle = reclaimable(record, listed, {
+        checkout,
+        now: this.now(),
+        busy: this.use.busy,
+        owned: this.use.owned,
+        activeMs: this.settings.activeMs,
+      });
+
+      if (!idle) return crowded;
+
+      // The idle lease ends as any lease does: its device is cleared and is free for this Checkout.
+      await this.endLeases(record, [idle.udid], listed);
+      this.use.ended(idle.checkout, idle.udid);
+      await this.input.registry.write(record);
+      listed = await this.input.host.list();
+      pick = pickDevice(record, listed, { checkout, template });
+    }
 
     const udid =
       pick.kind === 'create' ? await this.create(record, template) : pick.udid;
@@ -313,6 +354,9 @@ export class SimulatorPool implements DevicePool {
       plan.release.map(({ udid }) => udid),
       listed,
     );
+
+    for (const { checkout, udid } of plan.release)
+      this.use.ended(checkout, udid);
     await Promise.all(
       plan.legacy.map((udid) =>
         this.input.host.remove(udid).catch(() => void 0),

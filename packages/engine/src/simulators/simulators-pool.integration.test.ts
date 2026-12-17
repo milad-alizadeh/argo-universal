@@ -27,6 +27,8 @@ type StubPool = DevicePool & {
   // What the last sweep was told of each Checkout: whether its Simulator is in use, and whether a Session owns it.
   swept?: (checkout: RunCheckout) => boolean;
   ownedOnSweep?: (checkout: RunCheckout) => boolean;
+  // What the Simulators told the pool to call when it ends a lease by itself.
+  observed?: Parameters<NonNullable<DevicePool['observe']>>[0];
 };
 
 // A pool whose devices are the second iPhone and the iPad; the first iPhone, booted, is the person's own.
@@ -69,6 +71,9 @@ function stubPool(): StubPool {
       if (udid) released.push(udid);
 
       return udid;
+    },
+    observe: (use) => {
+      stub.observed = use;
     },
     sweep: async (busy, owned) => {
       stub.swept = busy;
@@ -193,6 +198,24 @@ it('tells the sweep which Checkouts no open Session owns any more', async () => 
 
   expect(pool.ownedOnSweep?.(mine)).toBe(true);
   expect(pool.ownedOnSweep?.(theirs)).toBe(false);
+});
+
+it('closes the viewer when the pool ends its lease by itself, and leaves a device the person named', async () => {
+  const { fake, pool, simulators } = setup();
+
+  await simulators.select(mine, {});
+  pool.observed?.ended(mine, secondIphone.udid);
+
+  expect(await simulators.status(mine)).toMatchObject({
+    selected: null,
+    phase: null,
+  });
+  expect(fake.links.every((link) => link.isClosed())).toBe(true);
+
+  await simulators.select(theirs, { udid: iphone.udid });
+  pool.observed?.ended(theirs, ipad.udid);
+
+  expect((await simulators.status(theirs)).selected).toBe(iphone.udid);
 });
 
 it('lends the same device to each lease call', async () => {

@@ -38,6 +38,12 @@ export class SimulatorLeases {
   ) {
     const { pool, sweepMs } = input;
 
+    pool?.observe?.({
+      busy: (checkout) => this.inUse(checkout),
+      owned: (checkout) => this.owned(checkout),
+      ended: (checkout, udid) => this.letGo(checkout, udid),
+    });
+
     if (!pool || !sweepMs) return;
 
     // The first sweep, soon after the Server starts, clears what earlier Servers and hand-made devices left.
@@ -93,16 +99,21 @@ export class SimulatorLeases {
 
     if (leased === undefined) return;
 
-    const state = this.viewers.get(checkoutKey(checkout));
-
-    if (state?.selected === leased) {
-      this.viewer.moveOn(state);
-      Object.assign(state, { selected: null, phase: null });
-      this.viewer.changed(checkout);
-    }
+    this.letGo(checkout, leased);
 
     // A failed release keeps the lease, which the next sweep ends.
     await pool.release(checkout).catch(() => void 0);
+  }
+
+  // The Checkout's viewer closes the device its ended lease held, if it shows it.
+  private letGo(checkout: RunCheckout, udid: string): void {
+    const state = this.viewers.get(checkoutKey(checkout));
+
+    if (!state || state.selected !== udid) return;
+
+    this.viewer.moveOn(state);
+    Object.assign(state, { selected: null, phase: null });
+    this.viewer.changed(checkout);
   }
 
   // A stopped Run that serves the Checkout's app ends the Checkout's lease.
@@ -123,14 +134,17 @@ export class SimulatorLeases {
    * down; the pool settles. A Checkout whose Simulator is in use keeps its lease.
    */
   public async sweep(): Promise<void> {
-    const { owners } = this.input;
-
     await this.input.pool
       ?.sweep(
         (checkout) => this.inUse(checkout),
-        owners && ((checkout): boolean => owners.hasSession(checkout)),
+        (checkout) => this.owned(checkout),
       )
       .catch(() => void 0);
+  }
+
+  // Whether an open Session still uses the Checkout; without a way to tell, it does.
+  private owned(checkout: RunCheckout): boolean {
+    return this.input.owners?.hasSession(checkout) ?? true;
   }
 
   // Whether the Checkout's Simulator is being watched or started; a link that is merely up is idle.

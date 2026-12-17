@@ -97,6 +97,13 @@ export interface DevicePool {
     busy: (checkout: RunCheckout) => boolean,
     owned?: (checkout: RunCheckout) => boolean,
   ) => Promise<void>;
+  // Tells the pool which leases are in use and which a Session owns, so a lease at the cap can take over an idle one.
+  observe?: (use: {
+    busy: (checkout: RunCheckout) => boolean;
+    owned: (checkout: RunCheckout) => boolean;
+    // A lease the pool ended by itself, so the Checkout's viewer lets its device go.
+    ended: (checkout: RunCheckout, udid: string) => void;
+  }) => void;
   // The Server is closing: the free devices the pool booted shut down.
   close?: () => Promise<void>;
 }
