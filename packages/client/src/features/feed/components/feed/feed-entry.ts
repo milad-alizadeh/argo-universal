@@ -7,6 +7,7 @@ import { isCommandCall } from '../../view/command-transcript';
 import {
   type FeedActivity,
   type FeedGroup,
+  type FeedToolCall,
   type FeedViewItem,
   feedItemKey,
 } from '../../view/feed-view';
@@ -65,11 +66,19 @@ const workGroup = (item: ToolWork): FeedGroup => ({
   items: [item],
 });
 
+// The Feed retains unchanged calls across chunks. Retain their wrappers too so those rows skip rendering.
+const shellGroups = new WeakMap<FeedToolCall, FeedGroup>();
+
 // Keep the same list cell and disclosure when a running command settles alone or gains a sibling.
 export function stableShellEntry(item: FeedViewItem): FeedViewItem {
-  return item.type === 'tool_call' && isCommandCall(item)
-    ? workGroup(item)
-    : item;
+  if (item.type !== 'tool_call' || !isCommandCall(item)) return item;
+  const known = shellGroups.get(item);
+
+  if (known) return known;
+  const group = workGroup(item);
+  shellGroups.set(item, group);
+
+  return group;
 }
 
 // Tool calls with no Agent text between them read as one line; a retry is about reaching the model, so it stands alone.
