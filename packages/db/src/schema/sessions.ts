@@ -208,9 +208,10 @@ export const remoteDelegatedResult = snakeCase.table(
     title: text().notNull(),
     // The outcome as JSON: the same record a local delegated result delivers.
     outcome: text().notNull(),
-    receivedAt: integer().notNull(),
     delivered: integer({ mode: 'boolean' }).notNull().default(false),
     revoked: integer({ mode: 'boolean' }).notNull().default(false),
+    // When this Server stored it; results reach the starter in this order.
+    receivedAt: integer().notNull(),
   },
   (table) => [
     index('remote_delegated_result_pending_index').on(

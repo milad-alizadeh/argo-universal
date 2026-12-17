@@ -116,6 +116,13 @@ it('reports a refusal as the Server’s own reason, not as a busy Device', async
   expect(discover).toHaveBeenCalledTimes(1);
 });
 
+const answersFollowThrough = (): ReturnType<Discovery> =>
+  Promise.resolve({
+    serverId: 'mini',
+    remoteStarter: true,
+    remoteFollowThrough: true,
+  });
+
 const delegatedOperation: ForwardedOperation = {
   id: 'session.new',
   params: { followThrough: true },
@@ -147,14 +154,9 @@ it('refuses Follow-through to a Server that cannot report its outcome back, with
 it('forwards Follow-through with its starter Turn to a Server that reports outcomes back', async () => {
   const forward = vi.fn<PairedPeer['forward']>(() => Promise.resolve(null));
 
-  const discover = (): ReturnType<Discovery> =>
-    Promise.resolve({
-      serverId: 'mini',
-      remoteStarter: true,
-      remoteFollowThrough: true,
-    });
-
-  const peers = new Map([['mini', { ...peerOf(discover), forward }]]);
+  const peers = new Map([
+    ['mini', { ...peerOf(answersFollowThrough), forward }],
+  ]);
 
   await expect(answerRequest(delegated, { servers, peers })).resolves.toEqual({
     ok: true,

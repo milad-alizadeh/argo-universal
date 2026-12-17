@@ -1,3 +1,4 @@
+import type { RemoteStarter } from '@repo/contracts';
 import {
   closedFollowThrough,
   delegatedTurn,
@@ -9,6 +10,28 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { StorageTransaction } from '../storage';
 import type { FeedRowsWrite } from './feed-rows-write';
 
+// A Remote starter (ADR-0071): its outcome goes back to the Paired Device that carried the Prompt.
+function recordRemoteStarter(
+  tx: StorageTransaction,
+  starter: RemoteStarter,
+  { sourceId, turnId }: { sourceId: string; turnId: string },
+): void {
+  tx.insert(remoteStarterTurn)
+    .values({
+      id: JSON.stringify([
+        starter.deviceId,
+        starter.starterTurnId,
+        sourceId,
+        turnId,
+      ]),
+      ...starter,
+      sourceId,
+      turnId,
+    })
+    .onConflictDoNothing()
+    .run();
+}
+
 // Record the Turn that actually received the Prompt, including acknowledged steering.
 export function recordDelegatedTurns(
   tx: StorageTransaction,
@@ -18,23 +41,11 @@ export function recordDelegatedTurns(
     if (row.sessionUpdate !== 'prompt_message' || !row.turnId) continue;
     const { sender } = row._meta.argo;
 
-    // A Remote starter (ADR-0071): its outcome goes back to the Paired Device that carried the Prompt.
     if (sender.type === 'remote-agent' && sender.followThrough) {
-      const starter = sender.followThrough;
-      tx.insert(remoteStarterTurn)
-        .values({
-          id: JSON.stringify([
-            starter.deviceId,
-            starter.starterTurnId,
-            sessionId,
-            row.turnId,
-          ]),
-          ...starter,
-          sourceId: sessionId,
-          turnId: row.turnId,
-        })
-        .onConflictDoNothing()
-        .run();
+      recordRemoteStarter(tx, sender.followThrough, {
+        sourceId: sessionId,
+        turnId: row.turnId,
+      });
       continue;
     }
 

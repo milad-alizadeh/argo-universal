@@ -78,6 +78,7 @@ const outcome = (
 it('queues an outcome handed over twice only once', async () => {
   const { journey, app, starterTurnId } = await runningStarter();
   const starterId = journey.caller.sessionId;
+
   const offered = {
     serverId: 'mini',
     outcomes: [outcome(starterId, starterTurnId)],
@@ -153,5 +154,5 @@ it('refuses a handover from a Connection that is not this Server’s own App', a
       serverId: 'mini',
       outcomes: [outcome(journey.caller.sessionId, starterTurnId)],
     }),
-  ).rejects.toThrow();
+  ).rejects.toThrow('This action requires an authenticated App');
 }, 30_000);

@@ -161,30 +161,38 @@ export class DelegatedResults {
   ): DeliveredResult[] {
     const { open, database } = this.sources;
 
-    return rows
-      .filter(({ work }) => allowsDelegation(database, starterId, [work.id]))
-      .map((row) => ({
-        id: row.work.id,
-        sourceSessionId: row.work.sourceId,
-        title: open.queued(row.work.sourceId).title || 'Started Session',
-        outcome: DelegatedOutcomeRecord.parse(delegatedOutcome(database, row)),
-      }));
+    return rows.flatMap((row) =>
+      allowsDelegation(database, starterId, [row.work.id])
+        ? [
+            {
+              id: row.work.id,
+              sourceSessionId: row.work.sourceId,
+              title: open.queued(row.work.sourceId).title || 'Started Session',
+              outcome: DelegatedOutcomeRecord.parse(
+                delegatedOutcome(database, row),
+              ),
+            },
+          ]
+        : [],
+    );
   }
 
   private remoteResults(
     starterId: string,
     rows: RemoteDelegatedResult[],
   ): DeliveredResult[] {
-    return rows
-      .filter(({ id }) =>
-        allowsDelegation(this.sources.database, starterId, [id]),
-      )
-      .map(({ id, sourceSessionId, title, outcome }) => ({
-        id,
-        sourceSessionId,
-        title,
-        outcome: DelegatedOutcomeRecord.parse(JSON.parse(outcome)),
-      }));
+    return rows.flatMap(({ id, sourceSessionId, title, outcome }) =>
+      allowsDelegation(this.sources.database, starterId, [id])
+        ? [
+            {
+              id,
+              sourceSessionId,
+              title,
+              outcome: DelegatedOutcomeRecord.parse(JSON.parse(outcome)),
+            },
+          ]
+        : [],
+    );
   }
 
   private async enqueue(
@@ -219,6 +227,7 @@ function buildDelivery(results: DeliveredResult[]): PromptDelivery | undefined {
   if (!first) return;
 
   const ids = results.map(({ id }) => id);
+
   const preview =
     results.find(({ outcome }) => outcome.excerpt?.trim()) ?? first;
 

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "b049d317-383d-494a-b020-017896ded3bd",
+  "id": "8560f8df-0049-415f-8078-1a82e295d043",
   "prevIds": [
     "7c001e82-3835-49ba-a482-e8fadec067df"
   ],
@@ -696,16 +696,6 @@
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "received_at",
-      "entityType": "columns",
-      "table": "remote_delegated_result"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
       "default": "false",
       "generated": null,
       "name": "delivered",
@@ -719,6 +709,16 @@
       "default": "false",
       "generated": null,
       "name": "revoked",
+      "entityType": "columns",
+      "table": "remote_delegated_result"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "received_at",
       "entityType": "columns",
       "table": "remote_delegated_result"
     },

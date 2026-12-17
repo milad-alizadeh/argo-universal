@@ -12,9 +12,9 @@ CREATE TABLE `remote_delegated_result` (
 	`source_session_id` text NOT NULL,
 	`title` text NOT NULL,
 	`outcome` text NOT NULL,
-	`received_at` integer NOT NULL,
 	`delivered` integer DEFAULT false NOT NULL,
 	`revoked` integer DEFAULT false NOT NULL,
+	`received_at` integer NOT NULL,
 	CONSTRAINT `fk_remote_delegated_result_starter_id_session_id_fk` FOREIGN KEY (`starter_id`) REFERENCES `session`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint

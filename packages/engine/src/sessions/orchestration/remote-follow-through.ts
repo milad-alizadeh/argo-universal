@@ -194,39 +194,63 @@ type OutcomeSources = {
     | undefined;
 };
 
+type OfferWake = {
+  // Resolves on a commit or abort, or after `reofferMs` while outcomes wait; true when it is time to offer them again.
+  next: (waiting: boolean) => Promise<boolean>;
+  stop: () => void;
+};
+
+function offerWake(sources: OutcomeSources, signal: AbortSignal): OfferWake {
+  let wake = Promise.withResolvers<void>();
+  const changed = (): void => wake.resolve();
+  const writer = sources.findWriter()?.on('writer.committed', changed);
+
+  signal.addEventListener('abort', changed, { once: true });
+
+  return {
+    next: async (waiting) => {
+      let reoffer = false;
+
+      const timer = waiting
+        ? setTimeout(() => {
+            reoffer = true;
+            changed();
+          }, reofferMs)
+        : undefined;
+
+      await wake.promise;
+      wake = Promise.withResolvers<void>();
+      clearTimeout(timer);
+
+      return reoffer;
+    },
+    stop: () => {
+      writer?.unsubscribe();
+      signal.removeEventListener('abort', changed);
+    },
+  };
+}
+
 // Destination: the Paired Device's pending outcomes, again on each commit that changes them and while any wait.
 export async function* remoteOutcomeOffers(
   sources: OutcomeSources,
   deviceId: string,
   signal: AbortSignal,
 ): AsyncGenerator<RemoteOutcome[]> {
-  let wake = Promise.withResolvers<void>();
-  const changed = (): void => wake.resolve();
-  const writer = sources.findWriter()?.on('writer.committed', changed);
+  const wake = offerWake(sources, signal);
   let previous: string | undefined;
-
-  signal.addEventListener('abort', changed, { once: true });
 
   try {
     while (!signal.aborted) {
-      wake = Promise.withResolvers<void>();
       const outcomes = pendingRemoteOutcomes(sources.database, deviceId);
       const key = JSON.stringify(outcomes.map(({ id }) => id));
-      const timer =
-        outcomes.length > 0
-          ? setTimeout(() => {
-              previous = undefined;
-              changed();
-            }, reofferMs)
-          : undefined;
 
       if (outcomes.length > 0 && key !== previous) yield outcomes;
       previous = key;
-      await wake.promise;
-      clearTimeout(timer);
+
+      if (await wake.next(outcomes.length > 0)) previous = undefined;
     }
   } finally {
-    writer?.unsubscribe();
-    signal.removeEventListener('abort', changed);
+    wake.stop();
   }
 }

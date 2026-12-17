@@ -17,10 +17,12 @@ import {
 } from '../sessions';
 import { requireAppCaller, requireAppRunAllowed } from './app-only';
 import {
-  followThroughCallerRequired,
-  newSession,
-  requireForwarded,
-} from './forwarded-policy';
+  addStarterTurn,
+  remoteStarterOf,
+  type FollowThroughPorts,
+  forwardRecorded,
+} from './forwarded-follow-through';
+import { newSession, requireForwarded } from './forwarded-policy';
 import {
   answer,
   type CallerImplementations,
@@ -71,9 +73,6 @@ import { wireJson } from './wire-json';
 
 export type { AppRun, UserRun, SessionRun } from './implementations';
 
-const followThroughRefusal = (): TRPCError =>
-  new TRPCError({ code: 'BAD_REQUEST', message: followThroughCallerRequired });
-
 // The `argo` CLI's user token is the Server Device's own.
 const cliOrigin: SessionOrigin = {
   ...userOrigin,
@@ -97,14 +96,7 @@ type RunnerPorts = {
   screenSight: ScreenSight;
   // The Device an App's Connection proved, as a Session it starts records it.
   startingDevice: (identity: RpcIdentity) => StartingDevice | undefined;
-  // A calling Session's running Turn, which a forwarded Follow-through reports to (ADR-0071).
-  runningTurn: (sessionId: string) => string | undefined;
-  // Remembers that a starter Turn forwarded Follow-through to a paired Server, so only that Server's outcome is taken.
-  recordForwardedFollowThrough: (
-    server: string,
-    starterTurnId: string,
-  ) => Promise<void>;
-};
+} & FollowThroughPorts;
 
 // Every caller runs an Operation here; its kind picks its steps before the implementation runs and its result is parsed.
 export class OperationRunner {
@@ -207,53 +199,22 @@ export class OperationRunner {
     if (operation.id === newSession && run.kind === 'session')
       operation.starterSessionId = run.sessionId;
 
-    if ('followThrough' in params && params.followThrough)
-      Object.assign(operation, this.forwardedFollowThrough(run));
+    addStarterTurn(run, operation, this.ports);
 
     requireForwarded(operation);
 
-    return this.forward(server, operation)
+    return forwardRecorded(this.ports, server, operation)
       .then((result) => parseRemoteOperationResult(id.data, params, result))
       .then(answer);
-  }
-  // The starter and its running Turn, read here because the destination cannot see them.
-  private forwardedFollowThrough(
-    run: UserRun | SessionRun,
-  ): Pick<ForwardedOperation, 'starterSessionId' | 'starterTurnId'> {
-    if (run.kind !== 'session') throw followThroughRefusal();
-    const starterTurnId = this.ports.runningTurn(run.sessionId);
-
-    if (!starterTurnId) throw followThroughRefusal();
-
-    return { starterSessionId: run.sessionId, starterTurnId };
-  }
-  // Recorded before the Prompt leaves, so an outcome that comes back at once is already expected.
-  private async forward(
-    server: string,
-    operation: ForwardedOperation,
-  ): Promise<Json> {
-    if (operation.starterTurnId)
-      await this.ports.recordForwardedFollowThrough(
-        server,
-        operation.starterTurnId,
-      );
-
-    return this.ports.relay.request({ type: 'run', server, operation });
   }
   // The Paired Device whose Connection carried the call; a Follow-through's outcome goes back only to it.
   public async runForwarded(
     operation: ForwardedOperation,
     deviceId: string,
   ): Promise<Json> {
-    const { id, params, caller, starterSessionId, starterTurnId } = operation;
+    const { id, params, caller } = operation;
 
     requireForwarded(operation);
-
-    // requireForwarded lets a starter Turn through only with `followThrough: true`.
-    const followThrough =
-      starterSessionId && starterTurnId
-        ? { deviceId, starterSessionId, starterTurnId }
-        : undefined;
 
     if (id === listSession)
       return wireJson(
@@ -272,7 +233,7 @@ export class OperationRunner {
             sender: {
               type: 'remote-agent',
               title: 'Agent on a paired Server',
-              ...(followThrough && { followThrough }),
+              ...remoteStarterOf(operation, deviceId),
             },
           }
         : { ...userOrigin, startedFrom: { type: 'paired-server' } };
