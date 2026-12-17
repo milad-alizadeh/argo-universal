@@ -4,7 +4,11 @@ import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { Menu, type MenuAction } from '@repo/kit/primitives/overlays/menu';
 import { useEffect, type JSX } from 'react';
 import { View } from 'react-native';
-import type { ComposerStatusProps, UsageLimit } from '../../utils/status';
+import {
+  nearlyFullPercent,
+  type ComposerStatusProps,
+  type UsageLimit,
+} from '../../utils/status';
 import { ComposerPopover } from '../composer-popover/composer-popover';
 import { createStatusControlTrigger } from './status-control-trigger';
 import { Meter } from './status-meter';
@@ -39,11 +43,21 @@ function UsageLimitValues({ limit }: { limit: UsageLimit }): JSX.Element {
   );
 }
 
+// A limit's meter fills in red once it is nearly spent, as the Context ring turns red.
+function UsageMeter({ limit }: { limit: UsageLimit }): JSX.Element {
+  return (
+    <Meter
+      percent={limit.usedPercent}
+      nearEnd={limit.usedPercent > nearlyFullPercent}
+    />
+  );
+}
+
 function UsageLimitRow({ limit }: { limit: UsageLimit }): JSX.Element {
   return (
     <View className="px-4 py-3 gap-1.5">
       <UsageLimitValues limit={limit} />
-      <Meter percent={limit.usedPercent} />
+      <UsageMeter limit={limit} />
       {limit.resets && (
         <StatusText role="secondary" className="select-none">
           {limit.resets}
@@ -172,7 +186,7 @@ function usageLimitItem(limit: UsageLimit): JSX.Element {
       title={limit.label}
       value={`${limit.usedPercent}%`}
       subtitle={limit.resets}
-      control={<Meter percent={limit.usedPercent} />}
+      control={<UsageMeter limit={limit} />}
     />
   );
 }
@@ -204,6 +218,17 @@ function useRefreshOnOpen({ onOpen }: UsageProps['usage']): void {
   useEffect(() => {
     onOpen?.();
   }, [onOpen]);
+}
+
+// The plus sheet's Usage page: the phone sheet's limits, asking for a fresh reading as it opens.
+export function UsageSheetPage({ usage, close }: ContentProps): JSX.Element {
+  useRefreshOnOpen(usage);
+
+  return (
+    <View className="native:flex-1">
+      <UsageSheetContent usage={usage} close={close} />
+    </View>
+  );
 }
 
 function UsageContent({ usage, close }: ContentProps): JSX.Element {

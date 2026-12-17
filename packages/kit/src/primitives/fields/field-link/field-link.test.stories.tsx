@@ -110,3 +110,15 @@ export const DestructivePresses: Story = {
     await expect(args.onPress).toHaveBeenCalledTimes(1);
   },
 };
+
+// The row's name reads the value; the ring beside it only draws it, so assistive technology hears the share once.
+export const RingIsReadOnceThroughTheValue: Story = {
+  args: { title: 'Storage', value: '54%', ring: { percent: 54 } },
+  play: async ({ canvas }) => {
+    const row = canvas.getByRole('link', { name: 'Storage, 54%' });
+
+    await expect(row).toBeVisible();
+    await expect(canvas.queryByRole('progressbar')).toBeNull();
+    await expect(row.querySelectorAll('svg circle')).toHaveLength(2);
+  },
+};

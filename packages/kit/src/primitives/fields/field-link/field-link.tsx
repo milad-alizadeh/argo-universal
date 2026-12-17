@@ -13,6 +13,8 @@ import { StatusDot } from '#primitives/status/status-dot';
 import { NativeIcon } from '../../../symbols/native-icon';
 import { FieldLinkMark } from './field-link-mark';
 import type { FieldLinkRowProps } from './field-link-props';
+import { FieldLinkRing } from './field-link-ring';
+import { ringValueTone } from './field-link-ring-share';
 import { linkLabel, linkTone } from './field-link-tone';
 
 // Radix's Trigger hands its child the anchor ref and popup state, as a Drill's popover opens beside the row.
@@ -75,7 +77,8 @@ const LinkRow = (props: FieldLinkProps): ReactElement => (
     </View>
     <Spacer flexible />
     {props.status?.tone && <StatusDot tone={props.status.tone} />}
-    {props.value ? <LinkValue value={props.value} /> : null}
+    {props.ring && <FieldLinkRing ring={props.ring} />}
+    {props.value ? <LinkValue value={props.value} ring={props.ring} /> : null}
     <LinkDisclosure action={props.action} />
   </Row>
 );
@@ -96,9 +99,11 @@ const LinkDisclosure = ({
  * so the row squeezes the value first. The flexible Spacer gives way to nothing on a full row, so the value keeps the
  * least gap a FieldGroup.Value keeps from its title, and the two never run together.
  */
-const LinkValue = (props: { value: string }): ReactElement => (
-  <View className="ml-4 min-w-0 shrink-9999">
-    <NativeText tone="muted" numberOfLines={1}>
+const LinkValue = (
+  props: Pick<FieldLinkProps, 'ring'> & { value: string },
+): ReactElement => (
+  <View className={cn('min-w-0 shrink-9999', props.ring ? 'ml-2' : 'ml-4')}>
+    <NativeText tone={ringValueTone(props.ring)} numberOfLines={1}>
       {props.value}
     </NativeText>
   </View>

@@ -1,4 +1,8 @@
-import type { ContextUsage, PlanEntry } from '@repo/contracts';
+import type {
+  ContextUsage,
+  PlanEntry,
+  UsageLimit as ContractUsageLimit,
+} from '@repo/contracts';
 
 export const fullPercent = 100;
 
@@ -40,7 +44,11 @@ export interface UsageLimit {
   label: string;
   usedPercent: number;
   resets?: string;
+  // How long the limit runs before it resets, as the Agent reported it.
+  window?: UsageWindow;
 }
+
+export type UsageWindow = NonNullable<ContractUsageLimit['window']>;
 
 export type ComposerContext = ContextUsage & {
   onCompact?: () => void;

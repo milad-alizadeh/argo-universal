@@ -4,7 +4,12 @@ import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
-import type { ComposerContext } from '../../utils/status';
+import { shortestWindowLimit } from '../../utils/shortest-window-limit';
+import {
+  nearlyFullPercent,
+  type ComposerContext,
+  type ComposerStatusProps,
+} from '../../utils/status';
 import { nothingToConfigure } from '../composer-configuration/agent-model-control';
 import { useAgentModelSections } from '../composer-configuration/agent-model-menu';
 import { addingAfterClose } from '../composer-configuration/agent-model-sheet';
@@ -20,6 +25,7 @@ import { ModeContents } from '../composer-configuration/mode-choices';
 import { useOptimisticConfig } from '../composer-configuration/use-optimistic-config';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
 import { ContextField } from '../composer-status/context-field';
+import { UsageSheetPage } from '../composer-status/usage-control';
 import { screenShareChoice } from './composer-attach-choices';
 import { composerFieldControlSize } from './composer-control-sizes';
 import type { AttachChoice } from './composer-slash-commands-choice';
@@ -27,11 +33,16 @@ import type { AttachLayout } from './composer-toolbar-types';
 
 const permissionPage = 'mode';
 
+const usagePage = 'usage';
+
 const agentsTitle = 'Agent and model';
+
+type Usage = NonNullable<ComposerStatusProps['usage']>;
 
 type ActionsSheetLayout = AttachLayout & {
   conversation?: boolean;
   context?: ComposerContext;
+  usage?: Usage;
 };
 
 const composerActionsButton = {
@@ -44,8 +55,9 @@ const composerActionsButton = {
 
 /*
  * The phone's plus button: Add (Camera, Files, Photos and Share screen), then the Agent and model rows (the Agent,
- * Model, the Agent's other choices, Effort, its switches and Permission), then Context. Their choices open as pages
- * on the sheet's own stack, so nothing needs a second sheet.
+ * Model, the Agent's other choices, Effort, its switches and Permission), then Context and usage. Their choices and
+ * the Usage limits open as pages on the sheet's own stack, so nothing needs a second sheet. It holds enough to open
+ * at full height.
  */
 export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
@@ -63,7 +75,7 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
       onOpenChange={after.onOpenChange}
       onClosed={after.closed}
       contentScrolls
-      detents={['medium', 'large']}
+      detents={['large']}
       trigger={<ComposerActionsTrigger {...layout} />}
     >
       <Sheet.Screen name="actions" title="Composer">
@@ -90,6 +102,11 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
             mode={mode}
             close={after.close}
           />
+        </Sheet.Screen>
+      ) : null}
+      {layout.usage ? (
+        <Sheet.Screen name={usagePage} title="Usage">
+          <UsageSheetPage usage={layout.usage} close={after.close} />
         </Sheet.Screen>
       ) : null}
     </Sheet>
@@ -203,15 +220,7 @@ function ActionGroups({
             <PermissionLink {...permission} />
           </FieldGroup.Section>
         )}
-        {layout.context && agents.length > 0 && (
-          <FieldGroup.Section title="Context">
-            <ContextField
-              context={layout.context}
-              close={() => close()}
-              labelled={false}
-            />
-          </FieldGroup.Section>
-        )}
+        {contextAndUsageSection({ layout, close }, agents.length > 0)}
         {layout.wide && (
           <FieldGroup.Section>
             <Action
@@ -229,6 +238,68 @@ function ActionGroups({
 }
 
 type SectionProps = Pick<ActionGroupsProps, 'layout' | 'close'>;
+
+/*
+ * The Session's Context, where the Agent and model rows put it in this sheet, then the Usage row that opens the
+ * limits. A call, as addSection is, so the FieldGroup finds the section.
+ */
+function contextAndUsageSection(
+  { layout, close }: SectionProps,
+  showsContext: boolean,
+): ReactElement | null {
+  const context = showsContext ? layout.context : undefined;
+
+  if (!context && !layout.usage) return null;
+
+  return (
+    <FieldGroup.Section
+      key="context"
+      title={contextTitle(context, layout.usage)}
+    >
+      {context && (
+        <ContextField
+          context={context}
+          close={() => close()}
+          labelled={false}
+        />
+      )}
+      {layout.usage && <UsageLink usage={layout.usage} />}
+    </FieldGroup.Section>
+  );
+}
+
+const contextTitle = (
+  context: ComposerContext | undefined,
+  usage: Usage | undefined,
+): string | undefined => {
+  if (!context) return undefined;
+
+  return usage ? 'Context and usage' : 'Context';
+};
+
+/*
+ * Usage, valued by the limit with the shortest window, its ring red as it nears the end. The page lists every
+ * limit.
+ */
+function UsageLink({ usage }: { usage: Usage }): ReactElement | null {
+  const sheet = useSheet();
+  const limit = shortestWindowLimit(usage.limits);
+
+  if (!limit) return null;
+
+  return (
+    <FieldGroup.Link
+      title="Usage"
+      leading="usage"
+      value={`${limit.usedPercent}%`}
+      ring={{
+        percent: limit.usedPercent,
+        tone: limit.usedPercent > nearlyFullPercent ? 'danger' : undefined,
+      }}
+      onPress={() => sheet.push(usagePage)}
+    />
+  );
+}
 
 /*
  * What a message can carry: the camera, files and photos, and the screen where the Device can share it. A call, not a

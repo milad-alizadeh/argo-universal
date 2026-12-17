@@ -17,6 +17,8 @@ import { RowTitle } from '#primitives/fields/field-row';
 import { FieldStatusDot } from '../field-row/field-status-dot.ios';
 import { FieldLinkMark } from './field-link-mark';
 import type { FieldLinkRowProps } from './field-link-props';
+import { FieldLinkRing } from './field-link-ring';
+import { ringValueTone } from './field-link-ring-share';
 import { linkLabel, linkTone } from './field-link-tone';
 
 // Settings' disclosure: chevron.forward at footnote size, semibold, in the tertiary label colour.
@@ -45,7 +47,8 @@ export function FieldLink(props: FieldLinkRowProps): ReactElement {
         <LinkTitle {...props} />
         <Spacer />
         {props.status?.tone && <FieldStatusDot tone={props.status.tone} />}
-        <LinkValue value={props.value} />
+        {props.ring && <FieldLinkRing ring={props.ring} />}
+        <LinkValue value={props.value} ring={props.ring} />
         <Disclosure action={props.action} />
       </HStack>
     </Button>
@@ -70,9 +73,15 @@ const Disclosure = (props: { action?: boolean }): ReactElement | null =>
 // A long value gives way before the title does: it takes one line and truncates, so the title stays whole (#1750).
 const valueModifiers = [layoutPriority(-1)];
 
-const LinkValue = (props: { value?: string }): ReactElement | null =>
+const LinkValue = (
+  props: Pick<FieldLinkRowProps, 'value' | 'ring'>,
+): ReactElement | null =>
   props.value ? (
-    <NativeText tone="muted" numberOfLines={1} modifiers={valueModifiers}>
+    <NativeText
+      tone={ringValueTone(props.ring)}
+      numberOfLines={1}
+      modifiers={valueModifiers}
+    >
       {props.value}
     </NativeText>
   ) : null;

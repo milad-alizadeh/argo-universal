@@ -19,4 +19,13 @@ export type FieldLinkRowProps = Omit<KitLink, 'leadingMark'> & {
   href?: string;
   roomy?: boolean;
   wrapSubtitle?: boolean;
+  // Kit-only: a small ring before the value showing how much of something is used, as the plus sheet's Usage row does.
+  ring?: FieldLinkRing;
 };
+
+export interface FieldLinkRing {
+  // 0 to 100.
+  percent: number;
+  // Danger turns the ring and the value red, for a limit close to its end.
+  tone?: 'danger';
+}

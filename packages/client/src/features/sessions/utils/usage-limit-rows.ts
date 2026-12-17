@@ -116,6 +116,7 @@ function usageLimitRow(
     label: limit.label,
     usedPercent: percentOf(share),
     resets: resetLabel(left),
+    window: limit.window,
   };
 }
 

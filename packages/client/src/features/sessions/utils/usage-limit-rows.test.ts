@@ -28,9 +28,14 @@ const limit = (overrides: Partial<UsageLimit>): UsageLimit => ({
   ...overrides,
 });
 
-it('draws a fraction as a rounded percent with the time to its reset', () => {
+it('draws a fraction as a rounded percent with the time to its reset and its window', () => {
   expect(usageLimitRows([limit({})], now)).toEqual([
-    { label: fiveHourLabel, usedPercent: 54, resets: fiveHourResets },
+    {
+      label: fiveHourLabel,
+      usedPercent: 54,
+      resets: fiveHourResets,
+      window: 'five_hour',
+    },
   ]);
 });
 
@@ -92,7 +97,7 @@ it.each([
 
 it('shows the reported percentage without a reset time', () => {
   expect(usageLimitRows([limit({ resetsAt: undefined })], now)).toEqual([
-    { label: fiveHourLabel, usedPercent: 54 },
+    { label: fiveHourLabel, usedPercent: 54, window: 'five_hour' },
   ]);
 });
 
@@ -175,7 +180,12 @@ it('gives the Composer a Usage control only when a limit is shown', () => {
       context: undefined,
       usage: {
         limits: [
-          { label: fiveHourLabel, usedPercent: 54, resets: fiveHourResets },
+          {
+            label: fiveHourLabel,
+            usedPercent: 54,
+            resets: fiveHourResets,
+            window: 'five_hour',
+          },
         ],
       },
     },

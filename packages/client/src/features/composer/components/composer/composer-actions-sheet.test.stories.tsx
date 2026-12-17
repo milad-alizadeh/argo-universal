@@ -2,6 +2,7 @@ import { configurationChoices } from '@repo/contracts';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState, type ReactElement } from 'react';
+import type * as React from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import {
   configuration,
@@ -9,6 +10,10 @@ import {
   otherModel,
 } from '../composer-configuration/picker-story-fixtures';
 import { ComposerActionsSheet } from './composer-actions-sheet';
+import {
+  contextAndUsage,
+  nearTheLimit,
+} from './composer-actions-sheet-fixtures';
 
 const actionsButton = 'Composer actions';
 
@@ -36,10 +41,17 @@ const otherModelValue = otherModelChoice.value;
 
 const modelRow = /^Model,/;
 
+type Status = Pick<
+  React.ComponentProps<typeof ComposerActionsSheet>,
+  'context' | 'usage'
+>;
+
 function ComposerActions({
   shareable = false,
+  status,
 }: {
   shareable?: boolean;
+  status?: Status;
 }): ReactElement {
   const [permission, setPermission] = useState('auto');
 
@@ -50,6 +62,7 @@ function ComposerActions({
 
   return (
     <ComposerActionsSheet
+      {...status}
       wide={false}
       inactive={false}
       field={{ attach: fn(), focus: fn(), insertWord: fn() }}
@@ -97,7 +110,7 @@ function ComposerActions({
 }
 
 const meta = {
-  title: 'Tests/Composer/ActionsSheet',
+  title: 'Tests/Composer/ComposerActionsSheet',
   component: ComposerActions,
   beforeEach: (): Promise<void> => {
     chooseOption.mockClear();
@@ -211,5 +224,89 @@ export const ModelPage: Story = {
       expect(chooseOption).toHaveBeenCalledWith(modelConfigId, otherModelValue),
     );
     await expect(body.getAllByRole('dialog')).toHaveLength(1);
+  },
+};
+
+// With nothing above it to share the screen, the sheet opens at its full height.
+export const OpensAtFullHeight: Story = {
+  args: { status: contextAndUsage },
+  play: async ({ canvas, userEvent }) => {
+    const body = within(document.body);
+    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
+    const dialog = await body.findByRole('dialog');
+
+    await waitFor(() =>
+      expect(dialog.getBoundingClientRect().height).toBeGreaterThan(
+        window.innerHeight * 0.85,
+      ),
+    );
+  },
+};
+
+// Context and usage closes the sheet: the Context card, then Usage valued by the shortest window, not the first limit.
+export const UsageReadsTheShortestWindow: Story = {
+  args: { status: contextAndUsage },
+  play: async ({ canvas, userEvent }) => {
+    const body = within(document.body);
+    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
+    const header = await body.findByText('Context and usage');
+    const usage = body.getByRole('link', { name: 'Usage, 54%' });
+
+    await expect(above(header, usage)).toBe(true);
+    await expect(
+      above(body.getByRole('link', { name: /Permission/ }), header),
+    ).toBe(true);
+  },
+};
+
+// Usage pushes the limits on the same sheet, and Back returns to the sheet's rows.
+export const UsagePushesTheLimits: Story = {
+  args: { status: contextAndUsage },
+  play: async ({ canvas, userEvent }) => {
+    const body = within(document.body);
+    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
+    await userEvent.click(await body.findByRole('link', { name: /^Usage,/ }));
+
+    await expect(await body.findByText('Weekly limit')).toBeVisible();
+    await expect(body.getByText('5-hour limit')).toBeVisible();
+    await expect(body.getByText('Monthly extra usage')).toBeVisible();
+    await expect(body.getByRole('button', { name: 'Manage' })).toBeVisible();
+    await expect(body.getAllByRole('dialog')).toHaveLength(1);
+
+    await userEvent.click(body.getByRole('button', { name: /^Back/ }));
+    await expect(
+      await body.findByRole('link', { name: /^Usage,/ }),
+    ).toBeVisible();
+  },
+};
+
+// Past 90% the row's ring and value turn red, and the page fills that limit's meter in red.
+export const NearTheLimitTurnsRed: Story = {
+  args: { status: nearTheLimit },
+  play: async ({ canvas, userEvent }) => {
+    const body = within(document.body);
+    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
+    const usage = await body.findByRole('link', { name: 'Usage, 92%' });
+
+    await expect(within(usage).getByText('92%')).toHaveClass('text-danger');
+    await userEvent.click(usage);
+    const meters = await body.findAllByRole('progressbar');
+
+    await expect(meters[0]?.firstElementChild).toHaveClass('bg-danger');
+    await expect(meters[1]?.firstElementChild).not.toHaveClass('bg-danger');
+  },
+};
+
+// Without a Context to show, Usage keeps a section of its own, with no heading to repeat it.
+export const UsageWithoutContext: Story = {
+  args: { status: { usage: contextAndUsage.usage } },
+  play: async ({ canvas, userEvent }) => {
+    const body = within(document.body);
+    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
+
+    await expect(
+      await body.findByRole('link', { name: 'Usage, 54%' }),
+    ).toBeVisible();
+    await expect(body.queryByText('Context and usage')).toBeNull();
   },
 };

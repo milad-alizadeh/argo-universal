@@ -18,6 +18,8 @@ import {
   dimmedMark,
   plainMark,
   longValue,
+  ringed,
+  ringedNearEnd,
 } from './field-link-fixtures';
 
 // A row's stories draw it as the one row of a FieldGroup section, where Expo UI draws it.
@@ -95,3 +97,9 @@ export const PlainMark: Story = { args: plainMark };
 
 // A title and a value too long for the row together: the value truncates and keeps its gap from the title.
 export const LongValue: Story = { args: longValue };
+
+// A small ring before the value shows the share used, as the plus sheet's Usage row does.
+export const Ringed: Story = { args: ringed };
+
+// Near the end, the ring and the value turn red.
+export const RingedNearEnd: Story = { args: ringedNearEnd };
