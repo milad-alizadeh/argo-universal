@@ -197,12 +197,18 @@ export const ReopeningALongPatchBoundsLineMounts: Story = {
   beforeEach: () => settleLayout('phone'),
   play: async ({ canvasElement }) => {
     const header = await findFileHeader(longPatchPath);
+    // Fold only once the patch has drawn, or the reopen has to wait for its first load too.
+    await waitFor(() => expect(diffLines().length).toBeGreaterThan(0), {
+      timeout: 10_000,
+    });
     await userEvent.click(header);
     await waitFor(() => expect(diffLines()).toHaveLength(0));
 
     const counts = await renders.during(canvasElement, async () => {
       await userEvent.click(fileHeader(longPatchPath));
-      await waitFor(() => expect(diffLines().length).toBeGreaterThan(0));
+      await waitFor(() => expect(diffLines().length).toBeGreaterThan(0), {
+        timeout: 10_000,
+      });
     });
 
     const mounts = counts.CodeLine?.mounts ?? 0;
