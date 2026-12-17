@@ -7,3 +7,5 @@ export * from './auth';
 export * from './usage-limits';
 
 export * from './account';
+
+export * from './trust';

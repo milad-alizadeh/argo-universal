@@ -10,6 +10,7 @@ import {
   CalloutLoading,
   LaunchCallout,
 } from '../launch-callout/launch-callout';
+import { TrustCallout } from '../trust-callout/trust-callout';
 
 // Each kind's view takes that kind's props.
 type CalloutViews = {
@@ -21,6 +22,7 @@ const views: CalloutViews = {
   authenticate: (props) => <AuthCallout {...props} />,
   'auth-required': (props) => <AuthRequiredCard {...props} />,
   launch: (props) => <LaunchCallout {...props} />,
+  trust: (props) => <TrustCallout {...props} />,
 };
 
 const viewOf = <Kind extends CalloutKind>(

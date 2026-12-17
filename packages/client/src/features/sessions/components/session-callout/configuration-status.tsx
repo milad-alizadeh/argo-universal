@@ -30,6 +30,8 @@ function settledStatus(
       return <LaunchStatus {...props} />;
     case 'auth-required':
       return <AuthRequiredStatus {...props} />;
+    case 'trust':
+      return <TrustStatus {...props} />;
     default:
       return <AuthenticationStatus {...props} />;
   }
@@ -73,6 +75,35 @@ function AuthRequiredStatus(props: KindProps<'auth-required'>): ReactElement {
       </Text>
       <View className="items-start">
         <Button size="sm" label="Sign in" onPress={props.onAuthenticate} />
+      </View>
+    </>
+  );
+}
+
+function TrustStatus(props: KindProps<'trust'>): ReactElement {
+  return (
+    <>
+      <Text role="body" tone="muted">
+        {props.declined
+          ? `The Agent cannot open ${props.path} until you trust it.`
+          : `Trust ${props.path} to load configuration?`}
+      </Text>
+      <View className="flex-row gap-2">
+        <Button
+          size="sm"
+          label="Trust"
+          disabled={props.pending}
+          onPress={props.onTrust}
+        />
+        {!props.declined && (
+          <Button
+            size="sm"
+            variant="secondary"
+            label="Don't Trust"
+            disabled={props.pending}
+            onPress={props.onDecline}
+          />
+        )}
       </View>
     </>
   );

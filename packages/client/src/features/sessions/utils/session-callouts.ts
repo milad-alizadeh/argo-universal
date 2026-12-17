@@ -27,17 +27,23 @@ export interface OpenAnswers {
   // The sign-in callout: Loading… until the Agent's methods arrive.
   signIn: SessionCalloutProps;
   openAgain: () => void;
+  // The trust callout for a folder the Agent refused.
+  trust: (path: string) => SessionCalloutProps;
 }
 
 // A running Retry shows Loading…; a refused open, the sign-in or Failed to Launch.
 export const openCallout = (
   problem: OpenProblem,
-  { signIn, openAgain }: OpenAnswers,
+  { signIn, openAgain, trust }: OpenAnswers,
 ): SessionCalloutProps => {
   if (problem.type === 'retrying') return { kind: 'loading' };
 
-  return problem.error.type === 'failed'
-    ? { kind: 'launch', message: problem.error.message, onRetry: openAgain }
+  const { error } = problem;
+
+  if (error.type === 'trust-required') return trust(error.path);
+
+  return error.type === 'failed'
+    ? { kind: 'launch', message: error.message, onRetry: openAgain }
     : signIn;
 };
 

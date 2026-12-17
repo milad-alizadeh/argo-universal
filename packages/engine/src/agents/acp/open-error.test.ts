@@ -1,3 +1,4 @@
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { sessionOpenError } from './open-error';
 import { AgentProcessExitError } from './process';
@@ -30,4 +31,22 @@ it("reports a missing command from Node's spawn error by its name alone", () => 
     message:
       "Couldn't start `amp`\n`amp` is not installed. Install it, then send the prompt again.",
   });
+});
+
+it("reports Cursor's untrusted folder with the folder it names", () => {
+  const refusal = RequestError.invalidRequest(
+    { workspacePath: '/Users/someone/code/app' },
+    "Workspace Trust Required: /Users/someone/code/app is not trusted. Run 'agent' in this folder interactively to decide.",
+  );
+
+  expect(sessionOpenError(refusal)).toEqual({
+    type: 'trust-required',
+    path: '/Users/someone/code/app',
+  });
+});
+
+it('keeps any other invalid request as a failure', () => {
+  expect(
+    sessionOpenError(RequestError.invalidRequest({}, 'Bad request')),
+  ).toMatchObject({ type: 'failed' });
 });

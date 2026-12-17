@@ -34,12 +34,24 @@ export interface LaunchCalloutProps {
   onRetry: () => void;
 }
 
+export interface TrustCalloutProps {
+  // The folder the Agent will not open until it is trusted.
+  path: string;
+  // Trust is being saved, then the open runs again.
+  pending: boolean;
+  // The owner said no, so the Agent stays closed until they change their mind.
+  declined: boolean;
+  onTrust: () => void;
+  onDecline: () => void;
+}
+
 // Each callout kind's props.
 type CalloutKinds = {
   loading: { title?: string; progress?: number | null };
   authenticate: AuthCalloutProps;
   'auth-required': AuthRequiredCardProps;
   launch: LaunchCalloutProps;
+  trust: TrustCalloutProps;
 };
 
 export type CalloutKind = keyof CalloutKinds;

@@ -616,6 +616,10 @@ _Avoid_: Approval, prompt, Plan proposal
 The person's Always allow answer to Argo's Permission request for an Operation that offers it (the Schedule Operations): Sessions whose delegation chain starts in the calling Session's Project then run that Operation in the same target Project without asking, during an active Turn. Settings › Agent access lists the grants, and revoking one makes those Sessions ask again.
 _Avoid_: Allowlist, permission rule, trust
 
+**Folder trust**:
+The owner's yes to an Agent opening a folder, asked when the Agent refuses a Session's folder as not trusted (today only Cursor does). Argo shows the refusal as a Trust callout with Trust and Don't Trust. Trust writes the Agent's own record that the folder is trusted, then opens the Session again; Don't Trust leaves it closed. Only a Project's folder or a Session's Checkout can be trusted. It is not a Permission request, which asks about a Tool call.
+_Avoid_: Workspace trust, approval
+
 **Elicitation**:
 A question from the Agent that asks the user for information.
 _Avoid_: User question, ask

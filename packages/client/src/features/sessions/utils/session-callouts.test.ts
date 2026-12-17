@@ -48,17 +48,35 @@ describe('openProblem', () => {
   });
 });
 
+const onTrust = (): void => {};
+
+const onDecline = (): void => {};
+
+const trust = (path: string): SessionCalloutProps => ({
+  kind: 'trust',
+  path,
+  pending: false,
+  declined: false,
+  onTrust,
+  onDecline,
+});
+
 describe('openCallout', () => {
   it.each<[string, OpenProblem, SessionCalloutProps]>([
     ['Loading… while Retry runs', { type: 'retrying' }, { kind: 'loading' }],
     ['the sign-in for a refused open', refused, signIn],
+    [
+      'the trust callout for a folder the Agent refused',
+      { type: 'open', error: { type: 'trust-required', path: '/code/app' } },
+      trust('/code/app'),
+    ],
     [
       'Failed to Launch, whose Retry opens again',
       failed,
       { kind: 'launch', message: exited, onRetry: openAgain },
     ],
   ])('shows %s', (_, problem, callout) => {
-    expect(openCallout(problem, { signIn, openAgain })).toEqual(callout);
+    expect(openCallout(problem, { signIn, openAgain, trust })).toEqual(callout);
   });
 });
 

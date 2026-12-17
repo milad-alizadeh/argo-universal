@@ -20,6 +20,7 @@ import {
   type SignInEffects,
   type TurnSignInRecord,
   useConnectionDropped,
+  useFolderTrust,
   useSessionAuth,
   useTurnSignIn,
 } from '#features/sessions';
@@ -143,9 +144,11 @@ function useSessionSignIn(sources: SessionCalloutSources): SessionSignIn {
 
 const answersOf = (
   signIn: SessionCalloutProps,
+  trust: PastSessionAnswers['trust'],
   { turn, effects }: SessionSignIn,
 ): PastSessionAnswers => ({
   signIn,
+  trust,
   openAgain: effects.openAgain,
   authenticating: turn.authenticating,
   onAuthenticate: turn.onAuthenticate,
@@ -168,8 +171,13 @@ export function useSessionCallout(
     onSignedIn: () => runAfterSignIn(signIn.afterSignIn, effects),
   });
 
+  const trust = useFolderTrust(effects.openAgain);
+
   return {
-    callout: pastSessionCallout(signIn, answersOf(auth.callout, sessionSignIn)),
+    callout: pastSessionCallout(
+      signIn,
+      answersOf(auth.callout, trust, sessionSignIn),
+    ),
     signInTerminal: auth.terminal,
   };
 }
