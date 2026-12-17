@@ -9,10 +9,7 @@ import {
   otherModel,
 } from '../composer-configuration/picker-story-fixtures';
 import { ComposerActionsSheet } from './composer-actions-sheet';
-import {
-  contextAndUsage,
-  nearTheLimit,
-} from './composer-actions-sheet-fixtures';
+import { contextAndUsage } from './composer-actions-sheet-fixtures';
 
 const actionsButton = 'Composer actions';
 

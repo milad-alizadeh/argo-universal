@@ -20,9 +20,13 @@ export const windowRank = (limit: { window?: UsageWindow }): number =>
 export function shortestWindowLimit(
   limits: readonly UsageLimit[],
 ): UsageLimit | undefined {
-  return limits.reduce<UsageLimit | undefined>(
+  const [first, ...rest] = limits;
+
+  if (!first) return;
+
+  return rest.reduce(
     (shortest, limit) =>
-      shortest && windowRank(shortest) <= windowRank(limit) ? shortest : limit,
-    undefined,
+      windowRank(shortest) <= windowRank(limit) ? shortest : limit,
+    first,
   );
 }

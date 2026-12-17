@@ -4,12 +4,7 @@ import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
-import { shortestWindowLimit } from '../../utils/shortest-window-limit';
-import {
-  usageNearlyFull,
-  type ComposerContext,
-  type ComposerStatusProps,
-} from '../../utils/status';
+import type { ComposerContext, ComposerStatusProps } from '../../utils/status';
 import { nothingToConfigure } from '../composer-configuration/agent-model-control';
 import { useAgentModelSections } from '../composer-configuration/agent-model-menu';
 import { addingAfterClose } from '../composer-configuration/agent-model-sheet';
@@ -24,16 +19,13 @@ import {
 import { ModeContents } from '../composer-configuration/mode-choices';
 import { useOptimisticConfig } from '../composer-configuration/use-optimistic-config';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
-import { ContextField } from '../composer-status/context-field';
-import { UsageSheetPage } from '../composer-status/usage-control';
+import { contextAndUsageSection, usageScreen } from './composer-actions-usage';
 import { screenShareChoice } from './composer-attach-choices';
 import { composerFieldControlSize } from './composer-control-sizes';
 import type { AttachChoice } from './composer-slash-commands-choice';
 import type { AttachLayout } from './composer-toolbar-types';
 
 const permissionPage = 'mode';
-
-const usagePage = 'usage';
 
 const agentsTitle = 'Agent and model';
 
@@ -104,11 +96,7 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
           />
         </Sheet.Screen>
       ) : null}
-      {layout.usage ? (
-        <Sheet.Screen name={usagePage} title="Usage">
-          <UsageSheetPage usage={layout.usage} close={after.close} />
-        </Sheet.Screen>
-      ) : null}
+      {layout.usage ? usageScreen(layout.usage, after.close) : null}
     </Sheet>
   );
 }
@@ -242,66 +230,6 @@ function ActionGroups({
 }
 
 type SectionProps = Pick<ActionGroupsProps, 'layout' | 'close'>;
-
-/*
- * The Session's Context, where the Agent and model rows put it in this sheet, then the Usage row that opens the
- * limits. A call, as addSection is, so the FieldGroup finds the section.
- */
-function contextAndUsageSection({
-  context,
-  usage,
-  close,
-}: Pick<ActionsSheetLayout, 'context' | 'usage'> &
-  Pick<ActionGroupsProps, 'close'>): ReactElement | null {
-  if (!context && !usage) return null;
-
-  return (
-    <FieldGroup.Section key="context" title={contextTitle(context, usage)}>
-      {context && (
-        <ContextField
-          context={context}
-          close={() => close()}
-          labelled={false}
-        />
-      )}
-      {usage && <UsageLink usage={usage} />}
-    </FieldGroup.Section>
-  );
-}
-
-// Without the Context card the section holds the Usage row alone, which names itself, so it takes no heading.
-const contextTitle = (
-  context: ComposerContext | undefined,
-  usage: Usage | undefined,
-): string | undefined => {
-  if (!context) return undefined;
-
-  return usage ? 'Context and usage' : 'Context';
-};
-
-/*
- * Usage, valued by the limit with the shortest window, its ring red as it nears the end. The page lists every
- * limit.
- */
-function UsageLink({ usage }: { usage: Usage }): ReactElement | null {
-  const sheet = useSheet();
-  const limit = shortestWindowLimit(usage.limits);
-
-  if (!limit) return null;
-
-  return (
-    <FieldGroup.Link
-      title="Usage"
-      leading="usage"
-      value={`${limit.usedPercent}%`}
-      ring={{
-        percent: limit.usedPercent,
-        tone: usageNearlyFull(limit) ? 'danger' : undefined,
-      }}
-      onPress={() => sheet.push(usagePage)}
-    />
-  );
-}
 
 /*
  * What a message can carry: the camera, files and photos, and the screen where the Device can share it. A call, not a

@@ -23,8 +23,10 @@ const ringModifiers = [
   accessibilityHidden(true),
 ];
 
-// iOS draws SwiftUI's capacity Gauge, Android Material's indicator and the web an SVG ring, so each looks native (ADR-0020).
-// The system capacity ring, tinted in the foreground or red; the row's label already reads the value.
+/*
+ * iOS draws SwiftUI's capacity Gauge, Android Material's indicator and the web an SVG ring, so each looks native
+ * (ADR-0020). The system capacity ring is tinted in the foreground or red; the row's label already reads the value.
+ */
 export function FieldLinkRing({ ring }: { ring: Ring }): ReactElement {
   const color = ringColor(ring, useNativeTheme().colors);
 
