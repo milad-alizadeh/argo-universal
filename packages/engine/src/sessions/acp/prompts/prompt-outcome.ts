@@ -25,14 +25,18 @@ export const deniedOutcome = (
     : {};
 
 // Claude Code reports every failed Keychain write as a locked Keychain, and a full disk fails that write.
-const explained = (message: string): string =>
+const explainKeychainFailure = (message: string): string =>
   message.includes("can't save to the Keychain")
     ? `${message}\n\nThe disk may be full: macOS cannot save to the Keychain without free space. Check the free space on the Server’s computer, free some, then send your message again.`
     : message;
 
 const promptError = (cause: unknown): TurnError =>
   cause instanceof RequestError
-    ? { code: cause.code, message: explained(cause.message), data: cause.data }
+    ? {
+        code: cause.code,
+        message: explainKeychainFailure(cause.message),
+        data: cause.data,
+      }
     : { code: 'interrupted', message: String(cause) };
 
 export const promptFailureOutcome = (
