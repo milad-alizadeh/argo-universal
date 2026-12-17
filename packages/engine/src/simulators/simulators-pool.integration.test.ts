@@ -21,7 +21,12 @@ const mine = { projectId: 'project', checkoutPath: '/mine' };
 
 const theirs = { projectId: 'project', checkoutPath: '/theirs' };
 
-type StubPool = DevicePool & { released: string[]; closed: number };
+type StubPool = DevicePool & {
+  released: string[];
+  closed: number;
+  // What the last sweep was told of each Checkout: whether its Simulator is in use.
+  swept?: (checkout: RunCheckout) => boolean;
+};
 
 // A pool whose devices are the second iPhone and the iPad; the first iPhone, booted, is the person's own.
 function stubPool(): StubPool {
@@ -42,7 +47,7 @@ function stubPool(): StubPool {
     return udid;
   };
 
-  return {
+  const stub: StubPool = {
     released,
     get closed() {
       return closed;
@@ -64,8 +69,12 @@ function stubPool(): StubPool {
 
       return udid;
     },
-    sweep: async () => {},
+    sweep: async (busy) => {
+      stub.swept = busy;
+    },
   };
+
+  return stub;
 }
 
 const mineTitle = 'Fix onboarding dots';
@@ -139,6 +148,30 @@ it("ends the lease when the app's Run stops, and not for another Run", async () 
 
   await simulators.leases.runStopped(mine, 'expo');
   expect(pool.released).toEqual([secondIphone.udid]);
+});
+
+it('counts a lease as in use only while a viewer watches its video, not while its link is merely up', async () => {
+  const { simulators, pool } = setup();
+
+  await simulators.select(mine, {});
+  expect((await simulators.status(mine)).phase?.kind).toBe('live');
+
+  await simulators.leases.sweep();
+  expect(pool.swept?.(mine)).toBe(false);
+
+  const watching = new AbortController();
+  const video = simulators.frames(mine, watching.signal);
+  const firstFrame = video.next();
+
+  await simulators.leases.sweep();
+  expect(pool.swept?.(mine)).toBe(true);
+
+  watching.abort();
+  await firstFrame.catch(() => void 0);
+  await video.return(undefined);
+
+  await simulators.leases.sweep();
+  expect(pool.swept?.(mine)).toBe(false);
 });
 
 it('lends the same device to each lease call', async () => {

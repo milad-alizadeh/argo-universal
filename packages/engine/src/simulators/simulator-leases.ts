@@ -3,6 +3,7 @@ import type { SimulatorsInput } from './simulator-ports';
 import {
   type CheckoutSimulator,
   checkoutKey,
+  isDriven,
   isUsingDevice,
   refusal,
 } from './simulator-state';
@@ -121,15 +122,11 @@ export class SimulatorLeases {
       .catch(() => void 0);
   }
 
-  // Whether the Checkout's Simulator is starting, live or reconnecting.
+  // Whether the Checkout's Simulator is being watched or started; a link that is merely up is idle.
   private inUse(checkout: RunCheckout): boolean {
     const state = this.viewers.get(checkoutKey(checkout));
 
-    return (
-      state !== undefined &&
-      state.selected !== null &&
-      isUsingDevice(state, state.selected)
-    );
+    return state !== undefined && isDriven(state);
   }
 
   // Stops the sweeps and shuts down the free devices the pool booted; the leased ones keep running.
