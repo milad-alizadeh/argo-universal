@@ -320,7 +320,7 @@ it('drops held speech when the call ends during a voice turn', () => {
 
 it('still hands over a result that went stale, so its question is tracked', () => {
   const { held, said } = holding();
-  const handedOver = vi.fn();
+  const handedOver = vi.fn<() => void>();
 
   held.heard(partial('Let me explain'));
   held.say(result('Should I run the checks?'), handedOver);
