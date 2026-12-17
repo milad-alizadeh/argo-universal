@@ -43,6 +43,15 @@ describe('What a GPT-Live call is told', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
+  it('tells the voice never to read the briefing out again', async () => {
+    const told = await instructionsSent({});
+
+    expect(told).toMatch(/briefing[^.]*already heard or read all of it/i);
+    expect(told).toMatch(
+      /never read the briefing out again[^.]*reconnects after a drop/i,
+    );
+  });
+
   it('tells the voice to hand a "stop" over as it was said', async () => {
     const told = await instructionsSent({});
 

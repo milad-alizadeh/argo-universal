@@ -27,10 +27,12 @@ const promptFrom = (sender: SentPromptSender, text: string): SessionUpdate => ({
 const briefingWith = (...rows: SessionUpdate[]): string => {
   opened = openTestDatabase();
   const { database } = opened;
-  database
-    .insert(feedRow)
-    .values(rows.map((row) => ({ ...toFeedRowWrite(row), sessionId })))
-    .run();
+
+  if (rows.length > 0)
+    database
+      .insert(feedRow)
+      .values(rows.map((row) => ({ ...toFeedRowWrite(row), sessionId })))
+      .run();
 
   return briefingOf(
     {
@@ -58,6 +60,29 @@ describe('a Prompt in the briefing', () => {
       expect(briefingWith(promptFrom(sender, 'Ship it'))).toContain(line);
     },
   );
+});
+
+describe('the history in the briefing', () => {
+  const sender = {
+    type: 'session',
+    sessionId: 'other',
+    title: 'Release',
+  } as const;
+
+  it('says the person has already heard it, before the history itself', () => {
+    const briefing = briefingWith(promptFrom(sender, 'Ship it'));
+
+    expect(briefing).toMatch(
+      /already heard or read everything below[\s\S]*Never read any of it out again[\s\S]*From Release: Ship it/,
+    );
+  });
+
+  it('says nothing of the kind when the Session has no history', () => {
+    const briefing = briefingWith();
+
+    expect(briefing).not.toMatch(/already heard/);
+    expect(briefing).toContain('Session: Work');
+  });
 });
 
 const compaction = (
