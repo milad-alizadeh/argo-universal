@@ -377,10 +377,10 @@ export const SwipeSendsArrowKeysOnTheAlternateScreen: Story = {
   },
 };
 
-// xterm's own test for the Mac: there, only Option can force a selection past a program's mouse reports.
-const onMac = navigator.platform.toLowerCase().includes('mac');
+// xterm forces a selection past a program's mouse reports with Option on a Mac and with Shift elsewhere.
+const selectsWithOption = navigator.platform.toLowerCase().includes('mac');
 
-function dragAcrossFirstRow(screen: Element): void {
+function modifierDragAcrossFirstRow(screen: Element): void {
   const box = screen.getBoundingClientRect();
   const clientY = box.top + 6;
   // xterm starts a selection only on a single click, which a synthetic event reports as `detail: 1`.
@@ -394,8 +394,8 @@ function dragAcrossFirstRow(screen: Element): void {
         detail: 1,
         clientX,
         clientY,
-        altKey: onMac,
-        shiftKey: !onMac,
+        altKey: selectsWithOption,
+        shiftKey: !selectsWithOption,
       }),
     );
   };
@@ -431,9 +431,12 @@ export const ModifierDragCopiesFromAProgramTrackingTheMouse: Story = {
     const region = canvas.getByRole('region', terminalRegion);
 
     await within(region).findByText(tuiText);
+    typeInRun.mockClear();
 
-    dragAcrossFirstRow(drawnScreen(region));
+    modifierDragAcrossFirstRow(drawnScreen(region));
 
     await expect(copy(region)).toContain(tuiText);
+    // The drag selected instead of reaching the program as mouse reports.
+    await expect(typeInRun).not.toHaveBeenCalled();
   },
 };
