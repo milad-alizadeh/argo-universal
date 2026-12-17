@@ -263,7 +263,20 @@ function stepsFromCommandOutput(width: number): Story {
       await userEvent.click(
         await canvas.findByRole('button', { name: commandTitle }),
       );
-      const opener = await canvas.findByRole('button', thumbnail(commandImage));
+
+      // The command's header ends in its image's thumbnail; the one in its output comes after it.
+      const opener = await waitFor(() => {
+        const thumbnails = canvas.getAllByRole(
+          'button',
+          thumbnail(commandImage),
+        );
+
+        const inOutput = thumbnails[1];
+
+        if (!inOutput) throw new Error('The output has not drawn its image');
+
+        return inOutput;
+      });
 
       await settleOverlays(opener);
       await userEvent.click(opener);

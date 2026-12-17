@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { memo, Fragment } from 'react';
 import { View } from 'react-native';
 import type { ImageUrl } from '../hooks/use-blob-uri';
+import { isShellRow } from '../view/command-transcript';
 import { toolCallFacts } from '../view/feed-row-facts';
 import {
   explorationTitle,
@@ -10,7 +11,7 @@ import {
   type FeedViewItem,
 } from '../view/feed-view';
 import { ChildReply, ParentResult } from './child-reply';
-import { CommandTranscript } from './command-transcript/command-transcript';
+import { CommandCallRow } from './command-transcript/command-call-row';
 import { DelegatedFeedRow } from './delegated-feed-row';
 import { EditRow } from './edit-row/edit-row';
 import { FeedImageUrlContext } from './feed-image';
@@ -55,14 +56,14 @@ function coreToolCallRow(row: ToolCall): React.JSX.Element {
 const toolCallRow = (row: ToolCall): React.JSX.Element =>
   renderToolCallSlot(row, coreToolCallRow);
 
-// Thoughts draw nothing in the Feed; a command alone is a transcript of one, whose lines are Replaceable Slots.
+// Thoughts draw nothing in the Feed; a command draws its Shell box, whose line is a Replaceable Slot.
 function toolCallActivityRow(
   activity: ToolCallActivity,
 ): React.JSX.Element | null {
   if (activity.type !== 'tool_call') return null;
 
-  return toolCallFacts(activity.row).isCommand ? (
-    <CommandTranscript calls={[activity]} />
+  return isShellRow(activity.row) ? (
+    <CommandCallRow call={activity} />
   ) : (
     toolCallRow(activity.row)
   );

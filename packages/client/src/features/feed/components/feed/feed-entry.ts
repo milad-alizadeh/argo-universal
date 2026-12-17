@@ -1,9 +1,10 @@
-import type {
-  LiveHeader as LiveHeaderValue,
-  SessionUpdate,
-  ToolCallUpdate,
+import {
+  isToolCallRunning,
+  type LiveHeader as LiveHeaderValue,
+  type SessionUpdate,
+  type ToolCallUpdate,
 } from '@repo/contracts';
-import { isCommandCall } from '../../view/command-transcript';
+import { isShellCall } from '../../view/command-transcript';
 import {
   type FeedActivity,
   type FeedGroup,
@@ -13,6 +14,7 @@ import {
 } from '../../view/feed-view';
 import { groupTitle } from '../../view/group-title';
 import { shownLiveHeader } from '../../view/shown-live-header';
+import { toolCallTitle } from '../../view/tool-call-title';
 
 // The live header is the list's last row, so the list measures it and follows it like any row.
 export interface LiveHeaderEntry {
@@ -69,13 +71,33 @@ const workGroup = (item: ToolWork): FeedGroup => ({
 // The Feed retains unchanged calls across chunks. Retain their wrappers too so those rows skip rendering.
 const shellGroups = new WeakMap<FeedToolCall, FeedGroup>();
 
-// Keep the same list cell and disclosure when a running command settles alone or gains a sibling.
+// A command alone is titled as itself, not counted: its group is that one command.
+function shellGroup(item: FeedToolCall): FeedGroup {
+  const awaitingApproval = item.awaitingApproval === true;
+
+  const group = {
+    type: 'group' as const,
+    id: feedItemKey(item),
+    title: toolCallTitle(item.row, awaitingApproval),
+    items: [item],
+  };
+
+  return isToolCallRunning(item.row) || awaitingApproval
+    ? {
+        ...group,
+        state: 'open',
+        live: { toolCall: item.row, awaitingApproval },
+      }
+    : { ...group, state: 'settled' };
+}
+
+// A command alone is a group of one, so it keeps its list cell and disclosure when it settles or gains a sibling.
 export function stableShellEntry(item: FeedViewItem): FeedViewItem {
-  if (item.type !== 'tool_call' || !isCommandCall(item)) return item;
+  if (item.type !== 'tool_call' || !isShellCall(item)) return item;
   const known = shellGroups.get(item);
 
   if (known) return known;
-  const group = workGroup(item);
+  const group = shellGroup(item);
   shellGroups.set(item, group);
 
   return group;

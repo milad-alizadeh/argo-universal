@@ -114,18 +114,19 @@ export const Running: Story = {
       canvas.getByRole('button', { name: readFileTitle }),
     ).toBeVisible();
 
-    // Behind the read, the running command is a row of its own: its output stays closed under its own line.
+    // Behind the read, the running command is a row of its own, open with the group over its Shell box.
     const command = canvas.getByRole('button', { name: commandLine });
 
     await expect(command).toBeVisible();
-    await expect(command).toHaveAttribute(expandedAttribute, 'false');
+    await expect(command).toHaveAttribute(expandedAttribute, 'true');
+    await expect(canvas.getByRole('group', { name: 'Shell' })).toBeVisible();
     await expect(
       canvas
         .getByRole('button', { name: readFileTitle })
         .compareDocumentPosition(command) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     await userEvent.click(command);
-    await expect(command).toHaveAttribute(expandedAttribute, 'true');
+    await expect(command).toHaveAttribute(expandedAttribute, 'false');
     await userEvent.click(group);
     await waitFor(() =>
       expect(canvas.queryAllByRole('button', { name: /^Read / })).toHaveLength(
@@ -163,30 +164,34 @@ export const AgentParity: Story = {
     await settleLayout('phone');
 
     // Agent 1 reports a read Tool call. Agent 2 runs cat and classifies that Shell call as a read.
-    const mixed = canvas.getByRole('button', { name: commandAndFileSummary });
+    const groups = canvas.getAllByRole('button', {
+      name: commandAndFileSummary,
+    });
+
+    await expect(
+      canvas.queryAllByRole('button', { name: /^Read / }),
+    ).toHaveLength(0);
+    await expect(canvas.queryByRole('group', { name: 'Shell' })).toBeNull();
+
+    for (const group of groups) await userEvent.click(group);
+    await expect(
+      canvas.getByRole('button', { name: readFileTitle }),
+    ).toBeVisible();
 
     const readCommand = canvas.getByRole('button', {
       name: 'Read /repo/app.txt',
     });
 
-    await expect(canvas.getAllByRole('group', { name: 'Shell' })).toHaveLength(
-      2,
-    );
-    await expect(
-      canvas.queryByRole('button', { name: readFileTitle }),
-    ).toBeNull();
-    await userEvent.click(readCommand);
+    // The read that ran as a command is a row of the group, open over its Shell box.
     await expect(readCommand).toHaveAttribute(expandedAttribute, 'true');
-    await userEvent.click(mixed);
-    await expect(
-      canvas.getByRole('button', { name: readFileTitle }),
-    ).toBeVisible();
     await expect(canvas.queryByText('Explored')).not.toBeInTheDocument();
-    await userEvent.click(mixed);
+
+    for (const group of groups) await userEvent.click(group);
     await waitFor(() =>
-      expect(canvas.queryByRole('button', { name: readFileTitle })).toBeNull(),
+      expect(canvas.queryAllByRole('button', { name: /^Read / })).toHaveLength(
+        0,
+      ),
     );
-    await expect(readCommand).toHaveAttribute(expandedAttribute, 'true');
   },
 };
 
@@ -299,7 +304,9 @@ export const RunningCommandShowsOutput: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await settleLayout(layoutWidths.wide);
-    await userEvent.click(canvas.getByRole('button', { name: 'Show output' }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: /Checking the working tree/ }),
+    );
     await expect(
       canvas.getAllByText('Checking the working tree', {
         exact: false,
@@ -323,20 +330,37 @@ export const FailedCommands: Story = {
   play: async ({ canvas, userEvent }) => {
     await settleLayout('phone');
 
-    await expect(canvas.getAllByText('Shell')).toHaveLength(2);
+    const group = canvas.getByRole('button', {
+      name: 'Ran 2 commands · 1 failed',
+    });
+
+    await expect(group).toBeVisible();
+    await expect(
+      canvas.queryByRole('button', { name: command }),
+    ).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Shell')).not.toBeInTheDocument();
+    await userEvent.click(group);
+
+    // Opening the group opens every command over its Shell box and what it printed.
     const row = canvas.getByRole('button', { name: command });
 
     await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute(expandedAttribute, 'true');
     await expect(
       canvas.queryByRole('button', { name: 'Ran command' }),
     ).not.toBeInTheDocument();
-    await expect(canvas.queryByTestId(outputPreviewId)).not.toBeInTheDocument();
-    await userEvent.click(row);
-    await expect(canvas.getByTestId(outputPreviewId)).toBeVisible();
-    await expect(row).toHaveTextContent(/exit 2/);
+    await expect(canvas.getAllByText('Shell')).toHaveLength(2);
+    await expect(canvas.getAllByTestId(outputPreviewId)).toHaveLength(2);
+    await expect(canvas.getByText(/^exit 2 ·/)).toBeVisible();
+
+    // A command's row folds that command alone away.
     await userEvent.click(row);
     await waitFor(() =>
-      expect(canvas.queryByTestId(outputPreviewId)).not.toBeInTheDocument(),
+      expect(canvas.getAllByTestId(outputPreviewId)).toHaveLength(1),
+    );
+    await userEvent.click(row);
+    await waitFor(() =>
+      expect(canvas.getAllByTestId(outputPreviewId)).toHaveLength(2),
     );
   },
 };

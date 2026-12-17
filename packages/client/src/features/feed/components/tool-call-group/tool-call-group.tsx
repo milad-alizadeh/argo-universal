@@ -5,9 +5,9 @@ import type * as React from 'react';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useToolCallDuration } from '../../hooks/use-tool-call-duration';
-import { isCommandCall } from '../../view/command-transcript';
+import { isShellCall } from '../../view/command-transcript';
 import type { FeedActivity, FeedGroup } from '../../view/feed-view';
-import { CommandTranscript } from '../command-transcript/command-transcript';
+import { CommandCallRow } from '../command-transcript/command-call-row';
 import { useLiveHeaderTitle } from '../live-header/live-header';
 import { ToolCallDisclosure } from '../tool-call-disclosure';
 import {
@@ -49,22 +49,36 @@ function useGroupTrailing(group: FeedGroup, now?: number): string | undefined {
   return showsDuration(group) ? duration : undefined;
 }
 
+// Reads and searches can arrive as execute calls inside an Exploration; each call is a row of the group.
+function groupRows(activity: FeedActivity): FeedActivity[] {
+  if (activity.type !== 'exploration') return [activity];
+
+  return activity.toolCalls.map((row) => ({ type: 'tool_call', row }));
+}
+
+// On a phone each row is a touch target tall, which already spaces the rows, so they take no gap of their own.
 function GroupActivities({
   items,
   renderActivity,
   now,
 }: GroupActivitiesProps): React.JSX.Element {
   const touchTarget = nativePhoneTouchTargetClass();
+  const rows = items.flatMap(groupRows);
 
   return (
     <View className={cn('gap-2 wide-type:gap-1.5', touchTarget && 'gap-0')}>
-      {items.map((activity) =>
-        isCommandCall(activity) ? (
+      {rows.map((activity) =>
+        isShellCall(activity) ? (
           <View
             key={activityKey(activity)}
             className={cn(touchTarget && 'py-1')}
           >
-            <CommandTranscript calls={[activity]} now={now} />
+            {/* A group of one command is that command: its box sits right under the group's title. */}
+            <CommandCallRow
+              call={activity}
+              bare={rows.length === 1}
+              now={now}
+            />
           </View>
         ) : (
           <View
@@ -113,30 +127,9 @@ function useGroupHeader({ group, now }: ToolCallGroupProps): GroupHeader {
   return { liveHeader, title };
 }
 
-// Reads and searches can arrive as execute calls inside an Exploration.
-function shellActivities(activity: FeedActivity): FeedActivity[] {
-  if (activity.type === 'thought') return [];
-
-  if (activity.type !== 'exploration') return [activity];
-
-  return activity.toolCalls.map((row) => ({ type: 'tool_call', row }));
-}
-
 export function ToolCallGroup(props: ToolCallGroupProps): React.JSX.Element {
   const { liveHeader, title } = useGroupHeader(props);
   const trailing = useGroupTrailing(props.group, props.now);
-
-  const activities = props.group.items.flatMap(shellActivities);
-
-  // A thought or request still owns its live heading. Shell calls supply their own headings.
-  const shellHeading = !liveHeader || liveHeader.source.type === 'tool_call';
-
-  if (shellHeading && activities.length && activities.every(isCommandCall))
-    return (
-      <GroupChild value={activities.length > 1 || props.group.state === 'open'}>
-        <CommandTranscript calls={activities} now={props.now} />
-      </GroupChild>
-    );
 
   return (
     <ToolCallDisclosure

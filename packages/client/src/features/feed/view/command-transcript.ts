@@ -96,10 +96,20 @@ export function commandEntry(
   };
 }
 
-export const isCommandCall = (
-  activity: FeedActivity,
-): activity is FeedToolCall =>
-  activity.type === 'tool_call' && toolCallFacts(activity.row).isCommand;
+// A command the Feed draws as a Shell box. One reported with neither its command line nor a terminal has no Shell to draw.
+export function isShellRow(row: ToolCallUpdate): boolean {
+  const facts = toolCallFacts(row);
+
+  if (!facts.isCommand) return false;
+
+  return (
+    facts.command !== undefined ||
+    row.content.some((block) => block.type === 'terminal')
+  );
+}
+
+export const isShellCall = (activity: FeedActivity): activity is FeedToolCall =>
+  activity.type === 'tool_call' && isShellRow(activity.row);
 
 // The last lines of a command's output, so a live or long log draws a bounded preview rather than all of it.
 export interface OutputTail {

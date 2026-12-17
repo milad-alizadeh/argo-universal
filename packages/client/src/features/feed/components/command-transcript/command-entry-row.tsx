@@ -1,4 +1,3 @@
-import { Button } from '@repo/kit/primitives/actions/button';
 import { Pressable } from '@repo/kit/primitives/actions/pressable';
 import { CopyButton } from '@repo/kit/primitives/content/code';
 import { Icon } from '@repo/kit/primitives/content/icon';
@@ -40,6 +39,8 @@ export const previewLines = 8;
 export interface CommandEntryRowProps {
   call: FeedToolCall;
   initiallyShown: boolean;
+  // A row or a group's title sits above this box and carries the command's name.
+  underRow?: boolean;
   now?: number;
 }
 
@@ -58,7 +59,7 @@ function EmptyOutput({
 
   // The line's own meta already says the command waits, so the body shows its words only once it was opened.
   return words ? (
-    <Text role="secondary" tone="muted">
+    <Text role="code" tone="muted">
       {words}
     </Text>
   ) : null;
@@ -89,7 +90,7 @@ function FullLogLine({
   return (
     <View className="flex-row flex-wrap items-center gap-x-2">
       {hiddenLines > 0 ? (
-        <Text role="secondary" tone="muted">
+        <Text role="code" tone="muted">
           {`${lines} ·`}
         </Text>
       ) : null}
@@ -101,7 +102,7 @@ function FullLogLine({
         {/* Quiet, as the Feed's own disclosures are: muted words and their chevron. */}
         {/* One line high, clipping the chevron glyph's box, which reaches past it and would overflow the output's measured height. */}
         <View className="h-5 flex-row items-center gap-0.5 overflow-hidden">
-          <Text role="secondary" tone="muted">
+          <Text role="code" tone="muted">
             Open full log
           </Text>
           <Chevron direction="right" />
@@ -240,6 +241,7 @@ function CommandLine(props: CommandLineProps): React.JSX.Element {
 export function CommandEntryRow({
   call,
   initiallyShown,
+  underRow = false,
   now,
 }: CommandEntryRowProps): React.JSX.Element {
   const entry = commandEntry(call.row, call.awaitingApproval);
@@ -249,7 +251,8 @@ export function CommandEntryRow({
   const open = (): void => sheet.setOpen(true);
   const titled = use(GroupLiveId) === call.row.id;
   const outcome = toolCallFacts(call.row).permissionOutcome;
-  const label = toolCallTitle(call.row, call.awaitingApproval, use(GroupChild));
+  const title = toolCallTitle(call.row, call.awaitingApproval, use(GroupChild));
+  const label = underRow ? `Output: ${title}` : title;
 
   // The kit's collapsible animates the output in and out, honours reduced motion, and keeps the Feed's place while it does.
   return (
@@ -284,6 +287,7 @@ export function CommandEntryRow({
   );
 }
 
+// Every word of a Shell box is set in the Code role, so its heading, its command and what it printed share one size.
 function ShellHeader({
   shown,
   setShown,
@@ -291,17 +295,24 @@ function ShellHeader({
   shown: boolean;
   setShown: (value: boolean) => void;
 }): React.JSX.Element {
+  const label = shown ? 'Hide output' : 'Show output';
+
   return (
     <View className="h-8 shrink-0 flex-row items-center gap-2 px-2">
       <Icon name="terminal" tone="muted" size="sm" />
-      <Text role="control">Shell</Text>
+      <Text role="code">Shell</Text>
       <View className="ml-auto">
-        <Button
-          label={shown ? 'Hide output' : 'Show output'}
-          size="sm"
-          variant="text"
+        <Pressable
+          role="button"
+          aria-label={label}
           onPress={() => setShown(!shown)}
-        />
+        >
+          <View className="h-8 justify-center px-2">
+            <Text role="code" tone="muted">
+              {label}
+            </Text>
+          </View>
+        </Pressable>
       </View>
     </View>
   );

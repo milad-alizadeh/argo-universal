@@ -14,12 +14,15 @@ export interface CommandTranscriptProps {
   now?: number;
   // Initial state of each independent disclosure.
   initialOutputMode?: 'compact' | 'expanded';
+  // A row or a group's title above each box already carries the command's name, so the box's own line is named for its output.
+  underRow?: boolean;
 }
 
 export function CommandTranscript({
   calls,
   now,
   initialOutputMode,
+  underRow,
 }: CommandTranscriptProps): React.JSX.Element {
   return (
     <View className="w-full max-w-full gap-2">
@@ -38,6 +41,7 @@ export function CommandTranscript({
             <CommandEntryRow
               call={{ ...call, row }}
               initiallyShown={initialOutputMode === 'expanded'}
+              underRow={underRow}
               now={now}
             />
           ))}

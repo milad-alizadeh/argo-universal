@@ -166,7 +166,8 @@ function rowDisclosureProps(
     icon: toolCallIcon(row),
     running: isToolCallRunning(row),
     failed: row.status === 'failed',
-    initialOpen,
+    // Opening a group shows what each of its rows holds; the row then folds its own away.
+    initialOpen: initialOpen ?? groupChild,
     disabled: !hasRowOutput(row),
     aside: imageStackAside(toolCallImages(row), 'row'),
   };
