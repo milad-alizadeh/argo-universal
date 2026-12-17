@@ -78,14 +78,13 @@ it.each([
   ['started', runs],
   ['unrelated', runs],
   ['foreign', asks],
-])('scopes Schedule operations in %s', async (sessionId, outcome) => {
+])('scopes Schedule changes in %s', async (sessionId, outcome) => {
   const schedules = [
     operation('session.schedulePrompt', {
       sessionId,
       intervalSeconds: 60,
       prompt: [{ type: 'text', text: 'Check the build' }],
     }),
-    operation('session.listSchedules', { sessionId }),
     ...['pause', 'resume', 'delete'].map((action) =>
       operation('session.manageSchedule', { sessionId, id: 'check', action }),
     ),
@@ -94,4 +93,39 @@ it.each([
   for (const schedule of schedules) {
     expect((await scoped(schedule)).outcome).toBe(outcome);
   }
+});
+
+it.each(['caller', 'started', 'unrelated', 'foreign'])(
+  'reads Session Schedules in %s without asking',
+  async (sessionId) => {
+    expect(
+      (await scoped(operation('session.listSchedules', { sessionId }))).outcome,
+    ).toBe(runs);
+  },
+);
+
+it.each(['p1', 'p2'])(
+  'reads Project Schedules in %s without asking',
+  async (projectId) => {
+    const reads = [
+      operation('project.scheduleList', { projectId }),
+      operation('project.scheduleHistory', { projectId, id: 'check' }),
+      operation('project.schedulePreview', {
+        projectId,
+        cadence: { type: 'interval', intervalSeconds: 60 },
+      }),
+    ];
+
+    for (const read of reads) expect((await scoped(read)).outcome).toBe(runs);
+  },
+);
+
+it('asks before changing a Project Schedule in another Project', async () => {
+  const target = { projectId: 'p2', id: 'check' };
+
+  for (const change of [
+    operation('project.scheduleManage', { ...target, action: 'pause' }),
+    operation('project.scheduleRunNow', target),
+  ])
+    expect((await scoped(change)).outcome).toBe(asks);
 });

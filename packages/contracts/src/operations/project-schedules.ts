@@ -212,7 +212,7 @@ export const projectScheduleOperations = {
     }),
     result: z.strictObject({ nextAt: z.number() }),
     tier: 'read',
-    policy: scopePolicy,
+    policy: 'allow',
     keywords: ['schedule', 'next occurrence', 'repeat', 'time zone'],
   },
   'project.scheduleList': {
@@ -224,7 +224,7 @@ export const projectScheduleOperations = {
     params: z.strictObject({ projectId: projectId.optional() }),
     result: z.array(ProjectSchedule),
     tier: 'read',
-    policy: scopePolicy,
+    policy: 'allow',
     keywords: ['scheduled', 'recurring', 'interval'],
   },
   'project.scheduleEdit': {
@@ -261,7 +261,7 @@ export const projectScheduleOperations = {
     params: target.extend({ cursor: historyCursor.optional() }),
     result: ProjectScheduleHistoryPage,
     tier: 'read',
-    policy: scopePolicy,
+    policy: 'allow',
     keywords: ['schedule', 'history', 'occurrence'],
   },
   'project.scheduleRunNow': {

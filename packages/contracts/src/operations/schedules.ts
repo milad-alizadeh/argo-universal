@@ -84,7 +84,7 @@ export const scheduleOperations = {
     params: scheduleTarget,
     result: z.array(schedule),
     tier: 'read',
-    policy: askOutsideProject,
+    policy: 'allow',
     keywords: ['schedule'],
   },
   'session.manageSchedule': {
