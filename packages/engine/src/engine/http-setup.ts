@@ -12,7 +12,11 @@ import { PairingTickets } from '../pairing/tickets';
 import { Plugins } from '../plugins';
 import { createRuns, launchTerminal } from '../runs';
 import { ArchivedCheckoutSweep } from '../sessions';
-import { createSimulators, sessionHolderNames } from '../simulators';
+import {
+  createSimulators,
+  sessionHolderNames,
+  sessionLeaseOwners,
+} from '../simulators';
 import { readServerId } from '../system';
 import { discoveryNameOf } from './announce-server';
 import { httpRouterInput } from './http-router-input';
@@ -146,6 +150,7 @@ async function prepareHttpSetup(
 
   const simulators = createSimulators(runs, options.home, {
     holders: sessionHolderNames(options.database),
+    owners: sessionLeaseOwners(options.database),
     ...options.simulatorPorts,
   });
 

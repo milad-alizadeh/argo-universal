@@ -2,7 +2,7 @@ import { basename } from 'node:path';
 import type { Database } from '@repo/db';
 import { project, session } from '@repo/db/schema';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import type { HolderNames } from './simulator-ports';
+import type { HolderNames, LeaseOwners } from './simulator-ports';
 
 // Names a Checkout by its Project, its latest open Session and its folder, for the device list.
 export const sessionHolderNames = (database: Database): HolderNames => ({
@@ -32,4 +32,20 @@ export const sessionHolderNames = (database: Database): HolderNames => ({
       checkout: basename(checkoutPath),
     };
   },
+});
+
+// A Checkout is owned while any Session on it is not archived.
+export const sessionLeaseOwners = (database: Database): LeaseOwners => ({
+  hasSession: ({ projectId, checkoutPath }) =>
+    database
+      .select({ id: session.id })
+      .from(session)
+      .where(
+        and(
+          eq(session.projectId, projectId),
+          eq(session.checkoutPath, checkoutPath),
+          isNull(session.archivedAt),
+        ),
+      )
+      .get() !== undefined,
 });

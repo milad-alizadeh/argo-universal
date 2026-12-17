@@ -24,8 +24,9 @@ const theirs = { projectId: 'project', checkoutPath: '/theirs' };
 type StubPool = DevicePool & {
   released: string[];
   closed: number;
-  // What the last sweep was told of each Checkout: whether its Simulator is in use.
+  // What the last sweep was told of each Checkout: whether its Simulator is in use, and whether a Session owns it.
   swept?: (checkout: RunCheckout) => boolean;
+  ownedOnSweep?: (checkout: RunCheckout) => boolean;
 };
 
 // A pool whose devices are the second iPhone and the iPad; the first iPhone, booted, is the person's own.
@@ -69,8 +70,9 @@ function stubPool(): StubPool {
 
       return udid;
     },
-    sweep: async (busy) => {
+    sweep: async (busy, owned) => {
       stub.swept = busy;
+      stub.ownedOnSweep = owned;
     },
   };
 
@@ -172,6 +174,25 @@ it('counts a lease as in use only while a viewer watches its video, not while it
 
   await simulators.leases.sweep();
   expect(pool.swept?.(mine)).toBe(false);
+});
+
+it('tells the sweep which Checkouts no open Session owns any more', async () => {
+  const { fake } = setup();
+  const pool = stubPool();
+
+  const simulators = new Simulators({
+    ...fake.input,
+    pool,
+    holders,
+    owners: {
+      hasSession: ({ checkoutPath }) => checkoutPath === mine.checkoutPath,
+    },
+  });
+
+  await simulators.leases.sweep();
+
+  expect(pool.ownedOnSweep?.(mine)).toBe(true);
+  expect(pool.ownedOnSweep?.(theirs)).toBe(false);
 });
 
 it('lends the same device to each lease call', async () => {

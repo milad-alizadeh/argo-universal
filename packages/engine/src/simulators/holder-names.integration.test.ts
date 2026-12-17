@@ -1,6 +1,6 @@
 import { expect, it, onTestFinished } from 'vitest';
 import { insertSession, openTestDatabase } from '#mocks/database';
-import { sessionHolderNames } from './holder-names';
+import { sessionHolderNames, sessionLeaseOwners } from './holder-names';
 
 const worktree = '/project/worktree';
 
@@ -59,4 +59,26 @@ it('leaves the Session out when no open Session has a title, or none is left', a
   expect(
     await holders.of({ projectId: 'project-1', checkoutPath: '/gone' }),
   ).toMatchObject({ session: null, checkout: 'gone' });
+});
+
+it('owns a Checkout while a Session on it is open, and not once every one is archived or none was there', () => {
+  const { database, remove } = openTestDatabase({ id: 'owners' });
+  onTestFinished(remove);
+
+  insertSession(database, { id: 'open', checkoutPath: worktree });
+  insertSession(database, {
+    id: 'done',
+    checkoutPath: '/project/done',
+    archivedAt: 1,
+  });
+
+  const owners = sessionLeaseOwners(database);
+
+  expect(owners.hasSession(checkout)).toBe(true);
+  expect(
+    owners.hasSession({ projectId: 'project-1', checkoutPath: '/project/done' }),
+  ).toBe(false);
+  expect(
+    owners.hasSession({ projectId: 'project-1', checkoutPath: '/gone' }),
+  ).toBe(false);
 });

@@ -313,8 +313,9 @@ export interface SweepPlan {
 const legacyName = /^Argo (?!Pool \d)/u;
 
 /*
- * What a sweep ends and deletes: leases idle too long, registry entries whose device is gone, and shut-down hand-made `Argo …`
- * devices unused for a day. A booted device, or one whose last use is unknown, is never a legacy device to delete.
+ * What a sweep ends and deletes: leases idle too long and those of Checkouts no Session owns any more, registry entries whose
+ * device is gone, and shut-down hand-made `Argo …` devices unused for a day. A booted device, or one whose last use is unknown,
+ * is never a legacy device to delete.
  */
 export function planSweep(
   record: PoolRecord,
@@ -322,10 +323,12 @@ export function planSweep(
   {
     now,
     busy,
+    owned: hasOwner = (): boolean => true,
     limits,
   }: {
     now: number;
     busy: (checkout: RunCheckout) => boolean;
+    owned?: (checkout: RunCheckout) => boolean;
     limits: SweepLimits;
   },
 ): SweepPlan {
@@ -335,8 +338,8 @@ export function planSweep(
   const release = record.leases.filter(
     (lease) =>
       present.has(lease.udid) &&
-      !busy(lease.checkout) &&
-      now - lease.usedAt > limits.idleMs,
+      (!hasOwner(lease.checkout) ||
+        (!busy(lease.checkout) && now - lease.usedAt > limits.idleMs)),
   );
 
   const forget = record.devices

@@ -92,7 +92,11 @@ export interface DevicePool {
   holder: (udid: string) => Promise<RunCheckout | undefined>;
   owns: (udid: string) => Promise<boolean>;
   release: (checkout: RunCheckout) => Promise<string | undefined>;
-  sweep: (busy: (checkout: RunCheckout) => boolean) => Promise<void>;
+  // Ends idle leases, and those of Checkouts no Session owns any more.
+  sweep: (
+    busy: (checkout: RunCheckout) => boolean,
+    owned?: (checkout: RunCheckout) => boolean,
+  ) => Promise<void>;
   // The Server is closing: the free devices the pool booted shut down.
   close?: () => Promise<void>;
 }
@@ -118,6 +122,11 @@ export const checkoutFolders: HolderNames = {
   }),
 };
 
+// Whether an open Session still uses a Checkout; a lease no Session owns is ended (ADR-0074).
+export interface LeaseOwners {
+  hasSession: (checkout: RunCheckout) => boolean;
+}
+
 export interface SimulatorsInput {
   host: SimulatorHost;
   companions: DeviceCompanions;
@@ -132,4 +141,6 @@ export interface SimulatorsInput {
   sweepMs?: number;
   // Names the Checkout that holds a pool device; without it the Checkout's folder names it.
   holders?: HolderNames;
+  // Tells which Checkouts an open Session still uses; without it every lease is owned and ends only when idle.
+  owners?: LeaseOwners;
 }

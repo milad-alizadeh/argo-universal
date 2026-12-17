@@ -63,6 +63,11 @@ export type InUse = (checkout: RunCheckout) => boolean;
 
 const noOneBusy: InUse = () => false;
 
+// Whether a Session still owns the Checkout; without an answer, every Checkout is owned.
+export type Owned = (checkout: RunCheckout) => boolean;
+
+const everyoneOwned: Owned = () => true;
+
 /*
  * The Simulator Pool (ADR-0074): devices the Engine made, each lent to at most one Checkout, cleared and returned when the lease
  * ends, with a shut-down spare and nothing beyond a cap. Every change runs one at a time, since the Engine is the only process
@@ -195,14 +200,17 @@ export class SimulatorPool implements DevicePool {
   }
 
   /*
-   * Ends idle leases, forgets devices deleted elsewhere, deletes old hand-made `Argo …` devices and brings the free devices to
-   * the plan. A lease in use counts as used now.
+   * Ends idle leases and those of Checkouts no Session owns any more, forgets devices deleted elsewhere, deletes old hand-made
+   * `Argo …` devices and brings the free devices to the plan. Only a lease in use counts as used now.
    */
-  public sweep(busy: InUse = noOneBusy): Promise<void> {
+  public sweep(
+    busy: InUse = noOneBusy,
+    owned: Owned = everyoneOwned,
+  ): Promise<void> {
     return this.exclusive(async () => {
       const record = await this.read();
 
-      await this.tidy(record, busy);
+      await this.tidy(record, { busy, owned });
       await this.input.registry.write(record);
       await this.reapDead(record);
       await this.reconcile(record);
@@ -278,7 +286,10 @@ export class SimulatorPool implements DevicePool {
     };
   }
 
-  private async tidy(record: PoolRecord, busy: InUse): Promise<void> {
+  private async tidy(
+    record: PoolRecord,
+    { busy, owned }: { busy: InUse; owned: Owned },
+  ): Promise<void> {
     const listed = await this.input.host.list();
     const now = this.now();
 
@@ -288,6 +299,7 @@ export class SimulatorPool implements DevicePool {
     const plan = planSweep(record, listed, {
       now,
       busy,
+      owned,
       limits: this.settings,
     });
 

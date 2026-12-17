@@ -18,7 +18,10 @@ interface Viewer {
   open: (checkout: RunCheckout, udid: string) => Promise<void>;
 }
 
-type LeaseInput = Pick<SimulatorsInput, 'pool' | 'sweepMs' | 'apps' | 'host'>;
+type LeaseInput = Pick<
+  SimulatorsInput,
+  'pool' | 'sweepMs' | 'apps' | 'host' | 'owners'
+>;
 
 /*
  * Each Checkout's lease of a Simulator Pool device (ADR-0074): lent on request, ended when the Session is archived, its app
@@ -115,10 +118,18 @@ export class SimulatorLeases {
     if (serves) await this.release(checkout);
   }
 
-  // Idle leases end and the pool settles; a Checkout whose Simulator is in use keeps its lease.
+  /*
+   * Idle leases end, and those of Checkouts no open Session uses any more, as after a Session was archived while the Server was
+   * down; the pool settles. A Checkout whose Simulator is in use keeps its lease.
+   */
   public async sweep(): Promise<void> {
+    const { owners } = this.input;
+
     await this.input.pool
-      ?.sweep((checkout) => this.inUse(checkout))
+      ?.sweep(
+        (checkout) => this.inUse(checkout),
+        owners && ((checkout): boolean => owners.hasSession(checkout)),
+      )
       .catch(() => void 0);
   }
 

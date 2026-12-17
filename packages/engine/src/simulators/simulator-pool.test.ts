@@ -299,6 +299,23 @@ it('ends idle leases on a sweep, but not one whose Simulator is in use', async (
   expect(await pool.holder('NEW2')).toBeUndefined();
 });
 
+it('ends the lease of a Checkout no Session owns any more on a sweep, however recently it was used', async () => {
+  const mac = fakeMac();
+
+  const pool = new SimulatorPool({ host: mac.host, registry: mac.registry });
+
+  await pool.lease(first);
+  await pool.lease(second);
+  await pool.sweep(
+    () => false,
+    (checkout) => checkout.checkoutPath === first.checkoutPath,
+  );
+
+  expect(await pool.holder('NEW1')).toEqual(first);
+  expect(await pool.holder('NEW2')).toBeUndefined();
+  expect(mac.calls).toContain('uninstall NEW2');
+});
+
 it('shuts the spares down once no lease has been used for a while', async () => {
   let now = 0;
   const mac = fakeMac();
