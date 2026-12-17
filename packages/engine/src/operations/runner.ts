@@ -90,6 +90,8 @@ type RunnerPorts = {
   screenSight: ScreenSight;
   // The Device an App's Connection proved, as a Session it starts records it.
   startingDevice: (identity: RpcIdentity) => StartingDevice | undefined;
+  // A calling Session's running Turn, which a forwarded Follow-through reports to (ADR-0071).
+  runningTurn: (sessionId: string) => string | undefined;
 };
 
 // Every caller runs an Operation here; its kind picks its steps before the implementation runs and its result is parsed.
@@ -193,6 +195,9 @@ export class OperationRunner {
     if (operation.id === newSession && run.kind === 'session')
       operation.starterSessionId = run.sessionId;
 
+    if ('followThrough' in params && params.followThrough)
+      Object.assign(operation, this.forwardedFollowThrough(run));
+
     requireForwarded(operation);
 
     return this.ports.relay
@@ -200,10 +205,37 @@ export class OperationRunner {
       .then((result) => parseRemoteOperationResult(id.data, params, result))
       .then(answer);
   }
-  public async runForwarded(operation: ForwardedOperation): Promise<Json> {
-    const { id, params, caller } = operation;
+  // The starter and its running Turn, read here because the destination cannot see them.
+  private forwardedFollowThrough(
+    run: UserRun | SessionRun,
+  ): Pick<ForwardedOperation, 'starterSessionId' | 'starterTurnId'> {
+    const starterTurnId =
+      run.kind === 'session'
+        ? this.ports.runningTurn(run.sessionId)
+        : undefined;
+
+    if (run.kind !== 'session' || !starterTurnId)
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message:
+          'Follow-through requires a running Session caller delegating a Prompt to its own Started Session.',
+      });
+
+    return { starterSessionId: run.sessionId, starterTurnId };
+  }
+  // The Paired Device whose Connection carried the call; a Follow-through's outcome goes back only to it.
+  public async runForwarded(
+    operation: ForwardedOperation,
+    deviceId: string,
+  ): Promise<Json> {
+    const { id, params, caller, starterSessionId, starterTurnId } = operation;
 
     requireForwarded(operation);
+
+    const followThrough =
+      starterSessionId && starterTurnId
+        ? { deviceId, starterSessionId, starterTurnId }
+        : undefined;
 
     if (id === listSession)
       return wireJson(
@@ -222,6 +254,7 @@ export class OperationRunner {
             sender: {
               type: 'remote-agent',
               title: 'Agent on a paired Server',
+              ...(followThrough && { followThrough }),
             },
           }
         : { ...userOrigin, startedFrom: { type: 'paired-server' } };

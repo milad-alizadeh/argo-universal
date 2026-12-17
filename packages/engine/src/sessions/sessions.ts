@@ -8,6 +8,7 @@ import type {
   SessionPromptInput,
   SessionStartParams,
 } from '@repo/contracts';
+import type { RemoteOutcome } from '@repo/contracts/operations/paired-servers';
 import type {
   PluginPromptAnswer,
   PluginWithdrawAnswer,
@@ -30,6 +31,11 @@ import {
   type CalledOperation,
   type SessionOperationCall,
 } from './operation-call';
+import {
+  acceptRemoteOutcomes,
+  acknowledgeRemoteOutcomes,
+  remoteOutcomeOffers,
+} from './orchestration/remote-follow-through';
 import { DelegatedResults } from './orchestration/results';
 import { ProjectSchedules } from './project-schedules';
 import type { NativeStart, NativeStartRequest } from './prompt-sender';
@@ -117,6 +123,32 @@ export class Sessions {
       : this.list.listCompact(input);
   }
 
+  // A calling Session's running Turn, which a forwarded Follow-through reports to (ADR-0071).
+  public runningTurn(sessionId: string): string | undefined {
+    return this.sources.open.context(sessionId)?.activeTurnId ?? undefined;
+  }
+  // Destination: the outcomes a Paired Device's App carries home, offered until it acknowledges them (ADR-0071).
+  public remoteOutcomes(
+    deviceId: string,
+    signal: AbortSignal,
+  ): AsyncGenerator<RemoteOutcome[]> {
+    return remoteOutcomeOffers(this.sources, deviceId, signal);
+  }
+  public acknowledgeRemoteOutcomes(
+    deviceId: string,
+    ids: readonly string[],
+  ): Promise<void> {
+    return this.sources.open.write(acknowledgeRemoteOutcomes(deviceId, ids));
+  }
+  // Originating Server: a paired Server's outcomes, stored once each and queued in their starters.
+  public acceptRemoteOutcomes(
+    server: string,
+    outcomes: readonly RemoteOutcome[],
+  ): Promise<void> {
+    return this.sources.open.write(
+      acceptRemoteOutcomes(server, outcomes, Date.now()),
+    );
+  }
   // The Engine's background work over every Session: delegated results and Auto-compact.
   public startWatchers(
     signal: AbortSignal,
@@ -188,10 +220,31 @@ export class Sessions {
       { ...request, sender },
     );
   }
+  // Follow-through on a Prompt reaches only a Session its sender started, here or from a paired Server.
+  private startedBy(
+    sessionId: string,
+    from: NativeStartRequest['sender'],
+  ): boolean {
+    const target = this.sources.readSession(sessionId);
+
+    if (from.type === 'remote-agent')
+      return (
+        !!from.followThrough &&
+        target.remoteStarterSessionId === from.followThrough.starterSessionId
+      );
+
+    return (
+      from.type === 'session' && target.startedBySessionId === from.sessionId
+    );
+  }
   private delegatedSender(
     sender: NativeStartRequest['sender'],
     allowed: boolean,
   ): NativeStartRequest['sender'] {
+    // The paired Server's Engine read its starter's running Turn and forwarded it (ADR-0071).
+    if (sender.type === 'remote-agent' && sender.followThrough && allowed)
+      return sender;
+
     const starterTurnId =
       sender.type === 'session'
         ? this.sources.open.context(sender.sessionId)?.activeTurnId
@@ -221,12 +274,7 @@ export class Sessions {
     { sender: from, signal }: NativeStartRequest,
   ): NativeStart<PromptLanding> {
     const sender = input.followThrough
-      ? this.delegatedSender(
-          from,
-          from.type === 'session' &&
-            this.sources.readSession(input.sessionId).startedBySessionId ===
-              from.sessionId,
-        )
+      ? this.delegatedSender(from, this.startedBy(input.sessionId, from))
       : from;
 
     const id = this.sources.createId();

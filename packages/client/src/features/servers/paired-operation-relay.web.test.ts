@@ -112,3 +112,51 @@ it('reports a refusal as the Server’s own reason, not as a busy Device', async
   });
   expect(discover).toHaveBeenCalledTimes(1);
 });
+
+const delegated: PairedServerRequest = {
+  type: 'run',
+  server: 'mini',
+  operation: {
+    id: 'session.new',
+    params: { followThrough: true },
+    caller: 'session',
+    starterSessionId: 'starter',
+    starterTurnId: 'turn',
+  },
+};
+
+it('refuses Follow-through to a Server that cannot report its outcome back, without forwarding', async () => {
+  const forward = vi.fn<PairedPeer['forward']>();
+
+  const peers = new Map([
+    ['mini', { ...peerOf(answers), forward } satisfies PairedPeer],
+  ]);
+
+  await expect(answerRequest(delegated, { servers, peers })).resolves.toEqual({
+    ok: false,
+    message: expect.stringContaining('cannot report a Follow-through outcome'),
+  });
+  expect(forward).not.toHaveBeenCalled();
+});
+
+it('forwards Follow-through with its starter Turn to a Server that reports outcomes back', async () => {
+  const forward = vi.fn<PairedPeer['forward']>(() => Promise.resolve(null));
+
+  const discover = (): ReturnType<Discovery> =>
+    Promise.resolve({
+      serverId: 'mini',
+      remoteStarter: true,
+      remoteFollowThrough: true,
+    });
+
+  const peers = new Map([['mini', { ...peerOf(discover), forward }]]);
+
+  await expect(answerRequest(delegated, { servers, peers })).resolves.toEqual({
+    ok: true,
+    result: null,
+  });
+  expect(forward).toHaveBeenCalledWith(
+    delegated.type === 'run' ? delegated.operation : undefined,
+    expect.any(Number),
+  );
+});

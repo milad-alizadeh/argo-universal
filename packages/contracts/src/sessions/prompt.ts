@@ -10,7 +10,7 @@ export const SessionPromptInput = z.strictObject({
     .boolean()
     .optional()
     .describe(
-      'Deliver the Turn result to the caller. Requires the caller to have started this Session.',
+      'Deliver the Turn result to the caller. Requires the caller to have started this Session, here or with server.',
     ),
   followUpSuggestions: z.boolean().optional(),
 });

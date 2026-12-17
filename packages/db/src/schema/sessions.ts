@@ -7,6 +7,7 @@ import {
   snakeCase,
   text,
 } from 'drizzle-orm/sqlite-core';
+import { device } from '#schema-devices';
 import { project } from '#schema-projects';
 import { timestamp } from '#schema-timestamp';
 
@@ -148,6 +149,57 @@ export const delegatedTurn = snakeCase.table(
   (table) => [
     index('delegated_turn_pending_index').on(table.delivered, table.revoked),
     index('delegated_turn_starter_index').on(table.starterId),
+  ],
+);
+
+// A Remote starter (ADR-0071): a Session on another Server that delegated this Turn with Follow-through, and its acknowledgement.
+export const remoteStarterTurn = snakeCase.table(
+  'remote_starter_turn',
+  {
+    id: text().primaryKey(),
+    // The Paired Device whose Connection carried the Prompt; only its Connections are offered the outcome.
+    deviceId: text()
+      .notNull()
+      .references(() => device.id, { onDelete: 'cascade' }),
+    starterSessionId: text().notNull(),
+    starterTurnId: text().notNull(),
+    sourceId: text()
+      .notNull()
+      .references(() => session.id, { onDelete: 'cascade' }),
+    turnId: text().notNull(),
+    acknowledged: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+  (table) => [
+    index('remote_starter_turn_device_index').on(
+      table.deviceId,
+      table.acknowledged,
+    ),
+  ],
+);
+
+// A delegated Turn's outcome that a paired Server handed over for one of this Server's starters, and its delivery receipt.
+export const remoteDelegatedResult = snakeCase.table(
+  'remote_delegated_result',
+  {
+    id: text().primaryKey(),
+    starterId: text()
+      .notNull()
+      .references(() => session.id, { onDelete: 'cascade' }),
+    server: text().notNull(),
+    sourceSessionId: text().notNull(),
+    title: text().notNull(),
+    // The outcome as JSON: the same record a local delegated result delivers.
+    outcome: text().notNull(),
+    receivedAt: integer().notNull(),
+    delivered: integer({ mode: 'boolean' }).notNull().default(false),
+    revoked: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+  (table) => [
+    index('remote_delegated_result_pending_index').on(
+      table.delivered,
+      table.revoked,
+    ),
+    index('remote_delegated_result_starter_index').on(table.starterId),
   ],
 );
 

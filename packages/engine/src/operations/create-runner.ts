@@ -23,6 +23,7 @@ export function createRunner(
     appSimulatorInput: createSimulatorInput(deps, 'person'),
     screenSight: deps.screenSight,
     startingDevice: (identity) => startingDevice(deps.database, identity),
+    runningTurn: (sessionId) => deps.sessions.runningTurn(sessionId),
     requireClearTarget: (sessionId) =>
       deps.sessions.requireClearTarget(sessionId),
     listForOperation: (params) => deps.sessions.listForOperation(params),

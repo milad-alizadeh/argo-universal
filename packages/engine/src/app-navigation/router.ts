@@ -35,11 +35,14 @@ export const createAppNavigationRouter = routerFactory(
           z.strictObject({
             serverId: z.string().min(1),
             remoteStarter: z.boolean().optional(),
+            // Takes Follow-through on forwarded Prompts and offers their outcomes (ADR-0071).
+            remoteFollowThrough: z.boolean().optional(),
           }),
         )
         .query(() => ({
           serverId: deps.appNavigation.serverId,
           remoteStarter: true,
+          remoteFollowThrough: true,
         })),
       requests: publicProcedure
         .output(zAsyncIterable({ yield: NavigationStreamEvent }))

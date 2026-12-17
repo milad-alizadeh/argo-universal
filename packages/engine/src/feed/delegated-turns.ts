@@ -1,6 +1,7 @@
 import {
   closedFollowThrough,
   delegatedTurn,
+  remoteStarterTurn,
   session,
   turn,
 } from '@repo/db/schema';
@@ -16,6 +17,26 @@ export function recordDelegatedTurns(
   for (const row of rows) {
     if (row.sessionUpdate !== 'prompt_message' || !row.turnId) continue;
     const { sender } = row._meta.argo;
+
+    // A Remote starter (ADR-0071): its outcome goes back to the Paired Device that carried the Prompt.
+    if (sender.type === 'remote-agent' && sender.followThrough) {
+      const starter = sender.followThrough;
+      tx.insert(remoteStarterTurn)
+        .values({
+          id: JSON.stringify([
+            starter.deviceId,
+            starter.starterTurnId,
+            sessionId,
+            row.turnId,
+          ]),
+          ...starter,
+          sourceId: sessionId,
+          turnId: row.turnId,
+        })
+        .onConflictDoNothing()
+        .run();
+      continue;
+    }
 
     if (sender.type !== 'session' || !sender.followThrough) continue;
 
