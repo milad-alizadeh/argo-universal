@@ -1,8 +1,9 @@
-import type { AgentAuthenticateOutput, AgentAuthState } from '@repo/contracts';
+import type { AgentAuthenticateOutput } from '@repo/contracts';
 import { skipToken, type SkipToken, useMutation } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
+import { Linking } from 'react-native';
 import { useTRPC, useTRPCClient } from '#features/connection';
-import type { TerminalSignInProps } from '../types/session-callout';
+import type { SignInActions } from '../types/sign-in-actions';
 
 export interface SignInSubject {
   agent: string;
@@ -14,15 +15,6 @@ const noSubject: SignInSubject = { agent: '', projectId: '' };
 // The subject's input, or an empty one while nothing is followed and no action can run.
 export const inputOf = (followed: SignInSubject | SkipToken): SignInSubject =>
   followed === skipToken ? noSubject : followed;
-
-export interface SignInActions {
-  authenticate: (methodId: string) => void;
-  // Why this Device's last attempt failed, until its next one starts.
-  failure: string | undefined;
-  cancel: () => void;
-  output: TerminalSignInProps['terminal']['onOutput'];
-  input: TerminalSignInProps['terminal']['onInput'];
-}
 
 // Actions run only while the callout shows, so the subject is there.
 export function useSignInActions(
@@ -36,6 +28,7 @@ export function useSignInActions(
     ...useAuthenticate(subject),
     cancel: () => cancel.mutate(subject),
     ...useTerminalActions(subject),
+    openPage: (url) => void Linking.openURL(url),
   };
 }
 
@@ -96,27 +89,3 @@ function useTerminalActions({
       client.agents.authTerminalInput.mutate({ agent, projectId, input }),
   };
 }
-
-// Closing the terminal before its command exits cancels the sign-in, which counts as a failure.
-export function terminalOf(
-  state: AgentAuthState,
-  actions: SignInActions,
-): TerminalSignInProps | undefined {
-  const method = state.methods.find(({ id }) => id === state.pending?.methodId);
-
-  return method?.type === 'terminal'
-    ? {
-        title: method.name,
-        onClose: actions.cancel,
-        terminal: terminalActions(actions),
-      }
-    : undefined;
-}
-
-const terminalActions = (
-  actions: SignInActions,
-): TerminalSignInProps['terminal'] => ({
-  onOutput: actions.output,
-  onInput: actions.input,
-  onFailure: async () => actions.cancel(),
-});

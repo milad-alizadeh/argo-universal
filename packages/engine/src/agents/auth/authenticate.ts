@@ -9,10 +9,12 @@ import type {
   AgentAuthTerminalInput,
   AgentAuthTerminalFrame,
 } from '@repo/contracts';
+import type { RpcIdentity } from '../../rpc';
 import {
   publicAuthenticationMethod,
   type AuthenticationMethod,
 } from '../acp/auth-methods';
+import { pairedDeviceMethod } from '../acp/connection/vendor-initialization';
 import { authenticationDescription, isAuthRequired } from '../acp/open-error';
 import type { AgentLaunch, LaunchLoginTerminal } from '../agent-launch';
 import { AuthTerminal } from './terminal-auth';
@@ -27,6 +29,16 @@ type AuthenticationInput = {
   changed: (change: AgentAuthChange) => void;
   launchTerminal?: LaunchLoginTerminal;
 };
+
+/*
+ * Claude Code's `auth login` hands its page to the browser `BROWSER` names, else the Server Device's own.
+ * For a Paired Device that browser is out of the person's reach, so it is a command that opens nothing,
+ * and the Device opens the link the program prints instead.
+ */
+const opensNothing = { BROWSER: 'true' };
+
+// Who asked for a sign-in: the Server Device, or a Paired Device the person is using somewhere else.
+export type SignInCaller = Pick<RpcIdentity, 'serverDevice'>;
 
 type Attempt = {
   methodId: string;
@@ -45,12 +57,20 @@ export class ConnectionAuthentication {
   public state(): AgentAuthState {
     const state: AgentAuthState = {
       methods: this.input.methods.map(publicAuthenticationMethod),
-      pending: this.pending ? { methodId: this.pending.methodId } : null,
+      pending: this.pending ? this.pendingState(this.pending) : null,
     };
 
     if (this.description !== undefined) state.description = this.description;
 
     return state;
+  }
+  private pendingState({
+    methodId,
+    terminal,
+  }: Attempt): NonNullable<AgentAuthState['pending']> {
+    const url = terminal ? this.terminal?.link() : undefined;
+
+    return url ? { methodId, url } : { methodId };
   }
   // An open or a prompt failed with ACP `auth_required`: every App watching this Agent and Project can offer sign-in.
   public recordRequired(cause: unknown): void {
@@ -64,15 +84,26 @@ export class ConnectionAuthentication {
   private publish(): void {
     this.input.changed({ ...this.state(), outcome: this.outcome });
   }
-  public authenticate(methodId: string): Promise<AgentAuthenticateOutput> {
-    return this.pending?.promise ?? this.begin(methodId);
+  // The Device that asked, as its Connection proved; a Device that asks while an attempt runs joins it.
+  public authenticate(
+    methodId: string,
+    caller: SignInCaller,
+  ): Promise<AgentAuthenticateOutput> {
+    return this.pending?.promise ?? this.begin(methodId, caller);
   }
-  private begin(methodId: string): Promise<AgentAuthenticateOutput> {
+  private begin(
+    methodId: string,
+    caller: SignInCaller,
+  ): Promise<AgentAuthenticateOutput> {
     if (this.closed)
       return Promise.resolve(authenticationFailed('The Agent has stopped'));
 
+    const chosen = caller.serverDevice
+      ? methodId
+      : pairedDeviceMethod(this.input.launch, methodId);
+
     const method = this.input.methods.find(
-      (candidate) => candidate.id === methodId,
+      (candidate) => candidate.id === chosen,
     );
 
     if (!method)
@@ -80,14 +111,15 @@ export class ConnectionAuthentication {
         authenticationFailed('Unknown authentication method'),
       );
 
-    return this.start(method);
+    return this.start(method, caller);
   }
   private start(
     method: AuthenticationMethod,
+    caller: SignInCaller,
   ): Promise<AgentAuthenticateOutput> {
     const controller = new AbortController();
 
-    const promise = this.run(method, controller.signal)
+    const promise = this.run(method, caller, controller.signal)
       .then<AgentAuthenticateOutput>(() => ({ status: 'ok' }))
       .catch(authenticationFailed)
       .then((outcome) => {
@@ -121,20 +153,29 @@ export class ConnectionAuthentication {
   }
   private async run(
     method: AuthenticationMethod,
+    caller: SignInCaller,
     signal: AbortSignal,
   ): Promise<void> {
-    if (method.type === 'terminal') return this.runTerminal(method, signal);
+    if (method.type === 'terminal')
+      return this.runTerminal(method, caller, signal);
     await this.input.authenticate(method.id);
     signal.throwIfAborted();
   }
   private runTerminal(
     method: AuthenticationMethod,
+    caller: SignInCaller,
     signal: AbortSignal,
   ): Promise<void> {
-    this.terminal = new AuthTerminal(this.input.launchTerminal);
+    this.terminal = new AuthTerminal(this.input.launchTerminal, () =>
+      this.publish(),
+    );
+
+    const launch = terminalMethodLaunch(this.input.launch, method);
 
     return this.terminal.run({
-      launch: terminalMethodLaunch(this.input.launch, method),
+      launch: caller.serverDevice
+        ? launch
+        : { ...launch, env: { ...launch.env, ...opensNothing } },
       methodId: method.id,
       signal,
     });

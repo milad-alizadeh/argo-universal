@@ -43,7 +43,13 @@ export const AgentAuthState = z.strictObject({
     }),
   ),
   description: z.string().optional(),
-  pending: z.strictObject({ methodId: z.string() }).nullable(),
+  pending: z
+    .strictObject({
+      methodId: z.string(),
+      // The https page a terminal sign-in printed, which the Device that asked opens itself.
+      url: z.url({ protocol: /^https$/u }).optional(),
+    })
+    .nullable(),
 });
 
 export type AgentAuthState = z.infer<typeof AgentAuthState>;

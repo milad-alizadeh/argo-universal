@@ -1,3 +1,4 @@
+import { Button } from '@repo/kit/primitives/actions/button';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
@@ -44,7 +45,8 @@ function TerminalSheet(props: TerminalSignInProps): React.JSX.Element {
   return (
     <Sheet {...sheetProps(props)}>
       <Sheet.Screen name="terminal" title={props.title}>
-        <View className="px-4">
+        <View className="gap-3 px-4">
+          <OpenPageButton onOpenPage={props.onOpenPage} />
           <AgentLoginTerminal {...props.terminal} enabled />
         </View>
       </Sheet.Screen>
@@ -56,6 +58,7 @@ function TerminalPanel(props: TerminalSignInProps): React.JSX.Element {
   return (
     <View className="w-full gap-2 bg-card px-4 pt-2 pb-4">
       <TerminalPanelHeader {...props} />
+      <OpenPageButton onOpenPage={props.onOpenPage} />
       <AgentLoginTerminal {...props.terminal} enabled />
     </View>
   );
@@ -82,6 +85,22 @@ function CloseButton({
       size="sm"
       accessibilityLabel="Close"
       onPress={onClose}
+    />
+  );
+}
+
+// The page the sign-in printed opens on this Device, wherever the Server is: the person signs in there and types any code back into the terminal.
+function OpenPageButton({
+  onOpenPage,
+}: Pick<TerminalSignInProps, 'onOpenPage'>): React.JSX.Element | null {
+  if (!onOpenPage) return null;
+
+  return (
+    <Button
+      label="Open sign-in page"
+      variant="primary"
+      fullWidth="narrow"
+      onPress={onOpenPage}
     />
   );
 }

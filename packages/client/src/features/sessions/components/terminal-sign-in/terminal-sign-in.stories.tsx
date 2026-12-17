@@ -25,6 +25,11 @@ const meta = {
         "The login command's output, and what this Device types back.",
     },
     onClose: { control: false },
+    onOpenPage: {
+      control: false,
+      description:
+        "Opens the page the sign-in printed in this Device's browser; absent until it has printed one.",
+    },
   },
   args: {
     ...terminalSignIn,
@@ -39,3 +44,8 @@ type Story = StoryObj<typeof meta>;
 
 // The Agent's login command running on the Server: a panel under the Composer on a wide window, a sheet on a phone.
 export const SigningIn: Story = { args: terminalSignIn };
+
+// The sign-in has printed its page, which this Device opens itself, as a phone away from the Server does.
+export const PagePrinted: Story = {
+  args: { onOpenPage: fn() },
+};

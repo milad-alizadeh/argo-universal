@@ -14,14 +14,14 @@ import type {
   SessionCalloutProps,
   TerminalSignInProps,
 } from '../types/session-callout';
+import type { SignInActions } from '../types/sign-in-actions';
 import { finishedSignIn } from '../utils/session-auth';
 import { type SignInRead, unreadSignIn } from '../utils/sign-in-read';
+import { terminalOf } from '../utils/sign-in-terminal';
 import { useConnectionDropped } from './use-connection-dropped';
 import {
   inputOf,
-  type SignInActions,
   type SignInSubject,
-  terminalOf,
   useSignInActions,
 } from './use-sign-in-actions';
 
