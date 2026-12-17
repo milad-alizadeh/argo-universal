@@ -1,21 +1,22 @@
 import type { AgentAuthState } from '@repo/contracts';
 import { expect, it, vi } from 'vitest';
-import { type SignInActions, terminalOf } from './sign-in-terminal';
+import type { SignInActions } from '../types/sign-in-actions';
+import { terminalOf } from './sign-in-terminal';
 
 const actions = (): SignInActions => ({
-  authenticate: vi.fn(),
+  authenticate: vi.fn<SignInActions['authenticate']>(),
   failure: undefined,
-  cancel: vi.fn(),
-  output: vi.fn(),
-  input: vi.fn(),
-  openPage: vi.fn(),
+  cancel: vi.fn<SignInActions['cancel']>(),
+  output: vi.fn<SignInActions['output']>(),
+  input: vi.fn<SignInActions['input']>(),
+  openPage: vi.fn<SignInActions['openPage']>(),
 });
 
+const methodId = 'claude-ai-login';
+
 const signingIn = (url?: string): AgentAuthState => ({
-  methods: [{ id: 'claude-ai-login', name: 'Claude', type: 'terminal' }],
-  pending: url
-    ? { methodId: 'claude-ai-login', url }
-    : { methodId: 'claude-ai-login' },
+  methods: [{ id: methodId, name: 'Claude', type: 'terminal' }],
+  pending: url ? { methodId, url } : { methodId },
 });
 
 it('opens the page the sign-in printed on this Device', () => {

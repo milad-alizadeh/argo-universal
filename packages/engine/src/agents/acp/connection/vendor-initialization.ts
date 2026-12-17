@@ -38,6 +38,22 @@ const deviceCodeSignIn: AuthMethodTerminal & { type: 'terminal' } = {
   args: ['cli', 'login', '--device-auth'],
 };
 
+/*
+ * The method a Paired Device's choice runs as: codex-acp's own ChatGPT method would open a browser on the
+ * Server Device, so a Paired Device that picks it gets the device code sign-in instead (ADR-0083).
+ */
+export function pairedDeviceMethod(
+  launch: Pick<AgentLaunch, 'registryId'>,
+  methodId: string,
+): string {
+  return launch.registryId === vendorRegistryIds.codex &&
+    methodId === codexChatGpt
+    ? codexDeviceCode
+    : methodId;
+}
+
+const codexChatGpt = 'chat-gpt';
+
 function withDeviceCodeSignIn(
   initialization: InitializeResponse,
 ): InitializeResponse {

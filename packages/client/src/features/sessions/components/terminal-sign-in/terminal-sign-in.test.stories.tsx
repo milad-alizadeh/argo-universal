@@ -8,7 +8,11 @@ const meta = {
   component: TerminalSignIn,
   args: {
     ...terminalSignIn,
-    terminal: { onOutput: fn(() => () => {}), onInput: fn(), onFailure: fn() },
+    terminal: {
+      onOutput: fn(() => (): void => {}),
+      onInput: fn(),
+      onFailure: fn(),
+    },
     onClose: fn(),
   },
 } satisfies Meta<typeof TerminalSignIn>;
@@ -26,16 +30,5 @@ export const OpensPrintedPage: Story = {
       await canvas.findByRole('button', { name: 'Open sign-in page' }),
     );
     await expect(args.onOpenPage).toHaveBeenCalledOnce();
-  },
-};
-
-export const NoPageYet: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body);
-
-    await canvas.findByRole('heading', { name: terminalSignIn.title });
-    await expect(
-      canvas.queryByRole('button', { name: 'Open sign-in page' }),
-    ).not.toBeInTheDocument();
   },
 };

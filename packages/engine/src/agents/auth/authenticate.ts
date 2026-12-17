@@ -9,10 +9,12 @@ import type {
   AgentAuthTerminalInput,
   AgentAuthTerminalFrame,
 } from '@repo/contracts';
+import type { RpcIdentity } from '../../rpc';
 import {
   publicAuthenticationMethod,
   type AuthenticationMethod,
 } from '../acp/auth-methods';
+import { pairedDeviceMethod } from '../acp/connection/vendor-initialization';
 import { authenticationDescription, isAuthRequired } from '../acp/open-error';
 import type { AgentLaunch, LaunchLoginTerminal } from '../agent-launch';
 import { AuthTerminal } from './terminal-auth';
@@ -28,17 +30,15 @@ type AuthenticationInput = {
   launchTerminal?: LaunchLoginTerminal;
 };
 
-// Who asked for a sign-in: the Server Device, or a Paired Device the person is using somewhere else.
-export type SignInCaller = { serverDevice: boolean };
-
-const serverDevice: SignInCaller = { serverDevice: true };
-
 /*
  * Claude Code's `auth login` hands its page to the browser `BROWSER` names, else the Server Device's own.
  * For a Paired Device that browser is out of the person's reach, so it is a command that opens nothing,
  * and the Device opens the link the program prints instead.
  */
 const opensNothing = { BROWSER: 'true' };
+
+// Who asked for a sign-in: the Server Device, or a Paired Device the person is using somewhere else.
+export type SignInCaller = Pick<RpcIdentity, 'serverDevice'>;
 
 type Attempt = {
   methodId: string;
@@ -84,10 +84,10 @@ export class ConnectionAuthentication {
   private publish(): void {
     this.input.changed({ ...this.state(), outcome: this.outcome });
   }
-  // A Device that asks while an attempt runs joins it.
+  // The Device that asked, as its Connection proved; a Device that asks while an attempt runs joins it.
   public authenticate(
     methodId: string,
-    caller: SignInCaller = serverDevice,
+    caller: SignInCaller,
   ): Promise<AgentAuthenticateOutput> {
     return this.pending?.promise ?? this.begin(methodId, caller);
   }
@@ -98,8 +98,12 @@ export class ConnectionAuthentication {
     if (this.closed)
       return Promise.resolve(authenticationFailed('The Agent has stopped'));
 
+    const chosen = caller.serverDevice
+      ? methodId
+      : pairedDeviceMethod(this.input.launch, methodId);
+
     const method = this.input.methods.find(
-      (candidate) => candidate.id === methodId,
+      (candidate) => candidate.id === chosen,
     );
 
     if (!method)

@@ -3,9 +3,7 @@ import { skipToken, type SkipToken, useMutation } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Linking } from 'react-native';
 import { useTRPC, useTRPCClient } from '#features/connection';
-import type { SignInActions } from './sign-in-terminal';
-
-export { terminalOf } from './sign-in-terminal';
+import type { SignInActions } from '../types/sign-in-actions';
 
 export interface SignInSubject {
   agent: string;
@@ -17,8 +15,6 @@ const noSubject: SignInSubject = { agent: '', projectId: '' };
 // The subject's input, or an empty one while nothing is followed and no action can run.
 export const inputOf = (followed: SignInSubject | SkipToken): SignInSubject =>
   followed === skipToken ? noSubject : followed;
-
-export type { SignInActions } from './sign-in-terminal';
 
 // Actions run only while the callout shows, so the subject is there.
 export function useSignInActions(

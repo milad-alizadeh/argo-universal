@@ -1,16 +1,6 @@
 import type { AgentAuthState } from '@repo/contracts';
 import type { TerminalSignInProps } from '../types/session-callout';
-
-export interface SignInActions {
-  authenticate: (methodId: string) => void;
-  // Why this Device's last attempt failed, until its next one starts.
-  failure: string | undefined;
-  cancel: () => void;
-  output: TerminalSignInProps['terminal']['onOutput'];
-  input: TerminalSignInProps['terminal']['onInput'];
-  // Opens a page in this Device's browser, not the Server Device's.
-  openPage: (url: string) => void;
-}
+import type { SignInActions } from '../types/sign-in-actions';
 
 // Closing the terminal before its command exits cancels the sign-in, which counts as a failure.
 export function terminalOf(

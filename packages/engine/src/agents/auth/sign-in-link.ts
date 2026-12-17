@@ -20,9 +20,11 @@ const isHttps = (candidate: string): boolean => {
 
 // The text up to a hyperlink's terminator, BEL or ST; none while it is still being printed.
 const terminated = (text: string): string | undefined => {
-  const end = [bell, `${escape}\\`]
-    .map((terminator) => text.indexOf(terminator))
-    .filter((index) => index >= 0);
+  const end = [bell, `${escape}\\`].flatMap((terminator) => {
+    const index = text.indexOf(terminator);
+
+    return index >= 0 ? [index] : [];
+  });
 
   return end.length ? text.slice(0, Math.min(...end)) : undefined;
 };

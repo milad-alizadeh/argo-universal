@@ -19,9 +19,7 @@ it('waits for a link the output has not finished printing', () => {
   expect(signInLink('visit:\r\n\u001b]8;;https://claude.ai/oauth/auth')).toBe(
     undefined,
   );
-  expect(signInLink('visit https://auth.openai.com/codex/dev')).toBe(
-    undefined,
-  );
+  expect(signInLink('visit https://auth.openai.com/codex/dev')).toBe(undefined);
 });
 
 it('offers no link that is not https', () => {

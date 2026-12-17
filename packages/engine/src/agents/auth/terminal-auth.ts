@@ -39,7 +39,7 @@ export class AuthTerminal {
   public constructor(
     private readonly launcher: LaunchLoginTerminal = launchLoginTerminal,
     // Called once, when the program has printed the page the person signs in on.
-    private readonly linked: () => void = () => {},
+    private readonly linked: () => void = (): void => {},
   ) {
     this.outputChanges.setMaxListeners(0);
     void this.overflow.promise.catch(() => {});

@@ -47,5 +47,5 @@ export const SigningIn: Story = { args: terminalSignIn };
 
 // The sign-in has printed its page, which this Device opens itself, as a phone away from the Server does.
 export const PagePrinted: Story = {
-  args: { ...terminalSignIn, onOpenPage: fn() },
+  args: { onOpenPage: fn() },
 };
