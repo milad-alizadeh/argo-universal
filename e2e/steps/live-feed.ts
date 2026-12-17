@@ -8,6 +8,8 @@ const feedScroll = 'feed-scroll';
 
 const commandLine = 'cat greeting.txt';
 
+const expandedAttribute = 'aria-expanded';
+
 const groupTitle = 'Ran 1 command, Edited 1 file';
 
 // The running command's own title, which titles its group while it runs.
@@ -29,10 +31,10 @@ async function openGroupTitled(
 ): Promise<void> {
   const group = feed.getByRole('button', { name: title, exact: true });
 
-  if ((await group.getAttribute('aria-expanded')) !== 'true')
+  if ((await group.getAttribute(expandedAttribute)) !== 'true')
     await press(group);
 
-  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await expect(group).toHaveAttribute(expandedAttribute, 'true');
 }
 
 const openGroup = (feed: Locator): Promise<void> =>
@@ -42,7 +44,7 @@ const openGroup = (feed: Locator): Promise<void> =>
 async function expectOpenCommand(feed: Locator): Promise<void> {
   await expect(
     feed.getByRole('button', { name: commandLine, exact: true }),
-  ).toHaveAttribute('aria-expanded', 'true');
+  ).toHaveAttribute(expandedAttribute, 'true');
 }
 
 async function openEdit(feed: Locator): Promise<void> {
