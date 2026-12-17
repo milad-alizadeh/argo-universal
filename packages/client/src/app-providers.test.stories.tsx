@@ -1,3 +1,4 @@
+import type { DesktopBridge } from '@repo/contracts';
 import { renderCounter } from '@repo/kit/mocks/render-counts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler, type ReactElement } from 'react';
@@ -501,10 +502,12 @@ const ScreenSightAnswer = z.object({
 const ownPort = '7337';
 
 // What the desktop App's Connections hear and answer about screen sight, by the port each Server listens on.
-const screenSight = {
-  listening: new Map<string, (requestId: string) => void>(),
-  answers: [] as { port: string; requestId: string }[],
-};
+interface ScreenSightTraffic {
+  listening: Map<string, (requestId: string) => void>;
+  answers: { port: string; requestId: string }[];
+}
+
+const screenSight: ScreenSightTraffic = { listening: new Map(), answers: [] };
 
 // A Server sends the desktop App a capture request over the subscription the App opened on it.
 const askFrom = (port: string, requestId: string): void => {
@@ -515,24 +518,32 @@ const askFrom = (port: string, requestId: string): void => {
 };
 
 // The desktop App's preload, with a capture that always takes its picture; its other surfaces are absent.
+interface DesktopBridgeStub {
+  links: { onOpen: () => () => void };
+  screen: NonNullable<DesktopBridge['screen']>;
+}
+
+const desktopBridgeStub: DesktopBridgeStub = {
+  links: { onOpen: (): (() => void) => (): void => {} },
+  screen: {
+    capture: (): ReturnType<DesktopBridgeStub['screen']['capture']> =>
+      Promise.resolve({
+        status: 'captured',
+        image: { mimeType: 'image/png', data: 'AAAA' },
+      }),
+    setEnabled: (): void => {},
+  },
+};
+
+const setDesktopBridge = (bridge: DesktopBridgeStub | Window['argo']): void => {
+  Object.defineProperty(window, 'argo', { value: bridge, configurable: true });
+};
+
 function stubDesktopBridge(): () => void {
   const browserBridge = window.argo;
+  setDesktopBridge(desktopBridgeStub);
 
-  window.argo = {
-    links: { onOpen: () => () => {} },
-    screen: {
-      capture: () =>
-        Promise.resolve({
-          status: 'captured',
-          image: { mimeType: 'image/png', data: 'AAAA' },
-        }),
-      setEnabled: () => {},
-    },
-  } as unknown as Window['argo'];
-
-  return () => {
-    window.argo = browserBridge;
-  };
+  return (): void => setDesktopBridge(browserBridge);
 }
 
 function mockScreenSightRequests(): () => void {
@@ -576,12 +587,12 @@ function mockScreenSightRequests(): () => void {
 // The desktop App listens for capture requests on every held Server while it shows the paired one.
 const captureListeners = {
   args: { listenForCaptures: true },
-  beforeEach: () => {
+  beforeEach: (): (() => void) => {
     const forgetPaired = keepPairedServer();
     const restoreBridge = stubDesktopBridge();
     const restoreSockets = mockScreenSightRequests();
 
-    return () => {
+    return (): void => {
       restoreSockets();
       restoreBridge();
       forgetPaired();
