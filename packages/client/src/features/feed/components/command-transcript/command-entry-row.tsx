@@ -1,7 +1,5 @@
-import { Button } from '@repo/kit/primitives/actions/button';
 import { Pressable } from '@repo/kit/primitives/actions/pressable';
 import { CopyButton } from '@repo/kit/primitives/content/code';
-import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
   Collapsible,
@@ -58,7 +56,7 @@ function EmptyOutput({
 
   // The line's own meta already says the command waits, so the body shows its words only once it was opened.
   return words ? (
-    <Text role="secondary" tone="muted">
+    <Text role="code" tone="muted">
       {words}
     </Text>
   ) : null;
@@ -89,7 +87,7 @@ function FullLogLine({
   return (
     <View className="flex-row flex-wrap items-center gap-x-2">
       {hiddenLines > 0 ? (
-        <Text role="secondary" tone="muted">
+        <Text role="code" tone="muted">
           {`${lines} ·`}
         </Text>
       ) : null}
@@ -101,7 +99,7 @@ function FullLogLine({
         {/* Quiet, as the Feed's own disclosures are: muted words and their chevron. */}
         {/* One line high, clipping the chevron glyph's box, which reaches past it and would overflow the output's measured height. */}
         <View className="h-5 flex-row items-center gap-0.5 overflow-hidden">
-          <Text role="secondary" tone="muted">
+          <Text role="code" tone="muted">
             Open full log
           </Text>
           <Chevron direction="right" />
@@ -236,6 +234,14 @@ function CommandLine(props: CommandLineProps): React.JSX.Element {
   );
 }
 
+// The name of the command's line. In a group, a row or the group's title above the box already carries the command's name.
+function useLineLabel(call: FeedToolCall): string {
+  const grouped = use(GroupChild);
+  const title = toolCallTitle(call.row, call.awaitingApproval, grouped);
+
+  return grouped ? `Output: ${title}` : title;
+}
+
 // One command of a transcript: its line, and, while shown, what it printed.
 export function CommandEntryRow({
   call,
@@ -249,7 +255,7 @@ export function CommandEntryRow({
   const open = (): void => sheet.setOpen(true);
   const titled = use(GroupLiveId) === call.row.id;
   const outcome = toolCallFacts(call.row).permissionOutcome;
-  const label = toolCallTitle(call.row, call.awaitingApproval, use(GroupChild));
+  const label = useLineLabel(call);
 
   // The kit's collapsible animates the output in and out, honours reduced motion, and keeps the Feed's place while it does.
   return (
@@ -259,7 +265,9 @@ export function CommandEntryRow({
         className={cn(trayCardClassName, 'gap-1 px-3 py-2')}
         testID="command-entry"
       >
-        {outcome && !titled ? <PermissionOutcome outcome={outcome} /> : null}
+        {outcome && !titled ? (
+          <PermissionOutcome outcome={outcome} role="code" />
+        ) : null}
         <CommandLine
           shown={shown}
           entry={titled ? { ...entry, description: undefined } : entry}
@@ -284,6 +292,7 @@ export function CommandEntryRow({
   );
 }
 
+// Every word of a command box is set in the Code role, so its heading, its command and what it printed share one size.
 function ShellHeader({
   shown,
   setShown,
@@ -291,17 +300,23 @@ function ShellHeader({
   shown: boolean;
   setShown: (value: boolean) => void;
 }): React.JSX.Element {
+  const label = shown ? 'Hide output' : 'Show output';
+
   return (
     <View className="h-8 shrink-0 flex-row items-center gap-2 px-2">
-      <Icon name="terminal" tone="muted" size="sm" />
-      <Text role="control">Shell</Text>
+      <Text role="code">Shell</Text>
       <View className="ml-auto">
-        <Button
-          label={shown ? 'Hide output' : 'Show output'}
-          size="sm"
-          variant="text"
+        <Pressable
+          role="button"
+          aria-label={label}
           onPress={() => setShown(!shown)}
-        />
+        >
+          <View className="h-8 justify-center px-2">
+            <Text role="code" tone="muted">
+              {label}
+            </Text>
+          </View>
+        </Pressable>
       </View>
     </View>
   );

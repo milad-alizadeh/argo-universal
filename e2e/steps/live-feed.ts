@@ -8,6 +8,8 @@ const feedScroll = 'feed-scroll';
 
 const commandLine = 'cat greeting.txt';
 
+const expandedAttribute = 'aria-expanded';
+
 const groupTitle = 'Ran 1 command, Edited 1 file';
 
 // The running command's own title, which titles its group while it runs.
@@ -29,14 +31,21 @@ async function openGroupTitled(
 ): Promise<void> {
   const group = feed.getByRole('button', { name: title, exact: true });
 
-  if ((await group.getAttribute('aria-expanded')) !== 'true')
+  if ((await group.getAttribute(expandedAttribute)) !== 'true')
     await press(group);
 
-  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await expect(group).toHaveAttribute(expandedAttribute, 'true');
 }
 
 const openGroup = (feed: Locator): Promise<void> =>
   openGroupTitled(feed, groupTitle, (group) => group.click());
+
+// A group's rows open with it, so the command's row already shows its output.
+async function expectOpenCommand(feed: Locator): Promise<void> {
+  await expect(
+    feed.getByRole('button', { name: commandLine, exact: true }),
+  ).toHaveAttribute(expandedAttribute, 'true');
+}
 
 async function openEdit(feed: Locator): Promise<void> {
   const edit = feed.getByRole('button', { name: /^Edited greeting\.txt/ });
@@ -55,7 +64,7 @@ Then(
     ).toBeVisible();
     await openGroup(feed);
     await openEdit(feed);
-    await feed.getByRole('button', { name: commandLine, exact: true }).click();
+    await expectOpenCommand(feed);
     await expect(
       feed.getByText('Greeting check passed', { exact: true }),
     ).toBeVisible();
@@ -129,7 +138,7 @@ async function openStoppedCommand(feed: Locator): Promise<void> {
   await expect(
     feed.getByRole('button', { name: /^Edited greeting\.txt/ }),
   ).toBeVisible();
-  await feed.getByRole('button', { name: commandLine, exact: true }).click();
+  await expectOpenCommand(feed);
   await expect(feed.getByText('Stopped', { exact: true })).toBeVisible();
   await expect(
     feed.getByText('Greeting check passed', { exact: true }),

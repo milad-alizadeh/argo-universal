@@ -56,7 +56,7 @@ const outputListProps = {
 function NoOutput({ waiting }: { waiting: boolean }): React.JSX.Element {
   return (
     <View className="px-4 py-2">
-      <Text role="secondary" tone="muted">
+      <Text role="code" tone="muted">
         {waiting ? 'Waiting for output' : 'No output'}
       </Text>
     </View>

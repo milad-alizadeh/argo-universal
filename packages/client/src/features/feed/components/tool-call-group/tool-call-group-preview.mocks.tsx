@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import { View } from 'react-native';
+import { drawsCommandTranscript } from '../../view/command-transcript';
 import type { FeedActivity } from '../../view/feed-view';
 import { CommandTranscript } from '../command-transcript/command-transcript';
 import { startedAt } from '../recorded-tool-calls.mocks';
@@ -23,11 +24,15 @@ function RecordedExploration({
   );
 }
 
+// The group draws its own commands; any other call reaching here is a plain Tool call row, as in the Feed.
 function RecordedCommand({
   activity,
 }: {
   activity: ToolCallActivity;
 }): React.JSX.Element {
+  if (!drawsCommandTranscript(activity.row))
+    return <ToolCallRow row={activity.row} />;
+
   return (
     <CommandTranscript
       calls={[activity]}

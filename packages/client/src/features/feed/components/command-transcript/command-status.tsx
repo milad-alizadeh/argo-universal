@@ -73,10 +73,10 @@ export function EntryDetail({
   if (!meta && !entry.description) return null;
 
   return (
-    <Text role="secondary" tone="muted">
+    <Text role="code" tone="muted">
       {entry.description ? `${entry.description}${meta ? ' · ' : ''}` : null}
       {meta ? (
-        <Text role="secondary" tone={metaTones[entry.state] ?? 'muted'}>
+        <Text role="code" tone={metaTones[entry.state] ?? 'muted'}>
           {meta}
         </Text>
       ) : null}
@@ -97,11 +97,11 @@ export function ApprovalBand({
       className="ml-6 flex-row flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning/30 bg-warning/10 px-3 py-2"
     >
       <View className="size-2 rounded-full bg-warning" />
-      <Text role="secondary" tone="warning">
+      <Text role="code" tone="warning">
         Awaiting approval
       </Text>
       {duration ? (
-        <Text role="secondary" tone="muted">
+        <Text role="code" tone="muted">
           {`Waiting ${duration}`}
         </Text>
       ) : null}

@@ -99,10 +99,22 @@ const closedDisclosureRows = (scroll: HTMLElement): HTMLElement[] =>
     .queryAllByRole('button', { expanded: false })
     .filter((button) => !button.hasAttribute('aria-haspopup'));
 
-// The last two closed rows, once the open group has drawn them after its own row.
+// A command box's own line toggles its output inside a row; it is not a row of the group.
+const isRow = (button: HTMLElement): boolean =>
+  !button.hasAttribute('aria-haspopup') &&
+  !button.closest('[data-testid="command-entry"]');
+
+// Every disclosure row, open or closed: a group's rows open with it.
+const disclosureRows = (scroll: HTMLElement): HTMLElement[] =>
+  within(scroll)
+    .queryAllByRole('button')
+    .filter((button) => button.hasAttribute(expandedAttribute))
+    .filter(isRow);
+
+// The last two rows, once the open group has drawn them after its own row.
 async function lastTwoRowsIn(
   group: HTMLElement,
-  closedRows: () => HTMLElement[],
+  rowsOf: () => HTMLElement[],
 ): Promise<[HTMLElement, HTMLElement]> {
   const inGroup = (row: HTMLElement | undefined): row is HTMLElement =>
     row !== undefined &&
@@ -111,7 +123,7 @@ async function lastTwoRowsIn(
     );
 
   const [trigger, below] = await waitFor(() => {
-    const rows = closedRows().slice(-2);
+    const rows = rowsOf().slice(-2);
 
     if (!rows.every(inGroup) || rows.length < 2)
       throw new Error('The last group has not drawn two rows');
@@ -146,14 +158,19 @@ export const KeepsRowsBelowStillWhenRowClosesAtEnd: Story = {
 
     const closedRows = (): HTMLElement[] => closedDisclosureRows(scroll);
 
-    // The last group opens on its own rows: the reader opens one and reads on to the end, where the next one sits below it.
+    // The last group opens on its own rows.
     const lastGroup = closedRows().at(-1);
 
     if (!lastGroup) throw new Error('No closed row at the end');
     await openRow(lastGroup);
-    const [trigger, below] = await lastTwoRowsIn(lastGroup, closedRows);
+
+    // The group's rows open with it, so the reader reads on to the end, where the next row sits below the one they close.
+    const [trigger, below] = await lastTwoRowsIn(lastGroup, () =>
+      disclosureRows(scroll),
+    );
+
     await fullyOpenedRow(lastGroup);
-    await openRow(trigger);
+    await expect(trigger).toHaveAttribute(expandedAttribute, 'true');
     await fullyOpenedRow(trigger);
     await scrollToEnd(scroll);
     await settledTopOf(() => below);
@@ -336,38 +353,46 @@ export const MovesRowsBelowWithNestedRowClosingAndOpeningAgain: Story = {
   },
 };
 
-const showOutput = 'Show output';
+const hideOutput = 'Hide output';
 
 const outputText = 'command-output-text';
 
 const outputPreview = 'command-output-preview';
 
-const show = (card: HTMLElement): HTMLElement =>
-  within(card).getByRole('button', { name: showOutput });
+const shellBox = { name: 'Shell' };
 
+// The commands run as one group, titled by the command that waits for approval.
+const shellGroup = { name: /^rm -rf node_modules/ };
+
+// Opens the group of commands and returns its Shell boxes.
+async function openedShellBoxes(
+  canvas: ReturnType<typeof within>,
+): Promise<HTMLElement[]> {
+  const group = await canvas.findByRole('button', shellGroup);
+
+  await expect(canvas.queryByRole('group', shellBox)).toBeNull();
+  await openRow(group);
+
+  return canvas.findAllByRole('group', shellBox);
+}
+
+// One group holds the commands; opening it opens every command over its Shell box and what it printed.
 export const IndependentShellCalls: Story = {
   args: shellCalls,
   play: async ({ canvas, userEvent }) => {
     await settleLayout('wide');
-    const cards = await canvas.findAllByRole('group', { name: 'Shell' });
+    const cards = await openedShellBoxes(canvas);
     await expect(cards).toHaveLength(11);
     const [first, second] = cards;
     const approval = cards.at(-1);
 
     if (!first || !second || !approval)
       throw new Error('Need consecutive commands');
-    await userEvent.click(show(first));
     await expect(within(first).getByTestId(outputText)).toHaveTextContent(
       '{"count": 42} Ready',
     );
-    await expect(canvas.getAllByTestId(outputPreview)).toHaveLength(1);
     await expect(
-      canvas.getAllByRole('button', { name: showOutput }),
-    ).toHaveLength(10);
-    await expect(
-      canvas
-        .getAllByRole('button')
-        .filter((button) => button.hasAttribute(expandedAttribute)),
+      canvas.getAllByRole('button', { name: hideOutput }),
     ).toHaveLength(cards.length);
     await expect(first.textContent?.match(/import json/g)).toHaveLength(1);
     await expect(
@@ -376,13 +401,15 @@ export const IndependentShellCalls: Story = {
     await expect(within(approval).getByRole('status')).toHaveTextContent(
       'Awaiting approval',
     );
-    await userEvent.click(show(second));
-    await expect(canvas.getAllByTestId(outputPreview)).toHaveLength(2);
+
+    // Each box still hides and shows its own output.
+    const shown = canvas.getAllByTestId(outputPreview).length;
+
     await userEvent.click(
-      within(first).getByRole('button', { name: 'Hide output' }),
+      within(first).getByRole('button', { name: hideOutput }),
     );
     await waitFor(() =>
-      expect(canvas.getAllByTestId(outputPreview)).toHaveLength(1),
+      expect(canvas.getAllByTestId(outputPreview)).toHaveLength(shown - 1),
     );
     await expect(within(second).getByTestId(outputText)).toHaveTextContent(
       '12 a1b2c3d',
@@ -408,13 +435,10 @@ export const StreamingShell: Story = {
   render: (args) => <StreamingShellCalls {...args} />,
   play: async ({ canvas, userEvent }) => {
     await settleLayout('phone');
-    const cards = await canvas.findAllByRole('group', { name: 'Shell' });
+    const cards = await openedShellBoxes(canvas);
     const running = cards.at(-2);
 
     if (!running) throw new Error('Need a running command');
-    await userEvent.click(
-      within(running).getByRole('button', { name: showOutput }),
-    );
     await expect(within(running).getByTestId(outputText)).toHaveTextContent(
       'RUN',
     );
@@ -426,7 +450,6 @@ export const StreamingShell: Story = {
         'Finished suite',
       ),
     );
-    await expect(canvas.getAllByTestId(outputPreview)).toHaveLength(1);
   },
 };
 
@@ -446,18 +469,25 @@ function CompletingShell(args: FeedProps): ReactElement {
 export const ShellStaysOpen: Story = {
   args: shellCalls,
   render: (args) => <CompletingShell {...args} />,
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await settleLayout('wide');
-    await userEvent.click(
-      await canvas.findByRole('button', { name: showOutput }),
-    );
+
+    // A command alone is a group of one: opening it shows its Shell box and what it printed.
+    const [group] = await waitFor(() => {
+      const rows = disclosureRows(canvasElement);
+
+      if (rows.length === 0) throw new Error('No command drawn yet');
+
+      return rows;
+    });
+
+    if (!group) throw new Error('No command to open');
+    await openRow(group);
     const advance = canvas.getByRole('button', { name: 'Advance call' });
     await userEvent.click(advance);
     await expect(canvas.getByTestId(outputText)).toHaveTextContent('RUN');
     await userEvent.click(advance);
-    await expect(canvas.getAllByRole('group', { name: 'Shell' })).toHaveLength(
-      2,
-    );
-    await expect(canvas.getByTestId(outputText)).toHaveTextContent('RUN');
+    await expect(canvas.getAllByRole('group', shellBox)).toHaveLength(2);
+    await expect(canvas.getAllByTestId(outputText)[0]).toHaveTextContent('RUN');
   },
 };
