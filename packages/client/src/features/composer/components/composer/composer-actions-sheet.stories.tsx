@@ -34,18 +34,23 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// The closed plus button draws the same either way, so each story opens the sheet and scrolls to its last section.
-const openSheet: Story['play'] = async ({ canvas, userEvent }) => {
+// The closed plus button draws the same either way, so each story opens the sheet.
+const open: Story['play'] = async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Attach' }));
+};
+
+// The sheet's own stories scroll to its last section, where Usage is.
+const openSheet: Story['play'] = async (context) => {
+  await open(context);
   const section = await within(document.body).findByText('Context and usage');
 
   section.scrollIntoView({ block: 'start' });
 };
 
 const openUsage: Story['play'] = async (context) => {
-  await openSheet(context);
+  await open(context);
   await context.userEvent.click(
-    within(document.body).getByRole('link', { name: /^Usage,/ }),
+    await within(document.body).findByRole('link', { name: /^Usage,/ }),
   );
   await within(document.body).findByText('you@work.com');
 };
