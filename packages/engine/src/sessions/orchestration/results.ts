@@ -8,6 +8,7 @@ import type { SessionSources } from '../session-sources';
 import { DelegatedInputs } from './input-delivery';
 import {
   pendingRemoteResults,
+  storesRemoteResults,
   type RemoteDelegatedResult,
 } from './remote-follow-through';
 import {
@@ -34,6 +35,8 @@ type ResultSources = Pick<SessionSources, 'database' | 'findWriter'> & {
 export class DelegatedResults {
   private readonly inputs: DelegatedInputs;
   private again = false;
+  // Outcomes from a paired Server may wait: read at start, then set on a handover and while any stays pending.
+  private remoteWaiting = false;
   private reconciling = false;
   private scheduled: ReturnType<typeof setTimeout> | undefined;
 
@@ -50,7 +53,13 @@ export class DelegatedResults {
 
     if (!writer || this.stopping.aborted) return;
 
-    const subscription = writer.on('writer.committed', () => this.request());
+    this.remoteWaiting = pendingRemoteResults(this.sources.database).length > 0;
+
+    const subscription = writer.on('writer.committed', ({ jobs }) => {
+      if (storesRemoteResults(jobs)) this.remoteWaiting = true;
+      this.request();
+    });
+
     this.stopping.addEventListener(
       'abort',
       () => {
@@ -110,11 +119,16 @@ export class DelegatedResults {
         this.localResults(starterId, rows.slice(0, maximumResults)),
       );
 
-    // Outcomes a paired Server handed over (ADR-0071) join the same queue.
-    const remote = Map.groupBy(
-      pendingRemoteResults(this.sources.database),
-      ({ starterId }) => starterId,
-    );
+    await this.passRemote();
+  }
+
+  // Outcomes a paired Server handed over (ADR-0071) join the same queue; a commit without one adds no read.
+  private async passRemote(): Promise<void> {
+    if (!this.remoteWaiting) return;
+    const pending = pendingRemoteResults(this.sources.database);
+
+    this.remoteWaiting = pending.length > 0;
+    const remote = Map.groupBy(pending, ({ starterId }) => starterId);
 
     for (const [starterId, rows] of remote)
       await this.enqueueSafely(starterId, () =>

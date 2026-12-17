@@ -132,13 +132,19 @@ function acceptsOutcome(
 const remoteResultId = (server: string, id: string): string =>
   JSON.stringify([server, id]);
 
+const handovers = new WeakSet<WriterJob>();
+
+// Whether a committed batch stored outcomes, so delegated results reads them only then (ADR-0071).
+export const storesRemoteResults = (jobs: readonly WriterJob[]): boolean =>
+  jobs.some((job) => handovers.has(job));
+
 // Originating Server: stores each outcome once; handing one over again after a dropped Connection changes nothing.
 export function acceptRemoteOutcomes(
   server: string,
   outcomes: readonly RemoteOutcome[],
   now: number,
 ): WriterJob {
-  return {
+  const job: WriterJob = {
     describe: () => 'Store delegated results from a paired Server',
     commit: (tx) => {
       for (const outcome of outcomes) {
@@ -158,6 +164,10 @@ export function acceptRemoteOutcomes(
       }
     },
   };
+
+  handovers.add(job);
+
+  return job;
 }
 
 export type RemoteDelegatedResult = typeof remoteDelegatedResult.$inferSelect;
