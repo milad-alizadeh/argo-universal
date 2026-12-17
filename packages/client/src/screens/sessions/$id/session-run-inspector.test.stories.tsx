@@ -383,6 +383,7 @@ const selectsWithOption = navigator.platform.toLowerCase().includes('mac');
 function modifierDragAcrossFirstRow(screen: Element): void {
   const box = screen.getBoundingClientRect();
   const clientY = box.top + 6;
+
   // xterm starts a selection only on a single click, which a synthetic event reports as `detail: 1`.
   const mouse = (type: string, clientX: number): void => {
     screen.dispatchEvent(
