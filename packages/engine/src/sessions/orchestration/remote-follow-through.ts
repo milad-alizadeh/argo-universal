@@ -22,7 +22,7 @@ import { delegatedOutcome } from './result-store';
  */
 
 // Destination: each ended Turn's outcome that this Paired Device has not acknowledged, oldest first.
-export function pendingRemoteOutcomes(
+function pendingRemoteOutcomes(
   database: Database,
   deviceId: string,
 ): RemoteOutcome[] {
@@ -129,7 +129,7 @@ function acceptsOutcome(
     .get();
 }
 
-export const remoteResultId = (server: string, id: string): string =>
+const remoteResultId = (server: string, id: string): string =>
   JSON.stringify([server, id]);
 
 // Originating Server: stores each outcome once; handing one over again after a dropped Connection changes nothing.
