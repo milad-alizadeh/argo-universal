@@ -26,7 +26,7 @@ export const unobserved: LeaseUse = {
  * else the stalest one not in use and unused for `activeMs`. Only a booted device makes room, since lending it boots nothing.
  * Undefined when every such lease is in use.
  */
-export function leaseToTakeBack(
+function leaseToTakeBack(
   record: PoolRecord,
   listed: readonly PoolDevice[],
   {
@@ -82,7 +82,7 @@ interface TakeBack {
  * At the cap, ends the idle lease `leaseToTakeBack` picks so the asking Checkout can be lent its device, and tells the
  * Simulators so that Checkout's viewer lets it go. Whether a lease was taken back.
  */
-export async function takeBackIdle(
+async function takeBackIdle(
   record: PoolRecord,
   {
     checkout,
