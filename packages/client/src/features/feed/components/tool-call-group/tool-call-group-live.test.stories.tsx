@@ -1,6 +1,6 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { runningRead, toolCallGroupMock } from '../tool-call.mocks';
 import { ToolCallGroup } from './tool-call-group';
 import {
@@ -49,7 +49,41 @@ function parallelCalls(agentIndex: number): Story {
 
 export const ParallelCallsFirstAgent = parallelCalls(0);
 
-export const ParallelCallsSecondAgent = parallelCalls(1);
+// This Agent reports both reads as Shell calls. The earlier call is still running.
+const secondAgent = parallelCase(1);
+
+export const ParallelCallsSecondAgent: Story = {
+  args: { group: secondAgent.recorded.parallel, now: secondAgent.recorded.now },
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('phone');
+    const cards = canvas.getAllByRole('group', { name: 'Shell' });
+    await expect(cards).toHaveLength(2);
+    const [running, completed] = cards;
+
+    if (!running || !completed)
+      throw new Error('Expected two parallel Shell calls');
+    await expect(running).toBeVisible();
+    await expect(running).toHaveTextContent(secondAgent.recorded.earlier.title);
+    await expect(running).toHaveTextContent('23s');
+    await expect(running).not.toHaveTextContent(
+      secondAgent.recorded.later.title,
+    );
+
+    const read = within(completed).getByRole('button', {
+      name: `Read ${secondAgent.read}`,
+    });
+
+    await expect(read).toBeVisible();
+    await userEvent.click(read);
+    await expect(
+      within(completed).getByTestId('command-output-text'),
+    ).toHaveTextContent('alpha beta');
+    await expect(
+      within(running).queryByTestId('command-output-preview'),
+    ).toBeNull();
+    await expect(canvas.getAllByText(/23s/)).toHaveLength(1);
+  },
+};
 
 export const RunningRead: Story = {
   args: {

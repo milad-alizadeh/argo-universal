@@ -40,7 +40,7 @@ function languageBefore(head: string): string | undefined {
   return interpreter?.flags.includes(flag) ? interpreter.language : undefined;
 }
 
-export function embeddedCode(command: string): EmbeddedCode[] {
+function inlinePrograms(command: string): EmbeddedCode[] {
   return [...command.matchAll(quotedArgument)].flatMap((match) => {
     const code = match.groups?.single ?? match.groups?.double;
     const head = command.slice(0, match.index);
@@ -54,4 +54,68 @@ export function embeddedCode(command: string): EmbeddedCode[] {
 
     return [{ language, code, start, end: start + code.length }];
   });
+}
+
+// A shell wrapper's title can be the exact script inside its outer quotes.
+export function shellScript(command: string): string | undefined {
+  return /^(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+(['"])([\s\S]*)\1$/.exec(
+    command,
+  )?.[2];
+}
+
+const heredoc =
+  /\b(python3?|node)[ \t]+(?:-[ \t]*)?<<[ \t]*(['"]?)(\w+)\2[ \t\r]*\n(.*?)\r?\n\3$/gms;
+
+function programs(script: string): EmbeddedCode[] {
+  const found: EmbeddedCode[] = [];
+  let from = 0;
+
+  for (const match of script.matchAll(heredoc)) {
+    const code = match[4] ?? '';
+    const start = match.index + match[0].indexOf('\n') + 1;
+    const language = match[1] === 'node' ? 'javascript' : 'python';
+    found.push(
+      ...offsetPrograms(inlinePrograms(script.slice(from, match.index)), from),
+      {
+        language,
+        code,
+        start,
+        end: start + code.length,
+      },
+    );
+    from = match.index + match[0].length;
+  }
+
+  return [
+    ...found,
+    ...offsetPrograms(inlinePrograms(script.slice(from)), from),
+  ];
+}
+
+function offsetPrograms(items: EmbeddedCode[], offset: number): EmbeddedCode[] {
+  return items.map((item) => ({
+    ...item,
+    start: item.start + offset,
+    end: item.end + offset,
+  }));
+}
+
+export function embeddedCode(command: string): EmbeddedCode[] {
+  const script = shellScript(command);
+
+  if (script === undefined) return programs(command);
+  const offset = command.length - script.length - 1;
+  const nested = programs(script);
+
+  if (!nested.length)
+    return [
+      {
+        language: 'bash',
+        code: script,
+        start: offset,
+        end: offset + script.length,
+      },
+    ];
+
+  return offsetPrograms(nested, offset);
 }

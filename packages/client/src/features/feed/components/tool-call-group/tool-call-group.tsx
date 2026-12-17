@@ -5,12 +5,7 @@ import type * as React from 'react';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useToolCallDuration } from '../../hooks/use-tool-call-duration';
-import { useSharedFeedOutputMode } from '../../stores/feed-output-mode';
-import {
-  isCommandCall,
-  type TranscriptPart,
-  transcriptParts,
-} from '../../view/command-transcript';
+import { isCommandCall } from '../../view/command-transcript';
 import type { FeedActivity, FeedGroup } from '../../view/feed-view';
 import { CommandTranscript } from '../command-transcript/command-transcript';
 import { useLiveHeaderTitle } from '../live-header/live-header';
@@ -54,13 +49,6 @@ function useGroupTrailing(group: FeedGroup, now?: number): string | undefined {
   return showsDuration(group) ? duration : undefined;
 }
 
-const partKey = (part: TranscriptPart): string =>
-  part.type === 'transcript' ? part.id : activityKey(part.activity);
-
-/*
- * On a phone each row is a touch target tall, which already spaces the rows, so they take no gap of their own.
- * Consecutive commands draw as one transcript, which spaces its own lines.
- */
 function GroupActivities({
   items,
   renderActivity,
@@ -70,17 +58,20 @@ function GroupActivities({
 
   return (
     <View className={cn('gap-2 wide-type:gap-1.5', touchTarget && 'gap-0')}>
-      {transcriptParts(items).map((part) =>
-        part.type === 'transcript' ? (
-          <View key={partKey(part)} className={cn(touchTarget && 'py-1')}>
-            <CommandTranscript calls={part.calls} now={now} />
+      {items.map((activity) =>
+        isCommandCall(activity) ? (
+          <View
+            key={activityKey(activity)}
+            className={cn(touchTarget && 'py-1')}
+          >
+            <CommandTranscript calls={[activity]} now={now} />
           </View>
         ) : (
           <View
-            key={partKey(part)}
+            key={activityKey(activity)}
             className={cn('justify-center', touchTarget)}
           >
-            {renderActivity(part.activity)}
+            {renderActivity(activity)}
           </View>
         ),
       )}
@@ -122,34 +113,36 @@ function useGroupHeader({ group, now }: ToolCallGroupProps): GroupHeader {
   return { liveHeader, title };
 }
 
-// A group that ran commands opens with the Feed's Expanded output mode and closes with Compact; its key carries the output mode so a switch resets it.
-function useOutputModeOpening(
-  props: ToolCallGroupProps,
-): Pick<ToolCallGroupProps, 'initialOpen'> & { entryKey: string } {
-  const outputMode = useSharedFeedOutputMode();
+// Reads and searches can arrive as execute calls inside an Exploration.
+function shellActivities(activity: FeedActivity): FeedActivity[] {
+  if (activity.type === 'thought') return [];
 
-  const follows =
-    outputMode !== undefined &&
-    visibleActivities(props.group).some(isCommandCall);
+  if (activity.type !== 'exploration') return [activity];
 
-  if (!follows)
-    return { entryKey: props.group.id, initialOpen: props.initialOpen };
-
-  return {
-    entryKey: `${props.group.id}:${outputMode}`,
-    initialOpen: props.initialOpen ?? outputMode === 'expanded',
-  };
+  return activity.toolCalls.map((row) => ({ type: 'tool_call', row }));
 }
 
 export function ToolCallGroup(props: ToolCallGroupProps): React.JSX.Element {
   const { liveHeader, title } = useGroupHeader(props);
   const trailing = useGroupTrailing(props.group, props.now);
-  const opening = useOutputModeOpening(props);
+
+  const activities = props.group.items.flatMap(shellActivities);
+
+  // A thought or request still owns its live heading. Shell calls supply their own headings.
+  const shellHeading = !liveHeader || liveHeader.source.type === 'tool_call';
+
+  if (shellHeading && activities.length && activities.every(isCommandCall))
+    return (
+      <GroupChild value={activities.length > 1 || props.group.state === 'open'}>
+        <CommandTranscript calls={activities} now={props.now} />
+      </GroupChild>
+    );
 
   return (
     <ToolCallDisclosure
       {...groupHeaderProps(props.group, liveHeader, title)}
-      {...opening}
+      entryKey={props.group.id}
+      initialOpen={props.initialOpen}
       disabled={visibleActivities(props.group).length === 0}
       trailing={liveHeader ? undefined : trailing}
       aside={groupImageAside(props.group)}

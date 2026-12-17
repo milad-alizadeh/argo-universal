@@ -102,6 +102,8 @@ export const LiveMoveRaw: Story = {
   },
 };
 
+const previewId = 'command-output-preview';
+
 const verifyTitle = /^Verify the build/;
 
 // A group's child is titled with its command line; the group's own title keeps the Agent's description.
@@ -118,13 +120,9 @@ async function expectOwnRow({
 
   await expect(command).toBeVisible();
   await expect(command).toHaveTextContent('pnpm verify');
-  await expect(
-    canvas.queryByTestId('command-output-preview'),
-  ).not.toBeInTheDocument();
+  await expect(canvas.queryByTestId(previewId)).not.toBeInTheDocument();
   await userEvent.click(command);
-  await expect(
-    await canvas.findByTestId('command-output-preview'),
-  ).toBeVisible();
+  await expect(await canvas.findByTestId(previewId)).toBeVisible();
 }
 
 export const LiveCallAfterOthers: Story = {
@@ -152,20 +150,26 @@ function headerOwnership(width: number, followsOthers: boolean): Story {
     },
     play: async ({ canvas, userEvent }) => {
       await settleLayout(width);
-      await userEvent.click(canvas.getByRole('button', { name: verifyTitle }));
-      await expect(
-        canvas.getAllByRole('button', { name: verifyTitle }),
-      ).toHaveLength(1);
 
       if (followsOthers) {
+        await userEvent.click(
+          canvas.getByRole('button', { name: verifyTitle }),
+        );
+        await expect(
+          canvas.getAllByRole('button', { name: verifyTitle }),
+        ).toHaveLength(1);
         await expectOwnRow({ canvas, userEvent });
 
         return;
       }
 
       await expect(
-        canvas.queryByRole('button', { name: verifyCommand }),
-      ).not.toBeInTheDocument();
+        canvas.queryByRole('button', { name: verifyTitle }),
+      ).toBeNull();
+      await userEvent.click(
+        canvas.getByRole('button', { name: verifyCommand }),
+      );
+      await expect(canvas.getByTestId(previewId)).toBeVisible();
       await expect(canvas.getByTestId('command-text')).toHaveTextContent(
         'pnpm verify',
       );

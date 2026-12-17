@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ShellLine } from './shell-output-lines';
+import type { ShellLine } from '../../../../lib/product/shell-output-lines';
 import { readShellOutput, type ShellOutputRead } from './shell-output-read';
 
 // One line of output as the List draws it, keyed by its place.

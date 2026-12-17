@@ -5,12 +5,14 @@ import { type ReactNode, useMemo } from 'react';
 import { View } from 'react-native';
 import { commandRuns } from '#lib/product/shell-code';
 
-// The whole command after a muted prompt, wrapped rather than cut, and coloured as bash with any inline program in its own language.
+// The whole command after a muted prompt, wrapped when open, and coloured as bash with any inline program in its own language.
 export function CommandText({
   command,
+  compact = false,
   children,
 }: {
   command: string;
+  compact?: boolean;
   // Drawn under the command, aligned with it rather than with the prompt.
   children?: ReactNode;
 }): React.JSX.Element {
@@ -23,7 +25,12 @@ export function CommandText({
       </Text>
       {/* Long tokens wrap anywhere; the Text inherits the wrapping from here. */}
       <View className="min-w-0 flex-1 break-words">
-        <Text role="code" selectable testID="command-text">
+        <Text
+          role="code"
+          numberOfLines={compact ? 1 : undefined}
+          selectable
+          testID="command-text"
+        >
           {syntaxRunsText(runs)}
         </Text>
         {children}

@@ -1,23 +1,7 @@
-import type {
-  AgentThought,
-  SessionUpdate,
-  ToolCallContent,
-  ToolCallUpdate,
-} from '@repo/contracts';
-import { recordedFeedMocks } from '@repo/mocks/app';
+import type { ToolCallContent, ToolCallUpdate } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  commandRow,
-  readRow,
-  workMocks,
-} from '../../../../mocks/feed-view.mocks';
-import {
-  commandEntry,
-  isCutPreview,
-  outputTail,
-  transcriptParts,
-} from './command-transcript';
-import type { FeedActivity } from './feed-view';
+import { commandRow, workMocks } from '../../../../mocks/feed-view.mocks';
+import { commandEntry, isCutPreview, outputTail } from './command-transcript';
 
 function terminal(
   output: string,
@@ -55,20 +39,6 @@ function call(overrides: Partial<ToolCallUpdate> = {}): ToolCallUpdate {
     ...overrides,
   };
 }
-
-const isThought = (row: SessionUpdate): row is AgentThought =>
-  row.sessionUpdate === 'agent_thought';
-
-const recordedThought = recordedFeedMocks
-  .flatMap((mock) => mock.rows)
-  .find(isThought);
-
-if (!recordedThought) throw new Error('Recorded catalog needs a thought');
-
-const asActivity = (row: ToolCallUpdate): FeedActivity => ({
-  type: 'tool_call',
-  row,
-});
 
 describe('commandEntry', () => {
   it('reads the command and output from a terminal block', () => {
@@ -134,52 +104,16 @@ it('keeps the Agent description apart from the command', () => {
   expect(commandEntry(plain).description).toBeUndefined();
 });
 
-describe('transcriptParts', () => {
-  const first = call({ id: 'a', toolCallId: 'a' });
-  const second = call({ id: 'b', toolCallId: 'b' });
-  const read = readRow(recording.rows);
+it('omits only the title echo and keeps matching terminal output', () => {
+  const script = "python3 - <<'PY'\nprint(42)\nPY";
+  const command = `/bin/zsh -lc "${script}"`;
 
-  it('joins consecutive commands into one transcript', () => {
-    expect(transcriptParts([asActivity(first), asActivity(second)])).toEqual([
-      {
-        type: 'transcript',
-        id: 'a',
-        calls: [
-          { type: 'tool_call', row: first },
-          { type: 'tool_call', row: second },
-        ],
-      },
-    ]);
-  });
+  const entry = commandEntry(
+    call({ title: script, content: [{ ...terminal(script), command }] }),
+  );
 
-  it('lets a thought sit inside a transcript without splitting it', () => {
-    const thought: FeedActivity = { type: 'thought', row: recordedThought };
-
-    const parts = transcriptParts([
-      asActivity(first),
-      thought,
-      asActivity(second),
-    ]);
-
-    expect(parts.map((part) => part.type)).toEqual(['transcript']);
-    expect(parts[0]).toMatchObject({
-      calls: [{ row: first }, { row: second }],
-    });
-  });
-
-  it('splits commands on any other Tool call', () => {
-    const parts = transcriptParts([
-      asActivity(first),
-      asActivity(read),
-      asActivity(second),
-    ]);
-
-    expect(parts.map((part) => part.type)).toEqual([
-      'transcript',
-      'activity',
-      'transcript',
-    ]);
-  });
+  expect(entry.description).toBeUndefined();
+  expect(entry.output).toBe(script);
 });
 
 describe('outputTail', () => {
@@ -191,6 +125,7 @@ describe('outputTail', () => {
     expect(outputTail('1\n2\n3\n4\n5', 2)).toEqual({
       text: '4\n5',
       hiddenLines: 3,
+      hiddenPrefix: '1\n2\n3\n',
     });
   });
 
@@ -198,6 +133,7 @@ describe('outputTail', () => {
     expect(outputTail('1\r\n2\r\n3\r\n', 2)).toEqual({
       text: '2\n3',
       hiddenLines: 1,
+      hiddenPrefix: '1\n',
     });
   });
 });

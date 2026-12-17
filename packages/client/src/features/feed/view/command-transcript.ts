@@ -1,4 +1,5 @@
 import type { ToolCallContent, ToolCallUpdate } from '@repo/contracts';
+import { shellScript } from '../../../lib/product/embedded-code';
 import { toolCallFacts } from './feed-row-facts';
 import type { FeedActivity, FeedToolCall } from './feed-view';
 import { unfencedText } from './fenced-text';
@@ -17,7 +18,6 @@ export type CommandState =
 export interface CommandEntry {
   // The command line, or the call's title when the Agent reported no command.
   command: string;
-  commandReported: boolean;
   // What the Agent said the command does, when it said more than the command itself.
   description?: string;
   output: string;
@@ -62,6 +62,14 @@ function settledState(row: ToolCallUpdate): CommandState {
   return toolCallFacts(row).failed ? 'failed' : 'succeeded';
 }
 
+// Some Agents use the inner script as the title of a shell invocation.
+function echoesCommand(command: string, title: string): boolean {
+  return (
+    title.trim() === command.trim() ||
+    shellScript(command.trim())?.trim() === title.trim()
+  );
+}
+
 export function commandEntry(
   row: ToolCallUpdate,
   awaitingApproval = false,
@@ -73,9 +81,8 @@ export function commandEntry(
 
   return {
     command,
-    commandReported: facts.command !== undefined,
     description:
-      facts.agentTitle && facts.agentTitle !== command
+      facts.agentTitle && !echoesCommand(command, facts.agentTitle)
         ? facts.agentTitle
         : undefined,
     output,
@@ -94,67 +101,11 @@ export const isCommandCall = (
 ): activity is FeedToolCall =>
   activity.type === 'tool_call' && toolCallFacts(activity.row).isCommand;
 
-// Consecutive commands draw as one transcript; anything else draws as it always has.
-export type TranscriptPart =
-  | { type: 'transcript'; id: string; calls: FeedToolCall[] }
-  | { type: 'activity'; activity: FeedActivity };
-
-class PartsBuilder {
-  public readonly parts: TranscriptPart[] = [];
-  private calls: FeedToolCall[] = [];
-  // Thoughts draw nothing; one between two commands must not split their transcript.
-  private thoughts: FeedActivity[] = [];
-
-  public add(activity: FeedActivity): void {
-    if (isCommandCall(activity)) return this.addCommand(activity);
-
-    if (activity.type === 'thought' && this.calls.length > 0) {
-      this.thoughts.push(activity);
-
-      return;
-    }
-
-    this.close();
-    this.parts.push({ type: 'activity', activity });
-  }
-
-  public close(): void {
-    const [first] = this.calls;
-
-    if (first)
-      this.parts.push({
-        type: 'transcript',
-        id: first.row.id,
-        calls: this.calls,
-      });
-
-    for (const activity of this.thoughts)
-      this.parts.push({ type: 'activity', activity });
-
-    this.calls = [];
-    this.thoughts = [];
-  }
-
-  private addCommand(call: FeedToolCall): void {
-    this.calls.push(call);
-    this.thoughts = [];
-  }
-}
-
-export function transcriptParts(activities: FeedActivity[]): TranscriptPart[] {
-  const builder = new PartsBuilder();
-
-  for (const activity of activities) builder.add(activity);
-
-  builder.close();
-
-  return builder.parts;
-}
-
 // The last lines of a command's output, so a live or long log draws a bounded preview rather than all of it.
 export interface OutputTail {
   text: string;
   hiddenLines: number;
+  hiddenPrefix?: string;
 }
 
 export function outputTail(output: string, maxLines: number): OutputTail {
@@ -173,6 +124,7 @@ export function outputTail(output: string, maxLines: number): OutputTail {
 
   return {
     text: trimmed.slice(start + 1),
+    hiddenPrefix: trimmed.slice(0, start + 1),
     hiddenLines: countLines(trimmed, start),
   };
 }

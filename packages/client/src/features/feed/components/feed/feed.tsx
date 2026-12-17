@@ -11,14 +11,13 @@ import { ComposerCover } from '#lib/product/composer-cover';
 import { NewSessionQuestion } from '#lib/product/new-session-question';
 import { useFeedTrayInset } from '#lib/product/session-column';
 import type { ImageUrl } from '../../hooks/use-blob-uri';
-import { FeedOutputModeProvider } from '../../stores/feed-output-mode';
 import type { FeedViewItem } from '../../view/feed-view';
 import { usePartialTranscripts } from '../../view/use-partial-transcripts';
 import { drawnFeedItems } from '../drawn-feed-item';
 import { FeedImages } from '../feed-images';
 import type { LimitReachedNoticeProps } from '../limit-reached/limit-reached-notice';
 import { withoutDisclosedTurnEnds } from '../turn-end/turn-end';
-import { newestKeyOf, withLiveHeader } from './feed-entry';
+import { stableShellEntry, newestKeyOf, withLiveHeader } from './feed-entry';
 import { FeedList, type FeedListProps } from './feed-list';
 import { FeedTrayInset } from './feed-row';
 import { useExitingLiveHeader } from './use-exiting-live-header';
@@ -68,7 +67,7 @@ function EmptyFeedAtEnd({
 
 function useDrawnItems(items: FeedProps['items']): FeedViewItem[] {
   return useMemo(
-    () => drawnFeedItems(withoutDisclosedTurnEnds(items)),
+    () => drawnFeedItems(withoutDisclosedTurnEnds(items)).map(stableShellEntry),
     [items],
   );
 }
@@ -133,11 +132,7 @@ export function Feed({
 }: FeedProps): React.JSX.Element {
   const drawn = usePartialTranscripts(items, props.sessionId, partials);
 
-  return (
-    <FeedOutputModeProvider>
-      <DrawFeed {...props} items={drawn} />
-    </FeedOutputModeProvider>
-  );
+  return <DrawFeed {...props} items={drawn} />;
 }
 
 const DrawFeed = memo(function DrawFeed(
