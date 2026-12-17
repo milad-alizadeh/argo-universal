@@ -1,6 +1,6 @@
 # An Agent sign-in opens on the Device that asked
 
-Proposed, pending Milad's approval, as the fix for remote sign-in.
+Accepted by Milad on 2026-12-17.
 
 Signing an Agent in from a phone or another Paired Device opened a browser on the Server Device, where the person was not. Claude Code's `auth login` hands its page to the Server Device's browser, and codex-acp's ChatGPT method opens one there and waits for it on `localhost`. This amends [ADR-0079](0079-an-agent-account-is-read-and-signed-out-over-acp-once-per-server.md)'s "Argo runs no CLI login or logout itself" for one Codex method.
 
