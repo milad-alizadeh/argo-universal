@@ -1,6 +1,5 @@
 import { Pressable } from '@repo/kit/primitives/actions/pressable';
 import { CopyButton } from '@repo/kit/primitives/content/code';
-import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
   Collapsible,
@@ -305,7 +304,6 @@ function ShellHeader({
 
   return (
     <View className="h-8 shrink-0 flex-row items-center gap-2 px-2">
-      <Icon name="terminal" tone="muted" size="sm" />
       <Text role="code">Shell</Text>
       <View className="ml-auto">
         <Pressable
