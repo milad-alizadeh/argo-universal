@@ -1,5 +1,5 @@
-import type { UsageLimit } from '@repo/contracts';
-import { windowRank, type ComposerProps } from '#features/composer';
+import { usageWindowRank, type UsageLimit } from '@repo/contracts';
+import type { ComposerProps } from '#features/composer';
 
 type UsageLimitRow = NonNullable<
   NonNullable<ComposerProps['status']>['usage']
@@ -40,7 +40,7 @@ const byUse = (left: UsageLimit, right: UsageLimit): number =>
   exhaustedRank(left) - exhaustedRank(right) ||
   (usedShare(right.measure) ?? unknownShare) -
     (usedShare(left.measure) ?? unknownShare) ||
-  windowRank(left) - windowRank(right) ||
+  usageWindowRank(left.window) - usageWindowRank(right.window) ||
   modelRank(left) - modelRank(right);
 
 const percentOf = (share: number): number =>

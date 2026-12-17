@@ -26,6 +26,21 @@ export const UsageLimitMeasure = z.discriminatedUnion('kind', [
 
 export type UsageLimitMeasure = z.infer<typeof UsageLimitMeasure>;
 
+// How long a Usage limit runs before it resets, shortest first; `other` is a window the Agent named but Argo does not know.
+export const UsageWindow = z.enum([
+  'five_hour',
+  'day',
+  'week',
+  'month',
+  'other',
+]);
+
+export type UsageWindow = z.infer<typeof UsageWindow>;
+
+// Shortest window first; a limit that names none sorts with `other`, after every known window.
+export const usageWindowRank = (window: UsageWindow | undefined): number =>
+  UsageWindow.options.indexOf(window ?? 'other');
+
 // One Usage limit, modelled on Copilot's quota observations: a number the Agent did not report is unknown, never zero.
 export const UsageLimit = z.strictObject({
   // The Agent's own name for the limit, such as `five_hour`; with `model`, it names the limit within one Agent.
@@ -33,7 +48,7 @@ export const UsageLimit = z.strictObject({
   label: z.string().min(1),
   // Set when the limit covers one model only.
   model: z.string().min(1).optional(),
-  window: z.enum(['five_hour', 'day', 'week', 'month', 'other']).optional(),
+  window: UsageWindow.optional(),
   capacity: z.enum(['available', 'exhausted', 'unlimited', 'unknown']),
   measure: UsageLimitMeasure,
   resetsAt: z.iso.datetime().optional(),

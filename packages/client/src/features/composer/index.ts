@@ -26,5 +26,3 @@ export { conversationIsOpenHere } from './components/composer/composer-edge';
 export { calloutCardClass } from './utils/callout-card';
 
 export { compactNumber } from './utils/status';
-
-export { windowRank } from './utils/shortest-window-limit';
