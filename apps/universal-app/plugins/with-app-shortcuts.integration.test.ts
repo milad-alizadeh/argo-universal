@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { startConversationPath as appPath } from '@repo/client/start-conversation-path';
 import {
   sessionRequestFile,
   sessionRequestPath,
   sessionRequestsFolder,
 } from '@repo/client/session-request-path';
+import { startConversationPath as appPath } from '@repo/client/start-conversation-path';
 import { describe, expect, it } from 'vitest';
 import {
   intentSource,
@@ -59,9 +59,7 @@ describe('the Start Session App Shortcut', () => {
     expect(source).toContain(
       `appendingPathComponent("${sessionRequestsFolder}", isDirectory: true)`,
     );
-    expect(source).toContain(
-      `appendingPathComponent("${sessionRequestFile}")`,
-    );
+    expect(source).toContain(`appendingPathComponent("${sessionRequestFile}")`);
   });
 
   it('is offered to Siri and Shortcuts beside Start Conversation', () => {

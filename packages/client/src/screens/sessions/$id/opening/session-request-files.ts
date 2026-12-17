@@ -1,20 +1,23 @@
+import { sessionRequestFile } from '@repo/contracts/session-route';
 import { Directory, File, Paths } from 'expo-file-system';
 import { handedFilesAt, type PickedAttachment } from '#features/composer';
 import {
   readSessionRequest,
   type SessionRequest,
-  sessionRequestFile,
   sessionRequestFolder,
 } from './session-request';
 
 export interface TakenSessionRequest {
   request: SessionRequest;
   picked: PickedAttachment[];
-  // Deletes the request's files once its Prompt has been sent.
+  // Deletes the request's files once its Prompt has been sent; until then the Composer's Attachments read them.
   discard: () => void;
 }
 
-const taking = new Map<string, Promise<TakenSessionRequest | undefined>>();
+const takenRequests = new Map<
+  string,
+  Promise<TakenSessionRequest | undefined>
+>();
 
 async function readFromCaches(
   id: string,
@@ -31,6 +34,7 @@ async function readFromCaches(
   file.delete();
 
   if (!request) return undefined;
+
   const picked = await handedFilesAt(
     request.files.map(({ name, mimeType }) => ({
       uri: new File(directory, name).uri,
@@ -50,14 +54,20 @@ async function readFromCaches(
 
 /*
  * The request the Start Session App Shortcut left in the App's Caches, taken once. A request already taken in this
- * run of the App answers the same, so a page drawn twice reads it once. Undefined when there is none to take.
+ * run of the App answers the same, so a Screen drawn twice reads it once. Undefined when there is none to take.
  */
 export function takeSessionRequest(
   id: string,
 ): Promise<TakenSessionRequest | undefined> {
   const taken =
-    taking.get(id) ?? readFromCaches(id).catch((): undefined => undefined);
-  taking.set(id, taken);
+    takenRequests.get(id) ??
+    readFromCaches(id).catch((): undefined => {
+      console.error('Could not read a Start Session request');
+
+      return undefined;
+    });
+
+  takenRequests.set(id, taken);
 
   return taken;
 }

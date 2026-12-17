@@ -15,7 +15,10 @@ export { useAttachmentDraft } from './hooks/use-attachment-draft';
 
 export { handedFilesAt } from './hooks/pick-attachments';
 
-export type { PickedAttachment } from './utils/attachment-draft';
+export type {
+  PickedAttachment,
+  RequestedDraft,
+} from './utils/attachment-draft';
 
 export type { AttachmentError } from './utils/attachment-upload';
 

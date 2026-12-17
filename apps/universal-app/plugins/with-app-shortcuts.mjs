@@ -40,11 +40,17 @@ export function linkScheme(scheme) {
 
 // The intents' Swift with the links they open and where Start Session leaves its request filled in.
 export function intentSource(source, scheme) {
-  const first = linkScheme(scheme);
+  const appScheme = linkScheme(scheme);
 
   return source
-    .replace('{{START_CONVERSATION_LINK}}', `${first}:/${startConversationPath}`)
-    .replace('{{SESSION_REQUEST_LINK}}', `${first}:/${sessionRequestLinkPath}`)
+    .replace(
+      '{{START_CONVERSATION_LINK}}',
+      `${appScheme}:/${startConversationPath}`,
+    )
+    .replace(
+      '{{SESSION_REQUEST_LINK}}',
+      `${appScheme}:/${sessionRequestLinkPath}`,
+    )
     .replace('{{SESSION_REQUESTS_FOLDER}}', sessionRequestsFolder)
     .replace('{{SESSION_REQUEST_FILE}}', sessionRequestFile);
 }

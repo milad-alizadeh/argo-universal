@@ -23,7 +23,8 @@ export interface SessionOpening {
   // True while the first prompt uploads or waits for the Session.
   sending: boolean;
   starting: StartingFeed | undefined;
-  sendFirstPrompt: (draft: ComposerDraft) => Promise<void>;
+  // Resolves true once the prompt is handed to the Session, false when its upload failed and it went back to the Composer.
+  sendFirstPrompt: (draft: ComposerDraft) => Promise<boolean>;
   // Offered once the start runs long: the prompt goes back to the Composer.
   stopWaiting: (() => void) | undefined;
   // Retry, or a finished sign-in: the store opens its checkout again, and a New worktree sends the current draft.
@@ -67,13 +68,20 @@ const isSending = (
 async function sendFirstPrompt(
   { attachmentDraft, store, sent, forgetSent }: FirstPromptSend,
   draft: ComposerDraft,
-): Promise<void> {
+): Promise<boolean> {
   sent.show(draft);
   forgetSent.current = (): void => attachmentDraft.forgetSentDraft(draft);
   const prompt = await attachmentDraft.uploadDraftAsPrompt(draft);
 
-  if (prompt?.length) store.send(prompt);
-  else sent.clear();
+  if (!prompt?.length) {
+    sent.clear();
+
+    return false;
+  }
+
+  store.send(prompt);
+
+  return true;
 }
 
 // Retry, or a finished sign-in: the store opens its checkout again, and a New worktree sends the draft as it is now.

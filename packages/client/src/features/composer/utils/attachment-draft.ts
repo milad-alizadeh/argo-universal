@@ -11,6 +11,13 @@ export interface PickedAttachment {
   file: Blob;
 }
 
+// A Prompt and files another app asked for; a refusal says why it is left unsent.
+export interface RequestedDraft {
+  text: string;
+  picked: readonly PickedAttachment[];
+  refusal?: string;
+}
+
 export interface AttachmentDraftState {
   draft: ComposerDraft;
   // The file behind each attachment, by its id in the draft.
@@ -31,13 +38,7 @@ export type AttachmentDraftEvent =
   | { type: 'ownerChanged'; key: DraftKey; kept: KeptAttachmentsOfDraft }
   | { type: 'restored'; key: DraftKey; text: string }
   | { type: 'sentForgotten'; key: DraftKey; sent: ComposerDraft }
-  // A Prompt and files the Start Session App Shortcut asked for; a refusal says why it was left unsent.
-  | {
-      type: 'requested';
-      text: string;
-      picked: readonly PickedAttachment[];
-      refusal?: string;
-    }
+  | { type: 'requested'; requested: RequestedDraft }
   | { type: 'cleared' };
 
 export const attachmentSelectionFailureMessage =
@@ -127,11 +128,9 @@ function attachedFiles(
 }
 
 // The requested Prompt replaces the draft, so the person's kept draft is never sent with it by surprise.
-function request(
+function requestedDraft(
   { ownerKey }: AttachmentDraftState,
-  text: string,
-  picked: readonly PickedAttachment[],
-  refusal: string | undefined,
+  { text, picked, refusal }: RequestedDraft,
 ): AttachmentDraftState {
   return {
     ...attach({ ...emptyAttachmentDraft, ownerKey }, picked),
@@ -173,7 +172,7 @@ const draftTransitions: Record<AttachmentDraftEvent['type'], DraftTransition> =
         : state,
     requested: (state, event) =>
       event.type === 'requested'
-        ? request(state, event.text, event.picked, event.refusal)
+        ? requestedDraft(state, event.requested)
         : state,
     cleared,
   };

@@ -8,7 +8,7 @@ import { forgetSentDraft } from '../stores/forget-sent-draft';
 import { keptAttachments } from '../stores/kept-attachments';
 import { keptDrafts } from '../stores/kept-draft';
 import {
-  type PickedAttachment,
+  type RequestedDraft,
   type AttachmentDraftEvent,
   attachmentDraftReducer,
   emptyAttachmentDraft,
@@ -35,12 +35,8 @@ export interface AttachmentDraft {
     sent: ComposerDraft,
   ) => Promise<SessionNewInput['prompt'] | undefined>;
   clearDraft: () => void;
-  // Replaces the draft with a Prompt and files another app asked for; a refusal says why it is left unsent.
-  requestDraft: (
-    text: string,
-    picked: readonly PickedAttachment[],
-    refusal?: string,
-  ) => void;
+  // Replaces the draft with a Prompt and files another app asked for; the person's kept draft is left as it was.
+  requestDraft: (requested: RequestedDraft) => void;
   forgetSentDraft: (sent: ComposerDraft) => void;
   uploading: boolean;
   attachmentError: AttachmentError;
@@ -130,11 +126,7 @@ function editActions({ dispatch, key }: EditableDraft): DraftChanges {
 
       if (key) forgetDraft(key);
     },
-    requestDraft: (text, picked, refusal) => {
-      dispatch({ type: 'requested', text, picked, refusal });
-
-      if (key) keptDrafts.keep(key, text);
-    },
+    requestDraft: (requested) => dispatch({ type: 'requested', requested }),
   };
 }
 

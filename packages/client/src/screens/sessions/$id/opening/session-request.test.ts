@@ -10,7 +10,9 @@ describe('a Start Session request the App Shortcut left for New Session', () => 
         JSON.stringify({
           prompt: 'The Save button does nothing',
           project: 'argo-universal',
-          files: [{ name: '1-Screen Recording.mov', mimeType: 'video/quicktime' }],
+          files: [
+            { name: '1-Screen Recording.mov', mimeType: 'video/quicktime' },
+          ],
         }),
       ),
     ).toEqual({
@@ -22,18 +24,25 @@ describe('a Start Session request the App Shortcut left for New Session', () => 
 
   it('names no Project when the Shortcut gave a blank one', () => {
     expect(
-      readSessionRequest(JSON.stringify({ prompt: 'Fix it', project: '  ', files: [] })),
+      readSessionRequest(
+        JSON.stringify({ prompt: 'Fix it', project: '  ', files: [] }),
+      ),
     ).toEqual({ prompt: 'Fix it', project: undefined, files: [] });
   });
 
   it('refuses a request with no Prompt to send', () => {
-    expect(readSessionRequest(JSON.stringify({ prompt: ' ', files: [] }))).toBeUndefined();
+    expect(
+      readSessionRequest(JSON.stringify({ prompt: ' ', files: [] })),
+    ).toBeUndefined();
   });
 
   it('refuses a file that would sit outside its request folder', () => {
     expect(
       readSessionRequest(
-        JSON.stringify({ prompt: 'Fix it', files: [{ name: '../request.json' }] }),
+        JSON.stringify({
+          prompt: 'Fix it',
+          files: [{ name: '../request.json' }],
+        }),
       ),
     ).toBeUndefined();
   });

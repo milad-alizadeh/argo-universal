@@ -24,10 +24,12 @@ export function useOpeningWiring(
   const connected = useConnectionState() === 'open';
   const data = useNewSessionData(projectId);
   const attachmentDraft = useNewSessionDraft(data, draft);
+
   const sessionOpening = useRememberingProject(
     useSessionOpening(attachmentDraft, data, connected),
     data,
   );
+
   useRequestedSession(requested.session, {
     data,
     attachmentDraft,
@@ -56,7 +58,7 @@ export function useOpeningWiring(
   };
 }
 
-// Each first prompt sent remembers its Project, which a Start Session App Shortcut naming none starts in.
+// Each first prompt handed to its Session remembers its Project, which a Start Session App Shortcut naming none starts in.
 function useRememberingProject(
   opening: SessionOpening,
   data: NewSessionData,
@@ -66,10 +68,12 @@ function useRememberingProject(
 
   return {
     ...opening,
-    sendFirstPrompt: (draft) => {
-      if (projectId) remember(projectId);
+    sendFirstPrompt: async (draft) => {
+      const sent = await opening.sendFirstPrompt(draft);
 
-      return opening.sendFirstPrompt(draft);
+      if (sent && projectId) remember(projectId);
+
+      return sent;
     },
   };
 }

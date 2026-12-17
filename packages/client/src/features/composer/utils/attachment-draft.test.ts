@@ -121,8 +121,10 @@ describe('attachmentDraftReducer', () => {
 
     const next = attachmentDraftReducer(withImage, {
       type: 'requested',
-      text: 'The Save button does nothing',
-      picked: [picked('recording')],
+      requested: {
+        text: 'The Save button does nothing',
+        picked: [picked('recording')],
+      },
     });
 
     expect(next.draft).toEqual({
@@ -135,7 +137,7 @@ describe('attachmentDraftReducer', () => {
   it('keeps a requested Prompt when the kept draft is read back later', () => {
     const requested = attachmentDraftReducer(
       { ...withText, awaitedKey: 'composer-draft:new-session:p1' },
-      { type: 'requested', text: 'Fix it', picked: [] },
+      { type: 'requested', requested: { text: 'Fix it', picked: [] } },
     );
 
     expect(
@@ -151,11 +153,12 @@ describe('attachmentDraftReducer', () => {
     expect(
       attachmentDraftReducer(withText, {
         type: 'requested',
-        text: 'Fix it',
-        picked: [],
-        refusal: 'No Project is named “argo”.',
+        requested: {
+          text: 'Fix it',
+          picked: [],
+          refusal: 'No Project is named “argo”.',
+        },
       }),
     ).toMatchObject({ selectionError: 'No Project is named “argo”.' });
   });
 });
-

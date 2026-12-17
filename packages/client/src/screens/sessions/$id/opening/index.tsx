@@ -27,6 +27,7 @@ export function EmptySessionOpening({
     conversation: conversationRequested,
     session: sessionRequest,
   });
+
   const options = useOpenedConfiguration(openedSession(wiring));
   const callout = useNewSessionCallout({ ...wiring, ...options });
   const view = toSessionNewViewProps({ ...wiring, ...options, callout });

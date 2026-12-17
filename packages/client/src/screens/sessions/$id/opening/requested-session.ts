@@ -36,7 +36,7 @@ export function requestedProject(
 export interface RequestedSessionFacts {
   // New Session was opened by the Start Session App Shortcut and has not handled its request yet.
   requested: boolean;
-  // The page is the one the person is looking at.
+  // New Session is the Screen the person is looking at.
   focused: boolean;
   // The request has waited longer than `requestedSessionWaitMs`.
   expired: boolean;
@@ -65,7 +65,7 @@ export type RequestedSessionStep =
 /*
  * What New Session does with a request to start a Session: choose its Project, put its Prompt and files in that
  * Project's Composer, then send them as the person would once the Session can open. A name no Project has leaves the
- * Prompt in the Composer unsent. Leaving the page or waiting too long stops, so a Prompt is never sent by surprise;
+ * Prompt in the Composer unsent. Leaving the Screen or waiting too long stops, so a Prompt is never sent by surprise;
  * whatever is already in the Composer stays there.
  */
 export function requestedSession(

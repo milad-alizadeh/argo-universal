@@ -65,7 +65,7 @@ describe('a Session New Session was opened to start', () => {
     expect(requestedSession({ ...ready, loaded: false })).toBe('wait');
   });
 
-  it('chooses the Project before it puts the Prompt in that Project\'s Composer', () => {
+  it("chooses the Project before it puts the Prompt in that Project's Composer", () => {
     expect(
       requestedSession({ ...ready, shownProject: 'p-web', seeded: false }),
     ).toBe('choose');
