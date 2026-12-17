@@ -41,6 +41,8 @@ function useMountedTerminal(viewport: Host): Mounted {
       cursorBlink: true,
       fontSize: 13,
       fontFamily: 'Menlo, Monaco, Consolas, monospace',
+      // A program tracking the mouse gets every drag; on a Mac, xterm forces a selection only with Option, and only once asked.
+      macOptionClickForcesSelection: true,
     });
 
     const fit = new FitAddon();

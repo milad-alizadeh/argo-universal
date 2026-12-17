@@ -376,3 +376,64 @@ export const SwipeSendsArrowKeysOnTheAlternateScreen: Story = {
     await expect(sent).not.toContain('\u001b[A');
   },
 };
+
+// xterm's own test for the Mac: there, only Option can force a selection past a program's mouse reports.
+const onMac = navigator.platform.toLowerCase().includes('mac');
+
+function dragAcrossFirstRow(screen: Element): void {
+  const box = screen.getBoundingClientRect();
+  const clientY = box.top + 6;
+  // xterm starts a selection only on a single click, which a synthetic event reports as `detail: 1`.
+  const mouse = (type: string, clientX: number): void => {
+    screen.dispatchEvent(
+      new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        buttons: 1,
+        detail: 1,
+        clientX,
+        clientY,
+        altKey: onMac,
+        shiftKey: !onMac,
+      }),
+    );
+  };
+
+  mouse('mousedown', box.left + 2);
+
+  for (let x = box.left + 2; x < box.left + 120; x += 10) mouse('mousemove', x);
+
+  mouse('mouseup', box.left + 120);
+}
+
+// ⌘C reaches xterm as a copy event on its focused input.
+function copy(region: HTMLElement): string {
+  const clipboardData = new DataTransfer();
+
+  within(region)
+    .getByRole('textbox')
+    .dispatchEvent(
+      new ClipboardEvent('copy', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData,
+      }),
+    );
+
+  return clipboardData.getData('text/plain');
+}
+
+// A program tracking the mouse, such as Turbo's TUI, gets the plain drag; the platform's modifier still selects its text to copy.
+export const ModifierDragCopiesFromAProgramTrackingTheMouse: Story = {
+  render: TuiTerminal,
+  play: async ({ canvas }) => {
+    const region = canvas.getByRole('region', terminalRegion);
+
+    await within(region).findByText(tuiText);
+
+    dragAcrossFirstRow(drawnScreen(region));
+
+    await expect(copy(region)).toContain(tuiText);
+  },
+};
