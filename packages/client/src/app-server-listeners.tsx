@@ -14,7 +14,7 @@ import {
   useNotificationForeground,
   useNotifications,
 } from './features/notifications';
-import { ScreenSightRequests } from './features/screen-sight';
+import { ScreenSightRequestListener } from './features/screen-sight';
 import { ServerConnectionsContext, useShowsServer } from './features/servers';
 import {
   type Navigate,
@@ -110,7 +110,7 @@ export function ScreenSightListeners(): JSX.Element {
     <>
       {Array.from(connections.keys(), (serverId) => (
         <ServerScope key={serverId} serverId={serverId}>
-          <ScreenSightRequests />
+          <ScreenSightRequestListener />
         </ServerScope>
       ))}
     </>

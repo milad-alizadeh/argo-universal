@@ -87,6 +87,6 @@ export function useScreenSight(): void {
 }
 
 // A phone listens on the Server it shows, above; it hears nothing from the other Servers it holds.
-export function ScreenSightRequests(): null {
+export function ScreenSightRequestListener(): null {
   return null;
 }

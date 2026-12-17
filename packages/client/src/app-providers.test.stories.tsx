@@ -492,19 +492,29 @@ const ScreenSightRequestsSubscription = z.object({
 
 const ScreenSightAnswer = z.object({
   method: z.literal('mutation'),
-  params: z.object({ path: z.literal('screenSight.answer') }),
+  params: z.object({
+    path: z.literal('screenSight.answer'),
+    input: z.looseObject({ requestId: z.string() }),
+  }),
 });
 
-const captureRequestId = 'screen-1';
+const ownPort = '7337';
 
 // What the desktop App's Connections hear and answer about screen sight, by the port each Server listens on.
 const screenSight = {
-  listening: new Set<string>(),
-  answeredOn: [] as string[],
-  askOwnServer: undefined as (() => void) | undefined,
+  listening: new Map<string, (requestId: string) => void>(),
+  answers: [] as { port: string; requestId: string }[],
 };
 
-// The desktop App's preload, with a capture that always takes its picture.
+// A Server sends the desktop App a capture request over the subscription the App opened on it.
+const askFrom = (port: string, requestId: string): void => {
+  const ask = screenSight.listening.get(port);
+
+  if (!ask) throw new Error(`No screen sight subscription on port ${port}`);
+  ask(requestId);
+};
+
+// The desktop App's preload, with a capture that always takes its picture; its other surfaces are absent.
 function stubDesktopBridge(): () => void {
   const browserBridge = window.argo;
 
@@ -527,13 +537,16 @@ function stubDesktopBridge(): () => void {
 
 function mockScreenSightRequests(): () => void {
   screenSight.listening.clear();
-  screenSight.answeredOn.splice(0);
-  screenSight.askOwnServer = undefined;
+  screenSight.answers.splice(0);
 
   return mockWebSocketRequests((address, message, reply) => {
-    if (ScreenSightAnswer.safeParse(message).success) {
-      if (JSON.stringify(message).includes(captureRequestId))
-        screenSight.answeredOn.push(address.port);
+    const answer = ScreenSightAnswer.safeParse(message).data;
+
+    if (answer) {
+      screenSight.answers.push({
+        port: address.port,
+        requestId: answer.params.input.requestId,
+      });
 
       return;
     }
@@ -541,11 +554,8 @@ function mockScreenSightRequests(): () => void {
     const request = ScreenSightRequestsSubscription.safeParse(message).data;
 
     if (!request) return;
-    screenSight.listening.add(address.port);
 
-    if (address.port !== '7337') return;
-
-    screenSight.askOwnServer = () =>
+    screenSight.listening.set(address.port, (requestId) =>
       reply(
         JSON.stringify({
           id: request.id,
@@ -553,17 +563,18 @@ function mockScreenSightRequests(): () => void {
             type: 'data',
             data: {
               type: 'capture',
-              requestId: captureRequestId,
+              requestId,
               requester: { kind: 'agent', sessionId: 'session-1' },
             },
           },
         }),
-      );
+      ),
+    );
   });
 }
 
-// An Agent on this Mac's Server sees the screen while the desktop App shows a paired Server.
-export const AnswersItsOwnServersCaptureWhileShowingAPairedServer: Story = {
+// The desktop App listens for capture requests on every held Server while it shows the paired one.
+const captureListeners = {
   args: { listenForCaptures: true },
   beforeEach: () => {
     const forgetPaired = keepPairedServer();
@@ -576,20 +587,50 @@ export const AnswersItsOwnServersCaptureWhileShowingAPairedServer: Story = {
       forgetPaired();
     };
   },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Look at Studio' }),
-    );
+} satisfies Story;
+
+const showPairedServer = async ({
+  canvas,
+  userEvent,
+}: Parameters<NonNullable<Story['play']>>[0]): Promise<void> => {
+  await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
+  await userEvent.click(
+    await canvas.findByRole('button', { name: 'Look at Studio' }),
+  );
+  await waitFor(() =>
+    expect([...screenSight.listening.keys()].sort()).toEqual([
+      ownPort,
+      String(pairedPort),
+    ]),
+  );
+};
+
+// An Agent on this Mac's Server sees the screen while the desktop App shows a paired Server.
+export const AnswersItsOwnServersCaptureWhileShowingAPairedServer: Story = {
+  ...captureListeners,
+  play: async (context) => {
+    await showPairedServer(context);
+    askFrom(ownPort, 'screen-own');
 
     await waitFor(() =>
-      expect([...screenSight.listening].sort()).toEqual([
-        '7337',
-        String(pairedPort),
+      expect(screenSight.answers).toEqual([
+        { port: ownPort, requestId: 'screen-own' },
       ]),
     );
-    screenSight.askOwnServer?.();
+  },
+};
 
-    await waitFor(() => expect(screenSight.answeredOn).toEqual(['7337']));
+// A paired Server's request, such as for a running Screen share, is answered over that Server's own Connection.
+export const AnswersAPairedServersCaptureOverItsConnection: Story = {
+  ...captureListeners,
+  play: async (context) => {
+    await showPairedServer(context);
+    askFrom(String(pairedPort), 'screen-paired');
+
+    await waitFor(() =>
+      expect(screenSight.answers).toEqual([
+        { port: String(pairedPort), requestId: 'screen-paired' },
+      ]),
+    );
   },
 };

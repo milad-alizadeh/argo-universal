@@ -28,7 +28,7 @@ const capture = (): Promise<ScreenCaptureAnswer> =>
 
 /*
  * The desktop App's screen sight beside the Server it shows: it tells its main process this Device's switch and follows
- * the Screen share. Capture requests are heard on every held Server by `ScreenSightRequests`.
+ * the Screen share. Capture requests are heard on every held Server by `ScreenSightRequestListener`.
  */
 export function useScreenSight(): void {
   useScreenShareRules();
@@ -64,7 +64,7 @@ function useAnswer(): (
  * Each request is answered over the Connection that asked, and its main process refuses a capture unless this Device
  * turned screen sight on.
  */
-function ServerRequests(): null {
+function CaptureRequestListener(): null {
   const trpc = useTRPC();
   const answer = useAnswer();
 
@@ -80,6 +80,6 @@ function ServerRequests(): null {
 }
 
 // Rendered inside each held Server's scope; only the desktop App has a capture path to listen with.
-export function ScreenSightRequests(): JSX.Element | null {
-  return isDesktopApp() ? createElement(ServerRequests) : null;
+export function ScreenSightRequestListener(): JSX.Element | null {
+  return isDesktopApp() ? createElement(CaptureRequestListener) : null;
 }
