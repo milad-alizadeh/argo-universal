@@ -85,3 +85,8 @@ export function useScreenSight(): void {
 
   useResubscribeOnReconnect(subscription);
 }
+
+// A phone listens on the Server it shows, above; it hears nothing from the other Servers it holds.
+export function ScreenSightRequestListener(): null {
+  return null;
+}

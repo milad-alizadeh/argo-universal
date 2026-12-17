@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppProviders } from './app-providers';
+import { ScreenSightListeners } from './app-server-listeners';
 import { useFollowUpDismissal } from './features/composer';
 import {
   isPaired,
@@ -49,6 +50,7 @@ export interface ConnectionMockProps {
   strictMode?: boolean;
   readServerAnswer?: boolean;
   carryConversation?: boolean;
+  listenForCaptures?: boolean;
 }
 
 // Shows AppProviders' Connections over WebSocketMock; it starts unmounted, so StrictMode's double effects reach AppProviders.
@@ -56,6 +58,7 @@ export function ConnectionMock({
   strictMode,
   readServerAnswer,
   carryConversation,
+  listenForCaptures,
 }: ConnectionMockProps): React.JSX.Element {
   const controls = useConnectionControls();
 
@@ -67,6 +70,7 @@ export function ConnectionMock({
         strictMode={strictMode}
         readServerAnswer={readServerAnswer}
         carryConversation={carryConversation}
+        listenForCaptures={listenForCaptures}
       />
       <ConnectionReportMock />
     </View>
@@ -129,6 +133,7 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
       <LookAtKeptServerMock />
       <ScreenMock />
       {props.readServerAnswer && <ScreenAnswerMock />}
+      {props.listenForCaptures && <ScreenSightListeners />}
     </AppProviders>
   ) : null;
 

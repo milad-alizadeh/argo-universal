@@ -4,7 +4,7 @@ import type {
 } from '@repo/contracts/operations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
-import { useEffect } from 'react';
+import { createElement, type JSX, useEffect } from 'react';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
 import { loadScreenSightEnabled, tellDesktop } from './screen-sight-preference';
 import { sharedFrame, useScreenShareRules } from './use-screen-share';
@@ -27,6 +27,19 @@ const capture = (): Promise<ScreenCaptureAnswer> =>
   });
 
 /*
+ * The desktop App's screen sight beside the Server it shows: it tells its main process this Device's switch and follows
+ * the Screen share. Capture requests are heard on every held Server by `ScreenSightRequestListener`.
+ */
+export function useScreenSight(): void {
+  useScreenShareRules();
+
+  // The desktop App starts off; it hears this Device's saved setting as soon as the App is up.
+  useEffect(() => {
+    if (isDesktopApp()) void loadScreenSightEnabled().then(tellDesktop);
+  }, []);
+}
+
+/*
  * Takes one capture and answers the request with it: the running Screen share's newest frame, else the desktop App's
  * own picture, which it refuses itself unless this Device turned screen sight on.
  */
@@ -46,25 +59,27 @@ function useAnswer(): (
 }
 
 /*
- * The desktop App answers the Server's requests for a picture of the screen (ADR-0064): it takes one capture for each,
- * and its main process refuses it unless this Device turned screen sight on.
+ * The desktop App answers one Server's requests for a picture of the screen (ADR-0064), whichever Server it shows: the
+ * Server Device's own Engine asks it for the desktop, and a paired Server asks it only while it shares its screen.
+ * Each request is answered over the Connection that asked, and its main process refuses a capture unless this Device
+ * turned screen sight on.
  */
-export function useScreenSight(): void {
+function CaptureRequestListener(): null {
   const trpc = useTRPC();
   const answer = useAnswer();
-  useScreenShareRules();
-
-  // The desktop App starts off; it hears this Device's saved setting as soon as the App is up.
-  useEffect(() => {
-    if (isDesktopApp()) void loadScreenSightEnabled().then(tellDesktop);
-  }, []);
 
   const subscription = useSubscription({
     ...trpc.screenSight.requests.subscriptionOptions(),
-    enabled: isDesktopApp(),
     onData: (event) =>
       event.type === 'capture' && void answer(event.requestId, event.requester),
   });
 
   useResubscribeOnReconnect(subscription);
+
+  return null;
+}
+
+// Rendered inside each held Server's scope; only the desktop App has a capture path to listen with.
+export function ScreenSightRequestListener(): JSX.Element | null {
+  return isDesktopApp() ? createElement(CaptureRequestListener) : null;
 }

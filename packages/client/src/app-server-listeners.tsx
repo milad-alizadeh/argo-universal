@@ -14,6 +14,7 @@ import {
   useNotificationForeground,
   useNotifications,
 } from './features/notifications';
+import { ScreenSightRequestListener } from './features/screen-sight';
 import { ServerConnectionsContext, useShowsServer } from './features/servers';
 import {
   type Navigate,
@@ -64,6 +65,7 @@ function ConnectedListeners({
     <>
       <DesktopNavigationListener />
       <AppleHandoffListener />
+      <ScreenSightListeners />
       {Array.from(connections.keys(), (serverId) => (
         <ServerScope key={serverId} serverId={serverId}>
           <Notifications
@@ -95,4 +97,22 @@ function Notifications({
   useNotifications(sessionId, navigate, device?.delivery.kind === 'desktop');
 
   return null;
+}
+
+/*
+ * The desktop App hears capture requests on every Server it holds, not only the one it shows: the Server Device's
+ * Engine asks it for the desktop while it shows a paired Server (ADR-0064).
+ */
+export function ScreenSightListeners(): JSX.Element {
+  const connections = useContext(ServerConnectionsContext);
+
+  return (
+    <>
+      {Array.from(connections.keys(), (serverId) => (
+        <ServerScope key={serverId} serverId={serverId}>
+          <ScreenSightRequestListener />
+        </ServerScope>
+      ))}
+    </>
+  );
 }
