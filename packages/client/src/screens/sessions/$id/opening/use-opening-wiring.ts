@@ -7,19 +7,32 @@ import { useUsageDetail } from '../use-usage-detail';
 import type { NewSessionWiring } from './new-session-wiring';
 import { type NewSessionData, useNewSessionData } from './use-new-session-data';
 import { useRequestedConversation } from './use-requested-conversation';
-import { type AttachmentDraft, useSessionOpening } from './use-session-opening';
+import { useLastProject, useRequestedSession } from './use-requested-session';
+import {
+  type AttachmentDraft,
+  type SessionOpening,
+  useSessionOpening,
+} from './use-session-opening';
 import { useStartServers } from './use-start-servers';
 
 export function useOpeningWiring(
   projectId: string | undefined,
   draft: string | undefined,
-  conversationRequested: boolean,
+  requested: { conversation: boolean; session: string | undefined },
 ): Omit<NewSessionWiring, 'callout'> {
   const navigate = useNavigate();
   const connected = useConnectionState() === 'open';
   const data = useNewSessionData(projectId);
   const attachmentDraft = useNewSessionDraft(data, draft);
-  const sessionOpening = useSessionOpening(attachmentDraft, data, connected);
+  const sessionOpening = useRememberingProject(
+    useSessionOpening(attachmentDraft, data, connected),
+    data,
+  );
+  useRequestedSession(requested.session, {
+    data,
+    attachmentDraft,
+    sessionOpening,
+  });
   const usageLimits = useUsageDetail(usageSubject(data));
   const servers = useStartServers();
 
@@ -35,8 +48,29 @@ export function useOpeningWiring(
 
   return {
     ...base,
-    conversation: useOpeningConversation(sessionOpening, conversationRequested),
+    conversation: useOpeningConversation(
+      sessionOpening,
+      requested.conversation,
+    ),
     screenShare: useComposerScreenShare(),
+  };
+}
+
+// Each first prompt sent remembers its Project, which a Start Session App Shortcut naming none starts in.
+function useRememberingProject(
+  opening: SessionOpening,
+  data: NewSessionData,
+): SessionOpening {
+  const { remember } = useLastProject();
+  const projectId = data.choices.project?.id;
+
+  return {
+    ...opening,
+    sendFirstPrompt: (draft) => {
+      if (projectId) remember(projectId);
+
+      return opening.sendFirstPrompt(draft);
+    },
   };
 }
 

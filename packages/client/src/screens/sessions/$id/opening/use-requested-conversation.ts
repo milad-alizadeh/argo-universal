@@ -9,23 +9,23 @@ import {
 
 const clearedParam = { [startConversationParam.name]: undefined };
 
-// True once a request has waited `requestedConversationWaitMs`; a new request starts the wait over.
-function useExpired(requested: boolean): boolean {
+// True once a request has waited `waitMs`; a new request starts the wait over.
+export function useExpired(
+  requested: boolean,
+  waitMs = requestedConversationWaitMs,
+): boolean {
   const [expired, setExpired] = useState(false);
 
   useEffect(() => {
     if (!requested) return;
 
-    const timer = setTimeout(
-      () => setExpired(true),
-      requestedConversationWaitMs,
-    );
+    const timer = setTimeout(() => setExpired(true), waitMs);
 
     return (): void => {
       clearTimeout(timer);
       setExpired(false);
     };
-  }, [requested]);
+  }, [requested, waitMs]);
 
   return expired;
 }

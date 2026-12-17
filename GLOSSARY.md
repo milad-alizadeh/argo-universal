@@ -105,7 +105,7 @@ A typed link to a Screen on one Server, such as `argo://open/<Server id>/session
 _Avoid_: Deep link (for the typed form), URL scheme, route
 
 **App Shortcut**:
-An action Argo offers to iOS without any setup, so the Action button, Shortcuts and Siri can run it. Start Conversation opens New Session with its usual Server, Project and Agent, and presses its voice button as the person would. It only opens the App: nothing runs in the background, and a locked iPhone asks to be unlocked first.
+An action Argo offers to iOS without any setup, so the Action button, Shortcuts and Siri can run it. Start Conversation opens New Session with its usual Server, Project and Agent, and presses its voice button as the person would. Start Session takes a Prompt as text, optional files and an optional Project name from Shortcuts, and New Session sends them as the first Prompt in that Project, or in the one this Device last started a Session in. Argo records and transcribes nothing for it; earlier Shortcuts actions do. Each only opens the App: nothing runs in the background, and a locked iPhone asks to be unlocked first.
 _Avoid_: Shortcut (alone), intent, Siri shortcut
 
 **Apple Handoff**:

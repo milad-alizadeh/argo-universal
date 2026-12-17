@@ -169,3 +169,14 @@ function droppedAttachment(file: globalThis.File): Promise<PickedAttachment> {
     file,
   });
 }
+
+// Files another app handed to Argo, such as those a Shortcut passed in, attached as if picked.
+export function handedFiles(
+  files: readonly { uri: string; name: string; mimeType?: string }[],
+  fileAt: FileAt,
+): Promise<PickedAttachment[]> {
+  return fromPicker(files, fileAt, (file) => ({
+    key: file.uri,
+    name: file.name,
+  }));
+}

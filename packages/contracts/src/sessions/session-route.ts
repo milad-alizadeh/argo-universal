@@ -26,3 +26,17 @@ export const startConversationParam = {
 
 // New Session opened to start a Conversation: the path the iOS App Shortcut opens under the App's link scheme.
 export const startConversationPath = `/sessions/new?${startConversationParam.name}=${startConversationParam.value}`;
+
+/*
+ * New Session opened by the Start Session App Shortcut. The link carries only the id of a request the Shortcut left
+ * in the App's own Caches, at `session-requests/<id>/request.json` with its files beside it, so a link from anywhere
+ * else can never send a Prompt or attach a file.
+ */
+export const sessionRequestParam = 'request';
+
+export const sessionRequestsFolder = 'session-requests';
+
+export const sessionRequestFile = 'request.json';
+
+export const sessionRequestPath = (id: string): string =>
+  `/sessions/new?${sessionRequestParam}=${id}`;
