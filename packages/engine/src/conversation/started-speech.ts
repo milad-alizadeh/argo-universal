@@ -41,7 +41,7 @@ export const isTold = (happening: SessionHappening): happening is Told =>
   toldTypes.has(happening.type);
 
 /*
- * News that waits on the person or reports a failure is said at once, even while the person speaks (#2811).
+ * News that waits on the person or reports a failure waits only for the person to finish, never for the voice (#2811).
  * Only an ending carries a stop reason, and only a Started Session's ending can carry an error.
  * A Started Session's Input request is spoken by the relay, one open request at a time.
  */

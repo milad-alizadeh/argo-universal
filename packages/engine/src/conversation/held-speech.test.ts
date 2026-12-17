@@ -3,7 +3,7 @@ import type { VoiceSay } from './conversation-types';
 import { HeldSpeech, heldSpeechTiming } from './held-speech';
 import type { ConversationProviderEvent } from './provider';
 
-const { silenceMs, stallMs } = heldSpeechTiming;
+const { quietMs, stallMs, staleMs } = heldSpeechTiming;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -86,7 +86,7 @@ it('releases held speech in order once the turn completed and the silence passed
   held.say(tell('Second'));
   held.heard(final('So what I want next.'));
   held.heard(completed('So what I want next.'));
-  vi.advanceTimersByTime(silenceMs - 1);
+  vi.advanceTimersByTime(quietMs - 1);
   expect(said).toEqual([]);
 
   vi.advanceTimersByTime(1);
@@ -99,13 +99,13 @@ it('keeps holding when the person speaks again inside the silence', () => {
   held.heard(partial('One thing'));
   held.say(result('News'));
   held.heard(completed('One thing.'));
-  vi.advanceTimersByTime(silenceMs - 1);
+  vi.advanceTimersByTime(quietMs - 1);
   held.heard(partial('And another', 'turn-2'));
-  vi.advanceTimersByTime(silenceMs);
+  vi.advanceTimersByTime(quietMs);
   expect(said).toEqual([]);
 
   held.heard(completed('And another.', 'turn-2'));
-  vi.advanceTimersByTime(silenceMs);
+  vi.advanceTimersByTime(quietMs);
   expect(said).toEqual([result('News')]);
 });
 
@@ -129,16 +129,84 @@ const image: VoiceSay = {
 
 it.each([
   ['a reply', reply],
-  ['a permission ask', permission],
   ['an image', image],
-  ['an urgent tell', tell('The Agent’s Turn failed: out of credits', true)],
-])('never holds %s', (_name, say) => {
+])('never holds %s, which answers the voice’s own call', (_name, say) => {
   const { held, said } = holding();
 
   held.heard(partial('Wait'));
   held.say(say);
 
   expect(said).toEqual([say]);
+});
+
+const failed = tell('The Agent’s Turn failed: out of credits', true);
+
+it.each([
+  ['a permission ask', permission],
+  ['an urgent tell', failed],
+])(
+  'holds %s until the person is quiet, but not for the voice',
+  (_name, say) => {
+    const { held, said } = holding();
+
+    held.heard(partial('Wait'));
+    held.say(say);
+    expect(said).toEqual([]);
+
+    held.heard({ type: 'speaking', speaking: true });
+    held.heard(completed('Wait.'));
+    vi.advanceTimersByTime(quietMs);
+    expect(said).toEqual([say]);
+  },
+);
+
+it('holds from the moment the person starts speaking, before any words arrive', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'person.speaking', speaking: true });
+  held.say(result('News'));
+  held.say(failed);
+  expect(said).toEqual([]);
+
+  held.heard({ type: 'person.speaking', speaking: false });
+  vi.advanceTimersByTime(quietMs - 1);
+  expect(said).toEqual([]);
+
+  vi.advanceTimersByTime(1);
+  expect(said).toEqual([result('News'), failed]);
+});
+
+it('waits for the quiet after the voice’s turn before saying news', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'speaking', speaking: true });
+  held.say(result('News'));
+  held.heard({ type: 'speaking', speaking: false });
+  vi.advanceTimersByTime(quietMs - 1);
+  expect(said).toEqual([]);
+
+  vi.advanceTimersByTime(1);
+  expect(said).toEqual([result('News')]);
+});
+
+it('gives spoken news held past the stale mark to the voice as background', () => {
+  const { held, said } = holding();
+
+  held.heard(partial('Let me explain'));
+  held.say(result('News'));
+  held.say(failed);
+
+  for (let waited = 0; waited < staleMs; waited += 1000) {
+    held.heard(partial('and'));
+    vi.advanceTimersByTime(1000);
+  }
+
+  held.heard(completed('Let me explain.'));
+  vi.advanceTimersByTime(quietMs);
+  expect(said).toEqual([
+    { kind: 'tell', text: 'News', delivery: 'background' },
+    failed,
+  ]);
 });
 
 it('releases after the stall cap when the person’s turn never completes', () => {
@@ -163,7 +231,7 @@ it('keeps holding after the voice finishes if the person is still speaking', () 
   expect(said).toEqual([]);
 
   held.heard(completed('Hang on.'));
-  vi.advanceTimersByTime(silenceMs);
+  vi.advanceTimersByTime(quietMs);
   expect(said).toEqual([result('News')]);
 });
 
@@ -176,7 +244,7 @@ it('holds through an interruption before the first words arrive', () => {
   expect(said).toEqual([]);
 
   held.heard(completed('Wait a moment.'));
-  vi.advanceTimersByTime(silenceMs);
+  vi.advanceTimersByTime(quietMs);
   expect(said).toEqual([result('News')]);
 });
 
@@ -203,7 +271,7 @@ it('releases after the stall cap when the voice turn never ends', () => {
 
   held.heard({ type: 'speaking', speaking: true });
   held.say(result('News'));
-  vi.advanceTimersByTime(stallMs - 1);
+  vi.advanceTimersByTime(stallMs + quietMs - 1);
   expect(said).toEqual([]);
 
   vi.advanceTimersByTime(1);
@@ -217,7 +285,7 @@ it('keeps holding while the voice is still saying words', () => {
   held.say(result('News'));
   vi.advanceTimersByTime(stallMs - 1);
   held.heard(voiceWords('Let me check'));
-  vi.advanceTimersByTime(stallMs - 1);
+  vi.advanceTimersByTime(stallMs + quietMs - 1);
   expect(said).toEqual([]);
 
   vi.advanceTimersByTime(1);
@@ -235,7 +303,7 @@ it('waits for the person’s silence when the voice turn stalls during their tur
   expect(said).toEqual([]);
 
   held.heard(completed('Hang on.'));
-  vi.advanceTimersByTime(silenceMs);
+  vi.advanceTimersByTime(stallMs + quietMs);
   expect(said).toEqual([result('News')]);
 });
 
@@ -248,4 +316,24 @@ it('drops held speech when the call ends during a voice turn', () => {
   vi.advanceTimersByTime(stallMs);
 
   expect(said).toEqual([]);
+});
+
+it('still hands over a result that went stale, so its question is tracked', () => {
+  const { held, said } = holding();
+  const handedOver = vi.fn<() => void>();
+
+  held.heard(partial('Let me explain'));
+  held.say(result('Should I run the checks?'), handedOver);
+
+  for (let waited = 0; waited < staleMs; waited += 1000) {
+    held.heard(partial('and'));
+    vi.advanceTimersByTime(1000);
+  }
+
+  held.heard(completed('Let me explain.'));
+  vi.advanceTimersByTime(quietMs);
+  expect(handedOver).toHaveBeenCalledOnce();
+  expect(said).toEqual([
+    { kind: 'tell', text: 'Should I run the checks?', delivery: 'background' },
+  ]);
 });

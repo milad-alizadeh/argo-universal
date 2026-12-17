@@ -700,7 +700,7 @@ export const conversationMachine = conversationSetup.createMachine({
               },
               {
                 guard: 'personSpeaking',
-                actions: 'foldProvider',
+                actions: ['foldProvider', 'forwardToRelay'],
                 target: 'connected',
                 reenter: true,
               },

@@ -11,6 +11,7 @@ import {
   waitingRequest,
 } from '#mocks/conversation-answers';
 import { startConversationWork } from '#mocks/conversation-work';
+import { heldSpeechTiming } from './held-speech';
 import { relayWords } from './relay-words';
 
 describe('a spoken answer that applies nothing', () => {
@@ -34,7 +35,10 @@ describe('a spoken answer that applies nothing', () => {
     await work.start();
     work.provider.call.personSays('Allow it', 'turn-early');
     work.provider.call.requestWork('r1', deploy, 'turn-ask');
-    await expect.poll(announced(work)).toBe(true);
+    // The announcement waits for the quiet after the person's words.
+    await expect
+      .poll(announced(work), { timeout: heldSpeechTiming.quietMs + 2000 })
+      .toBe(true);
 
     work.provider.call.requestWork('r2', 'Allow it', 'turn-early');
 

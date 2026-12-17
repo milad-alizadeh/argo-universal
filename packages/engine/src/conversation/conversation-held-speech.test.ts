@@ -25,7 +25,7 @@ const machine = conversationMachine.provide({
   },
 });
 
-const released = { timeout: heldSpeechTiming.silenceMs + 2000 };
+const released = { timeout: heldSpeechTiming.quietMs + 2000 };
 
 let voice: Actor<typeof machine> | undefined;
 
@@ -150,7 +150,7 @@ it('holds news while the person is mid-sentence, and says it in order once they 
     .toEqual([builtWords, checkInWords, notificationWords]);
 });
 
-it('holds a scheduled update through the voice filler and releases it before later news', async () => {
+it('holds a scheduled update through the voice filler and releases it after the answer', async () => {
   const call = await connected();
   const provider = call.provider.call;
 
@@ -159,10 +159,6 @@ it('holds a scheduled update through the voice filler and releases it before lat
   provider.emit({ type: 'speaking', speaking: true });
   checkIn(call);
   call.happen(notification);
-
-  vi.advanceTimersByTime(heldSpeechTiming.silenceMs);
-  expect(call.spoken()).toEqual([]);
-
   call.happen({
     type: agentMessage,
     id: 'm3',
@@ -170,10 +166,14 @@ it('holds a scheduled update through the voice filler and releases it before lat
     turnless: false,
     voicePrompted: true,
   });
+  expect(call.spoken()).toEqual([]);
+
+  vi.advanceTimersByTime(heldSpeechTiming.quietMs);
   expect(call.spoken()).toEqual(['The next update is at 12:19.']);
 
   provider.voiceSays('Checking quickly.');
   provider.emit({ type: 'speaking', speaking: false });
+  vi.advanceTimersByTime(heldSpeechTiming.quietMs);
   expect(call.spoken()).toEqual([
     'The next update is at 12:19.',
     checkInWords,
@@ -196,14 +196,14 @@ it('accepts a short answer to a held question only after handing it over', async
   expect(prompt).not.toHaveBeenCalled();
 
   provider.emit({ type: 'speaking', speaking: false });
-  vi.advanceTimersByTime(heldSpeechTiming.silenceMs);
+  vi.advanceTimersByTime(heldSpeechTiming.quietMs);
   expect(call.spoken()).toEqual(['Should I run the checks?']);
 
   provider.emit({ type: 'person.turn.completed', id: 'second', text: 'Yes' });
   expect(prompt).toHaveBeenCalledOnce();
 });
 
-it('says a Permission request while the person is speaking', async () => {
+it('says a Permission request once the person finishes speaking', async () => {
   const call = await connected();
 
   call.provider.call.personSpeaking('Hang on');
@@ -215,13 +215,16 @@ it('says a Permission request while the person is speaking', async () => {
     kind: 'execute',
     target: null,
   });
+  await Promise.resolve();
+  expect(call.spoken()).toEqual([]);
 
+  call.provider.call.personSays('Hang on.');
   await expect
-    .poll(call.spoken)
+    .poll(call.spoken, released)
     .toEqual([expect.stringContaining('Run npm run deploy')]);
 });
 
-it('says a failed Turn while the person is speaking', async () => {
+it('says a failed Turn once the person finishes speaking', async () => {
   const call = await connected();
 
   call.provider.call.personSpeaking('Hang on');
@@ -230,8 +233,13 @@ it('says a failed Turn while the person is speaking', async () => {
     stopReason: 'end_turn',
     error: 'Out of credits',
   });
+  await Promise.resolve();
+  expect(call.spoken()).toEqual([]);
 
-  await expect.poll(call.spoken).toEqual([relayWords.failed('Out of credits')]);
+  call.provider.call.personSays('Hang on.');
+  await expect
+    .poll(call.spoken, released)
+    .toEqual([relayWords.failed('Out of credits')]);
 });
 
 it('keeps a held result a Read-out, and stores the voice saying it', async () => {

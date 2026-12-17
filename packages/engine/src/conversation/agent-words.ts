@@ -55,7 +55,7 @@ export class AgentWords {
     return asked;
   }
 
-  // `urgent` is a tell said at once even while the person speaks: a failure, a Session waiting on them, or the answer to their own request.
+  // `urgent` is a tell that waits only for the person, never for the voice: a failure, a Session waiting on them, or the answer to their own request.
   public tell(
     text: string,
     delivery: VoiceDelivery,
