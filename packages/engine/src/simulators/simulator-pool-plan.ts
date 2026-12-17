@@ -18,7 +18,7 @@ export interface PoolTemplate {
 }
 
 // A Checkout's hold on one pool device.
-interface Lease {
+export interface Lease {
   udid: string;
   checkout: RunCheckout;
   leasedAt: number;
@@ -167,45 +167,6 @@ export function crowding({
   return count >= cap
     ? { held: count, outside: outsideBooted(record, listed) }
     : void 0;
-}
-
-/*
- * The lease a Checkout at the cap may take over: another Checkout's lease of a listed device that no Session owns any more, else
- * the stalest one nobody watches and nobody has used for `activeMs`. Undefined when every lease is in use.
- */
-export function reclaimable(
-  record: PoolRecord,
-  listed: readonly PoolDevice[],
-  {
-    checkout,
-    now,
-    busy,
-    owned,
-    activeMs,
-  }: {
-    checkout: RunCheckout;
-    now: number;
-    busy: (checkout: RunCheckout) => boolean;
-    owned: (checkout: RunCheckout) => boolean;
-    activeMs: number;
-  },
-): Lease | undefined {
-  const present = new Set(listed.map(({ udid }) => udid));
-  const key = holderKey(checkout);
-
-  const others = record.leases.filter(
-    (lease) => present.has(lease.udid) && holderKey(lease.checkout) !== key,
-  );
-
-  const orphan = others.find((lease) => !owned(lease.checkout));
-
-  if (orphan) return orphan;
-
-  return others
-    .filter(
-      (lease) => !busy(lease.checkout) && now - lease.usedAt > activeMs,
-    )
-    .sort((a, b) => a.usedAt - b.usedAt)[0];
 }
 
 // Records the Checkout's lease of a device as used now: a lease it already holds is refreshed, else one is added.
@@ -362,12 +323,12 @@ export function planSweep(
   {
     now,
     busy,
-    owned: hasOwner = (): boolean => true,
+    inSession,
     limits,
   }: {
     now: number;
     busy: (checkout: RunCheckout) => boolean;
-    owned?: (checkout: RunCheckout) => boolean;
+    inSession: (checkout: RunCheckout) => boolean;
     limits: SweepLimits;
   },
 ): SweepPlan {
@@ -377,7 +338,7 @@ export function planSweep(
   const release = record.leases.filter(
     (lease) =>
       present.has(lease.udid) &&
-      (!hasOwner(lease.checkout) ||
+      (!inSession(lease.checkout) ||
         (!busy(lease.checkout) && now - lease.usedAt > limits.idleMs)),
   );
 

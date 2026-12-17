@@ -274,6 +274,7 @@ describe('planSweep', () => {
     const plan = planSweep(record, [device('A'), device('B'), device('C')], {
       now,
       busy: (checkout) => checkout === mine,
+      inSession: () => true,
       limits,
     });
 
@@ -285,6 +286,7 @@ describe('planSweep', () => {
       planSweep(recordOf(['A', 'GONE']), [device('A')], {
         now,
         busy: () => false,
+        inSession: () => true,
         limits,
       }).forget,
     ).toEqual(['GONE']);
@@ -309,8 +311,12 @@ describe('planSweep', () => {
     ];
 
     expect(
-      planSweep(recordOf([]), listed, { now, busy: () => false, limits })
-        .legacy,
+      planSweep(recordOf([]), listed, {
+        now,
+        busy: () => false,
+        inSession: () => true,
+        limits,
+      }).legacy,
     ).toEqual(['HAND']);
   });
 });

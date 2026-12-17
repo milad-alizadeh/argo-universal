@@ -62,6 +62,8 @@ export interface CheckoutSimulator {
   generation: number;
   // How many viewers are taking the device's video now. A link that is up with nobody watching is not use (ADR-0074).
   watching: number;
+  // When an Agent or person last sent the device input, in epoch ms.
+  drivenAt?: number;
 }
 
 // A swipe's two points, which the App and an Agent both give as fractions of the screen.
@@ -207,17 +209,24 @@ export async function sendInput(
   if (actor === 'person') takeInput();
 
   await send(link);
+  state.drivenAt = Date.now();
 
   return { accepted: true, control: state.control };
 }
 
+// Input this recent still counts as use: as long as the pool's sweeps are apart, so a sweep never misses it.
+const recentInputMs = 300_000;
+
 /*
- * Whether a Checkout's lease is in use: a viewer is taking its device's video, or a start is opening it. A link left up with
- * nobody watching, as after `simulator.lease` opened the viewer, is idle, so its lease can end (ADR-0074).
+ * Whether a Checkout's lease is in use: a viewer is taking its device's video, a start is opening it, or it was sent input
+ * lately. A link left up with nobody watching, as after `simulator.lease` opened the viewer, is idle, so its lease can end
+ * (ADR-0074).
  */
-export const isDriven = (state: CheckoutSimulator): boolean =>
+export const isInUse = (state: CheckoutSimulator, now: number): boolean =>
   state.selected !== null &&
-  (state.watching > 0 || state.phase?.kind === 'starting');
+  (state.watching > 0 ||
+    state.phase?.kind === 'starting' ||
+    (state.drivenAt !== undefined && now - state.drivenAt < recentInputMs));
 
 // Video for one viewer: the link's frames as the App takes them, nothing while no link is open. The viewer counts as watching.
 export async function* framesOf(

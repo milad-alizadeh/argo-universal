@@ -8,7 +8,12 @@ import {
 } from '#mocks/fake-simulators';
 import type { RunCheckout } from '../runs';
 import { holderKey } from './simulator-pool-plan';
-import type { DevicePool, HolderNames } from './simulator-ports';
+import type {
+  CheckoutSessions,
+  DevicePool,
+  HolderNames,
+  LeaseUse,
+} from './simulator-ports';
 import { Simulators } from './simulators';
 
 const fixtureApp = {
@@ -24,11 +29,8 @@ const theirs = { projectId: 'project', checkoutPath: '/theirs' };
 type StubPool = DevicePool & {
   released: string[];
   closed: number;
-  // What the last sweep was told of each Checkout: whether its Simulator is in use, and whether a Session owns it.
-  swept?: (checkout: RunCheckout) => boolean;
-  ownedOnSweep?: (checkout: RunCheckout) => boolean;
-  // What the Simulators told the pool to call when it ends a lease by itself.
-  observed?: Parameters<NonNullable<DevicePool['observe']>>[0];
+  // What the Simulators tell the pool of each Checkout's use, and how they hear of a lease it ends by itself.
+  observed?: LeaseUse;
 };
 
 // A pool whose devices are the second iPhone and the iPad; the first iPhone, booted, is the person's own.
@@ -75,10 +77,7 @@ function stubPool(): StubPool {
     observe: (use) => {
       stub.observed = use;
     },
-    sweep: async (busy, owned) => {
-      stub.swept = busy;
-      stub.ownedOnSweep = owned;
-    },
+    sweep: async () => {},
   };
 
   return stub;
@@ -101,10 +100,10 @@ interface Setup {
   simulators: Simulators;
 }
 
-const setup = (): Setup => {
+const setup = (sessions?: CheckoutSessions): Setup => {
   const fake = createFakeSimulators([iphone, secondIphone, ipad], fixtureApp);
   const pool = stubPool();
-  const simulators = new Simulators({ ...fake.input, pool, holders });
+  const simulators = new Simulators({ ...fake.input, pool, holders, sessions });
 
   return { fake, pool, simulators };
 };
@@ -157,50 +156,49 @@ it("ends the lease when the app's Run stops, and not for another Run", async () 
   expect(pool.released).toEqual([secondIphone.udid]);
 });
 
-it('counts a lease as in use only while a viewer watches its video, not while its link is merely up', async () => {
+// Regression: a link `simulator.lease` left up counted as use, so every sweep re-stamped every lease and none went idle.
+it('counts a lease whose link is up but unwatched as idle', async () => {
   const { simulators, pool } = setup();
 
   await simulators.select(mine, {});
-  expect((await simulators.status(mine)).phase?.kind).toBe('live');
 
-  await simulators.leases.sweep();
-  expect(pool.swept?.(mine)).toBe(false);
+  expect((await simulators.status(mine)).phase?.kind).toBe('live');
+  expect(pool.observed?.busy(mine)).toBe(false);
+});
+
+it('counts a lease as in use while a viewer watches its video', async () => {
+  const { simulators, pool } = setup();
+
+  await simulators.select(mine, {});
 
   const watching = new AbortController();
   const video = simulators.frames(mine, watching.signal);
-  const firstFrame = video.next();
 
-  await simulators.leases.sweep();
-  expect(pool.swept?.(mine)).toBe(true);
+  await video.next();
+
+  expect(pool.observed?.busy(mine)).toBe(true);
 
   watching.abort();
-  await firstFrame.catch(() => void 0);
-  await video.return(undefined);
-
-  await simulators.leases.sweep();
-  expect(pool.swept?.(mine)).toBe(false);
 });
 
-it('tells the sweep which Checkouts no open Session owns any more', async () => {
-  const { fake } = setup();
-  const pool = stubPool();
+it('counts a lease as in use for a while after an Agent drives its device', async () => {
+  const { simulators, pool } = setup();
 
-  const simulators = new Simulators({
-    ...fake.input,
-    pool,
-    holders,
-    owners: {
-      hasSession: ({ checkoutPath }) => checkoutPath === mine.checkoutPath,
-    },
+  await simulators.select(mine, {});
+  await simulators.tap(mine, { x: 0.5, y: 0.5 }, 'agent');
+
+  expect(pool.observed?.busy(mine)).toBe(true);
+});
+
+it('tells the pool which Checkouts no open Session uses any more', () => {
+  const { pool } = setup({
+    hasOpen: ({ checkoutPath }): boolean => checkoutPath === mine.checkoutPath,
   });
 
-  await simulators.leases.sweep();
-
-  expect(pool.ownedOnSweep?.(mine)).toBe(true);
-  expect(pool.ownedOnSweep?.(theirs)).toBe(false);
+  expect(pool.observed?.inSession(theirs)).toBe(false);
 });
 
-it('closes the viewer when the pool ends its lease by itself, and leaves a device the person named', async () => {
+it('closes the viewer when the pool ends its lease by itself', async () => {
   const { fake, pool, simulators } = setup();
 
   await simulators.select(mine, {});
@@ -211,6 +209,10 @@ it('closes the viewer when the pool ends its lease by itself, and leaves a devic
     phase: null,
   });
   expect(fake.links.every((link) => link.isClosed())).toBe(true);
+});
+
+it('keeps showing a device the person named when the pool ends a lease of another', async () => {
+  const { pool, simulators } = setup();
 
   await simulators.select(theirs, { udid: iphone.udid });
   pool.observed?.ended(theirs, ipad.udid);

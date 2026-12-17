@@ -3,7 +3,7 @@ import type { SimulatorsInput } from './simulator-ports';
 import {
   type CheckoutSimulator,
   checkoutKey,
-  isDriven,
+  isInUse,
   isUsingDevice,
   refusal,
 } from './simulator-state';
@@ -20,7 +20,7 @@ interface Viewer {
 
 type LeaseInput = Pick<
   SimulatorsInput,
-  'pool' | 'sweepMs' | 'apps' | 'host' | 'owners'
+  'pool' | 'sweepMs' | 'apps' | 'host' | 'sessions'
 >;
 
 /*
@@ -40,7 +40,7 @@ export class SimulatorLeases {
 
     pool?.observe?.({
       busy: (checkout) => this.inUse(checkout),
-      owned: (checkout) => this.owned(checkout),
+      inSession: (checkout) => this.inSession(checkout),
       ended: (checkout, udid) => this.letGo(checkout, udid),
     });
 
@@ -134,24 +134,19 @@ export class SimulatorLeases {
    * down; the pool settles. A Checkout whose Simulator is in use keeps its lease.
    */
   public async sweep(): Promise<void> {
-    await this.input.pool
-      ?.sweep(
-        (checkout) => this.inUse(checkout),
-        (checkout) => this.owned(checkout),
-      )
-      .catch(() => void 0);
+    await this.input.pool?.sweep().catch(() => void 0);
   }
 
   // Whether an open Session still uses the Checkout; without a way to tell, it does.
-  private owned(checkout: RunCheckout): boolean {
-    return this.input.owners?.hasSession(checkout) ?? true;
+  private inSession(checkout: RunCheckout): boolean {
+    return this.input.sessions?.hasOpen(checkout) ?? true;
   }
 
-  // Whether the Checkout's Simulator is being watched or started; a link that is merely up is idle.
+  // Whether the Checkout's Simulator is watched, starting or was just driven; a link that is merely up is idle.
   private inUse(checkout: RunCheckout): boolean {
     const state = this.viewers.get(checkoutKey(checkout));
 
-    return state !== undefined && isDriven(state);
+    return state !== undefined && isInUse(state, Date.now());
   }
 
   // Stops the sweeps and shuts down the free devices the pool booted; the leased ones keep running.

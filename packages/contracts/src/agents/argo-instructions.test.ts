@@ -297,7 +297,9 @@ it('tells an Agent to wait and lease again when refused, and never to ask the pe
   const simulators =
     argoInstructions.find(({ name }) => name === 'Simulators')?.text ?? '';
 
-  expect(simulators).toContain('wait a few minutes and run simulator.lease again');
+  expect(simulators).toContain(
+    'wait a few minutes and run simulator.lease again',
+  );
   expect(simulators).toContain('never ask the person about Simulators');
   expect(simulators).not.toContain('ask them to');
 });

@@ -14,8 +14,8 @@ import { createRuns, launchTerminal } from '../runs';
 import { ArchivedCheckoutSweep } from '../sessions';
 import {
   createSimulators,
+  openCheckoutSessions,
   sessionHolderNames,
-  sessionLeaseOwners,
 } from '../simulators';
 import { readServerId } from '../system';
 import { discoveryNameOf } from './announce-server';
@@ -150,7 +150,7 @@ async function prepareHttpSetup(
 
   const simulators = createSimulators(runs, options.home, {
     holders: sessionHolderNames(options.database),
-    owners: sessionLeaseOwners(options.database),
+    sessions: openCheckoutSessions(options.database),
     ...options.simulatorPorts,
   });
 

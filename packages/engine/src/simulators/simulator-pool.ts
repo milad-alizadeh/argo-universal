@@ -1,20 +1,18 @@
 import type { RunCheckout } from '../runs';
 import { BootGate } from './boot-gate';
+import { placeLease, stampInUse, unobserved } from './lease-take-back';
 import { type LeaseAttempt, LeaseWaiters, untilLent } from './lease-waiters';
 import { clearEnded } from './pool-clear';
-import { type PoolServers, shutDownLeft } from './pool-servers';
+import { type PoolServers, reapDeadServers } from './pool-servers';
 import { PoolSpares } from './pool-spares';
 import {
   type Crowded,
   freeDevices,
   holderKey,
   isWarm,
-  crowding,
   nextPoolName,
-  pickDevice,
   type PoolDevice,
   planPool,
-  reclaimable,
   planSweep,
   recordLease,
   type PoolRecord,
@@ -25,7 +23,7 @@ import {
   defaultPoolSettings,
   type PoolSettings,
 } from './simulator-pool-settings';
-import type { DevicePool, LeaseProgress } from './simulator-ports';
+import type { DevicePool, LeaseProgress, LeaseUse } from './simulator-ports';
 
 // What the pool asks of `simctl`, only ever about devices it lists or made.
 export interface PoolHost {
@@ -59,26 +57,6 @@ export interface PoolInput {
   servers?: PoolServers;
 }
 
-// Whether a Checkout's Simulator is starting, live or reconnecting, so its lease is in use.
-export type InUse = (checkout: RunCheckout) => boolean;
-
-const noOneBusy: InUse = () => false;
-
-// Whether a Session still owns the Checkout; without an answer, every Checkout is owned.
-export type Owned = (checkout: RunCheckout) => boolean;
-
-const everyoneOwned: Owned = () => true;
-
-// How the Simulators tell the pool which leases are in use and which a Session still owns, and hear of a lease it ended.
-export interface LeaseUse {
-  busy: InUse;
-  owned: Owned;
-  // A lease the pool ended by itself, on a sweep or to lend its device at the cap, so the Checkout's viewer lets it go.
-  ended: (checkout: RunCheckout, udid: string) => void;
-}
-
-const noOneTold = (): void => void 0;
-
 /*
  * The Simulator Pool (ADR-0074): devices the Engine made, each lent to at most one Checkout, cleared and returned when the lease
  * ends, with a shut-down spare and nothing beyond a cap. Every change runs one at a time, since the Engine is the only process
@@ -99,11 +77,7 @@ export class SimulatorPool implements DevicePool {
   private readonly gate: BootGate;
   private registered = false;
   private closing = false;
-  private use: LeaseUse = {
-    busy: noOneBusy,
-    owned: everyoneOwned,
-    ended: noOneTold,
-  };
+  private use: LeaseUse = unobserved;
 
   public constructor(private readonly input: PoolInput) {
     this.settings = { ...defaultPoolSettings, ...input.settings };
@@ -111,15 +85,14 @@ export class SimulatorPool implements DevicePool {
     this.gate = new BootGate(() => input.host.machine(), this.settings);
   }
 
-  // Tells the pool which leases are in use and which a Session owns, so a lease at the cap can take over an idle one.
+  // Told how each Checkout uses its lease, so a sweep and a lease at the cap can take back an idle one.
   public observe(use: Partial<LeaseUse>): void {
     this.use = { ...this.use, ...use };
   }
 
   /*
-   * The device this Checkout leases, lending or making one when it has none, and booted. At the cap it takes over the lease of
-   * a Checkout no Session owns, else the stalest idle one; when every lease is in use it waits, outside the queue so a lease can
-   * end, and is refused with the reason once `leaseWaitMs` is up.
+   * The device this Checkout leases, lent or made when it has none, and booted. At the cap it takes back an idle lease; when
+   * every lease is in use it waits, outside the queue so a lease can end, and is refused once `leaseWaitMs` is up.
    */
   public async lease(
     checkout: RunCheckout,
@@ -221,20 +194,17 @@ export class SimulatorPool implements DevicePool {
     });
   }
 
-  /*
-   * Ends idle leases and those of Checkouts no Session owns any more, forgets devices deleted elsewhere, deletes old hand-made
-   * `Argo …` devices and brings the free devices to the plan. Only a lease in use counts as used now.
-   */
-  public sweep(
-    busy: InUse = noOneBusy,
-    owned: Owned = everyoneOwned,
-  ): Promise<void> {
+  // Ends idle leases and those no open Session uses, forgets lost devices, deletes old hand-made ones and plans the free ones.
+  public sweep(): Promise<void> {
     return this.exclusive(async () => {
       const record = await this.read();
 
-      await this.tidy(record, { busy, owned });
+      await this.tidy(record);
       await this.input.registry.write(record);
-      await this.reapDead(record);
+      await reapDeadServers(this.input.servers, {
+        host: this.input.host,
+        own: new Set(record.devices.map((one) => one.udid)),
+      });
       await this.reconcile(record);
       await this.input.registry.write(record);
     });
@@ -261,20 +231,6 @@ export class SimulatorPool implements DevicePool {
     });
   }
 
-  private async reapDead(record: PoolRecord): Promise<void> {
-    const { host, servers } = this.input;
-
-    await servers
-      ?.reap((udids) =>
-        shutDownLeft(
-          host,
-          udids,
-          new Set(record.devices.map((one) => one.udid)),
-        ),
-      )
-      .catch(() => void 0);
-  }
-
   // Records the lease, of a device the Checkout holds, a free one or a new one, as used now. At the cap it records nothing.
   private async lend(
     record: PoolRecord,
@@ -285,36 +241,19 @@ export class SimulatorPool implements DevicePool {
     if (!template)
       throw new Error('This Mac has no iOS runtime with an iPhone Simulator.');
 
-    let listed = await this.input.host.list();
-    let pick = pickDevice(record, listed, { checkout, template });
+    const placed = await placeLease(record, {
+      ...this.input,
+      checkout,
+      template,
+      settings: this.settings,
+      use: this.use,
+      now: this.now(),
+      end: (udids, listed) => this.endLeases(record, udids, listed),
+    });
 
-    for (;;) {
-      const crowded = crowding({
-        record,
-        listed,
-        pick,
-        cap: this.settings.maxLeased,
-      });
+    if ('held' in placed) return placed;
 
-      if (crowded === undefined) break;
-
-      const idle = reclaimable(record, listed, {
-        checkout,
-        now: this.now(),
-        busy: this.use.busy,
-        owned: this.use.owned,
-        activeMs: this.settings.activeMs,
-      });
-
-      if (!idle) return crowded;
-
-      // The idle lease ends as any lease does: its device is cleared and is free for this Checkout.
-      await this.endLeases(record, [idle.udid], listed);
-      this.use.ended(idle.checkout, idle.udid);
-      await this.input.registry.write(record);
-      listed = await this.input.host.list();
-      pick = pickDevice(record, listed, { checkout, template });
-    }
+    const { pick } = placed;
 
     const udid =
       pick.kind === 'create' ? await this.create(record, template) : pick.udid;
@@ -323,24 +262,19 @@ export class SimulatorPool implements DevicePool {
 
     return {
       udid,
-      cold: !listed.some((one) => one.udid === udid && one.booted),
+      cold: !placed.listed.some((one) => one.udid === udid && one.booted),
     };
   }
 
-  private async tidy(
-    record: PoolRecord,
-    { busy, owned }: { busy: InUse; owned: Owned },
-  ): Promise<void> {
+  private async tidy(record: PoolRecord): Promise<void> {
     const listed = await this.input.host.list();
     const now = this.now();
 
-    for (const lease of record.leases)
-      if (busy(lease.checkout)) lease.usedAt = now;
+    stampInUse(record, { busy: this.use.busy, now });
 
     const plan = planSweep(record, listed, {
       now,
-      busy,
-      owned,
+      ...this.use,
       limits: this.settings,
     });
 

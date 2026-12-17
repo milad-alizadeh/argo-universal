@@ -85,6 +85,18 @@ export interface LeaseProgress {
   booting: () => void;
 }
 
+type CheckoutTest = (checkout: RunCheckout) => boolean;
+
+// How the Simulators tell the pool what each Checkout does with its lease, and hear of a lease the pool ended by itself.
+export interface LeaseUse {
+  // Its Simulator is watched, starting or was just driven.
+  busy: CheckoutTest;
+  // An open Session still uses the Checkout.
+  inSession: CheckoutTest;
+  // The pool ended the lease, on a sweep or to lend its device at the cap, so the Checkout's viewer lets it go.
+  ended: (checkout: RunCheckout, udid: string) => void;
+}
+
 // The Simulator Pool as the Simulators use it (ADR-0074).
 export interface DevicePool {
   lease: (checkout: RunCheckout, progress?: LeaseProgress) => Promise<string>;
@@ -92,18 +104,10 @@ export interface DevicePool {
   holder: (udid: string) => Promise<RunCheckout | undefined>;
   owns: (udid: string) => Promise<boolean>;
   release: (checkout: RunCheckout) => Promise<string | undefined>;
-  // Ends idle leases, and those of Checkouts no Session owns any more.
-  sweep: (
-    busy: (checkout: RunCheckout) => boolean,
-    owned?: (checkout: RunCheckout) => boolean,
-  ) => Promise<void>;
-  // Tells the pool which leases are in use and which a Session owns, so a lease at the cap can take over an idle one.
-  observe?: (use: {
-    busy: (checkout: RunCheckout) => boolean;
-    owned: (checkout: RunCheckout) => boolean;
-    // A lease the pool ended by itself, so the Checkout's viewer lets its device go.
-    ended: (checkout: RunCheckout, udid: string) => void;
-  }) => void;
+  // Ends idle leases, and those of Checkouts no open Session uses any more, as `observe` was told.
+  sweep: () => Promise<void>;
+  // Tells the pool how each Checkout uses its lease, so a sweep and a lease at the cap can take back an idle one.
+  observe?: (use: LeaseUse) => void;
   // The Server is closing: the free devices the pool booted shut down.
   close?: () => Promise<void>;
 }
@@ -129,9 +133,9 @@ export const checkoutFolders: HolderNames = {
   }),
 };
 
-// Whether an open Session still uses a Checkout; a lease no Session owns is ended (ADR-0074).
-export interface LeaseOwners {
-  hasSession: (checkout: RunCheckout) => boolean;
+// Whether an open Session still uses a Checkout; a lease of one none uses is ended (ADR-0074).
+export interface CheckoutSessions {
+  hasOpen: CheckoutTest;
 }
 
 export interface SimulatorsInput {
@@ -148,6 +152,6 @@ export interface SimulatorsInput {
   sweepMs?: number;
   // Names the Checkout that holds a pool device; without it the Checkout's folder names it.
   holders?: HolderNames;
-  // Tells which Checkouts an open Session still uses; without it every lease is owned and ends only when idle.
-  owners?: LeaseOwners;
+  // Tells which Checkouts an open Session still uses; without it a lease ends only when idle, archived or its Run stops.
+  sessions?: CheckoutSessions;
 }
