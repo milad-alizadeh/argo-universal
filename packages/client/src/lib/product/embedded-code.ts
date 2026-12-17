@@ -74,20 +74,26 @@ function programs(script: string): EmbeddedCode[] {
     const code = match[4] ?? '';
     const start = match.index + match[0].indexOf('\n') + 1;
     const language = match[1] === 'node' ? 'javascript' : 'python';
-    found.push(...offsetPrograms(script.slice(from, match.index), from), {
-      language,
-      code,
-      start,
-      end: start + code.length,
-    });
+    found.push(
+      ...offsetPrograms(inlinePrograms(script.slice(from, match.index)), from),
+      {
+        language,
+        code,
+        start,
+        end: start + code.length,
+      },
+    );
     from = match.index + match[0].length;
   }
 
-  return [...found, ...offsetPrograms(script.slice(from), from)];
+  return [
+    ...found,
+    ...offsetPrograms(inlinePrograms(script.slice(from)), from),
+  ];
 }
 
-function offsetPrograms(text: string, offset: number): EmbeddedCode[] {
-  return inlinePrograms(text).map((item) => ({
+function offsetPrograms(items: EmbeddedCode[], offset: number): EmbeddedCode[] {
+  return items.map((item) => ({
     ...item,
     start: item.start + offset,
     end: item.end + offset,
@@ -111,9 +117,5 @@ export function embeddedCode(command: string): EmbeddedCode[] {
       },
     ];
 
-  return nested.map((item) => ({
-    ...item,
-    start: item.start + offset,
-    end: item.end + offset,
-  }));
+  return offsetPrograms(nested, offset);
 }

@@ -125,6 +125,7 @@ describe('outputTail', () => {
     expect(outputTail('1\n2\n3\n4\n5', 2)).toEqual({
       text: '4\n5',
       hiddenLines: 3,
+      hiddenPrefix: '1\n2\n3\n',
     });
   });
 
@@ -132,6 +133,7 @@ describe('outputTail', () => {
     expect(outputTail('1\r\n2\r\n3\r\n', 2)).toEqual({
       text: '2\n3',
       hiddenLines: 1,
+      hiddenPrefix: '1\n',
     });
   });
 });

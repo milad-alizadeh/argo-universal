@@ -3,6 +3,7 @@ import type {
   SessionUpdate,
   ToolCallUpdate,
 } from '@repo/contracts';
+import { isCommandCall } from '../../view/command-transcript';
 import {
   type FeedActivity,
   type FeedGroup,
@@ -63,6 +64,13 @@ const workGroup = (item: ToolWork): FeedGroup => ({
   state: 'settled',
   items: [item],
 });
+
+// Keep the same list cell and disclosure when a running command settles alone or gains a sibling.
+export function stableShellEntry(item: FeedViewItem): FeedViewItem {
+  return item.type === 'tool_call' && isCommandCall(item)
+    ? workGroup(item)
+    : item;
+}
 
 // Tool calls with no Agent text between them read as one line; a retry is about reaching the model, so it stands alone.
 type SourceType = LiveHeaderValue['source']['type'];

@@ -105,6 +105,7 @@ export const isCommandCall = (
 export interface OutputTail {
   text: string;
   hiddenLines: number;
+  hiddenPrefix?: string;
 }
 
 export function outputTail(output: string, maxLines: number): OutputTail {
@@ -123,6 +124,7 @@ export function outputTail(output: string, maxLines: number): OutputTail {
 
   return {
     text: trimmed.slice(start + 1),
+    hiddenPrefix: trimmed.slice(0, start + 1),
     hiddenLines: countLines(trimmed, start),
   };
 }

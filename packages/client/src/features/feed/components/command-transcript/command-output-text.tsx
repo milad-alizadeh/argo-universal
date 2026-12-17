@@ -39,10 +39,8 @@ export function terminalLine(line: ShellLine): ReactNode {
   ));
 }
 
-export function previewText(text: string, output: string): ReactNode {
-  const normalized = output.replaceAll('\r\n', '\n').replace(/\n$/, '');
-  const start = normalized.length - text.length;
-  const pen = start > 0 ? penAfter(normalized.slice(0, start)) : undefined;
+export function previewText(text: string, hiddenPrefix?: string): ReactNode {
+  const pen = hiddenPrefix ? penAfter(hiddenPrefix) : undefined;
   const { lines } = readLines(text, pen);
 
   return withOccurrenceKeys(lines, (line) =>

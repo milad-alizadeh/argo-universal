@@ -36,6 +36,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const expandedAttribute = 'aria-expanded';
+
 export const Settled: Story = {
   play: async ({ canvas, userEvent }) => {
     await settleLayout('phone');
@@ -116,14 +118,14 @@ export const Running: Story = {
     const command = canvas.getByRole('button', { name: commandLine });
 
     await expect(command).toBeVisible();
-    await expect(command).toHaveAttribute('aria-expanded', 'false');
+    await expect(command).toHaveAttribute(expandedAttribute, 'false');
     await expect(
       canvas
         .getByRole('button', { name: readFileTitle })
         .compareDocumentPosition(command) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     await userEvent.click(command);
-    await expect(command).toHaveAttribute('aria-expanded', 'true');
+    await expect(command).toHaveAttribute(expandedAttribute, 'true');
     await userEvent.click(group);
     await waitFor(() =>
       expect(canvas.queryAllByRole('button', { name: /^Read / })).toHaveLength(
@@ -160,29 +162,31 @@ export const AgentParity: Story = {
   play: async ({ canvas, userEvent }) => {
     await settleLayout('phone');
 
-    const groups = canvas.getAllByRole('button', {
-      name: commandAndFileSummary,
+    // Agent 1 reports a read Tool call. Agent 2 runs cat and classifies that Shell call as a read.
+    const mixed = canvas.getByRole('button', { name: commandAndFileSummary });
+
+    const readCommand = canvas.getByRole('button', {
+      name: 'Read /repo/app.txt',
     });
 
+    await expect(canvas.getAllByRole('group', { name: 'Shell' })).toHaveLength(
+      2,
+    );
     await expect(
-      canvas.queryAllByRole('button', { name: /^Read / }),
-    ).toHaveLength(0);
-
-    for (const group of groups) await userEvent.click(group);
+      canvas.queryByRole('button', { name: readFileTitle }),
+    ).toBeNull();
+    await userEvent.click(readCommand);
+    await expect(readCommand).toHaveAttribute(expandedAttribute, 'true');
+    await userEvent.click(mixed);
     await expect(
       canvas.getByRole('button', { name: readFileTitle }),
     ).toBeVisible();
-    await expect(
-      canvas.getByRole('button', { name: 'Read /repo/app.txt' }),
-    ).toBeVisible();
     await expect(canvas.queryByText('Explored')).not.toBeInTheDocument();
-
-    for (const group of groups) await userEvent.click(group);
+    await userEvent.click(mixed);
     await waitFor(() =>
-      expect(canvas.queryAllByRole('button', { name: /^Read / })).toHaveLength(
-        0,
-      ),
+      expect(canvas.queryByRole('button', { name: readFileTitle })).toBeNull(),
     );
+    await expect(readCommand).toHaveAttribute(expandedAttribute, 'true');
   },
 };
 

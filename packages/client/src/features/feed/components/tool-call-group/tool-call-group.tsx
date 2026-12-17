@@ -113,20 +113,27 @@ function useGroupHeader({ group, now }: ToolCallGroupProps): GroupHeader {
   return { liveHeader, title };
 }
 
+// Reads and searches can arrive as execute calls inside an Exploration.
+function shellActivities(activity: FeedActivity): FeedActivity[] {
+  if (activity.type === 'thought') return [];
+
+  if (activity.type !== 'exploration') return [activity];
+
+  return activity.toolCalls.map((row) => ({ type: 'tool_call', row }));
+}
+
 export function ToolCallGroup(props: ToolCallGroupProps): React.JSX.Element {
   const { liveHeader, title } = useGroupHeader(props);
   const trailing = useGroupTrailing(props.group, props.now);
 
-  const activities = props.group.items.filter(
-    (item) => item.type !== 'thought',
-  );
+  const activities = props.group.items.flatMap(shellActivities);
 
   // A thought or request still owns its live heading. Shell calls supply their own headings.
   const shellHeading = !liveHeader || liveHeader.source.type === 'tool_call';
 
   if (shellHeading && activities.length && activities.every(isCommandCall))
     return (
-      <GroupChild value>
+      <GroupChild value={activities.length > 1 || props.group.state === 'open'}>
         <CommandTranscript calls={activities} now={props.now} />
       </GroupChild>
     );

@@ -17,7 +17,7 @@ import { drawnFeedItems } from '../drawn-feed-item';
 import { FeedImages } from '../feed-images';
 import type { LimitReachedNoticeProps } from '../limit-reached/limit-reached-notice';
 import { withoutDisclosedTurnEnds } from '../turn-end/turn-end';
-import { newestKeyOf, withLiveHeader } from './feed-entry';
+import { stableShellEntry, newestKeyOf, withLiveHeader } from './feed-entry';
 import { FeedList, type FeedListProps } from './feed-list';
 import { FeedTrayInset } from './feed-row';
 import { useExitingLiveHeader } from './use-exiting-live-header';
@@ -67,7 +67,7 @@ function EmptyFeedAtEnd({
 
 function useDrawnItems(items: FeedProps['items']): FeedViewItem[] {
   return useMemo(
-    () => drawnFeedItems(withoutDisclosedTurnEnds(items)),
+    () => drawnFeedItems(withoutDisclosedTurnEnds(items)).map(stableShellEntry),
     [items],
   );
 }

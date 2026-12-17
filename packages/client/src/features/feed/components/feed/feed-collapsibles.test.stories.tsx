@@ -6,7 +6,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { recordedAgentMessage } from '../../../../lib/product/feed-message.mocks';
 import { workingHeader } from '../live-header/live-header.mocks';
 import { Feed, type FeedProps } from './feed';
-import { shellCalls, shellItems } from './feed-fixtures';
+import { shellCalls, shellItems, completingShell } from './feed-fixtures';
 import {
   expandedAttribute,
   feedScrollId,
@@ -352,8 +352,10 @@ export const IndependentShellCalls: Story = {
     const cards = await canvas.findAllByRole('group', { name: 'Shell' });
     await expect(cards).toHaveLength(11);
     const [first, second] = cards;
+    const approval = cards.at(-1);
 
-    if (!first || !second) throw new Error('Need consecutive commands');
+    if (!first || !second || !approval)
+      throw new Error('Need consecutive commands');
     await userEvent.click(show(first));
     await expect(within(first).getByTestId(outputText)).toHaveTextContent(
       '{"count": 42} Ready',
@@ -371,7 +373,9 @@ export const IndependentShellCalls: Story = {
     await expect(
       canvas.queryByText(/^(Input|Output|MCP|MCP tool|Tool call)$/i),
     ).toBeNull();
-    await expect(canvas.getByTestId('command-approval')).toBeInTheDocument();
+    await expect(within(approval).getByRole('status')).toHaveTextContent(
+      'Awaiting approval',
+    );
     await userEvent.click(show(second));
     await expect(canvas.getAllByTestId(outputPreview)).toHaveLength(2);
     await userEvent.click(
@@ -423,5 +427,37 @@ export const StreamingShell: Story = {
       ),
     );
     await expect(canvas.getAllByTestId(outputPreview)).toHaveLength(1);
+  },
+};
+
+function CompletingShell(args: FeedProps): ReactElement {
+  const [stage, setStage] = useState(0);
+
+  return (
+    <>
+      <button type="button" onClick={() => setStage(stage + 1)}>
+        Advance call
+      </button>
+      <Feed {...args} items={completingShell(stage)} />
+    </>
+  );
+}
+
+export const ShellStaysOpen: Story = {
+  args: shellCalls,
+  render: (args) => <CompletingShell {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('wide');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: showOutput }),
+    );
+    const advance = canvas.getByRole('button', { name: 'Advance call' });
+    await userEvent.click(advance);
+    await expect(canvas.getByTestId(outputText)).toHaveTextContent('RUN');
+    await userEvent.click(advance);
+    await expect(canvas.getAllByRole('group', { name: 'Shell' })).toHaveLength(
+      2,
+    );
+    await expect(canvas.getByTestId(outputText)).toHaveTextContent('RUN');
   },
 };

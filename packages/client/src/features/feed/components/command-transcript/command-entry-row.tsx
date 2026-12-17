@@ -129,8 +129,8 @@ function OutputPreview({
   );
 
   const preview = useMemo(
-    () => previewText(tail.text, entry.output),
-    [tail.text, entry.output],
+    () => previewText(tail.text, tail.hiddenPrefix),
+    [tail.text, tail.hiddenPrefix],
   );
 
   return (

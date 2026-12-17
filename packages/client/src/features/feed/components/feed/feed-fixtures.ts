@@ -189,6 +189,19 @@ export function shellItems(chunk = ''): FeedProps['items'] {
     ...row,
     position,
     turnId: 'shell-turn',
+    _meta: row.title.startsWith('cat package.json')
+      ? {
+          argo: {
+            commandActions: [
+              {
+                type: 'read' as const,
+                command: row.title,
+                path: 'package.json',
+              },
+            ],
+          },
+        }
+      : row._meta,
     content: row.content.map((block) =>
       block.type === 'terminal' && row.status === 'in_progress'
         ? { ...block, output: block.output + chunk }
@@ -204,3 +217,27 @@ export const shellCalls = {
   items: shellItems(),
   now: runningCommandTranscript.now,
 } satisfies FeedProps;
+
+export function completingShell(stage: number): FeedProps['items'] {
+  const [running] = runningCommandTranscript.calls;
+
+  if (!running) throw new Error('Need a running Shell');
+  const row = running.row;
+
+  const finished = {
+    ...row,
+    status: 'completed' as const,
+    state: 'settled' as const,
+  };
+
+  const rows = stage === 0 ? [row] : [finished];
+
+  if (stage === 2)
+    rows.push({
+      ...example.row,
+      turnId: row.turnId,
+      position: row.position + 1,
+    });
+
+  return toFeedView(rows, longSnapshot).items;
+}
