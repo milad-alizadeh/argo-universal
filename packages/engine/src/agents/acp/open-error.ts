@@ -22,7 +22,7 @@ const refusalData = z.object({ workspacePath: z.string() });
 const trustRefusal = /Workspace Trust Required/;
 
 // Cursor refuses a folder its owner has not trusted with an invalid request that names the folder.
-export const untrustedFolder = (cause: unknown): string | undefined => {
+const untrustedFolder = (cause: unknown): string | undefined => {
   if (
     !(cause instanceof RequestError) ||
     cause.code !== RequestError.invalidRequest().code ||
