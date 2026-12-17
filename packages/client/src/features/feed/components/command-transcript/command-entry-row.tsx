@@ -39,8 +39,6 @@ export const previewLines = 8;
 export interface CommandEntryRowProps {
   call: FeedToolCall;
   initiallyShown: boolean;
-  // A row or a group's title sits above this box and carries the command's name.
-  underRow?: boolean;
   now?: number;
 }
 
@@ -237,11 +235,18 @@ function CommandLine(props: CommandLineProps): React.JSX.Element {
   );
 }
 
+// The name of the command's line. In a group, a row or the group's title above the box already carries the command's name.
+function useLineLabel(call: FeedToolCall): string {
+  const grouped = use(GroupChild);
+  const title = toolCallTitle(call.row, call.awaitingApproval, grouped);
+
+  return grouped ? `Output: ${title}` : title;
+}
+
 // One command of a transcript: its line, and, while shown, what it printed.
 export function CommandEntryRow({
   call,
   initiallyShown,
-  underRow = false,
   now,
 }: CommandEntryRowProps): React.JSX.Element {
   const entry = commandEntry(call.row, call.awaitingApproval);
@@ -251,8 +256,7 @@ export function CommandEntryRow({
   const open = (): void => sheet.setOpen(true);
   const titled = use(GroupLiveId) === call.row.id;
   const outcome = toolCallFacts(call.row).permissionOutcome;
-  const title = toolCallTitle(call.row, call.awaitingApproval, use(GroupChild));
-  const label = underRow ? `Output: ${title}` : title;
+  const label = useLineLabel(call);
 
   // The kit's collapsible animates the output in and out, honours reduced motion, and keeps the Feed's place while it does.
   return (
@@ -262,7 +266,9 @@ export function CommandEntryRow({
         className={cn(trayCardClassName, 'gap-1 px-3 py-2')}
         testID="command-entry"
       >
-        {outcome && !titled ? <PermissionOutcome outcome={outcome} /> : null}
+        {outcome && !titled ? (
+          <PermissionOutcome outcome={outcome} role="code" />
+        ) : null}
         <CommandLine
           shown={shown}
           entry={titled ? { ...entry, description: undefined } : entry}
@@ -287,7 +293,7 @@ export function CommandEntryRow({
   );
 }
 
-// Every word of a Shell box is set in the Code role, so its heading, its command and what it printed share one size.
+// Every word of a command box is set in the Code role, so its heading, its command and what it printed share one size.
 function ShellHeader({
   shown,
   setShown,

@@ -99,10 +99,10 @@ const closedDisclosureRows = (scroll: HTMLElement): HTMLElement[] =>
     .queryAllByRole('button', { expanded: false })
     .filter((button) => !button.hasAttribute('aria-haspopup'));
 
-// A Shell box's own line toggles its output inside a row; it is not a row of the group.
+// A command box's own line toggles its output inside a row; it is not a row of the group.
 const isRow = (button: HTMLElement): boolean =>
   !button.hasAttribute('aria-haspopup') &&
-  !button.getAttribute('aria-label')?.startsWith('Output: ');
+  !button.closest('[data-testid="command-entry"]');
 
 // Every disclosure row, open or closed: a group's rows open with it.
 const disclosureRows = (scroll: HTMLElement): HTMLElement[] =>

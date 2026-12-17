@@ -4,7 +4,7 @@ import {
   type SessionUpdate,
   type ToolCallUpdate,
 } from '@repo/contracts';
-import { isShellCall } from '../../view/command-transcript';
+import { isTranscriptCall } from '../../view/command-transcript';
 import {
   type FeedActivity,
   type FeedGroup,
@@ -72,14 +72,12 @@ const workGroup = (item: ToolWork): FeedGroup => ({
 const shellGroups = new WeakMap<FeedToolCall, FeedGroup>();
 
 // A command alone is titled as itself, not counted: its group is that one command.
-function shellGroup(item: FeedToolCall): FeedGroup {
+function commandGroup(item: FeedToolCall): FeedGroup {
   const awaitingApproval = item.awaitingApproval === true;
 
   const group = {
-    type: 'group' as const,
-    id: feedItemKey(item),
+    ...workGroup(item),
     title: toolCallTitle(item.row, awaitingApproval),
-    items: [item],
   };
 
   return isToolCallRunning(item.row) || awaitingApproval
@@ -88,16 +86,16 @@ function shellGroup(item: FeedToolCall): FeedGroup {
         state: 'open',
         live: { toolCall: item.row, awaitingApproval },
       }
-    : { ...group, state: 'settled' };
+    : group;
 }
 
 // A command alone is a group of one, so it keeps its list cell and disclosure when it settles or gains a sibling.
 export function stableShellEntry(item: FeedViewItem): FeedViewItem {
-  if (item.type !== 'tool_call' || !isShellCall(item)) return item;
+  if (item.type !== 'tool_call' || !isTranscriptCall(item)) return item;
   const known = shellGroups.get(item);
 
   if (known) return known;
-  const group = shellGroup(item);
+  const group = commandGroup(item);
   shellGroups.set(item, group);
 
   return group;

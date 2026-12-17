@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { View } from 'react-native';
-import { isShellRow } from '../../view/command-transcript';
+import { drawsCommandTranscript } from '../../view/command-transcript';
 import type { FeedActivity } from '../../view/feed-view';
 import { CommandTranscript } from '../command-transcript/command-transcript';
 import { startedAt } from '../recorded-tool-calls.mocks';
@@ -30,7 +30,8 @@ function RecordedCommand({
 }: {
   activity: ToolCallActivity;
 }): React.JSX.Element {
-  if (!isShellRow(activity.row)) return <ToolCallRow row={activity.row} />;
+  if (!drawsCommandTranscript(activity.row))
+    return <ToolCallRow row={activity.row} />;
 
   return (
     <CommandTranscript

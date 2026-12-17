@@ -3,12 +3,14 @@ import type {
   PermissionOptionKind,
 } from '@repo/contracts';
 import { Icon } from '@repo/kit/primitives/content/icon';
-import { Text } from '@repo/kit/primitives/content/text';
+import { Text, type TextRole } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { View } from 'react-native';
 
 export interface PermissionOutcomeProps {
   outcome: Outcome;
+  // The text role of the words around it; a command box sets its own.
+  role?: TextRole;
 }
 
 // The kind of option the user chose.
@@ -41,6 +43,7 @@ const allowedKinds = new Set<PermissionOptionKind>([
 interface OutcomeRowProps {
   kind: PermissionOptionKind;
   label: string;
+  role?: TextRole;
 }
 
 function OutcomeIcon({
@@ -56,11 +59,15 @@ function OutcomeIcon({
   );
 }
 
-function OutcomeRow({ kind, label }: OutcomeRowProps): React.JSX.Element {
+function OutcomeRow({
+  kind,
+  label,
+  role = 'body',
+}: OutcomeRowProps): React.JSX.Element {
   return (
     <View className="flex-row items-start gap-1.5">
       <OutcomeIcon kind={kind} />
-      <Text role="body" className="min-w-0 flex-1 text-muted-foreground">
+      <Text role={role} className="min-w-0 flex-1 text-muted-foreground">
         {label}
       </Text>
     </View>
@@ -69,6 +76,7 @@ function OutcomeRow({ kind, label }: OutcomeRowProps): React.JSX.Element {
 
 export function PermissionOutcome({
   outcome,
+  role,
 }: PermissionOutcomeProps): React.JSX.Element | null {
   const kind = chosenPermissionKind(outcome);
 
@@ -77,5 +85,5 @@ export function PermissionOutcome({
 
   if (!label) return null;
 
-  return <OutcomeRow kind={kind} label={label} />;
+  return <OutcomeRow kind={kind} label={label} role={role} />;
 }

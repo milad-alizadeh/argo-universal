@@ -2,7 +2,7 @@ import type * as React from 'react';
 import { memo, Fragment } from 'react';
 import { View } from 'react-native';
 import type { ImageUrl } from '../hooks/use-blob-uri';
-import { isShellRow } from '../view/command-transcript';
+import { drawsCommandTranscript } from '../view/command-transcript';
 import { toolCallFacts } from '../view/feed-row-facts';
 import {
   explorationTitle,
@@ -56,13 +56,13 @@ function coreToolCallRow(row: ToolCall): React.JSX.Element {
 const toolCallRow = (row: ToolCall): React.JSX.Element =>
   renderToolCallSlot(row, coreToolCallRow);
 
-// Thoughts draw nothing in the Feed; a command draws its Shell box, whose line is a Replaceable Slot.
+// Thoughts draw nothing in the Feed; a command draws its command box, whose line is a Replaceable Slot.
 function toolCallActivityRow(
   activity: ToolCallActivity,
 ): React.JSX.Element | null {
   if (activity.type !== 'tool_call') return null;
 
-  return isShellRow(activity.row) ? (
+  return drawsCommandTranscript(activity.row) ? (
     <CommandCallRow call={activity} />
   ) : (
     toolCallRow(activity.row)
