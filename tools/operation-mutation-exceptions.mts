@@ -8,6 +8,8 @@ const retained = new Map<string, readonly string[]>([
     'agents/auth/router.ts',
     ['authenticate', 'cancelAuthenticate', 'authTerminalInput'],
   ],
+  // Trusting a folder for Cursor is the owner's consent: an Agent that could trust its own folder would make Cursor's prompt theatre, so it is not an Operation.
+  ['agents/trust/router.ts', ['trustCursorFolder']],
   ['plugins/accounts/router.ts', ['choose', 'grant', 'signOut']],
   // A Loader page's tap runs the Plugin's declared Operation through the registry's own checks (ADR-0050); only the App's transport to it is hand-written, as an App's report of a Replaceable Slot it failed to draw is.
   ['plugins/router.ts', ['renderFailed', 'run']],

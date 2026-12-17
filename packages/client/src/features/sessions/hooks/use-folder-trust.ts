@@ -1,3 +1,4 @@
+import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTRPC } from '#features/connection';
@@ -14,12 +15,18 @@ export function useFolderTrust(
   const [declined, setDeclined] = useState(false);
 
   const trust = useMutation(
-    trpc.agents.trustFolder.mutationOptions({
+    trpc.agents.trustCursorFolder.mutationOptions({
       onSuccess: () => {
         setDeclined(false);
         openAgain();
       },
     }),
+  );
+
+  useErrorToast(
+    trust.error
+      ? { title: 'Could not trust the folder', message: trust.error.message }
+      : undefined,
   );
 
   return (path) => ({
