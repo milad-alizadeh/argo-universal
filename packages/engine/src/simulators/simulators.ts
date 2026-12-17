@@ -220,7 +220,7 @@ export class Simulators {
     checkout: RunCheckout,
     signal: AbortSignal,
   ): AsyncGenerator<SimulatorFrame> {
-    return framesOf(this.stateOf(checkout).connection, signal);
+    return framesOf(this.stateOf(checkout), signal);
   }
 
   private stateOf(checkout: RunCheckout): CheckoutSimulator {

@@ -376,7 +376,7 @@ A device Argo's Server Device runs for a Checkout's app, shown as an Inspector t
 _Avoid_: Emulator, preview pane, device (alone), simulator toggle
 
 **Simulator Pool**:
-The Simulator devices the Engine made, each lent to at most one Checkout at a time and cleared when its lease ends (ADR-0074). Agents lease a device from it and never make their own.
+The Simulator devices the Engine made, each lent to at most one Checkout at a time and cleared when its lease ends (ADR-0074). A lease ends when its Session is archived, its app Run stops, no open Session uses its Checkout, or it sits idle; at the cap, the stalest idle lease is taken over. Agents lease a device from it, never make their own, and never ask the person about Simulators.
 _Avoid_: Spare simulators, device farm
 
 **Outside Simulator**:

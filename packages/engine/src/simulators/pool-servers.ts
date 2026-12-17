@@ -10,12 +10,24 @@ export interface PoolServers {
   reap: (shutDown: (udids: string[]) => Promise<void>) => Promise<void>;
 }
 
+type ShutDownHost = Parameters<typeof shutDownLeft>[0];
+
+// Shuts down the booted devices dead Servers left, except this pool's own. A failure leaves them for the next sweep.
+export async function reapDeadServers(
+  servers: PoolServers | undefined,
+  { host, own }: { host: ShutDownHost; own: ReadonlySet<string> },
+): Promise<void> {
+  await servers
+    ?.reap((udids) => shutDownLeft(host, udids, own))
+    .catch(() => void 0);
+}
+
 const Entry = z.object({ pid: z.number(), registry: z.string() });
 
 const Devices = z.object({ devices: z.array(z.object({ udid: z.string() })) });
 
 // The booted devices among `udids` shut down, except the ones in `own`, which the pool's own plan decides.
-export async function shutDownLeft(
+async function shutDownLeft(
   host: {
     list: () => Promise<{ udid: string; booted: boolean }[]>;
     shutdown: (udid: string) => Promise<void>;

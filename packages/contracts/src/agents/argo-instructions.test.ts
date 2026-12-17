@@ -292,14 +292,16 @@ it('names no project\u2019s own tooling, so it reads the same in every repositor
   expect(simulators).toContain('repository');
 });
 
-// An Agent whose lease was refused had nothing to tell the person about what was holding the Mac (ADR-0074).
-it('tells an Agent to report the Simulators booted outside Argo instead of acting on them', () => {
-  const simulators = argoInstructions.find(
-    ({ name }) => name === 'Simulators',
-  )?.text;
+// Agents asked the person about Simulator capacity, which the person never wants to hear about: the pool frees itself (ADR-0074).
+it('tells an Agent to wait and lease again when refused, and never to ask the person about Simulators', () => {
+  const simulators =
+    argoInstructions.find(({ name }) => name === 'Simulators')?.text ?? '';
 
-  expect(simulators).toContain('booted outside Argo');
-  expect(simulators).toContain('Only a person shuts one down');
+  expect(simulators).toContain(
+    'wait a few minutes and run simulator.lease again',
+  );
+  expect(simulators).toContain('never ask the person about Simulators');
+  expect(simulators).not.toContain('ask them to');
 });
 
 // A Session leased nothing: its device tool made a Simulator of its own and its run script booted Xcode's default.

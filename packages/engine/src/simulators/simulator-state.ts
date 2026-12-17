@@ -60,6 +60,10 @@ export interface CheckoutSimulator {
   cancel: AbortController;
   // Bumped whenever the viewer moves on, so a start or a reconnect that is still running stops.
   generation: number;
+  // How many viewers are taking the device's video now. A link that is up with nobody watching is not use (ADR-0074).
+  watching: number;
+  // When an Agent or person last sent the device input, in epoch ms.
+  drivenAt?: number;
 }
 
 // A swipe's two points, which the App and an Agent both give as fractions of the screen.
@@ -163,6 +167,7 @@ export const newCheckoutSimulator = (): CheckoutSimulator => ({
   candidateId: null,
   cancel: new AbortController(),
   generation: 0,
+  watching: 0,
 });
 
 // The device to open: the one named, else the last one shown or, after a Server restart, the one this Checkout's build claimed, else the first booted iPhone.
@@ -204,17 +209,40 @@ export async function sendInput(
   if (actor === 'person') takeInput();
 
   await send(link);
+  state.drivenAt = Date.now();
 
   return { accepted: true, control: state.control };
 }
 
-// Video for one viewer: the link's frames as the App takes them, nothing while no link is open.
+// Input this recent still counts as use: as long as the pool's sweeps are apart, so a sweep never misses it.
+const recentInputMs = 300_000;
+
+/*
+ * Whether a Checkout's lease is in use: a viewer is taking its device's video, a start is opening it, or it was sent input
+ * lately. A link left up with nobody watching, as after `simulator.lease` opened the viewer, is idle, so its lease can end
+ * (ADR-0074).
+ */
+export const isInUse = (state: CheckoutSimulator, now: number): boolean =>
+  state.selected !== null &&
+  (state.watching > 0 ||
+    state.phase?.kind === 'starting' ||
+    (state.drivenAt !== undefined && now - state.drivenAt < recentInputMs));
+
+// Video for one viewer: the link's frames as the App takes them, nothing while no link is open. The viewer counts as watching.
 export async function* framesOf(
-  link: DeviceConnection | undefined,
+  state: CheckoutSimulator,
   signal: AbortSignal,
 ): AsyncGenerator<SimulatorFrame> {
+  const link = state.connection;
+
   if (!link) return;
 
-  for await (const { keyframe, data } of link.frames(signal))
-    yield { ...link.size, keyframe, data: toBase64(data) };
+  state.watching += 1;
+
+  try {
+    for await (const { keyframe, data } of link.frames(signal))
+      yield { ...link.size, keyframe, data: toBase64(data) };
+  } finally {
+    state.watching -= 1;
+  }
 }

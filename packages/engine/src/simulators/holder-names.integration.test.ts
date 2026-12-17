@@ -1,6 +1,6 @@
 import { expect, it, onTestFinished } from 'vitest';
 import { insertSession, openTestDatabase } from '#mocks/database';
-import { sessionHolderNames } from './holder-names';
+import { openCheckoutSessions, sessionHolderNames } from './holder-names';
 
 const worktree = '/project/worktree';
 
@@ -60,3 +60,29 @@ it('leaves the Session out when no open Session has a title, or none is left', a
     await holders.of({ projectId: 'project-1', checkoutPath: '/gone' }),
   ).toMatchObject({ session: null, checkout: 'gone' });
 });
+
+it.each([
+  { checkoutPath: worktree, open: true },
+  { checkoutPath: '/project/done', open: false },
+  { checkoutPath: '/gone', open: false },
+])(
+  'tells whether an open Session uses $checkoutPath',
+  ({ checkoutPath, open }) => {
+    const { database, remove } = openTestDatabase({ id: 'sessions' });
+    onTestFinished(remove);
+
+    insertSession(database, { id: 'open', checkoutPath: worktree });
+    insertSession(database, {
+      id: 'done',
+      checkoutPath: '/project/done',
+      archivedAt: 1,
+    });
+
+    expect(
+      openCheckoutSessions(database).hasOpen({
+        projectId: 'project-1',
+        checkoutPath,
+      }),
+    ).toBe(open);
+  },
+);

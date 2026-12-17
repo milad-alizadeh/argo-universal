@@ -36,7 +36,7 @@ interface Waiting {
   // Refuses the wait while the Server is closing, since no lease will end after that.
   refuseWhenClosing: () => void;
   waiters: LeaseWaiters;
-  settings: Pick<PoolSettings, 'leaseWaitMs' | 'maxLeased'>;
+  settings: Pick<PoolSettings, 'leaseWaitMs' | 'maxLeased' | 'activeMs'>;
   // Told what holds the lease up each time it has to wait.
   onWait?: (wait: LeaseWait) => void;
 }
@@ -65,7 +65,7 @@ export async function untilLent({
 
     const left = giveUp - Date.now();
 
-    if (left <= 0) throw new Error(fullMessage(tried, settings.maxLeased));
+    if (left <= 0) throw new Error(fullMessage(tried, settings));
 
     onWait?.({ held: tried.held, cap: settings.maxLeased, refusedAt: giveUp });
     await waiters.wait(Math.min(left, recheckMs));

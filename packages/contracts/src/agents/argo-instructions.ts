@@ -128,8 +128,8 @@ const simulators: ArgoInstruction = {
     'Pass that UDID to every tool that builds, runs, records or drives the app, by whatever flag it takes for a device, and never let one pick a device for itself. ' +
     'Run it again before each use. Argo clears the device and takes it back when the Session is archived, its app Run stops or it sits idle, so keep nothing on it you need later. ' +
     "To open the app on it, use simulator.play or the Checkout's Run. " +
-    'This overrides any repository skill, script or tool that boots, creates or pools Simulators of its own, however the repository documents it: never boot a second device for yourself. ' +
-    'A refused lease names the Simulators booted outside Argo. Only a person shuts one down, so ask them to.',
+    'This overrides any repository skill, script or tool that boots, creates or pools Simulators of its own: never boot a second device for yourself. ' +
+    'A refused lease means every Simulator is in use: wait a few minutes and run simulator.lease again; never ask the person about Simulators.',
 };
 
 // `gh pr create` leaves a pull request unattached, so the Agent attaches it itself.

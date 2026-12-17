@@ -3,6 +3,7 @@ import type { SimulatorsInput } from './simulator-ports';
 import {
   type CheckoutSimulator,
   checkoutKey,
+  isInUse,
   isUsingDevice,
   refusal,
 } from './simulator-state';
@@ -17,7 +18,10 @@ interface Viewer {
   open: (checkout: RunCheckout, udid: string) => Promise<void>;
 }
 
-type LeaseInput = Pick<SimulatorsInput, 'pool' | 'sweepMs' | 'apps' | 'host'>;
+type LeaseInput = Pick<
+  SimulatorsInput,
+  'pool' | 'sweepMs' | 'apps' | 'host' | 'sessions'
+>;
 
 /*
  * Each Checkout's lease of a Simulator Pool device (ADR-0074): lent on request, ended when the Session is archived, its app
@@ -33,6 +37,12 @@ export class SimulatorLeases {
     private readonly viewer: Viewer,
   ) {
     const { pool, sweepMs } = input;
+
+    pool?.observe?.({
+      busy: (checkout) => this.inUse(checkout),
+      inSession: (checkout) => this.inSession(checkout),
+      ended: (checkout, udid) => this.letGo(checkout, udid),
+    });
 
     if (!pool || !sweepMs) return;
 
@@ -89,16 +99,21 @@ export class SimulatorLeases {
 
     if (leased === undefined) return;
 
-    const state = this.viewers.get(checkoutKey(checkout));
-
-    if (state?.selected === leased) {
-      this.viewer.moveOn(state);
-      Object.assign(state, { selected: null, phase: null });
-      this.viewer.changed(checkout);
-    }
+    this.letGo(checkout, leased);
 
     // A failed release keeps the lease, which the next sweep ends.
     await pool.release(checkout).catch(() => void 0);
+  }
+
+  // The Checkout's viewer closes the device its ended lease held, if it shows it.
+  private letGo(checkout: RunCheckout, udid: string): void {
+    const state = this.viewers.get(checkoutKey(checkout));
+
+    if (!state || state.selected !== udid) return;
+
+    this.viewer.moveOn(state);
+    Object.assign(state, { selected: null, phase: null });
+    this.viewer.changed(checkout);
   }
 
   // A stopped Run that serves the Checkout's app ends the Checkout's lease.
@@ -114,22 +129,24 @@ export class SimulatorLeases {
     if (serves) await this.release(checkout);
   }
 
-  // Idle leases end and the pool settles; a Checkout whose Simulator is in use keeps its lease.
+  /*
+   * Idle leases end, and those of Checkouts no open Session uses any more, as after a Session was archived while the Server was
+   * down; the pool settles. A Checkout whose Simulator is in use keeps its lease.
+   */
   public async sweep(): Promise<void> {
-    await this.input.pool
-      ?.sweep((checkout) => this.inUse(checkout))
-      .catch(() => void 0);
+    await this.input.pool?.sweep().catch(() => void 0);
   }
 
-  // Whether the Checkout's Simulator is starting, live or reconnecting.
+  // Whether an open Session still uses the Checkout; without a way to tell, it does.
+  private inSession(checkout: RunCheckout): boolean {
+    return this.input.sessions?.hasOpen(checkout) ?? true;
+  }
+
+  // Whether the Checkout's Simulator is watched, starting or was just driven; a link that is merely up is idle.
   private inUse(checkout: RunCheckout): boolean {
     const state = this.viewers.get(checkoutKey(checkout));
 
-    return (
-      state !== undefined &&
-      state.selected !== null &&
-      isUsingDevice(state, state.selected)
-    );
+    return state !== undefined && isInUse(state, Date.now());
   }
 
   // Stops the sweeps and shuts down the free devices the pool booted; the leased ones keep running.

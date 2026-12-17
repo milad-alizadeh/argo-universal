@@ -13,6 +13,8 @@ export interface PoolSettings extends PoolLimits, SweepLimits {
   maxLeased: number;
   // How long a lease waits for a device to free before it is refused.
   leaseWaitMs: number;
+  // At the cap, a lease nobody watches and nobody has used for this long is taken over by the Checkout that asks.
+  activeMs: number;
   // A spare is not booted while the 1-minute load average is above this, or the free memory is below `minFreeMemoryPercent`.
   loadLimit: number;
   minFreeMemoryPercent: number;
@@ -43,6 +45,7 @@ export const defaultPoolSettings: PoolSettings = {
   keep: 2,
   maxLeased: maxSimulatorsInUse,
   leaseWaitMs: 2 * minute,
+  activeMs: 10 * minute,
   loadLimit: 30,
   minFreeMemoryPercent: 25,
   settleMs: 90_000,
@@ -53,14 +56,19 @@ export const defaultPoolSettings: PoolSettings = {
 };
 
 /*
- * Why a lease was refused: the Mac was at its cap of Simulators in use for as long as the lease waited. The count can pass the
- * cap, since a Server with nothing in use leases anyway, so it is not read as `N of N`. Any booted outside Argo are named,
- * since Argo never shuts one down itself and only a person can make room by doing so.
+ * Why a lease was refused: the Mac was at its cap of Simulators in use, and every lease was in use, for as long as the lease
+ * waited. The count can pass the cap, since a Server with nothing in use leases anyway, so it is not read as `N of N`. Any
+ * booted outside Argo are named for the record. The answer tells the Agent what to do: wait and lease again, and leave the
+ * person out of it, since leases go idle and are taken over by themselves.
  */
-export const fullMessage = ({ held, outside }: Crowded, cap: number): string =>
+export const fullMessage = (
+  { held, outside }: Crowded,
+  { maxLeased: cap, activeMs }: Pick<PoolSettings, 'maxLeased' | 'activeMs'>,
+): string =>
   [
-    `This Mac has ${held} Simulators in use, booted or leased, and allows ${cap}; none ended in time.`,
-    outside.length > 0
-      ? `These were booted outside Argo: ${outside.join(', ')}. Only a person shuts one down, so ask them to; otherwise wait for a Session or Run that uses one to end.`
-      : 'Try again when a Session or Run that uses one ends.',
+    `This Mac has ${held} Simulators in use, booted or leased, and allows ${cap}; each lease is in use now.`,
+    ...(outside.length > 0
+      ? [`These were booted outside Argo: ${outside.join(', ')}.`]
+      : []),
+    `Wait a few minutes, then call simulator.lease again: a lease nobody uses for ${Math.max(1, Math.round(activeMs / minute))} minutes is taken over then, so do not ask the person about Simulators, and do not create, boot or shut one down yourself.`,
   ].join(' ');

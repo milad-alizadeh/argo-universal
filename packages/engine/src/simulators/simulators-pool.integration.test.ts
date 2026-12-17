@@ -8,7 +8,12 @@ import {
 } from '#mocks/fake-simulators';
 import type { RunCheckout } from '../runs';
 import { holderKey } from './simulator-pool-plan';
-import type { DevicePool, HolderNames } from './simulator-ports';
+import type {
+  CheckoutSessions,
+  DevicePool,
+  HolderNames,
+  LeaseUse,
+} from './simulator-ports';
 import { Simulators } from './simulators';
 
 const fixtureApp = {
@@ -21,7 +26,12 @@ const mine = { projectId: 'project', checkoutPath: '/mine' };
 
 const theirs = { projectId: 'project', checkoutPath: '/theirs' };
 
-type StubPool = DevicePool & { released: string[]; closed: number };
+type StubPool = DevicePool & {
+  released: string[];
+  closed: number;
+  // What the Simulators tell the pool of each Checkout's use, and how they hear of a lease it ends by itself.
+  observed?: LeaseUse;
+};
 
 // A pool whose devices are the second iPhone and the iPad; the first iPhone, booted, is the person's own.
 function stubPool(): StubPool {
@@ -42,7 +52,7 @@ function stubPool(): StubPool {
     return udid;
   };
 
-  return {
+  const stub: StubPool = {
     released,
     get closed() {
       return closed;
@@ -64,8 +74,13 @@ function stubPool(): StubPool {
 
       return udid;
     },
+    observe: (use) => {
+      stub.observed = use;
+    },
     sweep: async () => {},
   };
+
+  return stub;
 }
 
 const mineTitle = 'Fix onboarding dots';
@@ -85,10 +100,10 @@ interface Setup {
   simulators: Simulators;
 }
 
-const setup = (): Setup => {
+const setup = (sessions?: CheckoutSessions): Setup => {
   const fake = createFakeSimulators([iphone, secondIphone, ipad], fixtureApp);
   const pool = stubPool();
-  const simulators = new Simulators({ ...fake.input, pool, holders });
+  const simulators = new Simulators({ ...fake.input, pool, holders, sessions });
 
   return { fake, pool, simulators };
 };
@@ -139,6 +154,70 @@ it("ends the lease when the app's Run stops, and not for another Run", async () 
 
   await simulators.leases.runStopped(mine, 'expo');
   expect(pool.released).toEqual([secondIphone.udid]);
+});
+
+// Regression: a link `simulator.lease` left up counted as use, so every sweep re-stamped every lease and none went idle.
+it('counts a lease whose link is up but unwatched as idle', async () => {
+  const { simulators, pool } = setup();
+
+  await simulators.select(mine, {});
+
+  expect((await simulators.status(mine)).phase?.kind).toBe('live');
+  expect(pool.observed?.busy(mine)).toBe(false);
+});
+
+it('counts a lease as in use while a viewer watches its video', async () => {
+  const { simulators, pool } = setup();
+
+  await simulators.select(mine, {});
+
+  const watching = new AbortController();
+  const video = simulators.frames(mine, watching.signal);
+
+  await video.next();
+
+  expect(pool.observed?.busy(mine)).toBe(true);
+
+  watching.abort();
+});
+
+it('counts a lease as in use for a while after an Agent drives its device', async () => {
+  const { simulators, pool } = setup();
+
+  await simulators.select(mine, {});
+  await simulators.tap(mine, { x: 0.5, y: 0.5 }, 'agent');
+
+  expect(pool.observed?.busy(mine)).toBe(true);
+});
+
+it('tells the pool which Checkouts no open Session uses any more', () => {
+  const { pool } = setup({
+    hasOpen: ({ checkoutPath }): boolean => checkoutPath === mine.checkoutPath,
+  });
+
+  expect(pool.observed?.inSession(theirs)).toBe(false);
+});
+
+it('closes the viewer when the pool ends its lease by itself', async () => {
+  const { fake, pool, simulators } = setup();
+
+  await simulators.select(mine, {});
+  pool.observed?.ended(mine, secondIphone.udid);
+
+  expect(await simulators.status(mine)).toMatchObject({
+    selected: null,
+    phase: null,
+  });
+  expect(fake.links.every((link) => link.isClosed())).toBe(true);
+});
+
+it('keeps showing a device the person named when the pool ends a lease of another', async () => {
+  const { pool, simulators } = setup();
+
+  await simulators.select(theirs, { udid: iphone.udid });
+  pool.observed?.ended(theirs, ipad.udid);
+
+  expect((await simulators.status(theirs)).selected).toBe(iphone.udid);
 });
 
 it('lends the same device to each lease call', async () => {

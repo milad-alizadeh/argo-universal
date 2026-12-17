@@ -9,7 +9,7 @@ import {
   type PoolDevice,
   type PoolRecord,
 } from './simulator-pool-plan';
-import type { LeaseWait } from './simulator-ports';
+import type { LeaseUse, LeaseWait } from './simulator-ports';
 
 const template = { deviceType: 'iPhone-18-Pro', runtime: 'iOS-27-2' };
 
@@ -124,6 +124,16 @@ const settled = async (pool: SimulatorPool): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
+// Sweeps as the Simulators would, having told the pool how each Checkout uses its lease.
+const sweepWith = (
+  pool: SimulatorPool,
+  use: Partial<LeaseUse>,
+): Promise<void> => {
+  pool.observe(use);
+
+  return pool.sweep();
+};
+
 const bootedSpares = {
   spares: 2,
   keep: 3,
@@ -138,7 +148,7 @@ it('boots the first lease, then makes one shut-down spare and boots nothing else
 
   expect(await pool.lease(first)).toBe('NEW1');
   expect(mac.devices.find(({ udid }) => udid === 'NEW1')?.booted).toBe(true);
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
 
   expect(mac.calls).toEqual([createFirst, bootFirst, 'create NEW2']);
   expect(await pool.holder('NEW1')).toEqual(first);
@@ -155,7 +165,7 @@ it('boots booted spares one at a time, each finished before the next', async () 
   });
 
   await pool.lease(first);
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
 
   expect(mac.calls).toEqual([
     createFirst,
@@ -179,17 +189,17 @@ it('boots no spare while the load is high or memory is low, and a lease still bo
 
   mac.machine.load = 31;
   await pool.lease(first);
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
   mac.machine.load = 1;
   mac.machine.freeMemoryPercent = 24;
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
 
   expect(mac.calls.filter((call) => call.startsWith('boot'))).toEqual([
     bootFirst,
   ]);
 
   mac.machine.freeMemoryPercent = 25;
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
 
   expect(mac.calls.filter((call) => call.startsWith('boot'))).toEqual([
     bootFirst,
@@ -215,7 +225,7 @@ it('boots a waiting lease before the next spare', async () => {
 
   const before = [...mac.calls];
 
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
 
   expect(before).not.toContain('boot NEW3');
 });
@@ -293,10 +303,32 @@ it('ends idle leases on a sweep, but not one whose Simulator is in use', async (
   await pool.lease(first);
   await pool.lease(second);
   now = 5000;
-  await pool.sweep((checkout) => checkout.checkoutPath === first.checkoutPath);
+  await sweepWith(pool, {
+    busy: (checkout) => checkout.checkoutPath === first.checkoutPath,
+  });
 
   expect(await pool.holder('NEW1')).toEqual(first);
   expect(await pool.holder('NEW2')).toBeUndefined();
+});
+
+it('ends the lease of a Checkout no Session owns any more on a sweep, however recently it was used', async () => {
+  const mac = fakeMac();
+
+  const pool = new SimulatorPool({ host: mac.host, registry: mac.registry });
+  const ended: string[] = [];
+
+  pool.observe({ ended: ({ checkoutPath }) => void ended.push(checkoutPath) });
+
+  await pool.lease(first);
+  await pool.lease(second);
+  await sweepWith(pool, {
+    inSession: (checkout) => checkout.checkoutPath === first.checkoutPath,
+  });
+
+  expect(await pool.holder('NEW1')).toEqual(first);
+  expect(await pool.holder('NEW2')).toBeUndefined();
+  expect(mac.calls).toContain('uninstall NEW2');
+  expect(ended).toEqual([second.checkoutPath]);
 });
 
 it('shuts the spares down once no lease has been used for a while', async () => {
@@ -454,6 +486,116 @@ it('refuses a lease still held up past the wait, saying why', async () => {
   expect(await pool.lease(first)).toBe('NEW1');
 });
 
+it("lends the stalest idle lease's device at the cap rather than making the lease wait", async () => {
+  let now = 0;
+  const mac = fakeMac();
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    now: (): number => now,
+    settings: { maxLeased: 2, spares: 0, keep: 0, activeMs: 1000 },
+  });
+
+  const ended: string[] = [];
+
+  pool.observe({ ended: ({ checkoutPath }) => void ended.push(checkoutPath) });
+
+  await pool.lease(first);
+  now = 100;
+  await pool.lease(second);
+  now = 5000;
+
+  expect(await pool.lease(third)).toBe('NEW1');
+  expect(ended).toEqual([first.checkoutPath]);
+  expect(await pool.holder('NEW1')).toEqual(third);
+  expect(await pool.leased(first)).toBeUndefined();
+  expect(await pool.holder('NEW2')).toEqual(second);
+  expect(mac.calls).toContain('uninstall NEW1');
+  expect(mac.calls.filter((call) => call.startsWith('create'))).toHaveLength(2);
+});
+
+const third = { projectId: 'p', checkoutPath: '/third' };
+
+// Two leases at a cap of two, `first`'s from time 0 and `second`'s from 100, and a clock the test moves.
+async function fullPool(
+  use: Partial<LeaseUse>,
+): Promise<{ pool: SimulatorPool; at: (ms: number) => void }> {
+  let now = 0;
+  const mac = fakeMac();
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    now: (): number => now,
+    settings: {
+      maxLeased: 2,
+      leaseWaitMs: 20,
+      spares: 0,
+      keep: 0,
+      activeMs: 1000,
+    },
+  });
+
+  pool.observe(use);
+  await pool.lease(first);
+  now = 100;
+  await pool.lease(second);
+
+  const at = (ms: number): void => {
+    now = ms;
+  };
+
+  return { pool, at };
+}
+
+it('takes over the lease of a Checkout no Session uses, however recently it was used', async () => {
+  const { pool, at } = await fullPool({
+    inSession: (checkout) => checkout.checkoutPath !== second.checkoutPath,
+  });
+
+  at(200);
+
+  expect(await pool.lease(third)).toBe('NEW2');
+});
+
+it('keeps a lease whose Simulator is in use at the cap, however long since it was leased', async () => {
+  const { pool, at } = await fullPool({
+    busy: (checkout) => checkout.checkoutPath === first.checkoutPath,
+  });
+
+  at(5000);
+  await pool.lease(third);
+
+  expect(await pool.holder('NEW1')).toEqual(first);
+});
+
+it('refuses at the cap while every lease was used within the last while', async () => {
+  const { pool, at } = await fullPool({});
+
+  at(900);
+
+  await expect(pool.lease(third)).rejects.toThrow(
+    /call simulator\.lease again/u,
+  );
+});
+
+it('refuses only when every lease is in use, telling the Agent to wait and lease again without asking the person', async () => {
+  const mac = fakeMac([lane('LANE1', 'Silverstone')]);
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    settings: { maxLeased: 2, leaseWaitMs: 20, spares: 0, keep: 0 },
+  });
+
+  await pool.lease(first);
+
+  await expect(pool.lease(second)).rejects.toThrow(
+    /call simulator\.lease again.*do not ask the person about Simulators/u,
+  );
+});
+
 it('reports what holds a lease up at the cap, then its boot once another lease ends', async () => {
   const mac = fakeMac();
 
@@ -583,7 +725,7 @@ it('boots no spare once the Mac holds as many booted Simulators as the cap', asy
   });
 
   await pool.lease(first);
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
 
   expect(mac.calls.filter((call) => call.startsWith('boot'))).toEqual([
     bootFirst,
@@ -600,7 +742,7 @@ it('shuts down the free devices it booted when the Server closes, not leased one
   });
 
   await pool.lease(first);
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
   expect(bootedUdids(mac)).toEqual([person.udid, 'NEW1', 'NEW2', 'NEW3']);
 
   await pool.close();
@@ -630,7 +772,7 @@ it('shuts down booted devices a dead Server left, but never its own or a device 
   });
 
   await pool.lease(first);
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
 
   expect(mac.calls).toContain('shutdown DEAD1');
   expect(mac.calls).not.toContain('shutdown DEAD2');
@@ -653,7 +795,7 @@ it('tells the Mac about the Server once it makes its first device', async () => 
     },
   });
 
-  await pool.sweep(() => true);
+  await sweepWith(pool, { busy: () => true });
   expect(registered).toBe(0);
 
   await pool.lease(first);
