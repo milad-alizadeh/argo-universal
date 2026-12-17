@@ -112,6 +112,7 @@ export function phoneAttachmentAction(
   const camera = fn();
   const photos = fn();
   const files = fn();
+
   const callbacks = {
     Camera: camera,
     'Photos and videos': photos,
