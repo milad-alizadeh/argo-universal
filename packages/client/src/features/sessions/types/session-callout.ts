@@ -59,6 +59,8 @@ export interface TerminalSignInProps {
   terminal: Omit<LoginTerminalProps, 'enabled'>;
   // Closing before the command exits means the sign-in failed.
   onClose: () => void;
+  // Opens the page the sign-in printed in this Device's browser; absent until it has printed one.
+  onOpenPage?: () => void;
 }
 
 // What a Session page draws for sign-in and launch trouble: the callout above the Composer, and a terminal method's panel or sheet.

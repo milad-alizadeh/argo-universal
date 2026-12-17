@@ -11,6 +11,7 @@ import type {
   LoginTerminalProcess,
 } from '../agent-launch';
 import { terminalSuccessPatterns } from '../vendor';
+import { signInLink } from './sign-in-link';
 import { launchLoginTerminal } from './terminal-process';
 import {
   applyTerminalInput,
@@ -34,8 +35,11 @@ export class AuthTerminal {
   private exitCode?: number;
   private checkOutput?: () => void;
   private readonly overflow = Promise.withResolvers<never>();
+  private printedLink?: string;
   public constructor(
     private readonly launcher: LaunchLoginTerminal = launchLoginTerminal,
+    // Called once, when the program has printed the page the person signs in on.
+    private readonly linked: () => void = () => {},
   ) {
     this.outputChanges.setMaxListeners(0);
     void this.overflow.promise.catch(() => {});
@@ -85,8 +89,19 @@ export class AuthTerminal {
     }
 
     this.output += text;
+    this.findLink();
     this.outputChanges.emit('change');
     this.checkOutput?.();
+  }
+  private findLink(): void {
+    if (this.printedLink) return;
+    this.printedLink = signInLink(this.output);
+
+    if (this.printedLink) this.linked();
+  }
+  // The page the program asks the person to open, once it has printed one.
+  public link(): string | undefined {
+    return this.printedLink;
   }
   private async wait(run: TerminalRun): Promise<void> {
     const { signal } = run;

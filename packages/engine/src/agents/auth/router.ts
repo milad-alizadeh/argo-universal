@@ -34,7 +34,7 @@ const stateRouter = routerFactory((deps: AgentsRouterDeps) =>
     authenticate: publicProcedure
       .input(AgentAuthenticateInput)
       .output(AgentAuthenticateOutput)
-      .mutation(({ input }) => authenticate(deps, input)),
+      .mutation(({ input, ctx }) => authenticate(deps, input, ctx.identity)),
     cancelAuthenticate: publicProcedure
       .input(AgentAuthSubject)
       .mutation(({ input }) => cancelAuthentication(deps, input)),

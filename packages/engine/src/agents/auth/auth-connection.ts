@@ -15,6 +15,7 @@ import {
 import {
   authenticationFailed,
   type ConnectionAuthentication,
+  type SignInCaller,
 } from './authenticate';
 
 type Subject = AgentAuthSubject & { sessionId?: string };
@@ -69,6 +70,7 @@ const requireAdmission = (deps: AgentsRouterDeps): void =>
 export const authenticate = async (
   deps: AgentsRouterDeps,
   input: AgentAuthenticateInput,
+  caller: SignInCaller,
 ): Promise<AgentAuthenticateOutput> => {
   requireAdmission(deps);
 
@@ -77,7 +79,7 @@ export const authenticate = async (
     // Shutdown may have begun while the connection was found or launched.
     requireAdmission(deps);
 
-    return await found.authenticate(input.methodId);
+    return await found.authenticate(input.methodId, caller);
   } catch (cause) {
     return authenticationFailed(cause);
   }

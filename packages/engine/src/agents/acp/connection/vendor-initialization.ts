@@ -1,5 +1,9 @@
-import type { InitializeResponse } from '@agentclientprotocol/sdk/unstable';
+import type {
+  AuthMethodTerminal,
+  InitializeResponse,
+} from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch } from '../../agent-launch';
+import { vendorRegistryIds } from '../../vendor';
 
 /*
  * Grok accepts ACP image blocks but omits image:true in initialize.
@@ -11,9 +15,37 @@ export function vendorInitialization(
   launch: Pick<AgentLaunch, 'registryId'>,
   initialization: InitializeResponse,
 ): InitializeResponse {
+  if (launch.registryId === vendorRegistryIds.codex)
+    return withDeviceCodeSignIn(initialization);
+
   if (launch.registryId !== grokBuild) return initialization;
 
   return withImagePrompts(initialization);
+}
+
+export const codexDeviceCode = 'chat-gpt-device-code';
+
+/*
+ * codex-acp's own ChatGPT method opens a browser on the Server Device and waits for it on `localhost`, so a
+ * person on a Paired Device cannot finish it. Codex's device code sign-in prints a page and a one-time code
+ * instead, which any Device can open; `codex-acp cli` runs the Codex CLI it ships (ADR-0083).
+ */
+const deviceCodeSignIn: AuthMethodTerminal & { type: 'terminal' } = {
+  type: 'terminal',
+  id: codexDeviceCode,
+  name: 'ChatGPT with a code',
+  description: 'Sign in on any device with a one-time code',
+  args: ['cli', 'login', '--device-auth'],
+};
+
+function withDeviceCodeSignIn(
+  initialization: InitializeResponse,
+): InitializeResponse {
+  const methods = initialization.authMethods ?? [];
+
+  if (methods.some(({ id }) => id === codexDeviceCode)) return initialization;
+
+  return { ...initialization, authMethods: [...methods, deviceCodeSignIn] };
 }
 
 function withImagePrompts(
