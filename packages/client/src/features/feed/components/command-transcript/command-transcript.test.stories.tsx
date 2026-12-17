@@ -67,34 +67,6 @@ export const Disclosure: Story = {
   },
 };
 
-// The header's control switches every command at once, and a command's own choice gives way to the next switch.
-const showOutput = 'Show output';
-
-const hideOutput = 'Hide output';
-
-export const OutputMode: Story = {
-  play: async ({ canvas, userEvent }) => {
-    await settleLayout('wide');
-    const count = settledCommands.calls.length;
-
-    await userEvent.click(canvas.getByRole('button', { name: showOutput }));
-    await expect(previews(canvas)).toHaveLength(count);
-    await expect(canvas.queryByRole('button', { name: showOutput })).toBeNull();
-
-    const [first] = commandLines(canvas);
-
-    if (!first) throw new Error('The fixture needs a command');
-
-    await userEvent.click(first);
-    await waitFor(() => expect(previews(canvas)).toHaveLength(count - 1));
-
-    await userEvent.click(canvas.getByRole('button', { name: hideOutput }));
-    await waitFor(() => expect(previews(canvas)).toHaveLength(0));
-    await userEvent.click(canvas.getByRole('button', { name: showOutput }));
-    await expect(previews(canvas)).toHaveLength(count);
-  },
-};
-
 function onlyCall(): FeedToolCall {
   const [call] = waitingCommand.calls;
 
@@ -193,6 +165,9 @@ export const OpenFullOutput: Story = {
     await waitFor(() =>
       expect(within(output).getByText('line 240 of 240')).toBeVisible(),
     );
+    await expect(
+      body().queryByText(/^(Input|Output|MCP|MCP tool|Tool call)$/i),
+    ).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
       expect(body().queryByTestId('command-output')).toBeNull(),
@@ -203,10 +178,15 @@ export const OpenFullOutput: Story = {
 // A command longer than the line wraps inside the transcript; nothing runs past its edge.
 export const LongCommandWraps: Story = {
   args: longCommand,
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     await settleLayout('phone');
-    const transcript = canvas.getByRole('group', { name: 'Shell commands' });
+    const transcript = canvas.getByRole('group', { name: 'Shell' });
     const command = canvas.getByTestId('command-text');
+    await expect(command.scrollWidth).toBeGreaterThan(command.clientWidth);
+    await userEvent.click(canvas.getByRole('button', { name: 'Show output' }));
+    await waitFor(() =>
+      expect(command.scrollWidth).toBeLessThanOrEqual(command.clientWidth),
+    );
     const bounds = transcript.getBoundingClientRect();
 
     await expect(command.getBoundingClientRect().right).toBeLessThanOrEqual(
@@ -224,7 +204,7 @@ function approvalBandFits(width: number): Story {
     play: async ({ canvas }) => {
       await settleLayout(width);
       const band = canvas.getByTestId('command-approval');
-      const transcript = canvas.getByRole('group', { name: 'Shell commands' });
+      const transcript = canvas.getByRole('group', { name: 'Shell' });
 
       await expect(band).toHaveAttribute('role', 'status');
       await expect(band).toHaveTextContent(/Awaiting approval/);

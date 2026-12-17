@@ -22,7 +22,7 @@ const nextEntryLabel = 'Show another entry';
 
 const imageUrl = (): string => '';
 
-const groupTitle = 'Ran 1 command';
+const groupTitle = 'Read 1 file';
 
 function groupEntry(call: FeedToolCall): FeedGroup {
   return {
@@ -30,7 +30,7 @@ function groupEntry(call: FeedToolCall): FeedGroup {
     id: call.row.id,
     title: groupTitle,
     state: 'settled',
-    items: [call],
+    items: [{ ...call, row: { ...call.row, kind: 'read' } }],
   };
 }
 

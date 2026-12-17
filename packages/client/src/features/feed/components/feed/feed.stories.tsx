@@ -5,6 +5,7 @@ import { WithStartedSessionRows } from '../started-sessions/started-session-rows
 import { Feed } from './feed';
 import {
   loadingEarlier,
+  shellCalls,
   messageWithThreeImages,
   startedSessions,
   subagentActions,
@@ -43,3 +44,5 @@ export const StartedSessions: Story = {
     ),
   ],
 };
+
+export const ShellCalls: Story = { args: shellCalls };

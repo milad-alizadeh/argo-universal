@@ -55,10 +55,6 @@ function coreToolCallRow(row: ToolCall): React.JSX.Element {
 const toolCallRow = (row: ToolCall): React.JSX.Element =>
   renderToolCallSlot(row, coreToolCallRow);
 
-const explorationRow = (row: ToolCall): React.JSX.Element => (
-  <ToolCallRow row={row} />
-);
-
 // Thoughts draw nothing in the Feed; a command alone is a transcript of one, whose lines are Replaceable Slots.
 function toolCallActivityRow(
   activity: ToolCallActivity,
@@ -171,7 +167,7 @@ function explorationRows(rows: ToolCall[]): React.JSX.Element {
     <View className="gap-2 wide-type:gap-1.5">
       {rows.map((row) => (
         <Fragment key={row.id}>
-          {renderToolCallSlot(row, explorationRow)}
+          {toolCallActivityRow({ type: 'tool_call', row })}
         </Fragment>
       ))}
     </View>

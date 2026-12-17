@@ -295,9 +295,7 @@ export const RunningCommandShowsOutput: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await settleLayout(layoutWidths.wide);
-    await userEvent.click(
-      canvas.getByRole('button', { name: /Checking the working tree/ }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Show output' }));
     await expect(
       canvas.getAllByText('Checking the working tree', {
         exact: false,
@@ -321,15 +319,7 @@ export const FailedCommands: Story = {
   play: async ({ canvas, userEvent }) => {
     await settleLayout('phone');
 
-    const group = canvas.getByRole('button', {
-      name: 'Ran 2 commands · 1 failed',
-    });
-
-    await expect(group).toBeVisible();
-    await expect(
-      canvas.queryByRole('button', { name: command }),
-    ).not.toBeInTheDocument();
-    await userEvent.click(group);
+    await expect(canvas.getAllByText('Shell')).toHaveLength(2);
     const row = canvas.getByRole('button', { name: command });
 
     await expect(row).toBeVisible();

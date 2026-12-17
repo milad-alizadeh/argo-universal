@@ -85,7 +85,7 @@ const splitGroupSize = 20;
 
 const splitGroupRowsInTail = splitGroupSize / 2;
 
-// One Turn of numbered commands, which the Feed draws as one Tool call group.
+// A mixed group keeps its disclosure across the page boundary. Shell-only groups have no shared header.
 const {
   commandActions: _,
   description: __,
@@ -101,11 +101,12 @@ const splitGroupSteps = Array.from(
   { length: splitGroupSize },
   (_unused, index): SessionUpdate => ({
     ...completedCommand,
+    kind: index === splitGroupSize - 2 ? 'other' : 'execute',
     id: `split-step-${index + 1}`,
     toolCallId: `split-step-${index + 1}`,
     turnId: 'turn-split-group',
     title: `Step ${index + 1}`,
-    content: stepContent(index + 1),
+    content: index === splitGroupSize - 2 ? [] : stepContent(index + 1),
     _meta: { ...completedCommand._meta, argo: commandArgo },
   }),
 );
@@ -138,7 +139,7 @@ export const olderPromptRows: readonly SessionUpdate[] = [
 export const splitGroupLastStep = `Step ${splitGroupSize}`;
 
 // The split group as the newest page draws it, and its first command there.
-export const splitGroupHeader = `Ran ${splitGroupRowsInTail} commands`;
+export const splitGroupHeader = `Ran ${splitGroupRowsInTail - 1} commands, Called 1 tool`;
 
 export const splitGroupFirstStepInTail = `Step ${splitGroupRowsInTail + 1}`;
 

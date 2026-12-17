@@ -6,6 +6,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { recordedAgentMessage } from '../../../../lib/product/feed-message.mocks';
 import { workingHeader } from '../live-header/live-header.mocks';
 import { Feed, type FeedProps } from './feed';
+import { shellCalls, shellItems } from './feed-fixtures';
 import {
   expandedAttribute,
   feedScrollId,
@@ -332,5 +333,95 @@ export const MovesRowsBelowWithNestedRowClosingAndOpeningAgain: Story = {
     await expect([...closing, ...opening].filter(nextRowMisplaced)).toEqual([]);
     const heights = opening.map(({ height }) => height);
     await expect(heights).toEqual(heights.toSorted((a, b) => a - b));
+  },
+};
+
+const showOutput = 'Show output';
+
+const outputText = 'command-output-text';
+
+const outputPreview = 'command-output-preview';
+
+const show = (card: HTMLElement): HTMLElement =>
+  within(card).getByRole('button', { name: showOutput });
+
+export const IndependentShellCalls: Story = {
+  args: shellCalls,
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('wide');
+    const cards = await canvas.findAllByRole('group', { name: 'Shell' });
+    await expect(cards).toHaveLength(11);
+    const [first, second] = cards;
+
+    if (!first || !second) throw new Error('Need consecutive commands');
+    await userEvent.click(show(first));
+    await expect(within(first).getByTestId(outputText)).toHaveTextContent(
+      '{"count": 42} Ready',
+    );
+    await expect(canvas.getAllByTestId(outputPreview)).toHaveLength(1);
+    await expect(
+      canvas.getAllByRole('button', { name: showOutput }),
+    ).toHaveLength(10);
+    await expect(
+      canvas
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute(expandedAttribute)),
+    ).toHaveLength(cards.length);
+    await expect(first.textContent?.match(/import json/g)).toHaveLength(1);
+    await expect(
+      canvas.queryByText(/^(Input|Output|MCP|MCP tool|Tool call)$/i),
+    ).toBeNull();
+    await expect(canvas.getByTestId('command-approval')).toBeInTheDocument();
+    await userEvent.click(show(second));
+    await expect(canvas.getAllByTestId(outputPreview)).toHaveLength(2);
+    await userEvent.click(
+      within(first).getByRole('button', { name: 'Hide output' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getAllByTestId(outputPreview)).toHaveLength(1),
+    );
+    await expect(within(second).getByTestId(outputText)).toHaveTextContent(
+      '12 a1b2c3d',
+    );
+  },
+};
+
+function StreamingShellCalls(args: FeedProps): ReactElement {
+  const [chunk, setChunk] = useState('');
+
+  return (
+    <>
+      <button type="button" onClick={() => setChunk('\nFinished suite')}>
+        Append output
+      </button>
+      <Feed {...args} items={shellItems(chunk)} />
+    </>
+  );
+}
+
+export const StreamingShell: Story = {
+  args: shellCalls,
+  render: (args) => <StreamingShellCalls {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('phone');
+    const cards = await canvas.findAllByRole('group', { name: 'Shell' });
+    const running = cards.at(-2);
+
+    if (!running) throw new Error('Need a running command');
+    await userEvent.click(
+      within(running).getByRole('button', { name: showOutput }),
+    );
+    await expect(within(running).getByTestId(outputText)).toHaveTextContent(
+      'RUN',
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Append output' }),
+    );
+    await waitFor(() =>
+      expect(within(running).getByTestId(outputText)).toHaveTextContent(
+        'Finished suite',
+      ),
+    );
+    await expect(canvas.getAllByTestId(outputPreview)).toHaveLength(1);
   },
 };

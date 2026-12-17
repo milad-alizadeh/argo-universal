@@ -5,28 +5,32 @@ import { Sheet } from '@repo/kit/primitives/overlays/sheet';
 import type * as React from 'react';
 import { memo, useMemo } from 'react';
 import { View } from 'react-native';
+import {
+  readLines,
+  type ShellLine,
+} from '../../../../lib/product/shell-output-lines';
 import { useOpenedToolCall } from '../../hooks/full-tool-output-context';
 import { commandEntry } from '../../view/command-transcript';
+import { terminalLine } from './command-output-text';
 import { CommandText } from './command-text';
 
 interface OutputLine {
   key: string;
-  text: string;
+  spans: ShellLine;
 }
 
 // Split once per output, keyed by place, so the List draws only the lines on screen however long the log is.
 const outputLines = (output: string): OutputLine[] =>
-  output
-    .replaceAll('\r\n', '\n')
-    .replace(/\n$/, '')
-    .split('\n')
-    .map((text, at) => ({ key: String(at), text }));
+  readLines(output.replace(/\n$/, '')).lines.map((spans, at) => ({
+    key: String(at),
+    spans,
+  }));
 
 // An empty line keeps a line's height, as a terminal's does.
 const Line = memo(function Line({ line }: { line: OutputLine }) {
   return (
-    <Text role="secondary-code" selectable>
-      {line.text === '' ? ' ' : line.text}
+    <Text role="code" selectable>
+      {line.spans.length === 0 ? ' ' : terminalLine(line.spans)}
     </Text>
   );
 });

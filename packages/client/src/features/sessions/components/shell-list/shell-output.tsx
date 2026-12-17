@@ -3,13 +3,13 @@ import { Text } from '@repo/kit/primitives/content/text';
 import { List } from '@repo/kit/primitives/lists/list';
 import { type JSX, memo, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
+import type { ShellLine } from '../../../../lib/product/shell-output-lines';
 import { shellTitle } from './shell-format';
 import type {
   ShellEntry,
   ShellOutputSource,
   ShellOutputText,
 } from './shell-list-types';
-import type { ShellLine } from './shell-output-lines';
 import { CommandLine, DroppedLines, ExitLine } from './shell-output-parts';
 import { type OutputRow, useOutputRows } from './use-output-rows';
 

@@ -161,6 +161,16 @@ function redrawnLine(writer: Writer, line: string): ShellLine {
   return markedLine(writer.spans);
 }
 
+// Carry colour across the preview boundary without laying out the hidden lines.
+export function penAfter(text: string): Pen {
+  const writer: Writer = { pen: plainPen, spans: [] };
+
+  for (const match of text.matchAll(escapeSequence))
+    readSequence(writer, match);
+
+  return writer.pen;
+}
+
 export interface ReadLines {
   lines: ShellLine[];
   // The colour the lines leave set for whatever follows them.

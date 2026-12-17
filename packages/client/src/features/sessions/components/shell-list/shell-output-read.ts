@@ -3,7 +3,7 @@ import {
   plainPen,
   readLines,
   type ShellLine,
-} from './shell-output-lines';
+} from '../../../../lib/product/shell-output-lines';
 
 // Output read so far. Lines before the last newline are finished: a carriage return after it cannot redraw them.
 export interface ShellOutputRead {

@@ -1,4 +1,4 @@
-import type { SessionUpdate } from '@repo/contracts';
+import { permissionOptions, type SessionUpdate } from '@repo/contracts';
 import { operationFeedRowId } from '@repo/contracts/operations';
 import { subagentItemOf } from '../../../../../mocks/subagent-rows.mocks';
 import {
@@ -8,6 +8,12 @@ import {
 } from '../../../../lib/product/feed-message.mocks';
 import { call } from '../../view/feed-row-facts.mocks';
 import { toFeedView } from '../../view/to-feed-view';
+import {
+  commandBurst,
+  longCommand,
+  runningCommandTranscript,
+  awaitingApprovalCommand,
+} from '../command-transcript/command-transcript-fixtures';
 import { pages } from '../open-image-fixtures';
 import { startedSessionFixtures } from '../started-sessions/started-session-rows-fixtures';
 import type { FeedProps } from './feed';
@@ -123,4 +129,78 @@ export const startedSessions = {
     ],
     longSnapshot,
   ).items,
+} satisfies FeedProps;
+
+const script =
+  "cd tools; python3 - <<'PY'\nimport json\nprint(json.dumps({'count': 42}))\nPY";
+
+const wrapped = `/bin/zsh -lc "${script}"`;
+
+const [sample] = commandBurst.calls;
+
+if (!sample) throw new Error('Recorded catalog needs a command');
+
+const example = {
+  ...sample,
+  row: {
+    ...sample.row,
+    title: script,
+    name: 'execute',
+    rawInput: {
+      server: 'local',
+      tool: 'execute',
+      arguments: { command: wrapped },
+    },
+    rawOutput: { stdout: 'Ready' },
+    content: [
+      {
+        type: 'terminal' as const,
+        command: wrapped,
+        output: '{"count": 42}\n\x1b[32mReady\x1b[0m',
+      },
+    ],
+  },
+};
+
+const calls = [
+  example,
+  ...longCommand.calls,
+  ...commandBurst.calls.slice(1, 8),
+  ...runningCommandTranscript.calls,
+  ...awaitingApprovalCommand.calls,
+];
+
+const [approval] = awaitingApprovalCommand.calls;
+
+if (!approval) throw new Error('Need an approval command');
+
+const pendingSnapshot = {
+  ...longSnapshot,
+  pendingPermission: {
+    requestId: 'permission',
+    toolCallId: approval.row.toolCallId,
+    title: 'Allow command?',
+    options: permissionOptions,
+  },
+};
+
+export function shellItems(chunk = ''): FeedProps['items'] {
+  const rows = calls.map(({ row }, position) => ({
+    ...row,
+    position,
+    turnId: 'shell-turn',
+    content: row.content.map((block) =>
+      block.type === 'terminal' && row.status === 'in_progress'
+        ? { ...block, output: block.output + chunk }
+        : block,
+    ),
+  }));
+
+  return toFeedView(rows, pendingSnapshot).items;
+}
+
+export const shellCalls = {
+  ...feedArgs,
+  items: shellItems(),
+  now: runningCommandTranscript.now,
 } satisfies FeedProps;

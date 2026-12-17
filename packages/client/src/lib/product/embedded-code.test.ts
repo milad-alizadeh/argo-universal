@@ -37,3 +37,17 @@ it('places each program inside its quotes in the command', () => {
     embeddedCode(command).map(({ start, end }) => command.slice(start, end)),
   ).toEqual(['import json', 'f()']);
 });
+
+it('finds a Python heredoc inside a shell wrapper without consuming later shell lines', () => {
+  const command = `/bin/zsh -lc "cd tools; python3 - <<'PY'
+import sys
+print(sys.version)
+PY
+tail README.md"`;
+
+  const [program] = embeddedCode(command);
+  expect(program?.language).toBe('python');
+  expect(command.slice(program?.start, program?.end)).toBe(
+    'import sys\nprint(sys.version)',
+  );
+});

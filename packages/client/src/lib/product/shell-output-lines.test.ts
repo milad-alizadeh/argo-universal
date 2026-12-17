@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readLines } from './shell-output-lines';
+import { readLines, penAfter } from './shell-output-lines';
 
 const shellOutputLines = (
   text: string,
@@ -71,4 +71,11 @@ describe('readLines', () => {
       ),
     ).toEqual([[{ text: 'pick' }, { text: 'red', tone: 'danger' }]]);
   });
+});
+
+it('keeps the colour set before a clipped preview until reset', () => {
+  const pen = penAfter(`${escape}[31mfailure\n`);
+  expect(readLines(`details${escape}[0m ok`, pen).lines).toEqual([
+    [{ text: 'details', tone: 'danger' }, { text: ' ok' }],
+  ]);
 });

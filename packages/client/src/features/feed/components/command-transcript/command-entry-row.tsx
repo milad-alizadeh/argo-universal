@@ -1,5 +1,7 @@
+import { Button } from '@repo/kit/primitives/actions/button';
 import { Pressable } from '@repo/kit/primitives/actions/pressable';
 import { CopyButton } from '@repo/kit/primitives/content/code';
+import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
   Collapsible,
@@ -7,12 +9,12 @@ import {
   CollapsibleTrigger,
 } from '@repo/kit/primitives/layout/collapsible';
 import { Chevron } from '@repo/kit/primitives/status/chevron';
+import { trayCardClassName } from '@repo/kit/tray-surface';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { use, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useToolCallDuration } from '../../hooks/use-tool-call-duration';
-import type { FeedOutputMode } from '../../stores/feed-output-mode';
 import {
   type CommandEntry,
   type CommandState,
@@ -20,12 +22,15 @@ import {
   isCutPreview,
   outputTail,
 } from '../../view/command-transcript';
+import { toolCallFacts } from '../../view/feed-row-facts';
 import type { FeedToolCall } from '../../view/feed-view';
 import { toolCallTitle } from '../../view/tool-call-title';
+import { PermissionOutcome } from '../permission-outcome';
 import { GroupChild } from '../tool-call-group/group-child';
 import { GroupLiveId } from '../tool-call-group/group-live-id';
 import { ToolOutput } from '../tool-output';
 import { CommandOutputSheet } from './command-output-sheet';
+import { previewText } from './command-output-text';
 import { ApprovalBand, EntryDetail, StatusMark } from './command-status';
 import { CommandText } from './command-text';
 
@@ -34,7 +39,7 @@ export const previewLines = 8;
 
 export interface CommandEntryRowProps {
   call: FeedToolCall;
-  outputMode: FeedOutputMode;
+  initiallyShown: boolean;
   now?: number;
 }
 
@@ -123,6 +128,11 @@ function OutputPreview({
     [entry.output],
   );
 
+  const preview = useMemo(
+    () => previewText(tail.text, entry.output),
+    [tail.text, entry.output],
+  );
+
   return (
     <View
       testID="command-output-preview"
@@ -134,13 +144,8 @@ function OutputPreview({
       {entry.output === '' ? (
         <EmptyOutput state={entry.state} />
       ) : (
-        <Text
-          role="secondary-code"
-          tone="muted"
-          selectable
-          testID="command-output-text"
-        >
-          {tail.text}
+        <Text role="code" selectable testID="command-output-text">
+          {preview}
         </Text>
       )}
       {entry.otherContent.length > 0 ? (
@@ -156,26 +161,6 @@ function OutputPreview({
       )}
     </View>
   );
-}
-
-// A command's own choice holds until the Feed's output mode changes, which then decides for every command again.
-function useOutputShown(
-  outputMode: FeedOutputMode,
-): [boolean, (shown: boolean) => void] {
-  const [state, setState] = useState<{
-    outputMode: FeedOutputMode;
-    shown?: boolean;
-  }>({ outputMode });
-
-  // A switch of output mode, either way, drops the choice made before it.
-  if (state.outputMode !== outputMode) setState({ outputMode });
-
-  const shown =
-    state.outputMode === outputMode && state.shown !== undefined
-      ? state.shown
-      : outputMode === 'expanded';
-
-  return [shown, (next) => setState({ outputMode, shown: next })];
 }
 
 // The full output opens in a sheet, mounted from the first opening on so it can animate closed.
@@ -197,17 +182,18 @@ function useOutputSheet(): OutputSheet {
 interface CommandLineProps {
   entry: CommandEntry;
   label: string;
+  shown: boolean;
   duration?: string;
 }
 
 function CommandSummary(
-  props: Pick<CommandLineProps, 'entry' | 'duration'>,
+  props: Pick<CommandLineProps, 'entry' | 'duration' | 'shown'>,
 ): React.JSX.Element {
   return (
     <View className="min-w-0 flex-1 flex-row items-start gap-2">
       <StatusMark state={props.entry.state} />
       <View className="min-w-0 flex-1">
-        <CommandText command={props.entry.command}>
+        <CommandText compact={!props.shown} command={props.entry.command}>
           <EntryDetail entry={props.entry} duration={props.duration} />
         </CommandText>
       </View>
@@ -228,21 +214,6 @@ function CommandActions(
   );
 }
 
-// The command its group's header already names: the header is its toggle and says what it does, so the line only shows the command.
-function TitledCommandLine(
-  props: Omit<CommandLineProps, 'label'>,
-): React.JSX.Element {
-  return (
-    <View className="flex-row items-start gap-2">
-      <CommandSummary
-        entry={{ ...props.entry, description: undefined }}
-        duration={props.duration}
-      />
-      <CommandActions entry={props.entry} />
-    </View>
-  );
-}
-
 function CommandLine(props: CommandLineProps): React.JSX.Element {
   const { entry } = props;
 
@@ -253,7 +224,11 @@ function CommandLine(props: CommandLineProps): React.JSX.Element {
           // Named as its row always was; the expanded state says whether its output shows.
           aria-label={props.label}
         >
-          <CommandSummary entry={entry} duration={props.duration} />
+          <CommandSummary
+            shown={props.shown}
+            entry={entry}
+            duration={props.duration}
+          />
         </CollapsibleTrigger>
       </View>
       <CommandActions entry={entry} />
@@ -261,38 +236,33 @@ function CommandLine(props: CommandLineProps): React.JSX.Element {
   );
 }
 
-// The line above the output: none for a call its group's header names by title alone, as the header already says it.
-function EntryLine({
-  titled,
-  ...props
-}: CommandLineProps & { titled: boolean }): React.JSX.Element | null {
-  if (!titled) return <CommandLine {...props} />;
-
-  return props.entry.commandReported ? <TitledCommandLine {...props} /> : null;
-}
-
 // One command of a transcript: its line, and, while shown, what it printed.
 export function CommandEntryRow({
   call,
-  outputMode,
+  initiallyShown,
   now,
 }: CommandEntryRowProps): React.JSX.Element {
   const entry = commandEntry(call.row, call.awaitingApproval);
-  const [chosen, setChosen] = useOutputShown(outputMode);
+  const [shown, setShown] = useState(initiallyShown);
   const sheet = useOutputSheet();
   const duration = useToolCallDuration(call.row, now);
   const open = (): void => sheet.setOpen(true);
   const titled = use(GroupLiveId) === call.row.id;
-  const shown = titled || chosen;
+  const outcome = toolCallFacts(call.row).permissionOutcome;
   const label = toolCallTitle(call.row, call.awaitingApproval, use(GroupChild));
 
   // The kit's collapsible animates the output in and out, honours reduced motion, and keeps the Feed's place while it does.
   return (
-    <Collapsible open={shown} onOpenChange={setChosen}>
-      <View className="gap-1 px-3 py-1" testID="command-entry">
-        <EntryLine
-          titled={titled}
-          entry={entry}
+    <Collapsible open={shown} onOpenChange={setShown}>
+      <ShellHeader shown={shown} setShown={setShown} />
+      <View
+        className={cn(trayCardClassName, 'gap-1 px-3 py-2')}
+        testID="command-entry"
+      >
+        {outcome && !titled ? <PermissionOutcome outcome={outcome} /> : null}
+        <CommandLine
+          shown={shown}
+          entry={titled ? { ...entry, description: undefined } : entry}
           label={label}
           duration={duration}
         />
@@ -311,5 +281,28 @@ export function CommandEntryRow({
         ) : null}
       </View>
     </Collapsible>
+  );
+}
+
+function ShellHeader({
+  shown,
+  setShown,
+}: {
+  shown: boolean;
+  setShown: (value: boolean) => void;
+}): React.JSX.Element {
+  return (
+    <View className="h-8 shrink-0 flex-row items-center gap-2 px-2">
+      <Icon name="terminal" tone="muted" size="sm" />
+      <Text role="control">Shell</Text>
+      <View className="ml-auto">
+        <Button
+          label={shown ? 'Hide output' : 'Show output'}
+          size="sm"
+          variant="text"
+          onPress={() => setShown(!shown)}
+        />
+      </View>
+    </View>
   );
 }
