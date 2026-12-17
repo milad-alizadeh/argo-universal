@@ -94,6 +94,8 @@ export type SessionNewOutput = z.infer<typeof SessionNewOutput>;
 
 export const SessionOpenError = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('auth-required') }),
+  // The Agent will not open this folder until its owner says they trust it.
+  z.strictObject({ type: z.literal('trust-required'), path: z.string() }),
   z.strictObject({ type: z.literal('failed'), message: z.string() }),
 ]);
 
@@ -108,8 +110,13 @@ export const SessionOpenFailureResponse = z.object({
 export const authRequiredMessage = 'Authentication required';
 
 // A typed open error as one line: the error's message, and the text where no callout draws it.
-export const sessionOpenErrorText = (openError: SessionOpenError): string =>
-  openError.type === 'auth-required' ? authRequiredMessage : openError.message;
+export const sessionOpenErrorText = (openError: SessionOpenError): string => {
+  if (openError.type === 'auth-required') return authRequiredMessage;
+
+  return openError.type === 'trust-required'
+    ? `${openError.path} is not trusted`
+    : openError.message;
+};
 
 export class SessionOpenFailure extends Error {
   public constructor(public readonly openError: SessionOpenError) {

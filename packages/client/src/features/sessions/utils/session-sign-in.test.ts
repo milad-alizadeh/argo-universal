@@ -117,6 +117,7 @@ const coldSignIn: SessionCalloutProps = { kind: 'loading' };
 
 const answers = {
   signIn: coldSignIn,
+  trust: (): SessionCalloutProps => coldSignIn,
   openAgain: (): void => {},
   authenticating: undefined,
   onAuthenticate: (): void => {},

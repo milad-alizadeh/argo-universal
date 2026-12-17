@@ -5,6 +5,7 @@ import {
   type SessionCallouts,
   type SessionCalloutProps,
   signsIn,
+  useFolderTrust,
   useSessionAuth,
 } from '#features/sessions';
 import type { NewSessionWiring } from './new-session-wiring';
@@ -79,9 +80,11 @@ export function useNewSessionCallout(sources: CalloutSources): SessionCallouts {
     onSignedIn: openAgain,
   });
 
+  const trust = useFolderTrust(openAgain);
+
   return {
     callout: problem
-      ? openCallout(problem, { signIn: auth.callout, openAgain })
+      ? openCallout(problem, { signIn: auth.callout, openAgain, trust })
       : loadingCallout(sources.discovery),
     signInTerminal: auth.terminal,
   };

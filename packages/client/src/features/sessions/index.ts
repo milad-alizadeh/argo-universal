@@ -250,6 +250,8 @@ export type {
   TerminalSignInProps,
 } from './types/session-callout';
 
+export { useFolderTrust } from './hooks/use-folder-trust';
+
 export {
   type SessionAuthSubject,
   useSessionAuth,
