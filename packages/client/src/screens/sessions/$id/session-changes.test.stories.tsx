@@ -10,6 +10,7 @@ import {
   findFileHeader,
   largeFile,
   manyChanges,
+  markOf,
   picker,
   repeatedChanges,
   scrollToFile,
@@ -132,9 +133,9 @@ export const CountsEachPathOnce: Story = {
 export const ViewedFileOpensItsDiff: Story = {
   play: async ({ userEvent }) => {
     await settleLayout('wide');
-    await findFileHeader(shortFile);
+    await findFileHeader(largeFile);
 
-    const mark = await viewedMark(1);
+    const mark = markOf(await scrollToFile(shortFile));
     await userEvent.click(mark);
     await expect(screen.getByText('1/4 viewed')).toBeVisible();
     await expect(fileHeader(shortFile)).toHaveAttribute(expanded, 'false');

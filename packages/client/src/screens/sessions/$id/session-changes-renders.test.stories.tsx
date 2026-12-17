@@ -2,7 +2,7 @@ import { type RenderCount, renderCounter } from '@repo/kit/mocks/render-counts';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type JSX, Profiler, useCallback, useState } from 'react';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor } from 'storybook/test';
 import {
   deliverDiffContinuation,
   DiffPageStory,
@@ -19,6 +19,8 @@ import {
   longPatchChanges,
   longPatchDiffs,
   longPatchPath,
+  markOf,
+  scrollToFile,
   scrollUntil,
   shortFile,
 } from './session-changes.test.mocks';
@@ -92,22 +94,11 @@ const otherFiles = (count?: RenderCount): string[] =>
   pathsOf(count).filter((path) => path !== shortFile);
 
 async function settled(): Promise<void> {
-  await findFileHeader(shortFile);
+  await scrollToFile(shortFile);
   await waitFor(
     () => expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
     { timeout: 10_000 },
   );
-}
-
-// The Viewed mark beside a file's header: the nearest ancestor of the header that holds one.
-function markOf(header: HTMLElement): HTMLElement {
-  for (let row = header.parentElement; row; row = row.parentElement) {
-    const mark = within(row).queryByRole('checkbox', { name: 'Viewed' });
-
-    if (mark) return mark;
-  }
-
-  throw new Error('Missing Viewed mark');
 }
 
 const isOpen = (open: boolean): Promise<void> =>
@@ -141,7 +132,7 @@ export const MarkingOneFileViewedDrawsOnlyItsHeader: Story = {
   play: async ({ canvasElement }) => {
     await settled();
 
-    const mark = markOf(await findFileHeader(shortFile));
+    const mark = markOf(await scrollToFile(shortFile));
 
     const counts = await renders.during(canvasElement, async () => {
       await userEvent.click(mark);

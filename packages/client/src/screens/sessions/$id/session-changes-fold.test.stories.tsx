@@ -324,30 +324,49 @@ export const FoldByMarkReturnsToHeaderWithoutAnimation: Story = {
 const pagedFile =
   '/repo/packages/client/src/features/inspector/settings/section-4/inspector-settings-section-4.ts';
 
+// Backing up and stepping down to the paged file takes several scrolls on a busy runner.
+const reachTimeoutMs = 5000;
+
 export const ViewedKeepsPagedHeaderWide: Story = {
   args: { changes: longChangedFiles },
   play: async () => {
     await settleChanges(layoutWidths.wide);
-    const header = await findFileHeader(pagedFile);
+    await scrollToFile(pagedFile);
     await screen.findAllByTestId('diff-line');
 
+    // Read again each time: the list recycles a header's cell for another file once it scrolls away.
+    const header = (): HTMLElement => fileHeader(pagedFile);
+
     const list = changesScroller();
-    // Reach the file before scrolling under its pinned header, so estimates of the preceding files have settled.
-    await waitFor(async () => {
-      const offset = topOf(header) - topOf(list);
+    /*
+     * Reach the file before scrolling under its pinned header, so estimates of the preceding files have settled. The
+     * list may have drawn the header first as the stuck one, at its top: back up half a screen at a time until it
+     * sits in its own place.
+     */
+    await waitFor(
+      async () => {
+        const offset = topOf(header()) - topOf(list);
+        const height = header().offsetHeight;
 
-      if (offset < 0 || offset > 3 * header.offsetHeight) {
-        list.scrollTop += offset - 2 * header.offsetHeight;
-        throw new Error('Scrolling to the file');
-      }
+        if (offset < height) {
+          list.scrollTop -= list.clientHeight / 2;
+          throw new Error('Backing up to the file');
+        }
 
-      await expect(offset).toBeGreaterThanOrEqual(0);
-    });
-    const headerOffset = list.scrollTop + topOf(header) - topOf(list);
+        if (offset > 3 * height) {
+          list.scrollTop += offset - 2 * height;
+          throw new Error('Scrolling to the file');
+        }
+
+        await expect(offset).toBeGreaterThanOrEqual(0);
+      },
+      { timeout: reachTimeoutMs },
+    );
+    const headerOffset = list.scrollTop + topOf(header()) - topOf(list);
     list.scrollTop = headerOffset + 250;
 
     const mark = await waitFor(() => {
-      const bounds = header.getBoundingClientRect();
+      const bounds = header().getBoundingClientRect();
 
       const mark = screen
         .getAllByRole('checkbox', { name: 'Viewed' })
@@ -377,12 +396,12 @@ export const ViewedKeepsPagedHeaderWide: Story = {
     await expect(finalOffset).toBeGreaterThan(list.clientHeight);
     await expect(
       Math.min(...frames.map(({ scrollTop }) => scrollTop)),
-    ).toBeGreaterThanOrEqual(headerOffset - header.offsetHeight);
+    ).toBeGreaterThanOrEqual(headerOffset - header().offsetHeight);
     await expect(topOf(fileHeader(pagedFile))).toBeGreaterThanOrEqual(
       topOf(list),
     );
     await expect(topOf(fileHeader(pagedFile))).toBeLessThan(
-      topOf(list) + header.offsetHeight,
+      topOf(list) + header().offsetHeight,
     );
   },
 };

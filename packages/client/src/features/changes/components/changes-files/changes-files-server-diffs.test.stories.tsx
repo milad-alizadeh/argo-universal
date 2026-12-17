@@ -11,6 +11,7 @@ import {
   serverWork,
   shortFileOnScreen,
 } from '../../source/server-diffs.test.mocks';
+import { revealFileHeader } from './file-header.test.mocks';
 
 const renders = renderCounter();
 
@@ -53,12 +54,10 @@ async function settled(): Promise<void> {
   await waitFor(() =>
     expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
   );
+  await revealFileHeader(shortFileOnScreen);
 }
 
-/*
- * The files whose header the list drew again. Headers are always drawn (#1895), so a header that draws is drawn
- * again, never recycled for a row scrolling into view as the fold shortens the list.
- */
+// The files whose header the list drew again, in place or in a cell recycled as the fold shortens the list.
 const redrawnHeaders = (count?: RenderCount): string[] => [
   ...new Set(
     (count?.updates ?? []).flatMap((props) => {

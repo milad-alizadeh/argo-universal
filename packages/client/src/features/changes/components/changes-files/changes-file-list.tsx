@@ -7,13 +7,15 @@ import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
 import { memo, useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { oldSideLabel } from '../../view/changes-images';
 import {
   type ChangesItem,
   type ChangesItems,
   changesItemsKeeper,
   diffsLoading,
+  endKey,
+  headerKey,
   isDiffItem,
   noLines,
 } from '../../view/changes-items';
@@ -83,8 +85,8 @@ const identity = {
 
 /*
  * One flat list: each open file's header sticks to the top while its diff scrolls under it, until its file's end row
- * pushes it off. Headers and end rows stay drawn (`changesItems`). Each open file arrives with its first diff page.
- * Later pages load as the end comes into view, with one spinner at the list's end.
+ * pushes it off. On the web rows are drawn only near the reader (`useAlwaysRender`). Each open file arrives with its
+ * first diff page. Later pages load as the end comes into view, with one spinner at the list's end.
  */
 export function FileList(props: FileListProps): React.JSX.Element {
   const open = useOpenFiles(props);
@@ -212,6 +214,75 @@ function useRenderItem(context: RowContext): Rows['renderItem'] {
   );
 }
 
+// The last few files folded or opened while the list is shown.
+const keptRefolds = 8;
+
+/*
+ * A fold or open turns a header between sticking and not, and Legend List moves a row that turns into another cell,
+ * drawing it anew: the pressed header or Viewed mark would lose its focus. The last few files that turned stay drawn
+ * in their cells, so the cost stays bounded however many files the Checkout has.
+ */
+interface Refolds {
+  folded: ReadonlySet<string>;
+  paths: readonly string[];
+}
+
+function useRefoldedRows(folded: ReadonlySet<string>): readonly string[] {
+  const [seen, setSeen] = useState<Refolds>({ folded, paths: [] });
+
+  if (seen.folded === folded) return seen.paths;
+
+  const turned = [
+    ...[...folded].filter((path) => !seen.folded.has(path)),
+    ...[...seen.folded].filter((path) => !folded.has(path)),
+  ];
+
+  const paths = [
+    ...turned,
+    ...seen.paths.filter((path) => !turned.includes(path)),
+  ].slice(0, keptRefolds);
+
+  setSeen({ folded, paths });
+
+  return paths;
+}
+
+/*
+ * iOS and Android keep every header and end drawn, so a header scrolled back to in one jump can stick (#1895); their
+ * list has not been checked without it. On the web each drawn row is laid out on every scroll, so it keeps only those
+ * near the reader, and the list keeps the stuck header drawn itself.
+ */
+const pinsEveryHeader = Platform.OS !== 'web';
+
+const headerAndEndKeys = (items: readonly FileRow[]): string[] =>
+  items.flatMap((item) =>
+    item.kind === 'pendingHeader' ||
+    item.kind === 'header' ||
+    item.kind === 'end'
+      ? [item.key]
+      : [],
+  );
+
+function useAlwaysRender(
+  moving: readonly FileRow[],
+  folded: ReadonlySet<string>,
+): Rows['alwaysRender'] {
+  const refolded = useRefoldedRows(folded);
+
+  return useMemo(
+    () => ({
+      keys: [
+        ...(pinsEveryHeader
+          ? headerAndEndKeys(moving)
+          : refolded.flatMap((path) => [headerKey(path), endKey(path)])),
+        // A zero-height opening body must stay mounted to advance its animation.
+        ...moving.flatMap((item) => (item.motion ? [item.key] : [])),
+      ],
+    }),
+    [refolded, moving],
+  );
+}
+
 function useRows(
   props: FileListProps & ChangesDiffReads,
   open: OpenFiles,
@@ -235,18 +306,7 @@ function useRows(
     folding: moving.items !== lists.items,
     items: moving.items,
     stickyHeaderIndices: lists.sticky,
-    // A zero-height opening body must stay mounted to advance its animation.
-    alwaysRender: {
-      keys:
-        moving.items === lists.items
-          ? lists.drawn
-          : [
-              ...lists.drawn,
-              ...moving.items
-                .filter((item) => item.motion)
-                .map((item) => item.key),
-            ],
-    },
+    alwaysRender: useAlwaysRender(moving.items, open.folded),
     extraData: context,
     renderItem: useRenderItem(context),
   };

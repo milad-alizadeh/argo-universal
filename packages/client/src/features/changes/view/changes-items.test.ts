@@ -70,16 +70,6 @@ describe('sticky items', () => {
   });
 });
 
-// A row the list has not drawn can neither stick nor push the stuck header off (#1895).
-it('keeps every header and every end drawn', () => {
-  expect(listOf(['/a', '/b'], ['/a']).drawn).toEqual([
-    'header:/a',
-    'end:/a',
-    'header:/b',
-    'end:/b',
-  ]);
-});
-
 const keysOf = (items: ChangesItems): string[] =>
   items.items.map(({ key }) => key);
 
@@ -163,7 +153,7 @@ describe('places in the list', () => {
     const ready = listWith(pagedDiff(false));
 
     expect(keysOf(pending)).toEqual(keysOf(ready));
-    expect(pending.drawn).toEqual(ready.drawn);
+    expect(pending.sticky).toEqual(ready.sticky);
     expect(pending.items).toContainEqual(
       expect.objectContaining({ kind: 'pendingHeader', key: 'header:/b' }),
     );
