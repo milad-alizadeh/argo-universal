@@ -16,6 +16,8 @@ interface CodeBlockBodyProps {
   language?: string;
   runs?: SyntaxRun[];
   textClassName?: string;
+  // Long lines wrap to the card's width instead of scrolling sideways.
+  wrap?: boolean;
 }
 
 interface CodeTextProps {
@@ -23,6 +25,7 @@ interface CodeTextProps {
   language?: string;
   runs?: SyntaxRun[];
   textClassName?: string;
+  wrap?: boolean;
 }
 
 /*
@@ -72,7 +75,11 @@ function CodeScroll(props: CodeTextProps): React.JSX.Element {
         surfaceClassName={trayCardSurface}
         contentContainerStyle={codeScrollContentStyle}
       >
-        <HorizontalCode {...props} />
+        {props.wrap ? (
+          <WrappedCode {...props} />
+        ) : (
+          <HorizontalCode {...props} />
+        )}
       </ScrollFadeView>
     </View>
   );
@@ -87,6 +94,15 @@ function HorizontalCode(props: CodeTextProps): React.JSX.Element {
     >
       <CodeText {...props} />
     </ScrollFadeView>
+  );
+}
+
+// Long tokens such as a JSON string wrap anywhere; the Text inherits the wrapping from here.
+function WrappedCode(props: CodeTextProps): React.JSX.Element {
+  return (
+    <View className="min-w-0 break-words px-3 py-2.5">
+      <CodeText {...props} />
+    </View>
   );
 }
 
@@ -105,7 +121,7 @@ function CodeDescription({
   );
 }
 
-// Code scrolls in both directions; a resource without text shows its description instead.
+// Code scrolls in both directions, or only down when it wraps; a resource without text shows its description instead.
 export function CodeBlockBody({
   code,
   description,

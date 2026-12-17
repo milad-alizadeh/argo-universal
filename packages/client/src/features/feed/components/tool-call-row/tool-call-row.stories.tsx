@@ -3,6 +3,7 @@ import { ToolCallRow } from './tool-call-row';
 import {
   commandWithoutOutput,
   completedToolCall,
+  failedArgoOperation,
   mcpDetails,
   rawToolCall,
   runningToolCall,
@@ -47,3 +48,6 @@ export const RunningCommand: Story = {
 export const RawInputAndOutput: Story = { args: rawToolCall };
 
 export const McpDetails: Story = { args: mcpDetails };
+
+// An Argo Operation the Server refused: named as Argo's own, with its error wrapped to the row's width.
+export const FailedArgoOperation: Story = { args: failedArgoOperation };

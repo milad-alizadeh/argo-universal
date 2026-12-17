@@ -11,7 +11,8 @@ import { shellRuns } from '#lib/product/shell-code';
 import { useOpenedToolCall } from '../../hooks/full-tool-output-context';
 import { toolCallFacts } from '../../view/feed-row-facts';
 import { fileName } from '../../view/file-edit-label';
-import { mcpToolIdentity } from '../../view/mcp-tool-call';
+import { mcpToolName } from '../../view/mcp-tool-call';
+import { mcpToolSource } from '../../view/mcp-tool-source';
 import { toolCallImages, withoutImages } from '../../view/tool-call-images';
 import { imageStackAside } from '../feed-image-stack';
 import {
@@ -130,7 +131,7 @@ function ToolCallBody({
 // Whether ToolCallRowOutput draws anything, so a call with nothing to show yet draws no chevron.
 function hasRowOutput(row: ToolCallUpdate): boolean {
   return [
-    mcpToolIdentity(row) !== undefined,
+    mcpToolName(row) !== undefined,
     withoutImages(row.content).length > 0,
     showsRawOutput(row) && hasRawSection(row),
     settledLabels.has(row.status),
@@ -144,12 +145,12 @@ function ToolCallRowOutput({
 }): React.JSX.Element {
   // The previews stand in while the whole output comes.
   const opened = useOpenedToolCall(row);
-  const mcp = mcpToolIdentity(row);
+  const source = mcpToolSource(row);
 
   return (
     <>
-      {mcp ? (
-        <CodeSections sections={[{ title: 'MCP tool', code: mcp }]} />
+      {source ? (
+        <CodeSections sections={[{ title: source.title, code: source.name }]} />
       ) : null}
       <ToolCallBody row={opened} />
       <SettledStatus status={row.status} />

@@ -6,6 +6,7 @@ import {
   type ToolCallUpdate,
 } from '@repo/contracts';
 import { type InputRequestQueues, pendingInputRequest } from '../pending-input';
+import { argoOperationText } from './operation';
 import { thoughtTitle } from './thought';
 import { toolKindLabel } from './tool';
 
@@ -97,7 +98,7 @@ function toolText(tool: ToolCallUpdate): string | undefined | null {
 }
 
 function fallbackToolText(tool: ToolCallUpdate): string | undefined | null {
-  return toolKindLabel(tool) || toolName(tool);
+  return toolKindLabel(tool) || argoOperationText(tool) || toolName(tool);
 }
 
 function retryOf(
