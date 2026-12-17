@@ -1,8 +1,10 @@
+import { delegatedExcerptLimit } from '@repo/contracts/operations/paired-servers';
 import type { Database } from '@repo/db';
 import {
   closedFollowThrough,
   delegatedTurn,
   feedRow,
+  remoteDelegatedResult,
   turn,
 } from '@repo/db/schema';
 import { and, desc, eq, inArray } from 'drizzle-orm';
@@ -51,7 +53,7 @@ export function pendingDelegations(database: Database): PendingDelegation[] {
     .all();
 }
 
-const excerptLimit = 1600;
+const excerptLimit = delegatedExcerptLimit;
 
 type DelegatedOutcome = Pick<SettledDelegation, 'stopReason' | 'error'> & {
   sourceSessionId: string;
@@ -62,7 +64,13 @@ type DelegatedOutcome = Pick<SettledDelegation, 'stopReason' | 'error'> & {
 
 export function delegatedOutcome(
   database: Database,
-  { work, stopReason, error }: SettledDelegation,
+  {
+    work,
+    stopReason,
+    error,
+  }: Omit<SettledDelegation, 'work'> & {
+    work: Pick<DelegatedTurn, 'sourceId' | 'turnId'>;
+  },
 ): DelegatedOutcome {
   const last = database
     .select(storedFeedColumns)
@@ -101,6 +109,10 @@ export function delivered(ids: string[]): WriterJob {
         .set({ delivered: true })
         .where(inArray(delegatedTurn.id, ids))
         .run();
+      tx.update(remoteDelegatedResult)
+        .set({ delivered: true })
+        .where(inArray(remoteDelegatedResult.id, ids))
+        .run();
     },
   };
 }
@@ -121,6 +133,10 @@ export function revokeDelegations(
   tx.update(delegatedTurn)
     .set({ revoked: true })
     .where(inArray(delegatedTurn.starterId, starterIds))
+    .run();
+  tx.update(remoteDelegatedResult)
+    .set({ revoked: true })
+    .where(inArray(remoteDelegatedResult.starterId, starterIds))
     .run();
 }
 
@@ -148,5 +164,18 @@ export function allowsDelegation(
     )
     .all();
 
-  return rows.length === ids.length;
+  // A paired Server's outcome (ADR-0071) is delivered under its stored id beside local ones.
+  const remote = database
+    .select({ id: remoteDelegatedResult.id })
+    .from(remoteDelegatedResult)
+    .where(
+      and(
+        eq(remoteDelegatedResult.starterId, starterId),
+        eq(remoteDelegatedResult.revoked, false),
+        inArray(remoteDelegatedResult.id, ids),
+      ),
+    )
+    .all();
+
+  return rows.length + remote.length === ids.length;
 }

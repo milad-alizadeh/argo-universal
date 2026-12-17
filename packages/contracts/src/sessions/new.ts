@@ -66,7 +66,7 @@ export const SessionNewParams = SessionNewInput.extend({
     .boolean()
     .optional()
     .describe(
-      'Deliver the first Turn result to the starter. Requires a Session caller and a Prompt.',
+      'Deliver the first Turn result to the starter. Requires a Session caller and a Prompt; with server, the desktop App carries it back.',
     ),
   projectId: SessionNewInput.shape.projectId
     .optional()

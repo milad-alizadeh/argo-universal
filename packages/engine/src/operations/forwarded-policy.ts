@@ -7,8 +7,34 @@ import { validateParams } from './params';
 
 export const newSession = 'session.new';
 
+export const followThroughCallerRequired =
+  'Follow-through requires a running Session caller delegating a Prompt to its own Started Session.';
+
+// Follow-through crosses Servers only with the starter and the running Turn its outcome reports to (ADR-0071).
+function requireForwardedFollowThrough(
+  { caller, starterSessionId, starterTurnId }: ForwardedOperation,
+  followThrough: boolean,
+): void {
+  if (
+    followThrough &&
+    !(caller === 'session' && starterSessionId && starterTurnId)
+  )
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: followThroughCallerRequired,
+    });
+
+  if (starterTurnId && !followThrough)
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'A starter Turn is forwarded only with Follow-through',
+    });
+}
+
 // What a forwarded Operation may carry: both Servers check it, so the origin refuses before it relays.
-export function requireForwarded({ id, params }: ForwardedOperation): void {
+export function requireForwarded(operation: ForwardedOperation): void {
+  const { id, params } = operation;
+
   if (operationPermission(operations[id].policy, false, true) !== 'allow')
     throw new TRPCError({
       code: 'FORBIDDEN',
@@ -23,11 +49,10 @@ export function requireForwarded({ id, params }: ForwardedOperation): void {
       message: 'A forwarded Operation cannot select another Server',
     });
 
-  if ('followThrough' in input && input.followThrough)
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Follow-through requires Sessions on one Server',
-    });
+  requireForwardedFollowThrough(
+    operation,
+    'followThrough' in input && !!input.followThrough,
+  );
 
   if ('checkout' in input && input.checkout?.type === 'starter')
     throw new TRPCError({

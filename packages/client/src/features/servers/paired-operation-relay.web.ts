@@ -2,7 +2,9 @@ import type {
   ForwardedOperation,
   PairedServerAnswer,
   PairedServerRequest,
+  RemoteOutcome,
 } from '@repo/contracts/operations/paired-servers';
+import { remoteOutcomeIdsLimit } from '@repo/contracts/operations/paired-servers';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { useEffect, useEffectEvent } from 'react';
 import type { ConnectionState, OpenConnection } from '#features/connection';
@@ -20,9 +22,11 @@ const forwardingTimeoutMs = 25_000;
 // What the relay needs of the App's Connection to one paired Server.
 export interface PairedPeer {
   state: () => ConnectionState;
-  discover: (
-    timeoutMs: number,
-  ) => Promise<{ serverId: string; remoteStarter?: boolean }>;
+  discover: (timeoutMs: number) => Promise<{
+    serverId: string;
+    remoteStarter?: boolean;
+    remoteFollowThrough?: boolean;
+  }>;
   forward: (operation: ForwardedOperation, timeoutMs: number) => Promise<Json>;
 }
 
@@ -39,6 +43,7 @@ type Destination = {
   name: string;
   peer: PairedPeer;
   remoteStarter?: boolean;
+  remoteFollowThrough?: boolean;
 };
 
 // A Server that missed the deadline is `slow`: a busy Device, not a refusal.
@@ -67,10 +72,17 @@ async function probe(
   timeoutMs: number,
 ): Promise<Probe> {
   try {
-    const { serverId, remoteStarter } = await peer.discover(timeoutMs);
+    const { serverId, remoteStarter, remoteFollowThrough } =
+      await peer.discover(timeoutMs);
 
     return {
-      destination: { id: serverId, name: held.name, peer, remoteStarter },
+      destination: {
+        id: serverId,
+        name: held.name,
+        peer,
+        remoteStarter,
+        remoteFollowThrough,
+      },
     };
   } catch (cause) {
     return {
@@ -187,6 +199,13 @@ async function runOn(
   if ('ok' in chosen) return chosen;
   const operation = { ...request.operation };
 
+  // An older destination would run the Prompt but never offer its outcome back (ADR-0071).
+  if (operation.starterTurnId && !chosen.remoteFollowThrough)
+    return {
+      ok: false,
+      message: `${chosen.name} cannot report a Follow-through outcome back; update Argo there, or omit followThrough and read its Feed`,
+    };
+
   // Older Servers validate the forwarded envelope strictly.
   if (!chosen.remoteStarter) delete operation.starterSessionId;
 
@@ -220,6 +239,76 @@ export async function answerRequest(
   }
 }
 
+// Hands a paired Server's Follow-through outcomes to the App's own Server, then acknowledges them (ADR-0071).
+type Carrier = {
+  serverId: string;
+  peer: OpenConnection;
+  local: OpenConnection;
+};
+
+// The Server id is the held Connection's, never one the paired Server claims for itself.
+async function carry(
+  { serverId, peer, local }: Carrier,
+  outcomes: RemoteOutcome[],
+): Promise<void> {
+  await local.client.operations.acceptRemoteOutcomes.mutate({
+    serverId,
+    outcomes,
+  });
+  const ids = outcomes.map(({ id }) => id);
+
+  for (let at = 0; at < ids.length; at += remoteOutcomeIdsLimit)
+    await peer.client.operations.acknowledgeRemoteOutcomes.mutate({
+      ids: ids.slice(at, at + remoteOutcomeIdsLimit),
+    });
+}
+
+/*
+ * Takes up a subscription again once its Connection is open after it ended, stopped or errored. A dropped Connection
+ * loses no outcome: the destination offers every unacknowledged one again on the new subscription.
+ */
+function keepSubscribed(
+  connection: OpenConnection['connection'],
+  listen: (ended: () => void) => { unsubscribe: () => void },
+): () => void {
+  let failed = false;
+
+  const ended = (): void => {
+    failed = true;
+  };
+
+  let subscription = listen(ended);
+
+  const stopWatching = connection.subscribe(() => {
+    if (!failed || connection.state() !== 'open') return;
+
+    subscription.unsubscribe();
+    failed = false;
+    subscription = listen(ended);
+  });
+
+  return (): void => {
+    stopWatching();
+    subscription.unsubscribe();
+  };
+}
+
+function carryOutcomes(carrier: Carrier): () => void {
+  const { peer } = carrier;
+
+  return keepSubscribed(peer.connection, (ended) =>
+    peer.client.operations.remoteOutcomes.subscribe(undefined, {
+      onError: ended,
+      onComplete: ended,
+      onStopped: ended,
+      onData(offered) {
+        // A failed handover is offered again by the destination.
+        void carry(carrier, offered).catch(() => {});
+      },
+    }),
+  );
+}
+
 // Listen on the App's own Server even when its Screens show a paired Server.
 export function PairedOperationRelay(props: RelayProps): null {
   const local = props.connections.get(ownServerId);
@@ -237,13 +326,7 @@ export function PairedOperationRelay(props: RelayProps): null {
     if (!local || typeof globalThis.window?.argo?.links?.onOpen !== 'function')
       return;
 
-    let failed = false;
-
-    const ended = (): void => {
-      failed = true;
-    };
-
-    const listen = (): { unsubscribe: () => void } =>
+    return keepSubscribed(local.connection, (ended) =>
       local.client.operations.pairedRequests.subscribe(undefined, {
         // A subscription that ends, stops or errors must be taken up again once the Connection is open.
         onError: ended,
@@ -261,23 +344,29 @@ export function PairedOperationRelay(props: RelayProps): null {
             )
             .catch(() => {});
         },
-      });
+      }),
+    );
+  }, [local]);
 
-    let subscription = listen();
+  const { connections, servers } = props;
 
-    const stopWatching = local.connection.subscribe(() => {
-      if (!failed || local.connection.state() !== 'open') return;
+  // Each paired Connection carries its Server's outcomes home; a changed list takes them up again.
+  useEffect(() => {
+    if (!local || typeof globalThis.window?.argo?.links?.onOpen !== 'function')
+      return;
 
-      subscription.unsubscribe();
-      failed = false;
-      subscription = listen();
+    const stops = servers.flatMap((held) => {
+      const peer = held.serverDevice ? undefined : connections.get(held.id);
+
+      return peer && peer !== local
+        ? [carryOutcomes({ serverId: held.id, peer, local })]
+        : [];
     });
 
     return (): void => {
-      stopWatching();
-      subscription.unsubscribe();
+      for (const stop of stops) stop();
     };
-  }, [local]);
+  }, [local, connections, servers]);
 
   return null;
 }

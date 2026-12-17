@@ -12,11 +12,15 @@ import {
   ForwardedOperation,
   PairedServerEvent,
   PairedServerReply,
+  RemoteOutcome,
+  RemoteOutcomeIds,
+  RemoteOutcomes,
 } from '@repo/contracts/operations/paired-servers';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import {
   authenticatedAppProcedure,
+  pairedAppProcedure,
   publicProcedure,
   routerFactory,
   router,
@@ -27,10 +31,17 @@ import {
 import type { OperationInstructions } from './instructions';
 import type { Operations } from './operations';
 import type { PairedServerRelay } from './paired-servers';
+import type { RemoteFollowThroughPorts } from './remote-follow-through';
 import type { OperationRunner } from './runner';
 
+type PairedServerRouterInput = {
+  relay: PairedServerRelay;
+  runner: OperationRunner;
+  follow: RemoteFollowThroughPorts;
+};
+
 const pairedServerRouter = routerFactory(
-  ({ relay, runner }: { relay: PairedServerRelay; runner: OperationRunner }) =>
+  ({ relay, runner, follow }: PairedServerRouterInput) =>
     router({
       pairedRequests: serverDeviceAppProcedure
         .output(zAsyncIterable({ yield: PairedServerEvent }))
@@ -51,8 +62,23 @@ const pairedServerRouter = routerFactory(
                 'A forwarded Operation requires a live paired Connection',
             });
 
-          return runner.runForwarded(input);
+          return runner.runForwarded(input, ctx.identity.deviceId);
         }),
+      // Destination (ADR-0071): a Paired Device's App takes the outcomes it carried Prompts for.
+      remoteOutcomes: pairedAppProcedure
+        .output(zAsyncIterable({ yield: z.array(RemoteOutcome) }))
+        .subscription(({ ctx, signal }) =>
+          follow.offers(ctx.identity.deviceId, signal ?? ctx.connection.signal),
+        ),
+      acknowledgeRemoteOutcomes: pairedAppProcedure
+        .input(RemoteOutcomeIds)
+        .mutation(({ ctx, input }) =>
+          follow.acknowledge(ctx.identity.deviceId, input.ids),
+        ),
+      // Originating Server: the App on this Server's Device hands over a paired Server's outcomes.
+      acceptRemoteOutcomes: serverDeviceAppProcedure
+        .input(RemoteOutcomes)
+        .mutation(({ input }) => follow.accept(input.serverId, input.outcomes)),
     }),
 );
 
@@ -107,16 +133,23 @@ type OperationsRouterInput = {
   operations: Operations;
   runner: OperationRunner;
   relay: PairedServerRelay;
+  follow: RemoteFollowThroughPorts;
   instructions: OperationInstructions;
 };
 
 export const createOperationsRouter = routerFactory(
-  ({ operations, instructions, relay, runner }: OperationsRouterInput) =>
+  ({
+    operations,
+    instructions,
+    relay,
+    runner,
+    follow,
+  }: OperationsRouterInput) =>
     mergeRouters(
       discoveryRouter(operations),
       instructionsRouter(instructions),
       executionRouter(operations),
       waitingRouter(operations),
-      pairedServerRouter({ relay, runner }),
+      pairedServerRouter({ relay, runner, follow }),
     ),
 );

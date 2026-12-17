@@ -16,6 +16,12 @@ import {
   type StartingDevice,
 } from '../sessions';
 import { requireAppCaller, requireAppRunAllowed } from './app-only';
+import {
+  addStarterTurn,
+  remoteStarterOf,
+  type FollowThroughPorts,
+  forwardRecorded,
+} from './forwarded-follow-through';
 import { newSession, requireForwarded } from './forwarded-policy';
 import {
   answer,
@@ -90,7 +96,7 @@ type RunnerPorts = {
   screenSight: ScreenSight;
   // The Device an App's Connection proved, as a Session it starts records it.
   startingDevice: (identity: RpcIdentity) => StartingDevice | undefined;
-};
+} & FollowThroughPorts;
 
 // Every caller runs an Operation here; its kind picks its steps before the implementation runs and its result is parsed.
 export class OperationRunner {
@@ -193,14 +199,19 @@ export class OperationRunner {
     if (operation.id === newSession && run.kind === 'session')
       operation.starterSessionId = run.sessionId;
 
+    addStarterTurn(run, operation, this.ports);
+
     requireForwarded(operation);
 
-    return this.ports.relay
-      .request({ type: 'run', server, operation })
+    return forwardRecorded(this.ports, server, operation)
       .then((result) => parseRemoteOperationResult(id.data, params, result))
       .then(answer);
   }
-  public async runForwarded(operation: ForwardedOperation): Promise<Json> {
+  // The Paired Device whose Connection carried the call; a Follow-through's outcome goes back only to it.
+  public async runForwarded(
+    operation: ForwardedOperation,
+    deviceId: string,
+  ): Promise<Json> {
     const { id, params, caller } = operation;
 
     requireForwarded(operation);
@@ -222,6 +233,7 @@ export class OperationRunner {
             sender: {
               type: 'remote-agent',
               title: 'Agent on a paired Server',
+              ...remoteStarterOf(operation, deviceId),
             },
           }
         : { ...userOrigin, startedFrom: { type: 'paired-server' } };

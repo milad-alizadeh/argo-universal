@@ -332,6 +332,14 @@ _Avoid_: Switch provider, transfer, fork, Apple Handoff
 A Session that another Session started through an Operation, such as `session.create`. It is a full Session: the person, its starter or any other Session can prompt it. It is listed nested under its starter in the Sessions list, and it is not one of the starter's Agents, so it is never in the Workbench or Inspector. The code calls the link `startedBySessionId`. It runs in a new worktree, in the main checkout, or, when its starter passes the `starter` Checkout, in its starter's own Checkout, which it borrows and never owns (ADR-0008).
 _Avoid_: Agent, Subagent, child Session, delegated Session
 
+**Follow-through**:
+A starter's opt-in, for one delegated Prompt, to have the outcome of the Turn that receives it queued back in the starter as a delegated result (ADR-0054). Stop, archive and an explicit close revoke it. It crosses Servers when the Started Session runs on a Paired Server: the destination keeps a **Remote starter** for that Turn and the desktop App carries the outcome home (ADR-0071).
+_Avoid_: Callback, subscription, watch
+
+**Remote starter**:
+The record a Server keeps of a Session on another Server that started or prompted one of its Sessions with Follow-through: the Paired Device whose Connection carried the Prompt, the starter Session and the starter's Turn. It holds each outcome until that Device's App acknowledges it.
+_Avoid_: Remote parent, origin Session
+
 **Background Task**:
 A command an Agent started in the background, which keeps running while the Turn goes on. The owner renamed Shell to Background Task on 2026-11-02; the code still says `Shell`. It is never a Run or a Terminal.
 _Avoid_: Shell, terminal (that is a Terminal), process

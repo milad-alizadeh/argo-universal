@@ -100,6 +100,7 @@ it('tells an App which Server it is connected to', async () => {
   await expect(app.client.navigation.server.query()).resolves.toEqual({
     serverId,
     remoteStarter: true,
+    remoteFollowThrough: true,
   });
 });
 

@@ -1,5 +1,8 @@
 import { SessionNewOutput } from '@repo/contracts';
-import type { PairedServerEvent } from '@repo/contracts/operations/paired-servers';
+import type {
+  PairedServerEvent,
+  RemoteOutcome,
+} from '@repo/contracts/operations/paired-servers';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { currentPluginSurface } from '@repo/contracts/plugins/kit';
 import {
@@ -264,6 +267,183 @@ it('renames, archives and restores a Session on the destination Server', async (
   );
 }, 30_000);
 
+const starterText = 'Delegate to the paired Server';
+
+const remoteExcerpt = 'Remote review complete. No findings.';
+
+it('queues a destination Turn’s outcome in the starter once, even when the App’s Connection drops before it acknowledges', async () => {
+  const starterGate = Promise.withResolvers<void>();
+  const sourceGate = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    starterGate.resolve();
+    sourceGate.resolve();
+  });
+
+  const local = await delegationJourney({
+    replies: [
+      {
+        prompt: starterText,
+        steps: [{ type: 'gate', waitFor: starterGate.promise }],
+      },
+    ],
+  });
+
+  const remote = await startAcpEngine({
+    steps: [],
+    responses: {
+      'session/prompt': [
+        {
+          steps: [
+            { type: 'gate', waitFor: sourceGate.promise },
+            {
+              type: 'update',
+              update: {
+                sessionUpdate: 'agent_message_chunk',
+                messageId: 'remote-review',
+                content: { type: 'text', text: remoteExcerpt },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  const { app, paired, serverId } = await connectPairedRelay(
+    local.host.url,
+    remote,
+  );
+
+  publishCliAddress(local.host);
+  const mcp = await connectMcp(local.host.home, local.caller.token);
+  const starterId = local.caller.sessionId;
+
+  await local.host.caller.session.prompt({
+    sessionId: starterId,
+    prompt: [{ type: 'text', text: starterText }],
+  });
+
+  const { sessionId } = SessionNewOutput.parse(
+    await runOver(mcp)({
+      id: sessionNewOperation,
+      params: {
+        ...emptySessionInput,
+        server: serverId,
+        followThrough: true,
+        prompt: [{ type: 'text', text: 'Review on the destination' }],
+      },
+    }),
+  );
+
+  // The first carrier hands the outcome over, then its Connection drops before it acknowledges.
+  const firstOffer = Promise.withResolvers<RemoteOutcome[]>();
+
+  const dropping = paired.caller.operations.remoteOutcomes.subscribe(
+    undefined,
+    { onData: (offered) => firstOffer.resolve(offered) },
+  );
+
+  sourceGate.resolve();
+  const offered = await firstOffer.promise;
+
+  dropping.unsubscribe();
+  expect(offered).toMatchObject([
+    {
+      starterSessionId: starterId,
+      outcome: { sourceSessionId: sessionId, excerpt: remoteExcerpt },
+    },
+  ]);
+
+  // A Server the starter never delegated to cannot queue an outcome in it.
+  await app.client.operations.acceptRemoteOutcomes.mutate({
+    serverId: 'another-server',
+    outcomes: offered.map((outcome) => ({ ...outcome, id: 'forged' })),
+  });
+  await app.client.operations.acceptRemoteOutcomes.mutate({
+    serverId,
+    outcomes: offered,
+  });
+
+  // The next subscription is offered the unacknowledged outcome again; handing it over twice queues it once.
+  const carried = Promise.withResolvers<void>();
+
+  const carrier = paired.caller.operations.remoteOutcomes.subscribe(undefined, {
+    onData(again) {
+      void app.client.operations.acceptRemoteOutcomes
+        .mutate({ serverId, outcomes: again })
+        .then(() =>
+          paired.caller.operations.acknowledgeRemoteOutcomes.mutate({
+            ids: again.map(({ id }) => id),
+          }),
+        )
+        .then(carried.resolve, carried.reject);
+    },
+  });
+
+  onTestFinished(() => carrier.unsubscribe());
+  await carried.promise;
+
+  await expect
+    .poll(
+      async () =>
+        (await local.host.caller.session.get({ sessionId: starterId }))
+          .promptQueue.items,
+    )
+    .toEqual([
+      expect.objectContaining({
+        sender: expect.objectContaining({
+          sessionId,
+          resultPreview: { title: expect.any(String), excerpt: remoteExcerpt },
+        }),
+      }),
+    ]);
+
+  starterGate.resolve();
+  await expect
+    .poll(async () => {
+      const feed = await local.host.caller.feed.page({
+        sessionId: starterId,
+        direction: 'tail',
+      });
+
+      return feed.rows.filter(
+        (row) =>
+          row.sessionUpdate === 'prompt_message' &&
+          row._meta.argo.sender.type === 'session' &&
+          row._meta.argo.sender.delegatedResult,
+      );
+    })
+    .toEqual([
+      expect.objectContaining({
+        content: [
+          expect.objectContaining({
+            text: expect.stringContaining(remoteExcerpt),
+          }),
+        ],
+      }),
+    ]);
+
+  // Follow-through on a later Prompt reaches only a Session the same starter started there.
+  await expect(
+    paired.caller.operations.runForwarded.mutate({
+      id: 'session.prompt',
+      caller: 'session',
+      starterSessionId: 'another-starter',
+      starterTurnId: 'another-turn',
+      params: {
+        sessionId,
+        followThrough: true,
+        prompt: [{ type: 'text', text: 'Not yours to follow' }],
+      },
+    }),
+  ).rejects.toThrow('delegating a Prompt to its own Started Session');
+
+  process.stdout.write(
+    `Session ${starterId} queued the outcome of Session ${sessionId} on Server ${serverId}\n`,
+  );
+}, 30_000);
+
 // Runs an Operation over MCP and answers its result, failing the test on an error.
 const runOver =
   (mcp: Awaited<ReturnType<typeof connectMcp>>) =>
@@ -391,7 +571,7 @@ async function expectPairedPolicies(
       caller: 'session',
       params: { ...emptySessionInput, followThrough: true },
     }),
-  ).rejects.toThrow('Follow-through requires Sessions on one Server');
+  ).rejects.toThrow('Follow-through requires a running Session caller');
   await expect(
     app.client.operations.runForwarded.mutate({
       id: sessionListOperation,

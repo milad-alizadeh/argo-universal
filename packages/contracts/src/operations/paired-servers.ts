@@ -36,6 +36,43 @@ export const ForwardedOperation = z.strictObject({
   params: z.json(),
   caller: z.enum(['session', 'user']),
   starterSessionId: z.string().min(1).optional(),
+  // The starter's running Turn when it passed `followThrough: true` (ADR-0071).
+  starterTurnId: z.string().min(1).optional(),
+});
+
+// How much of a delegated Turn's last Agent message its outcome carries.
+export const delegatedExcerptLimit = 1600;
+
+// The most outcomes one acknowledgement names.
+export const remoteOutcomeIdsLimit = 100;
+
+// One delegated Turn's outcome, as ADR-0054 delivers it; the excerpt is the last Agent message, cut short.
+export const DelegatedOutcomeRecord = z.strictObject({
+  sourceSessionId: z.string().min(1),
+  turnId: z.string().min(1),
+  stopReason: z.string().nullable(),
+  error: z.json().nullable(),
+  messageId: z.string().optional(),
+  excerpt: z.string().max(delegatedExcerptLimit).optional(),
+});
+
+// A Remote starter's outcome a destination offers to the Paired Device whose Connection carried the Prompt.
+export const RemoteOutcome = z.strictObject({
+  id: z.string().min(1),
+  starterSessionId: z.string().min(1),
+  starterTurnId: z.string().min(1),
+  title: z.string().min(1),
+  outcome: DelegatedOutcomeRecord,
+});
+
+// What the App hands its own Server: the outcomes, under the id of the paired Connection that offered them.
+export const RemoteOutcomes = z.strictObject({
+  serverId: z.string().min(1),
+  outcomes: z.array(RemoteOutcome),
+});
+
+export const RemoteOutcomeIds = z.strictObject({
+  ids: z.array(z.string().min(1)).min(1).max(remoteOutcomeIdsLimit),
 });
 
 export const PairedServerRequest = z.discriminatedUnion('type', [
@@ -67,6 +104,12 @@ export const PairedServerReply = z.strictObject({
 });
 
 export type ForwardedOperation = z.infer<typeof ForwardedOperation>;
+
+export type DelegatedOutcomeRecord = z.infer<typeof DelegatedOutcomeRecord>;
+
+export type RemoteOutcome = z.infer<typeof RemoteOutcome>;
+
+export type RemoteOutcomes = z.infer<typeof RemoteOutcomes>;
 
 export type PairedServers = z.infer<typeof PairedServers>;
 
