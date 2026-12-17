@@ -39,8 +39,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// One control-link text frame, as GPT-Live sends it.
 type Call = {
+  // One control-link text frame, as GPT-Live sends it.
   frame: (frame: string) => void;
   happen: (happening: SessionHappening) => void;
   spoken: () => string[];

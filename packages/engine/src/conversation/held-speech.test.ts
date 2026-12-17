@@ -317,3 +317,23 @@ it('drops held speech when the call ends during a voice turn', () => {
 
   expect(said).toEqual([]);
 });
+
+it('still hands over a result that went stale, so its question is tracked', () => {
+  const { held, said } = holding();
+  const handedOver = vi.fn();
+
+  held.heard(partial('Let me explain'));
+  held.say(result('Should I run the checks?'), handedOver);
+
+  for (let waited = 0; waited < staleMs; waited += 1000) {
+    held.heard(partial('and'));
+    vi.advanceTimersByTime(1000);
+  }
+
+  held.heard(completed('Let me explain.'));
+  vi.advanceTimersByTime(quietMs);
+  expect(handedOver).toHaveBeenCalledOnce();
+  expect(said).toEqual([
+    { kind: 'tell', text: 'Should I run the checks?', delivery: 'background' },
+  ]);
+});

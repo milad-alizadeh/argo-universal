@@ -17,7 +17,7 @@ export const heldSpeechTiming = {
 const answersVoice = (say: VoiceSay): boolean =>
   say.kind === 'reply' || say.kind === 'image';
 
-// What waits only for the person, never for the voice: the answer to their own request, a Permission request, and urgent news.
+// What waits only for the person, never for the voice: the Agent's answer to a voice request, a Permission request, and urgent news.
 const isUrgent = (say: VoiceSay): boolean => {
   switch (say.kind) {
     case 'permission':
@@ -51,7 +51,7 @@ type Held = {
 export class HeldSpeech {
   private readonly held: Held[] = [];
   // Set while the person is in their turn or the quiet after it.
-  private person: ReturnType<typeof setTimeout> | undefined;
+  private personHold: ReturnType<typeof setTimeout> | undefined;
   // Set while a voice turn is open; it ends the turn when the voice goes the stall cap without a word.
   private voiceStall: ReturnType<typeof setTimeout> | undefined;
   // Set during the quiet after a voice turn.
@@ -105,10 +105,10 @@ export class HeldSpeech {
 
   // The Conversation ended: nothing held is said. The Agent's words are in the Feed.
   public close(): void {
-    clearTimeout(this.person);
+    clearTimeout(this.personHold);
     clearTimeout(this.voiceStall);
     clearTimeout(this.voiceQuiet);
-    this.person = undefined;
+    this.personHold = undefined;
     this.voiceStall = undefined;
     this.voiceQuiet = undefined;
     this.held.length = 0;
@@ -136,31 +136,33 @@ export class HeldSpeech {
   }
 
   private holdForPerson(ms: number): void {
-    clearTimeout(this.person);
-    this.person = setTimeout(() => {
-      this.person = undefined;
+    clearTimeout(this.personHold);
+    this.personHold = setTimeout(() => {
+      this.personHold = undefined;
       this.release();
     }, ms);
   }
 
   private mayDeliver({ urgent }: Held): boolean {
-    if (this.person !== undefined) return false;
+    if (this.personHold !== undefined) return false;
 
     return (
       urgent || (this.voiceStall === undefined && this.voiceQuiet === undefined)
     );
   }
 
-  // Says what may be said now, in the order it came; news that waited too long becomes background.
+  // Says what may be said now, in the order it came; urgent words can pass news still held for the voice. News that waited too long becomes background.
   private release(): void {
     const ready = this.held.filter((held) => this.mayDeliver(held));
 
     for (const held of ready) {
       this.held.splice(this.held.indexOf(held), 1);
 
-      if (!held.urgent && Date.now() - held.at >= heldSpeechTiming.staleMs)
-        this.speak(asBackground(held.say));
-      else this.deliver(held);
+      this.deliver(
+        !held.urgent && Date.now() - held.at >= heldSpeechTiming.staleMs
+          ? { ...held, say: asBackground(held.say) }
+          : held,
+      );
     }
   }
 

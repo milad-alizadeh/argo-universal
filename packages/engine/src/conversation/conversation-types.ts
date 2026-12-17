@@ -31,7 +31,7 @@ export type VoiceSay =
       kind: 'tell';
       text: string;
       delivery: VoiceDelivery;
-      // Said at once even while the person speaks, such as a failure or a Session waiting on them.
+      // Waits only for the person, never for the voice, such as a failure or a Session waiting on them.
       urgent?: boolean;
     }
   | {
