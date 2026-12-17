@@ -68,9 +68,11 @@ export const ParallelCallsSecondAgent: Story = {
     await expect(running).not.toHaveTextContent(
       secondAgent.recorded.later.title,
     );
+
     const read = within(completed).getByRole('button', {
       name: `Read ${secondAgent.read}`,
     });
+
     await expect(read).toBeVisible();
     await userEvent.click(read);
     await expect(
