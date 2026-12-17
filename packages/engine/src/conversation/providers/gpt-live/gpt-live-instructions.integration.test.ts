@@ -52,6 +52,16 @@ describe('What a GPT-Live call is told', () => {
     );
   });
 
+  it('tells the voice to stay silent through a pause mid-sentence', async () => {
+    const told = await instructionsSent({});
+
+    expect(told).toMatch(/pause mid-sentence[^.]*stay silent/i);
+    expect(told).toMatch(/never fill a pause[^.]*"mm-hmm"/i);
+    expect(told).toMatch(
+      /hand a request over only once the person has finished/i,
+    );
+  });
+
   it('tells the voice to hand a "stop" over as it was said', async () => {
     const told = await instructionsSent({});
 

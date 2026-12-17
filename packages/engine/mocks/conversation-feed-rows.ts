@@ -1,5 +1,6 @@
 import type { SessionUpdate } from '@repo/contracts';
 import { expect } from 'vitest';
+import { heldSpeechTiming } from '../src/conversation/held-speech';
 import {
   startConversationWork,
   type ConversationWork,
@@ -66,5 +67,10 @@ export async function untilHandedOver(
 ): Promise<void> {
   work.provider.call.requestWork('r1', request);
   await expect.poll(work.turnEnds).toHaveLength(2);
-  await expect.poll(() => handedOver(work, answer)).toBe(true);
+  // The answer waits for the quiet after the person's words.
+  await expect
+    .poll(() => handedOver(work, answer), {
+      timeout: heldSpeechTiming.quietMs + 2000,
+    })
+    .toBe(true);
 }

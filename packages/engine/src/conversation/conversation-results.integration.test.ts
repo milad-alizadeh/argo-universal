@@ -42,7 +42,7 @@ const askAndWaitForEnd = async (work: ConversationWork): Promise<void> => {
 };
 
 // What the voice is told waits for the person's silence after they speak (#2811).
-const afterSilence = { timeout: heldSpeechTiming.silenceMs + 2000 };
+const afterSilence = { timeout: heldSpeechTiming.quietMs + 2000 };
 
 describe('what the Agent says goes back to the voice', () => {
   it.each(['[COMPLETE] All green', 'All green'])(
@@ -90,7 +90,7 @@ describe('what the Agent says goes back to the voice', () => {
       .poll(() => spoken(work), afterSilence)
       .toContain('Should we include Android?');
     expect(work.prompts).toHaveLength(4);
-  });
+  }, 15_000);
 
   it('answers the request at once, sends progress as background and the result as speech, and never Tool output', async () => {
     const work = await startConversationWork([
