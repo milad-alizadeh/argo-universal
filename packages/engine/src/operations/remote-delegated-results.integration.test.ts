@@ -3,6 +3,8 @@ import { currentPluginSurface } from '@repo/contracts/plugins/kit';
 import { expect, it, onTestFinished } from 'vitest';
 import { connectNavigationApp } from '#mocks/navigation-app';
 import { delegationJourney } from '#mocks/session-delegation';
+import { recordForwardedFollowThrough } from '../sessions/orchestration/remote-follow-through';
+import { writeJobs } from '../storage';
 
 const starterText = 'Delegate to a paired Server';
 
@@ -41,6 +43,11 @@ async function runningStarter(): Promise<{
   });
 
   const starterTurnId = activeTurnId ?? '';
+
+  // The Prompt to the paired Server 'mini' went out with Follow-through.
+  writeJobs(host.database, [
+    recordForwardedFollowThrough('mini', starterTurnId),
+  ]);
 
   const app = connectNavigationApp(host.url, currentPluginSurface('desktop'));
 
@@ -112,6 +119,23 @@ it('drops an outcome whose starter closed Follow-through, and still accepts the 
       outcomes: [outcome(starterId, starterTurnId)],
     }),
   ).resolves.toBeUndefined();
+
+  // Longer than the delegated results' coalescing, so a stored outcome would have reached the queue.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(
+    (await journey.host.caller.session.get({ sessionId: starterId }))
+      .promptQueue.items,
+  ).toEqual([]);
+}, 30_000);
+
+it('drops an outcome from a Server the starter Turn never delegated to', async () => {
+  const { journey, app, starterTurnId } = await runningStarter();
+  const starterId = journey.caller.sessionId;
+
+  await app.client.operations.acceptRemoteOutcomes.mutate({
+    serverId: 'another-server',
+    outcomes: [outcome(starterId, starterTurnId)],
+  });
 
   // Longer than the delegated results' coalescing, so a stored outcome would have reached the queue.
   await new Promise((resolve) => setTimeout(resolve, 300));

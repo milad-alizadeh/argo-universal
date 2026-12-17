@@ -1,4 +1,7 @@
-import type { PairedServerRequest } from '@repo/contracts/operations/paired-servers';
+import type {
+  ForwardedOperation,
+  PairedServerRequest,
+} from '@repo/contracts/operations/paired-servers';
 import { expect, it, vi } from 'vitest';
 import type { ConnectionState } from '#features/connection';
 import { answerRequest, type PairedPeer } from './paired-operation-relay.web';
@@ -113,16 +116,18 @@ it('reports a refusal as the Server’s own reason, not as a busy Device', async
   expect(discover).toHaveBeenCalledTimes(1);
 });
 
+const delegatedOperation: ForwardedOperation = {
+  id: 'session.new',
+  params: { followThrough: true },
+  caller: 'session',
+  starterSessionId: 'starter',
+  starterTurnId: 'turn',
+};
+
 const delegated: PairedServerRequest = {
   type: 'run',
   server: 'mini',
-  operation: {
-    id: 'session.new',
-    params: { followThrough: true },
-    caller: 'session',
-    starterSessionId: 'starter',
-    starterTurnId: 'turn',
-  },
+  operation: delegatedOperation,
 };
 
 it('refuses Follow-through to a Server that cannot report its outcome back, without forwarding', async () => {
@@ -155,8 +160,5 @@ it('forwards Follow-through with its starter Turn to a Server that reports outco
     ok: true,
     result: null,
   });
-  expect(forward).toHaveBeenCalledWith(
-    delegated.type === 'run' ? delegated.operation : undefined,
-    expect.any(Number),
-  );
+  expect(forward).toHaveBeenCalledWith(delegatedOperation, expect.any(Number));
 });

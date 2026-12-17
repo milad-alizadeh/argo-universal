@@ -177,6 +177,24 @@ export const remoteStarterTurn = snakeCase.table(
   ],
 );
 
+// A starter Turn that forwarded Follow-through to a paired Server; only that Server's outcome for it is taken (ADR-0071).
+export const forwardedFollowThrough = snakeCase.table(
+  'forwarded_follow_through',
+  {
+    id: text().primaryKey(),
+    starterTurnId: text()
+      .notNull()
+      .references(() => turn.id, { onDelete: 'cascade' }),
+    server: text().notNull(),
+  },
+  (table) => [
+    index('forwarded_follow_through_turn_index').on(
+      table.starterTurnId,
+      table.server,
+    ),
+  ],
+);
+
 // A delegated Turn's outcome that a paired Server handed over for one of this Server's starters, and its delivery receipt.
 export const remoteDelegatedResult = snakeCase.table(
   'remote_delegated_result',

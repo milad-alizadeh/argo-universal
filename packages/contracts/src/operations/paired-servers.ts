@@ -40,6 +40,12 @@ export const ForwardedOperation = z.strictObject({
   starterTurnId: z.string().min(1).optional(),
 });
 
+// How much of a delegated Turn's last Agent message its outcome carries.
+export const delegatedExcerptLimit = 1600;
+
+// The most outcomes one acknowledgement names.
+export const remoteOutcomeIdsLimit = 100;
+
 // One delegated Turn's outcome, as ADR-0054 delivers it; the excerpt is the last Agent message, cut short.
 export const DelegatedOutcomeRecord = z.strictObject({
   sourceSessionId: z.string().min(1),
@@ -47,7 +53,7 @@ export const DelegatedOutcomeRecord = z.strictObject({
   stopReason: z.string().nullable(),
   error: z.json().nullable(),
   messageId: z.string().optional(),
-  excerpt: z.string().max(1600).optional(),
+  excerpt: z.string().max(delegatedExcerptLimit).optional(),
 });
 
 // A Remote starter's outcome a destination offers to the Paired Device whose Connection carried the Prompt.
@@ -59,13 +65,14 @@ export const RemoteOutcome = z.strictObject({
   outcome: DelegatedOutcomeRecord,
 });
 
+// What the App hands its own Server: the outcomes, under the id of the paired Connection that offered them.
 export const RemoteOutcomes = z.strictObject({
   serverId: z.string().min(1),
   outcomes: z.array(RemoteOutcome),
 });
 
 export const RemoteOutcomeIds = z.strictObject({
-  ids: z.array(z.string().min(1)).min(1).max(100),
+  ids: z.array(z.string().min(1)).min(1).max(remoteOutcomeIdsLimit),
 });
 
 export const PairedServerRequest = z.discriminatedUnion('type', [

@@ -5,6 +5,7 @@ import {
 import type { Database } from '@repo/db';
 import {
   closedFollowThrough,
+  forwardedFollowThrough,
   remoteDelegatedResult,
   remoteStarterTurn,
   session,
@@ -82,9 +83,34 @@ export function acknowledgeRemoteOutcomes(
   };
 }
 
-// Originating Server: whether the starter still takes this outcome; an archived starter or closed Turn drops it.
+// Originating Server: the starter Turn forwarded Follow-through to this paired Server.
+export function recordForwardedFollowThrough(
+  server: string,
+  starterTurnId: string,
+): WriterJob {
+  return {
+    describe: () => 'Record forwarded Follow-through',
+    commit: (tx) => {
+      tx.insert(forwardedFollowThrough)
+        .values({
+          id: JSON.stringify([server, starterTurnId]),
+          starterTurnId,
+          server,
+        })
+        .onConflictDoNothing()
+        .run();
+    },
+  };
+}
+
+/*
+ * Originating Server: whether the starter still takes this outcome. Only a Turn that forwarded Follow-through to this
+ * Server is answered, so no paired Server can queue text in a starter it was never asked by; an archived starter or a
+ * closed Turn drops it.
+ */
 function acceptsOutcome(
   tx: StorageTransaction,
+  server: string,
   { starterSessionId, starterTurnId }: RemoteOutcome,
 ): boolean {
   return !!tx
@@ -97,6 +123,7 @@ function acceptsOutcome(
         eq(turn.id, starterTurnId),
         isNull(session.archivedAt),
         sql`not exists (select 1 from ${closedFollowThrough} where ${closedFollowThrough.turnId} = ${turn.id})`,
+        sql`exists (select 1 from ${forwardedFollowThrough} where ${forwardedFollowThrough.starterTurnId} = ${turn.id} and ${forwardedFollowThrough.server} = ${server})`,
       ),
     )
     .get();
@@ -115,7 +142,7 @@ export function acceptRemoteOutcomes(
     describe: () => 'Store delegated results from a paired Server',
     commit: (tx) => {
       for (const outcome of outcomes) {
-        if (!acceptsOutcome(tx, outcome)) continue;
+        if (!acceptsOutcome(tx, server, outcome)) continue;
         tx.insert(remoteDelegatedResult)
           .values({
             id: remoteResultId(server, outcome.id),

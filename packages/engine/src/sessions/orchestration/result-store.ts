@@ -1,3 +1,4 @@
+import { delegatedExcerptLimit } from '@repo/contracts/operations/paired-servers';
 import type { Database } from '@repo/db';
 import {
   closedFollowThrough,
@@ -52,7 +53,7 @@ export function pendingDelegations(database: Database): PendingDelegation[] {
     .all();
 }
 
-const excerptLimit = 1600;
+const excerptLimit = delegatedExcerptLimit;
 
 type DelegatedOutcome = Pick<SettledDelegation, 'stopReason' | 'error'> & {
   sourceSessionId: string;

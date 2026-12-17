@@ -12,6 +12,7 @@ import {
   ForwardedOperation,
   PairedServerEvent,
   PairedServerReply,
+  RemoteOutcome,
   RemoteOutcomeIds,
   RemoteOutcomes,
 } from '@repo/contracts/operations/paired-servers';
@@ -19,6 +20,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import {
   authenticatedAppProcedure,
+  pairedAppProcedure,
   publicProcedure,
   routerFactory,
   router,
@@ -63,32 +65,16 @@ const pairedServerRouter = routerFactory(
           return runner.runForwarded(input, ctx.identity.deviceId);
         }),
       // Destination (ADR-0071): a Paired Device's App takes the outcomes it carried Prompts for.
-      remoteOutcomes: authenticatedAppProcedure
-        .output(zAsyncIterable({ yield: RemoteOutcomes }))
-        .subscription(async function* ({ ctx, signal }) {
-          if (ctx.identity.serverDevice)
-            throw new TRPCError({
-              code: 'FORBIDDEN',
-              message: 'Remote outcomes go to a Paired Device',
-            });
-
-          for await (const outcomes of follow.offers(
-            ctx.identity.deviceId,
-            signal ?? ctx.connection.signal,
-          ))
-            yield { serverId: follow.serverId, outcomes };
-        }),
-      acknowledgeRemoteOutcomes: authenticatedAppProcedure
+      remoteOutcomes: pairedAppProcedure
+        .output(zAsyncIterable({ yield: z.array(RemoteOutcome) }))
+        .subscription(({ ctx, signal }) =>
+          follow.offers(ctx.identity.deviceId, signal ?? ctx.connection.signal),
+        ),
+      acknowledgeRemoteOutcomes: pairedAppProcedure
         .input(RemoteOutcomeIds)
-        .mutation(({ ctx, input }) => {
-          if (ctx.identity.serverDevice)
-            throw new TRPCError({
-              code: 'FORBIDDEN',
-              message: 'Remote outcomes go to a Paired Device',
-            });
-
-          return follow.acknowledge(ctx.identity.deviceId, input.ids);
-        }),
+        .mutation(({ ctx, input }) =>
+          follow.acknowledge(ctx.identity.deviceId, input.ids),
+        ),
       // Originating Server: the App on this Server's Device hands over a paired Server's outcomes.
       acceptRemoteOutcomes: serverDeviceAppProcedure
         .input(RemoteOutcomes)

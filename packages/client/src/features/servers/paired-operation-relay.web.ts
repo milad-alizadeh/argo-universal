@@ -2,8 +2,9 @@ import type {
   ForwardedOperation,
   PairedServerAnswer,
   PairedServerRequest,
-  RemoteOutcomes,
+  RemoteOutcome,
 } from '@repo/contracts/operations/paired-servers';
+import { remoteOutcomeIdsLimit } from '@repo/contracts/operations/paired-servers';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { useEffect, useEffectEvent } from 'react';
 import type { ConnectionState, OpenConnection } from '#features/connection';
@@ -238,21 +239,27 @@ export async function answerRequest(
   }
 }
 
-// The most outcomes one acknowledgement names.
-const acknowledgementLimit = 100;
-
 // Hands a paired Server's Follow-through outcomes to the App's own Server, then acknowledges them (ADR-0071).
-async function carry(
-  peer: OpenConnection,
-  local: OpenConnection,
-  offered: RemoteOutcomes,
-): Promise<void> {
-  await local.client.operations.acceptRemoteOutcomes.mutate(offered);
-  const ids = offered.outcomes.map(({ id }) => id);
+type Carrier = {
+  serverId: string;
+  peer: OpenConnection;
+  local: OpenConnection;
+};
 
-  for (let at = 0; at < ids.length; at += acknowledgementLimit)
+// The Server id is the held Connection's, never one the paired Server claims for itself.
+async function carry(
+  { serverId, peer, local }: Carrier,
+  outcomes: RemoteOutcome[],
+): Promise<void> {
+  await local.client.operations.acceptRemoteOutcomes.mutate({
+    serverId,
+    outcomes,
+  });
+  const ids = outcomes.map(({ id }) => id);
+
+  for (let at = 0; at < ids.length; at += remoteOutcomeIdsLimit)
     await peer.client.operations.acknowledgeRemoteOutcomes.mutate({
-      ids: ids.slice(at, at + acknowledgementLimit),
+      ids: ids.slice(at, at + remoteOutcomeIdsLimit),
     });
 }
 
@@ -286,10 +293,9 @@ function keepSubscribed(
   };
 }
 
-function carryOutcomes(
-  peer: OpenConnection,
-  local: OpenConnection,
-): () => void {
+function carryOutcomes(carrier: Carrier): () => void {
+  const { peer } = carrier;
+
   return keepSubscribed(peer.connection, (ended) =>
     peer.client.operations.remoteOutcomes.subscribe(undefined, {
       onError: ended,
@@ -297,7 +303,7 @@ function carryOutcomes(
       onStopped: ended,
       onData(offered) {
         // A failed handover is offered again by the destination.
-        void carry(peer, local, offered).catch(() => {});
+        void carry(carrier, offered).catch(() => {});
       },
     }),
   );
@@ -352,7 +358,9 @@ export function PairedOperationRelay(props: RelayProps): null {
     const stops = servers.flatMap((held) => {
       const peer = held.serverDevice ? undefined : connections.get(held.id);
 
-      return peer && peer !== local ? [carryOutcomes(peer, local)] : [];
+      return peer && peer !== local
+        ? [carryOutcomes({ serverId: held.id, peer, local })]
+        : [];
     });
 
     return (): void => {

@@ -1,3 +1,4 @@
+import { DelegatedOutcomeRecord } from '@repo/contracts/operations/paired-servers';
 import {
   deliverQueuedPrompt,
   type PromptDelivery,
@@ -166,7 +167,7 @@ export class DelegatedResults {
         id: row.work.id,
         sourceSessionId: row.work.sourceId,
         title: open.queued(row.work.sourceId).title || 'Started Session',
-        outcome: delegatedOutcome(database, row),
+        outcome: DelegatedOutcomeRecord.parse(delegatedOutcome(database, row)),
       }));
   }
 
@@ -182,7 +183,7 @@ export class DelegatedResults {
         id,
         sourceSessionId,
         title,
-        outcome: JSON.parse(outcome) as DeliveredResult['outcome'],
+        outcome: DelegatedOutcomeRecord.parse(JSON.parse(outcome)),
       }));
   }
 
@@ -209,7 +210,7 @@ type DeliveredResult = {
   id: string;
   sourceSessionId: string;
   title: string;
-  outcome: { excerpt?: string } & Record<string, unknown>;
+  outcome: DelegatedOutcomeRecord;
 };
 
 function buildDelivery(results: DeliveredResult[]): PromptDelivery | undefined {

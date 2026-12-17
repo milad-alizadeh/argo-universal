@@ -16,7 +16,11 @@ import {
   type StartingDevice,
 } from '../sessions';
 import { requireAppCaller, requireAppRunAllowed } from './app-only';
-import { newSession, requireForwarded } from './forwarded-policy';
+import {
+  followThroughCallerRequired,
+  newSession,
+  requireForwarded,
+} from './forwarded-policy';
 import {
   answer,
   type CallerImplementations,
@@ -67,6 +71,9 @@ import { wireJson } from './wire-json';
 
 export type { AppRun, UserRun, SessionRun } from './implementations';
 
+const followThroughRefusal = (): TRPCError =>
+  new TRPCError({ code: 'BAD_REQUEST', message: followThroughCallerRequired });
+
 // The `argo` CLI's user token is the Server Device's own.
 const cliOrigin: SessionOrigin = {
   ...userOrigin,
@@ -92,6 +99,11 @@ type RunnerPorts = {
   startingDevice: (identity: RpcIdentity) => StartingDevice | undefined;
   // A calling Session's running Turn, which a forwarded Follow-through reports to (ADR-0071).
   runningTurn: (sessionId: string) => string | undefined;
+  // Remembers that a starter Turn forwarded Follow-through to a paired Server, so only that Server's outcome is taken.
+  recordForwardedFollowThrough: (
+    server: string,
+    starterTurnId: string,
+  ) => Promise<void>;
 };
 
 // Every caller runs an Operation here; its kind picks its steps before the implementation runs and its result is parsed.
@@ -200,8 +212,7 @@ export class OperationRunner {
 
     requireForwarded(operation);
 
-    return this.ports.relay
-      .request({ type: 'run', server, operation })
+    return this.forward(server, operation)
       .then((result) => parseRemoteOperationResult(id.data, params, result))
       .then(answer);
   }
@@ -209,19 +220,25 @@ export class OperationRunner {
   private forwardedFollowThrough(
     run: UserRun | SessionRun,
   ): Pick<ForwardedOperation, 'starterSessionId' | 'starterTurnId'> {
-    const starterTurnId =
-      run.kind === 'session'
-        ? this.ports.runningTurn(run.sessionId)
-        : undefined;
+    if (run.kind !== 'session') throw followThroughRefusal();
+    const starterTurnId = this.ports.runningTurn(run.sessionId);
 
-    if (run.kind !== 'session' || !starterTurnId)
-      throw new TRPCError({
-        code: 'BAD_REQUEST',
-        message:
-          'Follow-through requires a running Session caller delegating a Prompt to its own Started Session.',
-      });
+    if (!starterTurnId) throw followThroughRefusal();
 
     return { starterSessionId: run.sessionId, starterTurnId };
+  }
+  // Recorded before the Prompt leaves, so an outcome that comes back at once is already expected.
+  private async forward(
+    server: string,
+    operation: ForwardedOperation,
+  ): Promise<Json> {
+    if (operation.starterTurnId)
+      await this.ports.recordForwardedFollowThrough(
+        server,
+        operation.starterTurnId,
+      );
+
+    return this.ports.relay.request({ type: 'run', server, operation });
   }
   // The Paired Device whose Connection carried the call; a Follow-through's outcome goes back only to it.
   public async runForwarded(
@@ -232,6 +249,7 @@ export class OperationRunner {
 
     requireForwarded(operation);
 
+    // requireForwarded lets a starter Turn through only with `followThrough: true`.
     const followThrough =
       starterSessionId && starterTurnId
         ? { deviceId, starterSessionId, starterTurnId }

@@ -34,6 +34,7 @@ import {
 import {
   acceptRemoteOutcomes,
   acknowledgeRemoteOutcomes,
+  recordForwardedFollowThrough,
   remoteOutcomeOffers,
 } from './orchestration/remote-follow-through';
 import { DelegatedResults } from './orchestration/results';
@@ -139,6 +140,14 @@ export class Sessions {
     ids: readonly string[],
   ): Promise<void> {
     return this.sources.open.write(acknowledgeRemoteOutcomes(deviceId, ids));
+  }
+  public recordForwardedFollowThrough(
+    server: string,
+    starterTurnId: string,
+  ): Promise<void> {
+    return this.sources.open.write(
+      recordForwardedFollowThrough(server, starterTurnId),
+    );
   }
   // Originating Server: a paired Server's outcomes, stored once each and queued in their starters.
   public acceptRemoteOutcomes(
@@ -246,9 +255,7 @@ export class Sessions {
       return sender;
 
     const starterTurnId =
-      sender.type === 'session'
-        ? this.sources.open.context(sender.sessionId)?.activeTurnId
-        : null;
+      sender.type === 'session' ? this.runningTurn(sender.sessionId) : null;
 
     if (sender.type !== 'session' || !allowed || !starterTurnId)
       throw new TRPCError({

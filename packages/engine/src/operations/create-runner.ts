@@ -24,6 +24,8 @@ export function createRunner(
     screenSight: deps.screenSight,
     startingDevice: (identity) => startingDevice(deps.database, identity),
     runningTurn: (sessionId) => deps.sessions.runningTurn(sessionId),
+    recordForwardedFollowThrough: (server, starterTurnId) =>
+      deps.sessions.recordForwardedFollowThrough(server, starterTurnId),
     requireClearTarget: (sessionId) =>
       deps.sessions.requireClearTarget(sessionId),
     listForOperation: (params) => deps.sessions.listForOperation(params),

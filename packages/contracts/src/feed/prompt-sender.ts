@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import { sessionColumns } from '../columns';
 
+// A Remote starter's Follow-through (ADR-0071): who carried the Prompt and the starter Turn it reports to.
+export const RemoteStarter = z.strictObject({
+  deviceId: z.string().min(1),
+  starterSessionId: z.string().min(1),
+  starterTurnId: z.string().min(1),
+});
+
+export type RemoteStarter = z.infer<typeof RemoteStarter>;
+
 const sessionSender = {
   type: z.literal('session'),
   sessionId: sessionColumns.shape.id,
@@ -54,14 +63,7 @@ export const SentPromptSender = z.union([
   z.strictObject({
     type: z.literal('remote-agent'),
     title: z.literal('Agent on a paired Server'),
-    // A Remote starter's Follow-through (ADR-0071): who carried the Prompt and the starter Turn it reports to.
-    followThrough: z
-      .strictObject({
-        deviceId: z.string().min(1),
-        starterSessionId: z.string().min(1),
-        starterTurnId: z.string().min(1),
-      })
-      .optional(),
+    followThrough: RemoteStarter.optional(),
   }),
   // The Conversation (ADR-0064): its Prompts are stored and never drawn.
   z.strictObject({ type: z.literal('conversation') }),

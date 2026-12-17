@@ -7,6 +7,9 @@ import { validateParams } from './params';
 
 export const newSession = 'session.new';
 
+export const followThroughCallerRequired =
+  'Follow-through requires a running Session caller delegating a Prompt to its own Started Session.';
+
 // What a forwarded Operation may carry: both Servers check it, so the origin refuses before it relays.
 export function requireForwarded({
   id,
@@ -30,15 +33,21 @@ export function requireForwarded({
     });
 
   // Follow-through crosses Servers only with the starter and the running Turn its outcome reports to (ADR-0071).
+  const followThrough = 'followThrough' in input && !!input.followThrough;
+
   if (
-    'followThrough' in input &&
-    input.followThrough &&
+    followThrough &&
     !(caller === 'session' && starterSessionId && starterTurnId)
   )
     throw new TRPCError({
       code: 'BAD_REQUEST',
-      message:
-        'Follow-through requires a running Session caller delegating a Prompt to its own Started Session.',
+      message: followThroughCallerRequired,
+    });
+
+  if (starterTurnId && !followThrough)
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'A starter Turn is forwarded only with Follow-through',
     });
 
   if ('checkout' in input && input.checkout?.type === 'starter')

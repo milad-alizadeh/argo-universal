@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "662941a0-bdd3-4723-a0f1-96826023334c",
+  "id": "b049d317-383d-494a-b020-017896ded3bd",
   "prevIds": [
     "7c001e82-3835-49ba-a482-e8fadec067df"
   ],
@@ -36,6 +36,10 @@
     },
     {
       "name": "delegated_turn",
+      "entityType": "tables"
+    },
+    {
+      "name": "forwarded_follow_through",
       "entityType": "tables"
     },
     {
@@ -597,6 +601,36 @@
       "name": "revoked",
       "entityType": "columns",
       "table": "delegated_turn"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
+      "table": "forwarded_follow_through"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "starter_turn_id",
+      "entityType": "columns",
+      "table": "forwarded_follow_through"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "server",
+      "entityType": "columns",
+      "table": "forwarded_follow_through"
     },
     {
       "type": "text",
@@ -2450,6 +2484,21 @@
     },
     {
       "columns": [
+        "starter_turn_id"
+      ],
+      "tableTo": "turn",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_forwarded_follow_through_starter_turn_id_turn_id_fk",
+      "entityType": "fks",
+      "table": "forwarded_follow_through"
+    },
+    {
+      "columns": [
         "starter_id"
       ],
       "tableTo": "session",
@@ -2963,6 +3012,15 @@
         "id"
       ],
       "nameExplicit": false,
+      "name": "forwarded_follow_through_pk",
+      "table": "forwarded_follow_through",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
       "name": "remote_delegated_result_pk",
       "table": "remote_delegated_result",
       "entityType": "pks"
@@ -3249,6 +3307,24 @@
       "name": "delegated_turn_starter_index",
       "entityType": "indexes",
       "table": "delegated_turn"
+    },
+    {
+      "columns": [
+        {
+          "value": "starter_turn_id",
+          "isExpression": false
+        },
+        {
+          "value": "server",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "forwarded_follow_through_turn_index",
+      "entityType": "indexes",
+      "table": "forwarded_follow_through"
     },
     {
       "columns": [

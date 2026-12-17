@@ -1,7 +1,7 @@
 import { SessionNewOutput } from '@repo/contracts';
 import type {
   PairedServerEvent,
-  RemoteOutcomes,
+  RemoteOutcome,
 } from '@repo/contracts/operations/paired-servers';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { currentPluginSurface } from '@repo/contracts/plugins/kit';
@@ -337,7 +337,7 @@ it('queues a destination Turn’s outcome in the starter once, even when the App
   );
 
   // The first carrier hands the outcome over, then its Connection drops before it acknowledges.
-  const firstOffer = Promise.withResolvers<RemoteOutcomes>();
+  const firstOffer = Promise.withResolvers<RemoteOutcome[]>();
 
   const dropping = paired.caller.operations.remoteOutcomes.subscribe(
     undefined,
@@ -348,16 +348,22 @@ it('queues a destination Turn’s outcome in the starter once, even when the App
   const offered = await firstOffer.promise;
 
   dropping.unsubscribe();
-  expect(offered).toMatchObject({
-    serverId,
-    outcomes: [
-      {
-        starterSessionId: starterId,
-        outcome: { sourceSessionId: sessionId, excerpt: remoteExcerpt },
-      },
-    ],
+  expect(offered).toMatchObject([
+    {
+      starterSessionId: starterId,
+      outcome: { sourceSessionId: sessionId, excerpt: remoteExcerpt },
+    },
+  ]);
+
+  // A Server the starter never delegated to cannot queue an outcome in it.
+  await app.client.operations.acceptRemoteOutcomes.mutate({
+    serverId: 'another-server',
+    outcomes: offered.map((outcome) => ({ ...outcome, id: 'forged' })),
   });
-  await app.client.operations.acceptRemoteOutcomes.mutate(offered);
+  await app.client.operations.acceptRemoteOutcomes.mutate({
+    serverId,
+    outcomes: offered,
+  });
 
   // The next subscription is offered the unacknowledged outcome again; handing it over twice queues it once.
   const carried = Promise.withResolvers<void>();
@@ -365,10 +371,10 @@ it('queues a destination Turn’s outcome in the starter once, even when the App
   const carrier = paired.caller.operations.remoteOutcomes.subscribe(undefined, {
     onData(again) {
       void app.client.operations.acceptRemoteOutcomes
-        .mutate(again)
+        .mutate({ serverId, outcomes: again })
         .then(() =>
           paired.caller.operations.acknowledgeRemoteOutcomes.mutate({
-            ids: again.outcomes.map(({ id }) => id),
+            ids: again.map(({ id }) => id),
           }),
         )
         .then(carried.resolve, carried.reject);
