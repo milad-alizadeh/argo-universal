@@ -105,7 +105,7 @@ it.each(['caller', 'started', 'unrelated', 'foreign'])(
 );
 
 it.each(['p1', 'p2'])(
-  'reads Project Schedules in %s without asking',
+  'reads Schedules in Project %s without asking',
   async (projectId) => {
     const reads = [
       operation('project.scheduleList', { projectId }),
@@ -120,7 +120,7 @@ it.each(['p1', 'p2'])(
   },
 );
 
-it('asks before changing a Project Schedule in another Project', async () => {
+it('asks before changing a Schedule in another Project', async () => {
   const target = { projectId: 'p2', id: 'check' };
 
   for (const change of [
