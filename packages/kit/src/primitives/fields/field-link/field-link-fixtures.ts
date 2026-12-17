@@ -66,18 +66,18 @@ export const longValue = {
   value: 'records/quarterly-summary-draft',
 } as const;
 
-// A share of something used, as the plus sheet's Usage row shows a limit.
+// A share used, drawn as a ring before the value.
 export const ringed = {
-  title: 'Storage',
-  leading: 'usage',
+  title: 'Label',
+  leading: 'search',
   value: '54%',
   ring: { percent: 54 },
 } as const;
 
 // Close to the end: the ring and the value turn red.
 export const ringedNearEnd = {
-  title: 'Storage',
-  leading: 'usage',
+  title: 'Label',
+  leading: 'search',
   value: '92%',
   ring: { percent: 92, tone: 'danger' },
 } as const;

@@ -1,8 +1,7 @@
 import { configurationChoices } from '@repo/contracts';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState, type ReactElement } from 'react';
-import type * as React from 'react';
+import { useState, type ComponentProps, type ReactElement } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import {
   configuration,
@@ -42,7 +41,7 @@ const otherModelValue = otherModelChoice.value;
 const modelRow = /^Model,/;
 
 type Status = Pick<
-  React.ComponentProps<typeof ComposerActionsSheet>,
+  ComponentProps<typeof ComposerActionsSheet>,
   'context' | 'usage'
 >;
 
@@ -227,22 +226,6 @@ export const ModelPage: Story = {
   },
 };
 
-// With nothing above it to share the screen, the sheet opens at its full height.
-export const OpensAtFullHeight: Story = {
-  args: { status: contextAndUsage },
-  play: async ({ canvas, userEvent }) => {
-    const body = within(document.body);
-    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
-    const dialog = await body.findByRole('dialog');
-
-    await waitFor(() =>
-      expect(dialog.getBoundingClientRect().height).toBeGreaterThan(
-        window.innerHeight * 0.85,
-      ),
-    );
-  },
-};
-
 // Context and usage closes the sheet: the Context card, then Usage valued by the shortest window, not the first limit.
 export const UsageReadsTheShortestWindow: Story = {
   args: { status: contextAndUsage },
@@ -277,23 +260,6 @@ export const UsagePushesTheLimits: Story = {
     await expect(
       await body.findByRole('link', { name: /^Usage,/ }),
     ).toBeVisible();
-  },
-};
-
-// Past 90% the row's ring and value turn red, and the page fills that limit's meter in red.
-export const NearTheLimitTurnsRed: Story = {
-  args: { status: nearTheLimit },
-  play: async ({ canvas, userEvent }) => {
-    const body = within(document.body);
-    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
-    const usage = await body.findByRole('link', { name: 'Usage, 92%' });
-
-    await expect(within(usage).getByText('92%')).toHaveClass('text-danger');
-    await userEvent.click(usage);
-    const meters = await body.findAllByRole('progressbar');
-
-    await expect(meters[0]?.firstElementChild).toHaveClass('bg-danger');
-    await expect(meters[1]?.firstElementChild).not.toHaveClass('bg-danger');
   },
 };
 

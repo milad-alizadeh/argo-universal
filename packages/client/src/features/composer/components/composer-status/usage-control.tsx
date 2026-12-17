@@ -5,7 +5,7 @@ import { Menu, type MenuAction } from '@repo/kit/primitives/overlays/menu';
 import { useEffect, type JSX } from 'react';
 import { View } from 'react-native';
 import {
-  nearlyFullPercent,
+  usageNearlyFull,
   type ComposerStatusProps,
   type UsageLimit,
 } from '../../utils/status';
@@ -45,12 +45,7 @@ function UsageLimitValues({ limit }: { limit: UsageLimit }): JSX.Element {
 
 // A limit's meter fills in red once it is nearly spent, as the Context ring turns red.
 function UsageMeter({ limit }: { limit: UsageLimit }): JSX.Element {
-  return (
-    <Meter
-      percent={limit.usedPercent}
-      nearEnd={limit.usedPercent > nearlyFullPercent}
-    />
-  );
+  return <Meter percent={limit.usedPercent} nearEnd={usageNearlyFull(limit)} />;
 }
 
 function UsageLimitRow({ limit }: { limit: UsageLimit }): JSX.Element {

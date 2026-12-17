@@ -1,5 +1,5 @@
 import type { UsageLimit } from '@repo/contracts';
-import type { ComposerProps } from '#features/composer';
+import { windowRank, type ComposerProps } from '#features/composer';
 
 type UsageLimitRow = NonNullable<
   NonNullable<ComposerProps['status']>['usage']
@@ -14,17 +14,6 @@ const minutesInHour = 60;
 const hoursInDay = 24;
 
 export const fullPercent = 100;
-
-const windowOrder: Record<NonNullable<UsageLimit['window']>, number> = {
-  five_hour: 0,
-  day: 1,
-  week: 2,
-  month: 3,
-  other: 4,
-};
-
-const windowRank = (limit: UsageLimit): number =>
-  windowOrder[limit.window ?? 'other'];
 
 const exhaustedRank = (limit: UsageLimit): number =>
   limit.capacity === 'exhausted' ? 0 : 1;

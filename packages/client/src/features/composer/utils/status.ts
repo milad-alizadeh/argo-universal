@@ -48,6 +48,10 @@ export interface UsageLimit {
   window?: UsageWindow;
 }
 
+// A Usage limit past this share is drawn in red, as Context is past it.
+export const usageNearlyFull = (limit: UsageLimit): boolean =>
+  limit.usedPercent > nearlyFullPercent;
+
 export type UsageWindow = NonNullable<ContractUsageLimit['window']>;
 
 export type ComposerContext = ContextUsage & {

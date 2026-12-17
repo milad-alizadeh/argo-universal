@@ -8,7 +8,8 @@ const windowOrder: Record<UsageWindow, number> = {
   other: 4,
 };
 
-const windowRank = (limit: UsageLimit): number =>
+// Shortest window first; a limit that names none sorts with `other`, after every known window.
+export const windowRank = (limit: { window?: UsageWindow }): number =>
   windowOrder[limit.window ?? 'other'];
 
 /*

@@ -98,7 +98,7 @@ export const PlainMark: Story = { args: plainMark };
 // A title and a value too long for the row together: the value truncates and keeps its gap from the title.
 export const LongValue: Story = { args: longValue };
 
-// A small ring before the value shows the share used, as the plus sheet's Usage row does.
+// A small ring before the value draws the share used.
 export const Ringed: Story = { args: ringed };
 
 // Near the end, the ring and the value turn red.

@@ -21,7 +21,6 @@ const meta = {
       onAttachFiles: fn(),
       configuration: { ...configuration, onConfigChange: fn() },
     },
-    ...contextAndUsage,
   },
   argTypes: {
     props: { control: false },
@@ -52,10 +51,16 @@ const openUsage: Story['play'] = async (context) => {
 };
 
 // Full height: Add, the Agent and model rows, then Context and usage, its Usage row read from the 5-hour limit.
-export const ContextAndUsage: Story = { play: openSheet };
+export const ContextAndUsage: Story = {
+  args: contextAndUsage,
+  play: openSheet,
+};
 
 // Usage pushes the limits onto the sheet's own stack, with Back to the sheet.
-export const UsagePage: Story = { play: openUsage };
+export const UsagePage: Story = {
+  args: contextAndUsage,
+  play: openUsage,
+};
 
 // Past 90%, the Usage row's ring and value turn red.
 export const NearTheLimit: Story = { args: nearTheLimit, play: openSheet };

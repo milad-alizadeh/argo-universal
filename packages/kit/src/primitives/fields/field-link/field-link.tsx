@@ -14,7 +14,7 @@ import { NativeIcon } from '../../../symbols/native-icon';
 import { FieldLinkMark } from './field-link-mark';
 import type { FieldLinkRowProps } from './field-link-props';
 import { FieldLinkRing } from './field-link-ring';
-import { ringValueTone } from './field-link-ring-share';
+import { ringValueTone } from './field-link-ring-values';
 import { linkLabel, linkTone } from './field-link-tone';
 
 // Radix's Trigger hands its child the anchor ref and popup state, as a Drill's popover opens beside the row.

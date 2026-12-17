@@ -6,7 +6,7 @@ import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
 import { shortestWindowLimit } from '../../utils/shortest-window-limit';
 import {
-  nearlyFullPercent,
+  usageNearlyFull,
   type ComposerContext,
   type ComposerStatusProps,
 } from '../../utils/status';
@@ -220,7 +220,11 @@ function ActionGroups({
             <PermissionLink {...permission} />
           </FieldGroup.Section>
         )}
-        {contextAndUsageSection({ layout, close }, agents.length > 0)}
+        {contextAndUsageSection({
+          context: agents.length > 0 ? layout.context : undefined,
+          usage: layout.usage,
+          close,
+        })}
         {layout.wide && (
           <FieldGroup.Section>
             <Action
@@ -243,19 +247,16 @@ type SectionProps = Pick<ActionGroupsProps, 'layout' | 'close'>;
  * The Session's Context, where the Agent and model rows put it in this sheet, then the Usage row that opens the
  * limits. A call, as addSection is, so the FieldGroup finds the section.
  */
-function contextAndUsageSection(
-  { layout, close }: SectionProps,
-  showsContext: boolean,
-): ReactElement | null {
-  const context = showsContext ? layout.context : undefined;
-
-  if (!context && !layout.usage) return null;
+function contextAndUsageSection({
+  context,
+  usage,
+  close,
+}: Pick<ActionsSheetLayout, 'context' | 'usage'> &
+  Pick<ActionGroupsProps, 'close'>): ReactElement | null {
+  if (!context && !usage) return null;
 
   return (
-    <FieldGroup.Section
-      key="context"
-      title={contextTitle(context, layout.usage)}
-    >
+    <FieldGroup.Section key="context" title={contextTitle(context, usage)}>
       {context && (
         <ContextField
           context={context}
@@ -263,11 +264,12 @@ function contextAndUsageSection(
           labelled={false}
         />
       )}
-      {layout.usage && <UsageLink usage={layout.usage} />}
+      {usage && <UsageLink usage={usage} />}
     </FieldGroup.Section>
   );
 }
 
+// Without the Context card the section holds the Usage row alone, which names itself, so it takes no heading.
 const contextTitle = (
   context: ComposerContext | undefined,
   usage: Usage | undefined,
@@ -294,7 +296,7 @@ function UsageLink({ usage }: { usage: Usage }): ReactElement | null {
       value={`${limit.usedPercent}%`}
       ring={{
         percent: limit.usedPercent,
-        tone: limit.usedPercent > nearlyFullPercent ? 'danger' : undefined,
+        tone: usageNearlyFull(limit) ? 'danger' : undefined,
       }}
       onPress={() => sheet.push(usagePage)}
     />

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useNativeTheme } from '#kit/native-theme';
 import type { FieldLinkRing as Ring } from './field-link-props';
-import { ringColor, ringShare } from './field-link-ring-share';
+import { ringColor, ringShare } from './field-link-ring-values';
 
 const box = 20;
 
@@ -13,7 +13,7 @@ const radius = (box - stroke) / 2;
 
 const circumference = 2 * Math.PI * radius;
 
-// The track is the ring's ink at a tenth, as the Usage Meter's track is, so it shows on a card and in dark mode alike.
+// The track is the ring's ink at a tenth, so it shows on a card and in dark mode alike.
 const trackOpacity = 0.12;
 
 /*

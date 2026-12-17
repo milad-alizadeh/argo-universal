@@ -1,14 +1,12 @@
 import type { ComponentProps } from 'react';
+import { account as usageControl } from '../composer-status/usage-control-fixtures';
 import type { ComposerActionsSheet } from './composer-actions-sheet';
 
 type SheetProps = ComponentProps<typeof ComposerActionsSheet>;
 
 type Usage = NonNullable<SheetProps['usage']>;
 
-// A fixture stays plain data, so Manage does nothing here.
-const manage = (): void => {};
-
-const account = { name: 'you@work.com', plan: 'Claude Max', onManage: manage };
+const account = usageControl.usage.account;
 
 /*
  * The limits as the Session page sorts them, most used first. The weekly limit leads, yet the Usage row reads the

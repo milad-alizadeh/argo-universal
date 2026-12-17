@@ -14,7 +14,7 @@ import { FieldStatusDot } from '../field-row/field-status-dot.android';
 import { FieldLinkMark } from './field-link-mark';
 import type { FieldLinkRowProps } from './field-link-props';
 import { FieldLinkRing } from './field-link-ring';
-import { ringValueTone } from './field-link-ring-share';
+import { ringValueTone } from './field-link-ring-values';
 import { linkLabel, linkTone } from './field-link-tone';
 
 /*
