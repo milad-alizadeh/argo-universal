@@ -150,7 +150,7 @@ export const AddSection: Story = {
     await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
     const camera = await body.findByRole('button', { name: 'Camera' });
     const files = body.getByRole('button', { name: 'Files' });
-    const photos = body.getByRole('button', { name: 'Photos' });
+    const photos = body.getByRole('button', { name: 'Photos and videos' });
 
     await expect(body.getByText('Add')).toBeVisible();
     // Add is a section header like Agent and model's, not a row nested in a card of its own.
@@ -173,7 +173,9 @@ export const AgentAndModelAbovePermission: Story = {
   play: async ({ canvas, userEvent }) => {
     const body = within(document.body);
     await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
-    const photos = await body.findByRole('button', { name: 'Photos' });
+    const photos = await body.findByRole('button', {
+      name: 'Photos and videos',
+    });
     const header = body.getByText('Agent and model');
     const model = body.getByRole('button', { name: modelRow });
     const permission = body.getByRole('link', { name: /Permission/ });
@@ -193,7 +195,7 @@ export const ShareScreen: Story = {
     const share = await body.findByRole('button', { name: 'Share screen' });
 
     await expect(
-      above(body.getByRole('button', { name: 'Photos' }), share),
+      above(body.getByRole('button', { name: 'Photos and videos' }), share),
     ).toBe(true);
     await expect(
       above(share, body.getByRole('button', { name: modelRow })),

@@ -257,7 +257,7 @@ function addSection({ layout, close }: SectionProps): ReactElement {
         close={close}
       />
       <Action
-        title="Photos"
+        title="Photos and videos"
         icon="photos"
         run={props.onAttachImages}
         close={close}

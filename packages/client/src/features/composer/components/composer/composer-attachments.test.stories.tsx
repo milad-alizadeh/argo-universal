@@ -24,7 +24,7 @@ export default meta;
 
 export const CameraClosesAndCalls = phoneAttachmentAction('Camera');
 
-export const PhotosClosesAndCalls = phoneAttachmentAction('Photos');
+export const PhotosClosesAndCalls = phoneAttachmentAction('Photos and videos');
 
 export const FilesClosesAndCalls = phoneAttachmentAction('Files');
 
@@ -45,7 +45,9 @@ export const AttachmentInNarrowContent: Story = {
     );
     await waitFor(() =>
       expect(
-        within(document.body).getByRole('button', { name: 'Photos' }),
+        within(document.body).getByRole('button', {
+          name: 'Photos and videos',
+        }),
       ).toBeVisible(),
     );
     await expect(

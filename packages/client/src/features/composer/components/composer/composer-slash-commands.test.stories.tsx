@@ -80,7 +80,12 @@ export const SlashCommandsIsListedInThePhoneMenu: Story = {
 
     const overlay = within(document.body);
 
-    for (const name of ['Camera', 'Photos', 'Files', slashCommandsItem])
+    for (const name of [
+      'Camera',
+      'Photos and videos',
+      'Files',
+      slashCommandsItem,
+    ])
       await expect(await overlay.findByRole('button', { name })).toBeVisible();
   },
 };

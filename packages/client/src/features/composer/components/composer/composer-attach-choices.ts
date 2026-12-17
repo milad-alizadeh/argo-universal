@@ -43,7 +43,11 @@ function phoneChoices(layout: AttachLayout): AttachChoice[] {
 
   return [
     ...cameraChoice(props),
-    { label: 'Photos', icon: 'photos', onPress: props.onAttachImages },
+    {
+      label: 'Photos and videos',
+      icon: 'photos',
+      onPress: props.onAttachImages,
+    },
     ...fileChoice(props),
     ...screenShareChoice(props),
     slashCommandsChoice(layout),

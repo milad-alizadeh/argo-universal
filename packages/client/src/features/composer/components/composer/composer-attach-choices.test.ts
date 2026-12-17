@@ -42,7 +42,7 @@ const share = (
 describe('attachMenuActions', () => {
   it('offers to share the screen where the Device can, and to stop while it shares', () => {
     expect(rows(layoutOf(false, { screenShare: share(false) }))).toEqual([
-      ['Photos', false],
+      ['Photos and videos', false],
       ['Share screen', false],
       [slashCommands, true],
     ]);
@@ -58,7 +58,7 @@ describe('attachMenuActions', () => {
     const elsewhere = { ...share(false), active: true, onStart: undefined };
 
     expect(rows(layoutOf(false, { screenShare: elsewhere }))).toEqual([
-      ['Photos', false],
+      ['Photos and videos', false],
       [slashCommands, true],
     ]);
   });
@@ -87,7 +87,7 @@ describe('attachMenuActions', () => {
 
     expect(rows(layout)).toEqual([
       ['Camera', false],
-      ['Photos', false],
+      ['Photos and videos', false],
       ['Files', false],
       [slashCommands, false],
     ]);
@@ -95,7 +95,7 @@ describe('attachMenuActions', () => {
 
   it('leaves out the camera and files where the phone has none, and disables what has nothing to run', () => {
     expect(rows(layoutOf(false))).toEqual([
-      ['Photos', false],
+      ['Photos and videos', false],
       [slashCommands, true],
     ]);
   });
