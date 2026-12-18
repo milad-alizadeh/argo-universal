@@ -5,8 +5,12 @@ import path from 'node:path';
 export function isolatedRun() {
   const local = path.resolve(import.meta.dirname, '.local');
 
+  const marker =
+    process.env.PROBE_APPEARANCE_RUN === '1'
+      ? 'appearance-server-path'
+      : 'server-path';
   const home = fs.realpathSync(
-    fs.readFileSync(path.join(local, 'server-path'), 'utf8').trim(),
+    fs.readFileSync(path.join(local, marker), 'utf8').trim(),
   );
 
   if (

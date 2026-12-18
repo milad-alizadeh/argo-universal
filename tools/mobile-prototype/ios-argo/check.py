@@ -25,7 +25,7 @@ def frame(proc, depth, value=None, selected=None):
             rows.append(line.rstrip('\n').split('\t'))
     raise RuntimeError('App bridge exited')
 
-sys.path.insert(0,'ios-layout')
+sys.path.insert(0,'.local/argo-layout-5ca41f0f4a1faefda7c413e2b9a98432021d76b1')
 import run
 out = Path('.local/ios-argo').resolve()
 run.out = str(out)

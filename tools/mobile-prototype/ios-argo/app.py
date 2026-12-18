@@ -1,6 +1,7 @@
 """Probe the existing development client in a private home on loopback Metro."""
 import argparse
 import json
+import os
 import signal
 import sqlite3
 import subprocess
@@ -9,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-sys.path.insert(0, 'ios-layout')
+sys.path.insert(0, '.local/argo-layout-5ca41f0f4a1faefda7c413e2b9a98432021d76b1')
 import run, phone
 
 args = argparse.ArgumentParser()
@@ -56,11 +57,12 @@ if options.motion_capture:
     options.trace = options.require_appearance = True
 if options.semantic_picker and not (options.picker and options.no_capture):
     args.error('--semantic-picker needs --picker --no-capture')
+server_path = Path('.local/appearance-server-path' if os.getenv('PROBE_APPEARANCE_RUN')=='1' else '.local/server-path')
 base = Path('.local/native-argo').resolve()
 home = (base/options.resume).resolve() if options.resume else Path(tempfile.mkdtemp(prefix='app-', dir=base))
 marker = home/'test-run'
 if options.resume:
-    if home.parent != base or not home.name.startswith('app-') or marker.read_text() != Path('.local/server-path').read_text():
+    if home.parent != base or not home.name.startswith('app-') or marker.read_text() != server_path.read_text():
         raise RuntimeError('Expected a private test home from the running fixture')
 folder = Path(tempfile.mkdtemp(prefix='trial-', dir=home))
 print(folder, flush=True)
@@ -189,7 +191,7 @@ def pair():
             raise RuntimeError('Approval failed')
         ack = time.perf_counter()
         record('approval reply', start)
-        marker.write_text(Path('.local/server-path').read_text())
+        marker.write_text(server_path.read_text())
         if not options.relaunch_after_pair:
             try:
                 wait(lambda: sessions() and not p.ask(editors=True)['waiting'], 'Paired Sessions after alert dismissal')
@@ -413,7 +415,7 @@ def exercise_picker(composer):
     def stored(title):
         run_home = Path(marker.read_text().strip()).resolve()
         if (run_home.parent!=base.parent or not run_home.name.startswith('server.') or
-                marker.read_text()!=Path('.local/server-path').read_text()):
+                marker.read_text()!=server_path.read_text()):
             raise RuntimeError('Private Run changed')
         db = sqlite3.connect((run_home/'argo.db').as_uri()+'?mode=ro',uri=True)
         try:
@@ -638,19 +640,13 @@ finally:
             p.process.wait(timeout=10)
             raise
 
-# Preserve only counts. The private home log is overwritten on resume.
+# Preserve only counts and event order. The private home log is overwritten on resume.
 if options.require_appearance:
     paths = [home/'log.txt']
     if (folder/'pair.log').exists():
         paths.append(folder/'pair.log')
-    counts = dict(unbalanced=0, attached=0, dismissed=0)
-    for path in paths:
-        with path.open(errors='replace') as stream:
-            for line in stream:
-                counts['unbalanced'] += 'Unbalanced calls to begin/end appearance transitions' in line
-                counts['attached'] += 'host: attached RNSNavigationController state 2' in line
-                counts['dismissed'] += 'host: dismissal completed attached=0 presented=0' in line
+    from appearance import audit, require
+    counts = audit(paths)
     (folder/'appearance-counts.json').write_text(json.dumps(counts, indent=2))
     print('Appearance audit',counts,flush=True)
-    if counts['unbalanced']:
-        raise RuntimeError('UIKit reported unbalanced appearance transitions')
+    require(counts, options.pair and not options.relaunch_after_pair and not options.resume)

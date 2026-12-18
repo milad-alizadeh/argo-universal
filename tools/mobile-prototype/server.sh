@@ -3,12 +3,18 @@ set -eu
 umask 077
 dir="$PWD/tools/mobile-prototype/.local"
 mkdir -p "$dir"
-# One home across restarts of the Run, so the phones stay paired. Delete it to start again.
-home="$dir/server.home"
+# The appearance audit needs a new owner with no other pending phones.
+if [[ ${1:-} == --appearance ]]; then
+  home=$(mktemp -d "$dir/server.appearance.XXXXXXXX")
+  marker="$dir/appearance-server-path"
+else
+  home="$dir/server.home"
+  marker="$dir/server-path"
+fi
 mkdir -p "$home/shipped-plugins" "$home/project"
 echo '{"outcome":"success","released":true}' >"$home/install.json"
 echo '{"version":"1.0.0","extensions":[],"agents":[]}' >"$home/registry.json"
-printf '%s\n' "$home" >"$dir/server-path"
+printf '%s\n' "$home" >"$marker"
 printf '%s\n' "$PORT" >"$home/port"
 cd apps/server
 exec env -i HOME="$home" ARGO_HOME="$home" ARGO_USER_DATA_DIRECTORY="$home/user" \

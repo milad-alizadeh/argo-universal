@@ -43,6 +43,10 @@
       "command": "pnpm generate:plugin-kit && cd apps/universal-app && env -u EXPO_PUBLIC_ARGO_SERVER_URL EXPO_NO_DOTENV=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_ARGO_PAIR_LINK=0 APP_VARIANT=development node ../../tools/ios-prototype/glass-control.mjs start --dev-client --localhost --port $PORT",
       "app": { "kind": "expo", "root": "apps/universal-app" }
     },
+    {
+      "name": "pair-appearance",
+      "command": "bash tools/mobile-prototype/server.sh --appearance"
+    },
     { "name": "pair-local", "command": "bash tools/mobile-prototype/server.sh" }
   ]
 }

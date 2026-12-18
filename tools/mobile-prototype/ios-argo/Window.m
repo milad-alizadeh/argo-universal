@@ -1,4 +1,4 @@
-#import "../ios-layout/Server.h"
+#import "Server.h"
 
 #ifndef FULL_ARGO
 static UIWindow *surface;

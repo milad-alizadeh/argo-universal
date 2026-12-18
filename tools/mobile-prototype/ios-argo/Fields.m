@@ -1,4 +1,4 @@
-#import "../ios-layout/Server.h"
+#import "Server.h"
 
 static BOOL animating(CALayer *layer, CFTimeInterval now) {
   if (layer.hidden || layer.opacity == 0 || layer.speed == 0) return NO;

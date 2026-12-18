@@ -1,6 +1,47 @@
-> Superseded by [ios-layout](../ios-layout/README.md), which runs Argo's whole iOS build. Not re-run since the host changed on 17 December; `app.sh` cuts `Touch.m` by line and will need care.
-
 # Paired Argo on offscreen iOS frameworks
+
+## Development client audit after the Swift port
+
+The shared [iOS host](../ios-layout/README.md) now uses Swift. The
+instrumented app.sh path depends on the earlier Objective-C entry points
+and Python protocol. layout.sh extracts only those probe dependencies
+from local revision 5ca41f0f4 into a private cache. It leaves ios-layout
+untouched. The full client uses the installed iOS 27.2 frameworks and
+private UIKit completion hooks. It cannot establish independent framework
+compatibility or stock OS behavior.
+
+Start the isolated ios-prototype Metro and pair-appearance Server through
+Argo Runs. Use the Metro port from Run status. From tools/mobile-prototype
+with the existing development binary and owner bundle prepared, run
+
+```sh
+PROBE_APPEARANCE_RUN=1 bash ios-argo/app.sh --metro 4101 --pair --trace --require-appearance --picker --motion-capture
+```
+
+Run `python3 -B ios-argo/review.py TRIAL` and `python3 -B ios-argo/motion.py TRIAL`
+on the printed trial directory. Stop owned Runs afterwards. The disposable
+Server has a separate home, port and marker. The paired audit checks
+attachment, approval dismissal and attachment again in order. Missing
+markers or either unbalanced warning fail the check.
+
+[18 December trace](../.local/native-argo/app-p5d7_clm/trial-pyes91k_/times.json) ·
+[Ordered audit](../.local/native-argo/app-p5d7_clm/trial-pyes91k_/appearance-order.json) ·
+[Composer](../.local/native-argo/app-p5d7_clm/trial-pyes91k_/composer.png) ·
+[Back](../.local/native-argo/app-p5d7_clm/trial-pyes91k_/back-motion.png)
+
+One fresh app home. No relaunch. Zero warnings. Composer acknowledgement
+68.434 ms, observed 333.968 ms. Final Back acknowledgement 68.220 ms,
+observed 587.551 ms. All four animated transitions passed lifecycle and
+directional checks. Settings before and after, selected and reopened picker
+state, and original and restored Composer each matched exactly in RGB.
+
+[Denied camera and keyboard comparison](../.local/native-argo/app-6td97172/trial-pk9itedh/stock-pixels.json)
+uses a process-only denial fixture. The real app form still overlaps both
+edges by 100 and 18 points. Archived Apple captures reproduce the overlap.
+Both keyboard states differ by at most three RGB levels in the keyboard band.
+Status icons still differ.
+
+## Earlier component-only path
 
 From tools/mobile-prototype run `bash ios-argo/test.sh` with the isolated
 pair-local Argo Run ready and the prototype phone already paired. Requires

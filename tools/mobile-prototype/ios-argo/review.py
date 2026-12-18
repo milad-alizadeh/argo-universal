@@ -136,6 +136,9 @@ if (trial/'appearance-counts.json').exists():
     counts = rows('appearance-counts')
     print('Appearance audit',counts)
     assert counts['unbalanced']==0
+    if 'events' in counts:
+        from appearance import require
+        require(counts, 'allow to Sessions' in stages)
 elif (trial/'appearance-audit.json').exists():
     assert not any('Unbalanced calls' in line for line in rows('appearance-audit')), 'Unbalanced UIKit appearance'
 else:
