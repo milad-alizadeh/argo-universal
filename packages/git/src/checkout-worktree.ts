@@ -30,15 +30,19 @@ export type WorktreeInput = CheckoutInput & {
   choice: Extract<CheckoutChoice, { type: 'worktree' }>;
 };
 
+// The folder Argo keeps one Project's worktrees in.
+export const worktreesFolder = (
+  runtimeDirectory: string,
+  projectId: string,
+): string => join(runtimeDirectory, 'worktrees', projectId);
+
 function checkoutPath(input: WorktreeInput): string {
   for (const segment of [input.projectId, input.sessionId])
     if (!/^[a-zA-Z0-9_-]+$/.test(segment))
       throw new Error('Invalid Checkout path segment');
 
   return join(
-    input.runtimeDirectory,
-    'worktrees',
-    input.projectId,
+    worktreesFolder(input.runtimeDirectory, input.projectId),
     worktreeName(input.sessionId),
   );
 }

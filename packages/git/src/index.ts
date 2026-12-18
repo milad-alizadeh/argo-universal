@@ -4,6 +4,8 @@ export { createCheckout } from './checkout';
 
 export { restoreMissingCheckout } from './checkout-restore';
 
+export { worktreesFolder } from './checkout-worktree';
+
 export {
   resolveCheckoutBase,
   resolveWorktreeBaseBranch,
