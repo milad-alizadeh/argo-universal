@@ -103,7 +103,9 @@ let recordedAgents: ChildProcess[];
 
 afterEach((): void => {
   supervisor.stop();
+
   for (const agent of recordedAgents) agent.kill('SIGKILL');
+
   vi.unstubAllEnvs();
   rmSync(folder, { recursive: true, force: true });
 });
@@ -155,11 +157,13 @@ it('forwards watch mode to the running Engine as a script argument', async () =>
 // An Agent group recorded in the home, as an Engine records each Agent it launches.
 function recordAgentGroup(): number {
   const token = randomUUID();
+
   const agent = spawn(
     process.execPath,
     ['-e', 'setInterval(() => {}, 1000)', token],
     { detached: true, stdio: 'ignore' },
   );
+
   recordedAgents.push(agent);
   const pid = agent.pid;
 
