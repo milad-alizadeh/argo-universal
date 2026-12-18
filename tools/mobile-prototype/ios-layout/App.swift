@@ -153,23 +153,31 @@ private func connectScene(_ application: UIApplication) {
   tell(UIApplication.didBecomeActiveNotification, application)
 }
 
-// The app's own delegate: the class in its own module that declares itself one.
+// The app's own delegate: the class in its own image (or Xcode debug dylib) that declares itself one.
 private func delegateType() -> NSObject.Type? {
-  var count: UInt32 = 0
-  guard let path = Bundle.main.executablePath, let names = objc_copyClassNamesForImage(path, &count) else {
-    return nil
-  }
-  defer { free(names) }
-  let module = (Bundle.main.infoDictionary?["CFBundleExecutable"] as? String ?? "") + "."
-  for index in 0..<Int(count) {
-    guard let owner = objc_getClass(names[index]) as? AnyClass, NSStringFromClass(owner).hasPrefix(module) else {
-      continue
+  guard let path = Bundle.main.executablePath else { return nil }
+  let raw = Bundle.main.infoDictionary?["CFBundleExecutable"] as? String ?? ""
+  let prefixes = [raw + ".", raw.replacingOccurrences(of: "-", with: "_") + "."]
+  for image in [path, path + ".debug.dylib"] {
+    var count: UInt32 = 0
+    guard let names = objc_copyClassNamesForImage(image, &count), count > 0 else { continue }
+    defer { free(names) }
+    var fallback: NSObject.Type?
+    for index in 0..<Int(count) {
+      guard let owner = objc_getClass(names[index]) as? AnyClass else { continue }
+      let className = NSStringFromClass(owner)
+      let inModule = prefixes.contains { className.hasPrefix($0) } || className == "AppDelegate"
+      var parent: AnyClass? = owner
+      while let found = parent {
+        if class_conformsToProtocol(found, UIApplicationDelegate.self) {
+          if inModule { return owner as? NSObject.Type }
+          if fallback == nil { fallback = owner as? NSObject.Type }
+          break
+        }
+        parent = class_getSuperclass(found)
+      }
     }
-    var parent: AnyClass? = owner
-    while let found = parent {
-      if class_conformsToProtocol(found, UIApplicationDelegate.self) { return owner as? NSObject.Type }
-      parent = class_getSuperclass(found)
-    }
+    if let fallback { return fallback }
   }
   return nil
 }
@@ -190,9 +198,12 @@ private func runApp(_ delegate: NSObject.Type?) -> Never {
     listen()
     reply(["ready": true])
   }
-  // This readies UIKit, then returns because no SpringBoard answers.
+  // This readies UIKit, then returns because no SpringBoard answers. Detach the delegate around
+  // `_run` so UIKit does not invoke `didFinishLaunchingWithOptions:` a second time.
+  UIApplication.shared.delegate = nil
   let (run, name) = send("-[UIApplication _run]", (@convention(c) (AnyObject, Selector) -> Void).self)
   run(UIApplication.shared, name)
+  UIApplication.shared.delegate = app
   phoneRun()
 }
 
