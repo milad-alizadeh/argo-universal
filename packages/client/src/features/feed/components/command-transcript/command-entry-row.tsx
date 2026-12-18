@@ -6,7 +6,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@repo/kit/primitives/layout/collapsible';
-import { Chevron } from '@repo/kit/primitives/status/chevron';
 import { trayCardClassName } from '@repo/kit/tray-surface';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
@@ -64,46 +63,33 @@ function EmptyOutput({
 
 interface FullLogProps {
   command: string;
-  hiddenLines: number;
+  // Every line the command printed.
+  lines: number;
   // The preview lost lines in its middle, so the count is only the least.
   cut: boolean;
   onOpen: () => void;
 }
 
-// Under the output: how much the preview leaves out, and the quiet way to read all of it.
+// Under the output: the quiet way to read all of it, and how long it is.
 function FullLogLine({
   command,
-  hiddenLines,
+  lines,
   cut,
   onOpen,
 }: FullLogProps): React.JSX.Element {
   const least = cut ? '+' : '';
-
-  const lines =
-    hiddenLines === 1 && !cut
-      ? '1 earlier line'
-      : `${hiddenLines}${least} earlier lines`;
+  const count = lines === 1 && !cut ? '1 line' : `${lines}${least} lines`;
 
   return (
-    <View className="flex-row flex-wrap items-center gap-x-2">
-      {hiddenLines > 0 ? (
-        <Text role="code" tone="muted">
-          {`${lines} ·`}
-        </Text>
-      ) : null}
+    <View className="flex-row pt-1">
       <Pressable
         role="button"
         aria-label={`Open full log: ${command}`}
         onPress={onOpen}
       >
-        {/* Quiet, as the Feed's own disclosures are: muted words and their chevron. */}
-        {/* One line high, clipping the chevron glyph's box, which reaches past it and would overflow the output's measured height. */}
-        <View className="h-5 flex-row items-center gap-0.5 overflow-hidden">
-          <Text role="code" tone="muted">
-            Open full log
-          </Text>
-          <Chevron direction="right" />
-        </View>
+        <Text role="code" tone="muted">
+          {`Show full log · ${count}`}
+        </Text>
       </Pressable>
     </View>
   );
@@ -135,14 +121,15 @@ function OutputPreview({
     <View
       testID="command-output-preview"
       className={cn(
-        'ml-6 gap-1 border-l-2 border-border pl-3',
+        'ml-6 border-l-2 border-border pl-3',
         entry.state === 'failed' && 'border-danger/40',
       )}
     >
       {entry.output === '' ? (
         <EmptyOutput state={entry.state} />
       ) : (
-        <Text role="code" selectable testID="command-output-text">
+        // Dimmer than the command it follows, so the command reads first.
+        <Text role="code" tone="muted" selectable testID="command-output-text">
           {preview}
         </Text>
       )}
@@ -152,7 +139,8 @@ function OutputPreview({
       {entry.output === '' ? null : (
         <FullLogLine
           command={entry.command}
-          hiddenLines={tail.hiddenLines}
+          // The preview holds a few lines at most, so splitting it is cheap.
+          lines={tail.hiddenLines + tail.text.split('\n').length}
           cut={isCutPreview(entry.output)}
           onOpen={onOpen}
         />
@@ -262,7 +250,7 @@ export function CommandEntryRow({
     <Collapsible open={shown} onOpenChange={setShown}>
       <ShellHeader shown={shown} setShown={setShown} />
       <View
-        className={cn(trayCardClassName, 'gap-1 px-3 py-2')}
+        className={cn(trayCardClassName, 'gap-1.5 px-3 py-2')}
         testID="command-entry"
       >
         {outcome && !titled ? (

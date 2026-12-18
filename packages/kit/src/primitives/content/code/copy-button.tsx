@@ -26,7 +26,7 @@ const hoverRevealClassName = (shown: boolean): string =>
   );
 
 // Copies a value and reports it as copied for two seconds.
-function useCopy(): [boolean, (value: string) => void] {
+export function useCopy(): [boolean, (value: string) => void] {
   const [copyRevision, setCopyRevision] = useState(0);
   useEffect(() => {
     if (copyRevision === 0) return;

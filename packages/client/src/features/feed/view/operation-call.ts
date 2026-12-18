@@ -18,7 +18,7 @@ export interface OperationPresentation {
   icon: IconName;
 }
 
-export const genericArgoOperation: OperationPresentation = {
+const genericArgoOperation: OperationPresentation = {
   label: 'Argo Operation',
   icon: 'tool',
 };

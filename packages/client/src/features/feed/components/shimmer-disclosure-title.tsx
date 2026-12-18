@@ -9,6 +9,7 @@ import { ShimmerText } from './shimmer-text';
 
 interface TitleProps {
   text: string;
+  badge?: ReactNode;
   chevron: ReactNode;
 }
 
@@ -16,6 +17,7 @@ const labelClass = 'min-w-0 shrink type-body text-foreground';
 
 function WebShimmerDisclosureTitle({
   text,
+  badge,
   chevron,
 }: TitleProps): React.JSX.Element {
   const hovered = useCollapsibleHovered();
@@ -41,6 +43,7 @@ function WebShimmerDisclosureTitle({
   return (
     <>
       <ShimmerText text={text} emphasized={hovered} className={labelClass} />
+      {badge}
       <Animated.View style={paused ? undefined : style}>
         {chevron}
       </Animated.View>
@@ -50,17 +53,25 @@ function WebShimmerDisclosureTitle({
 
 function NativeShimmerDisclosureTitle({
   text,
+  badge,
   chevron,
 }: TitleProps): React.JSX.Element {
   const hovered = useCollapsibleHovered();
 
   return (
-    <ShimmerSweep emphasized={hovered} className="flex-row items-center gap-1">
-      <Text numberOfLines={1} selectable={false} className={labelClass}>
-        {text}
-      </Text>
-      {chevron}
-    </ShimmerSweep>
+    <>
+      <ShimmerSweep
+        emphasized={hovered}
+        className="flex-row items-center gap-1"
+      >
+        <Text numberOfLines={1} selectable={false} className={labelClass}>
+          {text}
+        </Text>
+        {badge ? null : chevron}
+      </ShimmerSweep>
+      {badge}
+      {badge ? chevron : null}
+    </>
   );
 }
 

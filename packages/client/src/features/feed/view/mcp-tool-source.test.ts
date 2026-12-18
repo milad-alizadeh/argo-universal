@@ -1,8 +1,6 @@
-import { operations } from '@repo/contracts/operations';
 import { expect, it } from 'vitest';
 import { call } from './feed-row-facts.mocks';
 import { mcpToolSource } from './mcp-tool-source';
-import { genericArgoOperation } from './operation-call';
 
 const argo = 'argo-e998a34297004e808319cc59295d24a0';
 
@@ -16,42 +14,48 @@ it.each([
     name: 'operation_run',
     rawInput: { server: argo, tool: 'operation_run', arguments: lease },
   },
-])('names an Argo call as Argo and its Operation, not $name', (fields) => {
+])('names Argo’s own server as Argo, not $name', (fields) => {
   const source = mcpToolSource(
     call({ ...fields, title: `${argo}: operation_run` }),
   );
 
-  expect(source).toEqual({
-    title: 'Argo',
-    name: operations['simulator.lease'].label,
-  });
-  expect(JSON.stringify(source)).not.toMatch(/argo-|operation_run/);
+  expect(source).toEqual({ argo: true, server: 'Argo' });
 });
 
-it('names an Argo call with no Operation id generically', () => {
-  const row = call({
-    name: 'operation_run',
-    title: `${argo}: operation_run`,
-    rawInput: { waitId: 'w' },
-  });
-
-  expect(mcpToolSource(row)).toEqual({
-    title: 'Argo',
-    name: genericArgoOperation.label,
-  });
-});
-
-it('names another server’s call by its server and tool', () => {
+it('names another server without its scoped id', () => {
   const row = call({
     name: 'get_screenshot',
     title: `${figma}: get_screenshot`,
     rawInput: {},
   });
 
-  expect(mcpToolSource(row)).toEqual({
-    title: 'MCP tool',
-    name: `${figma}: get_screenshot`,
+  expect(mcpToolSource(row)).toEqual({ argo: false, server: 'Figma' });
+});
+
+it('names another server in its own words when it gives them', () => {
+  const row = call({
+    name: 'get_screenshot',
+    title: `${figma}: get_screenshot`,
+    rawInput: {
+      server: figma,
+      serverDisplayName: 'Figma Design',
+      tool: 'get_screenshot',
+      arguments: {},
+    },
   });
+
+  expect(mcpToolSource(row)?.server).toBe('Figma Design');
+});
+
+it('names an unpaired Engine Operation row as Argo', () => {
+  const row = call({
+    id: 'argo:call-1',
+    toolCallId: 'call-1',
+    name: 'session.get',
+    title: 'Read Session',
+  });
+
+  expect(mcpToolSource(row)).toEqual({ argo: true, server: 'Argo' });
 });
 
 it('gives a call that is not MCP no source', () => {

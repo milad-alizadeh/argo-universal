@@ -68,6 +68,17 @@ function readableName(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+function serverName(row: ToolCallUpdate, call: McpCall): string {
+  if (isArgoMcpServer(call.server)) return 'Argo';
+
+  const displayName =
+    ServerDisplayName.safeParse(call.serverDisplayName).data ??
+    ServerDisplayName.safeParse(row._meta?.acp?.serverDisplayName).data;
+
+  return displayName ?? readableName(call.server.replace(serverSuffix, ''));
+}
+
+// The tool in words; the server that serves it follows the title as a quiet badge.
 export function mcpToolTitle(row: ToolCallUpdate): string | undefined {
   const call = mcpToolCall(row);
 
@@ -75,14 +86,14 @@ export function mcpToolTitle(row: ToolCallUpdate): string | undefined {
 
   if (isArgoMcpServer(call.server)) return 'Argo Operation';
 
-  const displayName =
-    ServerDisplayName.safeParse(call.serverDisplayName).data ??
-    ServerDisplayName.safeParse(row._meta?.acp?.serverDisplayName).data;
+  return readableName(call.tool);
+}
 
-  const server =
-    displayName ?? readableName(call.server.replace(serverSuffix, ''));
+// The server an MCP call goes to, in words: "Argo" for Argo's own.
+export function mcpServerTitle(row: ToolCallUpdate): string | undefined {
+  const call = mcpToolCall(row);
 
-  return `${server} · ${readableName(call.tool)}`;
+  return call && serverName(row, call);
 }
 
 // The server an MCP call goes to and the tool it calls there.
@@ -98,7 +109,7 @@ const paired = new WeakMap<
 
 const pairedNames = new WeakMap<ToolCallUpdate, McpToolName>();
 
-export const mcpToolNameText = ({ server, tool }: McpToolName): string =>
+const mcpToolNameText = ({ server, tool }: McpToolName): string =>
   `${server}: ${tool}`;
 
 export function withMcpToolIdentity(

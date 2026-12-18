@@ -19,6 +19,19 @@ interface Rewrite {
   id: string;
   command: string;
   output: string;
+  // How long the command ran, when the story shows its duration.
+  seconds?: number;
+  exitCode?: number;
+}
+
+type ArgoMeta = NonNullable<NonNullable<ToolCallUpdate['_meta']>['argo']>;
+
+// A run of `seconds` ending at the recording's own end, or at its start when it has none.
+function ranFor(argo: ArgoMeta, seconds: number | undefined): ArgoMeta {
+  if (seconds === undefined || argo.startedAt === undefined) return argo;
+  const endedAt = argo.endedAt ?? argo.startedAt;
+
+  return { ...argo, startedAt: endedAt - seconds * 1000, endedAt };
 }
 
 const recordedExit = (row: ToolCallUpdate): ToolCallContent | undefined =>
@@ -27,19 +40,25 @@ const recordedExit = (row: ToolCallUpdate): ToolCallContent | undefined =>
 // A recorded command given another command line and output, for states no recording holds.
 function rewritten(
   row: ToolCallUpdate,
-  { id, command, output }: Rewrite,
+  { id, command, output, seconds, exitCode }: Rewrite,
 ): ToolCallUpdate {
   const recorded = recordedExit(row);
 
-  const exitStatus =
+  const recordedStatus =
     recorded?.type === 'terminal' ? recorded.exitStatus : undefined;
+
+  const exitStatus =
+    exitCode === undefined ? recordedStatus : { ...recordedStatus, exitCode };
 
   const argo = row._meta?.argo;
 
   return {
     ...row,
     // The recording's own description belongs to its own command.
-    _meta: { ...row._meta, argo: argo && { ...argo, description: undefined } },
+    _meta: {
+      ...row._meta,
+      argo: argo && { ...ranFor(argo, seconds), description: undefined },
+    },
     id,
     toolCallId: id,
     title: command,
@@ -135,25 +154,44 @@ export const longCommand = {
   ],
 } satisfies CommandTranscriptProps;
 
-// Programs passed inline to an interpreter are coloured in their own language.
-export const embeddedPrograms = {
+// A failed test run piped through tail, then a passing check: each command's name takes the accent, nothing else does.
+export const failedTestRun = {
   calls: [
     call(
-      rewritten(completedCommand, {
-        id: 'python-command',
-        command: `python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])' < package.json`,
-        output: '0.42.1',
-      }),
-    ),
-    call(
-      rewritten(completedCommand, {
-        id: 'node-command',
-        command: `node -e "console.log(require('./package.json').name)"`,
-        output: '@repo/client',
+      rewritten(failedCommand, {
+        id: 'test-run',
+        command:
+          'pnpm --filter @repo/client exec vitest run src/feed --reporter=dot 2>&1 | tail -20',
+        output: [
+          'src/feed/view/tool-call-title.test.ts (12 tests | 1 failed) 48ms',
+          '× names an Argo Operation by its human name',
+          'FAIL src/feed/view/tool-call-title.test.ts > names an Argo Operation by its human name',
+          "AssertionError: expected 'operation_run' to be 'Lease Simulator device'",
+          'Test Files 1 failed | 41 passed (42)',
+          'Tests 1 failed | 386 passed (387)',
+        ].join('\n'),
+        seconds: 6.8,
+        exitCode: 1,
       }),
     ),
   ],
   initialOutputMode: 'expanded',
+  now: commandNow,
+} satisfies CommandTranscriptProps;
+
+// A check that passed, folded: its line and duration only.
+export const passedTypecheck = {
+  calls: [
+    call(
+      rewritten(completedCommand, {
+        id: 'typecheck',
+        command: 'pnpm --filter @repo/kit typecheck',
+        output: '',
+        seconds: 3.9,
+      }),
+    ),
+  ],
+  now: commandNow,
 } satisfies CommandTranscriptProps;
 
 // Output far longer than the preview: the last lines show, with how many came before.

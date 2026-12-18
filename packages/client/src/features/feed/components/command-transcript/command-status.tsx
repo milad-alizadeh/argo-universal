@@ -1,8 +1,9 @@
-import { Icon } from '@repo/kit/primitives/content/icon';
+import { Mark } from '@repo/kit/primitives/content/code';
 import { Text, type Tone } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { View } from 'react-native';
 import type { CommandEntry, CommandState } from '../../view/command-transcript';
+import { spacedDuration } from '../../view/duration-text';
 import { FeedOrb } from '../feed-orb';
 
 // How one command stands: its mark beside the command, and its words under it.
@@ -35,7 +36,8 @@ function StatusGlyph({ state }: { state: CommandState }): React.JSX.Element {
 
   const icon = settledIcons[state];
 
-  return <Icon name={icon.name} size="sm" tone={icon.tone} />;
+  // As small on a phone as on a desktop, so the mark sits under the command rather than beside it.
+  return <Mark name={icon.name} tone={icon.tone} />;
 }
 
 const stateWords: Partial<Record<CommandState, string>> = {
@@ -55,7 +57,9 @@ function metaText(entry: CommandEntry, duration?: string): string | undefined {
 
   const words = stateWords[entry.state] ?? exit;
 
-  return [words, duration].filter(Boolean).join(' · ') || undefined;
+  const time = duration && spacedDuration(duration);
+
+  return [words, time].filter(Boolean).join(' · ') || undefined;
 }
 
 // Under the command: what the Agent said it does, then how it stands, so the command keeps the whole width.

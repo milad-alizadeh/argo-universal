@@ -137,9 +137,7 @@ export const ArrivingOutputStaysBounded: Story = {
     await waitFor(() => expect(preview).toHaveTextContent('chunk 25'));
     await expect(shownLines(preview)).toHaveLength(previewLines);
     await expect(preview).not.toHaveTextContent(/chunk 1\b/);
-    await expect(
-      canvas.getByText(`${25 - previewLines} earlier lines ·`),
-    ).toBeVisible();
+    await expect(canvas.getByText(/\b25 lines/)).toBeVisible();
   },
 };
 

@@ -4,6 +4,7 @@ import {
   commandWithoutOutput,
   completedToolCall,
   failedArgoOperation,
+  leasedArgoOperation,
   mcpDetails,
   rawToolCall,
   runningToolCall,
@@ -44,10 +45,13 @@ export const RunningCommand: Story = {
   args: { ...commandWithoutOutput, initialOpen: true },
 };
 
-// An MCP call with no content blocks: its raw input and output, in one tray.
+// An MCP call with no content blocks: its arguments and result as labelled fields.
 export const RawInputAndOutput: Story = { args: rawToolCall };
 
 export const McpDetails: Story = { args: mcpDetails };
 
-// An Argo Operation the Server refused: named as Argo's own, with its error wrapped to the row's width.
+// An Argo Operation the Server refused: named as Argo's own, failed in words, its error as prose.
 export const FailedArgoOperation: Story = { args: failedArgoOperation };
+
+// An Argo Operation that returned: its params, then its result, as labelled fields.
+export const LeasedArgoOperation: Story = { args: leasedArgoOperation };

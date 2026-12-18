@@ -11,8 +11,6 @@ import { shellRuns } from '#lib/product/shell-code';
 import { useOpenedToolCall } from '../../hooks/full-tool-output-context';
 import { toolCallFacts } from '../../view/feed-row-facts';
 import { fileName } from '../../view/file-edit-label';
-import { mcpToolName } from '../../view/mcp-tool-call';
-import { mcpToolSource } from '../../view/mcp-tool-source';
 import { toolCallImages, withoutImages } from '../../view/tool-call-images';
 import { imageStackAside } from '../feed-image-stack';
 import {
@@ -23,6 +21,8 @@ import { GroupChild } from '../tool-call-group/group-child';
 import { GroupLiveId } from '../tool-call-group/group-live-id';
 import { toolCallIcon } from '../tool-call-icon';
 import { ToolOutput } from '../tool-output';
+import { ToolCallBadge } from './tool-call-badge';
+import { ToolCallDetails } from './tool-call-details';
 
 export interface ToolCallRowProps {
   row: ToolCallUpdate;
@@ -30,17 +30,20 @@ export interface ToolCallRowProps {
   awaitingApproval?: boolean;
 }
 
+// A stop, and a failure the body does not already say in words, are named under the output.
 const settledLabels = new Map<ToolCallUpdate['status'], string>([
   ['failed', 'Failed'],
   ['cancelled', 'Stopped'],
 ]);
 
 function SettledStatus({
-  status,
+  row,
 }: {
-  status: ToolCallUpdate['status'];
+  row: ToolCallUpdate;
 }): React.JSX.Element | null {
-  const label = settledLabels.get(status);
+  // The details name their own failure beside its message.
+  const said = row.status === 'failed' && drawsDetails(row);
+  const label = said ? undefined : settledLabels.get(row.status);
 
   return label ? (
     <View className="px-3 pb-2">
@@ -55,64 +58,47 @@ const toolCallPath = (row: ToolCallUpdate): string | undefined => {
   return path ? fileName(path) : undefined;
 };
 
-// A string stays as the Agent sent it; any other value is shown as JSON.
-const rawText = (
-  row: ToolCallUpdate,
-  field: 'rawInput' | 'rawOutput',
-): string | undefined => {
-  const value = row[field];
+// What a command reported only raw, as the text it printed.
+const rawCommandOutput = (row: ToolCallUpdate): string => {
+  const output = row.rawOutput;
 
-  if (value == null) return undefined;
+  if (output == null) return '';
 
-  return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  return typeof output === 'string' ? output : JSON.stringify(output, null, 2);
 };
 
-// The command line coloured as bash, as a Shell block draws it.
-const shellSection = (command: string): CodeSection => ({
+// The command line as a Shell block draws it, with only each command's name in the accent, then what it printed.
+const shellSection = (command: string, output: string): CodeSection => ({
   title: 'Shell',
-  code: `$ ${command}`,
-  runs: shellRuns(command),
+  code: output ? `$ ${command}\n${output}` : `$ ${command}`,
+  runs: shellRuns(command, output),
 });
 
-// A command shows its command line, not its raw input.
-function rawInputSection(row: ToolCallUpdate): CodeSection | undefined {
-  const command = toolCallFacts(row).command;
-
-  if (command !== undefined) return shellSection(command);
-
-  const input = rawText(row, 'rawInput');
-
-  return input === undefined
-    ? undefined
-    : { title: 'Input', code: input, language: 'json' };
-}
-
-function rawOutputSection(row: ToolCallUpdate): CodeSection | undefined {
-  const output = rawText(row, 'rawOutput');
-
-  return output === undefined
-    ? undefined
-    : { title: 'Output', code: output, language: 'json' };
-}
-
-// An MCP or Operation call reports its input and result only raw, with no content blocks; so does a command before its output.
+// A command shows its command line and raw output; an MCP or Operation call, which reports only raw input and output, its fields and outcome.
 function RawToolOutput({
   row,
 }: {
   row: ToolCallUpdate;
 }): React.JSX.Element | null {
-  const sections = [rawInputSection(row), rawOutputSection(row)].filter(
-    (section): section is CodeSection => section !== undefined,
-  );
+  const command = toolCallFacts(row).command;
 
-  return sections.length > 0 ? <CodeSections sections={sections} /> : null;
+  if (command !== undefined)
+    return (
+      <CodeSections sections={[shellSection(command, rawCommandOutput(row))]} />
+    );
+
+  return <ToolCallDetails row={row} />;
 }
 
 const showsRawOutput = (row: ToolCallUpdate): boolean =>
   withoutImages(row.content).length === row.content.length;
 
 const hasRawSection = (row: ToolCallUpdate): boolean =>
-  rawInputSection(row) !== undefined || rawOutputSection(row) !== undefined;
+  row.rawInput != null || row.rawOutput != null;
+
+// Whether the body is the labelled details: no content to draw, nothing withheld, and no command line.
+const drawsDetails = (row: ToolCallUpdate): boolean =>
+  row.content.length === 0 && toolCallFacts(row).command === undefined;
 
 // A call that returned images draws them as thumbnails on its header; its raw output only repeats their bytes.
 function ToolCallBody({
@@ -131,7 +117,6 @@ function ToolCallBody({
 // Whether ToolCallRowOutput draws anything, so a call with nothing to show yet draws no chevron.
 function hasRowOutput(row: ToolCallUpdate): boolean {
   return [
-    mcpToolName(row) !== undefined,
     withoutImages(row.content).length > 0,
     showsRawOutput(row) && hasRawSection(row),
     settledLabels.has(row.status),
@@ -145,15 +130,11 @@ function ToolCallRowOutput({
 }): React.JSX.Element {
   // The previews stand in while the whole output comes.
   const opened = useOpenedToolCall(row);
-  const source = mcpToolSource(row);
 
   return (
     <>
-      {source ? (
-        <CodeSections sections={[{ title: source.title, code: source.name }]} />
-      ) : null}
       <ToolCallBody row={opened} />
-      <SettledStatus status={row.status} />
+      <SettledStatus row={row} />
     </>
   );
 }
@@ -171,6 +152,7 @@ function rowDisclosureProps(
     initialOpen,
     disabled: !hasRowOutput(row),
     aside: imageStackAside(toolCallImages(row), 'row'),
+    badge: <ToolCallBadge row={row} />,
   };
 }
 

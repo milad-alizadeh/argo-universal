@@ -5,7 +5,7 @@ import { type ReactNode, useMemo } from 'react';
 import { View } from 'react-native';
 import { commandRuns } from '#lib/product/shell-code';
 
-// The whole command after a muted prompt, wrapped when open, and coloured as bash with any inline program in its own language.
+// The whole command after a muted prompt, wrapped when open: in the foreground, with only each command's name in the accent.
 export function CommandText({
   command,
   compact = false,

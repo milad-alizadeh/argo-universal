@@ -101,6 +101,8 @@ export const iconSymbols = {
   },
   'measure-area': { sf: 'square', material: 'crop_square' },
   'measure-height': { sf: 'arrow.up.and.down', material: 'height' },
+  // A tool another MCP server serves.
+  mcp: { sf: 'shippingbox', material: 'package_2' },
   menu: { sf: 'line.3.horizontal', material: 'menu' },
   message: {
     sf: 'bubble.left',

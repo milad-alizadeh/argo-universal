@@ -1,27 +1,23 @@
 import type { ToolCallUpdate } from '@repo/contracts';
 import { isArgoMcpServer } from '@repo/contracts/product-identity';
-import { mcpToolName, mcpToolNameText } from './mcp-tool-call';
-import { genericArgoOperation, operationPresentation } from './operation-call';
+import { mcpServerTitle, mcpToolName } from './mcp-tool-call';
+import { isEngineRow } from './operation-call';
 
+// Who serves an MCP call, as its row names it after the title.
 export interface McpToolSource {
-  // Who serves the tool: "Argo" for Argo's own, else "MCP tool".
-  title: string;
-  // The Operation's name for Argo's own; the server and tool for any other.
-  name: string;
+  // Argo's own server, whose calls are titled by the Operation they run.
+  argo: boolean;
+  // The server in words: "Argo", "Paper"; never its scoped id.
+  server: string;
 }
 
-// Argo's own MCP tools read as Argo and the Operation they run, never as their scoped server and tool.
 export function mcpToolSource(row: ToolCallUpdate): McpToolSource | undefined {
   const name = mcpToolName(row);
 
-  if (!name) return undefined;
+  if (!name)
+    return isEngineRow(row) ? { argo: true, server: 'Argo' } : undefined;
 
-  // Every operation_run and operation_list call has a presentation; any other Argo tool keeps the generic name.
-  if (isArgoMcpServer(name.server))
-    return {
-      title: 'Argo',
-      name: (operationPresentation(row) ?? genericArgoOperation).label,
-    };
+  if (isArgoMcpServer(name.server)) return { argo: true, server: 'Argo' };
 
-  return { title: 'MCP tool', name: mcpToolNameText(name) };
+  return { argo: false, server: mcpServerTitle(row) ?? name.server };
 }

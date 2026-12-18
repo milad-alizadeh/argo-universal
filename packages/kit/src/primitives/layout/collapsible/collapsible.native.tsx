@@ -99,6 +99,9 @@ export {
   CollapsibleTrigger,
 };
 
-export { useCollapsibleHovered } from './collapsible-header';
+export {
+  useCollapsibleHovered,
+  useCollapsibleOpen,
+} from './collapsible-header';
 
 export const CollapsibleHeader = createCollapsibleHeader(CollapsibleTrigger);

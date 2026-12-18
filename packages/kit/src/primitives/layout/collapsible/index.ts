@@ -5,6 +5,7 @@ export {
   CollapsibleLayoutSyncContext,
   CollapsibleTrigger,
   useCollapsibleHovered,
+  useCollapsibleOpen,
 } from './collapsible';
 
 export {

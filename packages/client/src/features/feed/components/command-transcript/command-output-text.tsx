@@ -39,6 +39,7 @@ export function terminalLine(line: ShellLine): ReactNode {
   ));
 }
 
+// The Feed's preview of a command's output: plain text, since the block's mark and rule already say how it went. The full log keeps its terminal colours.
 export function previewText(text: string, hiddenPrefix?: string): ReactNode {
   const pen = hiddenPrefix ? penAfter(hiddenPrefix) : undefined;
   const { lines } = readLines(text, pen);
@@ -48,7 +49,7 @@ export function previewText(text: string, hiddenPrefix?: string): ReactNode {
   ).map(({ item, key }, index) => (
     <Fragment key={key}>
       {index > 0 ? '\n' : null}
-      {terminalLine(item)}
+      {item.map((span) => span.text).join('')}
     </Fragment>
   ));
 }

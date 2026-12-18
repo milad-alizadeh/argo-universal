@@ -22,6 +22,11 @@ export function useCollapsibleHovered(): boolean {
   return useContext(HoveredContext);
 }
 
+// Whether the collapsible is open, for a header that shows less once its body says it.
+export function useCollapsibleOpen(): boolean {
+  return useContext(OpenContext);
+}
+
 const headerColour = (hovered: boolean): string =>
   hovered ? 'text-foreground' : 'text-muted-foreground';
 
