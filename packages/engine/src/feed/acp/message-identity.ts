@@ -8,6 +8,7 @@ export type MessageStream = {
   acpSessionId: string;
   upstreamId: string | null;
   turnId: string | null;
+  position: number;
 };
 
 export type MessageStreams = Partial<Record<MessageKind, MessageStream>>;
@@ -18,13 +19,23 @@ const matchesLocalMessageScope = (
 ): boolean =>
   stream.turnId === input.turnId && stream.acpSessionId === input.acpSessionId;
 
+// An idless message continues only while it is the newest row: text after a Tool call is the Agent's next message.
+const isNewestRow = (
+  stream: MessageStream,
+  input: ContentAssemblyInput,
+): boolean => stream.position === input.feed.nextPosition - 1;
+
 const canContinueLocalMessage = (
   stream: MessageStream | undefined,
   input: ContentAssemblyInput,
 ): stream is MessageStream => {
   if (!stream) return false;
 
-  return stream.upstreamId === null && matchesLocalMessageScope(stream, input);
+  return (
+    stream.upstreamId === null &&
+    matchesLocalMessageScope(stream, input) &&
+    isNewestRow(stream, input)
+  );
 };
 
 const createMessageStream = (
@@ -41,6 +52,7 @@ const createMessageStream = (
   acpSessionId: input.acpSessionId,
   upstreamId,
   turnId: input.turnId,
+  position: input.feed.nextPosition,
 });
 
 const selectLocalMessageStream = (

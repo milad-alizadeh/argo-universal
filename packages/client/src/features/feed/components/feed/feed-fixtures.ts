@@ -131,6 +131,68 @@ export const startedSessions = {
   ).items,
 } satisfies FeedProps;
 
+const cursorTurn = 'cursor-turn';
+
+const cursorSteps = [
+  "I'll read the previous session's history and the repo's `AGENTS.md` first.",
+  'The previous session already committed a 246-line audit doc. Let me check the PR it opened.',
+  [
+    'The audit is finished. I pushed it to the existing PR [#3302](https://github.com/milad-alizadeh/argo-universal/pull/3302) and updated its description.',
+    '**What was already done.** The previous session had committed `docs/research/reanimated-css-motion.md` and opened #3302, with CI green.',
+    '**Writing the styles out changed three recommendations:**',
+    "- **The Frame's sliding parts stay on shared values.**\n- **The Android sheet's page slide moves to CSS keyframes.**\n- **The fader fill becomes a clipped, translated view.**",
+  ].join('\n\n'),
+];
+
+const cursorCalls = [
+  { title: 'Read AGENTS.md', kind: 'read' },
+  { title: '`gh pr view 3302 --json state`', kind: 'execute' },
+] as const;
+
+// The Tool call after the nth text segment.
+const cursorCall = (n: number): SessionUpdate[] => {
+  const step = cursorCalls[n];
+
+  if (!step) return [];
+
+  return [
+    call({
+      ...step,
+      id: `cursor-call-${n}`,
+      toolCallId: `cursor-call-${n}`,
+      turnId: cursorTurn,
+      position: 3 + n * 2,
+      state: 'settled',
+      status: 'completed',
+    }),
+  ];
+};
+
+// A Cursor Agent's Turn: each text segment is its own message, between the Tool calls that separate them.
+export const cursorTurnSteps = {
+  ...feedArgs,
+  items: toFeedView(
+    [
+      {
+        ...said(startPrompt, {
+          id: 'cursor-prompt',
+          position: 1,
+          text: 'Finish the Reanimated CSS audit',
+        }),
+        turnId: cursorTurn,
+      },
+      ...cursorSteps.flatMap((text, n) => [
+        {
+          ...said(reply, { id: `cursor-step-${n}`, position: 2 + n * 2, text }),
+          turnId: cursorTurn,
+        },
+        ...cursorCall(n),
+      ]),
+    ],
+    longSnapshot,
+  ).items,
+} satisfies FeedProps;
+
 const script =
   "cd tools; python3 - <<'PY'\nimport json\nprint(json.dumps({'count': 42}))\nPY";
 
