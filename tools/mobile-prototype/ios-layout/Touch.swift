@@ -93,8 +93,9 @@ func phoneType(_ text: String) -> Bool {
 
 private func box(_ node: NSObject) -> CGRect {
   if let view = node as? UIView { return view.convert(view.bounds, to: nil) }
-  let inside = node.accessibilityFrameInContainerSpace
-  guard !inside.isEmpty, let owner = node.accessibilityContainer as? UIView else { return node.accessibilityFrame }
+  func ask(_ key: String) -> Any? { node.responds(to: sel_getUid(key)) ? node.value(forKey: key) : nil }
+  let inside = (ask("accessibilityFrameInContainerSpace") as? NSValue)?.cgRectValue ?? .zero
+  guard !inside.isEmpty, let owner = ask("accessibilityContainer") as? UIView else { return node.accessibilityFrame }
   return owner.convert(inside, to: nil)
 }
 
@@ -122,7 +123,7 @@ private struct Listing {
         "box": [box.origin.x, box.origin.y, box.width, box.height],
       ])
     }
-    for part in [testingChildren, #selector(getter: NSObject.accessibilityElements)] where node.responds(to: part) {
+    for part in [testingChildren, sel_getUid("accessibilityElements")] where node.responds(to: part) {
       let children = node.perform(part)?.takeUnretainedValue() as? [NSObject]
       for child in children ?? [] { describe(child) }
     }

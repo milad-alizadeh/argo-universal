@@ -1,7 +1,6 @@
 // Starts UIKit's own touch pipeline. UIApplicationMain would do this, then wait for SpringBoard.
 import UIKit
 
-typealias Pointer = UnsafeMutableRawPointer
 
 // Touches come from phoneTouch below. There is no BackBoard to send any.
 typealias Register = @convention(c) (Pointer?, Pointer?, Pointer?, Pointer?) -> Void
@@ -20,20 +19,21 @@ func phoneEvents() {
   CFRunLoopAddCommonMode(CFRunLoopGetMain(), CFRunLoopMode(RunLoop.Mode.tracking.rawValue as CFString))
   guard let start = Private.hidden("UIKitCore`__UIUpdateSchedulerStart"),
     let scheduler = Private.hidden("UIKitCore`__UIUpdateCycleMainScheduler"),
-    Private.method("-[UIEventFetcher initWithWorkloopConfigurationBlock:]") != nil
+    let initialiser = Private.hidden("UIKitCore`-[UIEventFetcher initWithWorkloopConfigurationBlock:]")
   else {
     fputs("ios-layout: this UIKit starts its touches another way\n", stderr)
     return
   }
   unsafeBitCast(start, to: (@convention(c) (Pointer) -> Void).self)(scheduler)
   // The initialiser takes over the reference that alloc returns, so both go by plain pointers.
+  // It is a direct method, which takes no selector.
   typealias Alloc = @convention(c) (AnyClass, Selector) -> Pointer
-  typealias Make = @convention(c) (Pointer, Selector, @convention(block) (AnyObject?) -> Void) -> Pointer
-  let (make, name) = send("-[UIEventFetcher initWithWorkloopConfigurationBlock:]", Make.self)
-  let blank = unsafeBitCast(make, to: Alloc.self)(objc_getClass("UIEventFetcher") as! AnyClass, sel_getUid("alloc"))
-  let made = Unmanaged<AnyObject>.fromOpaque(make(blank, name) { _ in }).takeRetainedValue()
+  typealias Make = @convention(c) (Pointer, @convention(block) (AnyObject?) -> Void) -> Pointer
+  let alloc = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "objc_msgSend"), to: Alloc.self)
+  let blank = alloc(objc_getClass("UIEventFetcher") as! AnyClass, sel_getUid("alloc"))
+  let made = Unmanaged<AnyObject>.fromOpaque(unsafeBitCast(initialiser, to: Make.self)(blank) { _ in })
+    .takeRetainedValue()
   fetcher = made
-  Private.selector("-[UIEventFetcher _receiveHIDEvent:]")
   let slot = class_getInstanceVariable(UIApplication.self, "_eventFetcher")!
   object_setIvarWithStrongDefault(UIApplication.shared, slot, made)
 }

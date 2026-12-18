@@ -66,7 +66,7 @@ export function device(net) {
     randomBytes: (n) => new Uint8Array(randomBytes(n)),
     claim: () => ({
       name: process.env.PROBE_CLAIM || 'Argo Local Test',
-      platform: 'ios',
+      platform: process.env.PROBE_ARGO_ACTIVITY === '1' ? 'android' : 'ios',
     }),
     deviceKey: async () => key,
   });

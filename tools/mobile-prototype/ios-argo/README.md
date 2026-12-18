@@ -852,3 +852,93 @@ The unchanged Argo and Expo code requested once after the Continue touch,
 received one negative completion and read denied once. Zero capture starts.
 Manual entry via touch brought up the keyboard, but code boxes overlap
 the status bar in the capture. This layout remains unresolved.
+
+### Native keypad and scanner return, 18 December 2026
+
+Run the same camera-denial command above, then use the new trial directory.
+
+```sh
+python3 -B ios-argo/camera_report.py .local/native-argo/app-jcy8each/trial-546b4kst
+```
+
+[Focused](../.local/native-argo/app-jcy8each/trial-546b4kst/manual.png) ·
+[Digit](../.local/native-argo/app-jcy8each/trial-546b4kst/7_key.png) ·
+[Deleted](../.local/native-argo/app-jcy8each/trial-546b4kst/Delete_key.png) ·
+[Scanner return](../.local/native-argo/app-jcy8each/trial-546b4kst/refused-again.png) ·
+[Timings](../.local/native-argo/app-jcy8each/trial-546b4kst/times.json) ·
+[Final counters](../.local/native-argo/app-jcy8each/trial-546b4kst/camera-final.json)
+
+One local trial. TUIKBKeyView targets resolved from the native tree, HID
+down and up through UIKeyboardLayoutStar. Key 7 ack / observed 69.395 /
+122.109 ms and Delete 68.318 / 75.319 ms to release, focused editor value
+and React digit state. Return to refusal with the keyboard gone took
+540.266 ms (68.459 ms ack). Screenshots are outside the action times.
+There was one fixture request, one completion, two denied reads and no
+capture starts. No permission persistence beyond this process is implied.
+
+The report passes input and **exits 1 on layout**. UIKit's navigation
+bar ends at y=116. RCTUITextField starts at y=16. Scan instead ends at
+y=590 with the keyboard at y=572. Stable captures reproduce both overlaps.
+A separate read-only Hermes inspection on trial-mx3cl545 observed the
+ScreenDrawing stack entry receiving insets 62/34 and header height 116,
+and its View receiving padding 0/0. See TypeCodeView → CodeForm →
+PinnedFooter → AddressField → PageFieldGroup in packages/client and
+packages/kit. PageFieldGroup calls useScreenScroll(true). ScreenBody
+sees one child so leaves the claim enabled. useScreenInsets passes
+automatic to screenInsets, which removes both edges. A stock comparison
+is still needed. The host does not override the app's chosen padding.
+
+### Archived Apple comparison for the same focused states
+
+The driver now enters 2 to match the stock capture. No new device action.
+[Apple empty](../.local/ios-code.png) ·
+[Host empty](../.local/native-argo/app-y1t7sy66/trial-8cofrgqy/manual.png) ·
+[Apple 2](../.local/ios-digit.png) ·
+[Host 2](../.local/native-argo/app-y1t7sy66/trial-8cofrgqy/2_key.png) ·
+[Raw comparison](../.local/native-argo/app-y1t7sy66/trial-8cofrgqy/stock-pixels.json) ·
+[Host times](../.local/native-argo/app-y1t7sy66/trial-8cofrgqy/times.json)
+
+```sh
+python3 -B ios-argo/code_pixels.py .local/native-argo/app-y1t7sy66/trial-8cofrgqy
+```
+
+The earlier stock record identifies 1dd85ba48ed250626aad988ad9d94e4f1f8be156.
+Host checkout 5ca41f0f4a1faefda7c413e2b9a98432021d76b1, app sources
+unchanged from aa7a1e6e4. No diff since the stock revision in the
+Add a Server, FieldGroup, Screen or PinnedFooter directories. Binary
+provenance remains incomplete. The host took the denial path first.
+This compares focused states only, without a matched timing or consent claim.
+
+Both stock captures show the same app overlap. Do not offset the host UI
+to mask it. Decoded 1206 × 2622 RGB, half-open pixel bands, max channel
+difference on empty / 2. All pixels included.
+
+| Rows | Region | Empty | 2 |
+| --- | --- | ---: | ---: |
+| 0–186 | Status and code cells | 255 | 255 |
+| 186–348 | Header | 1 | 1 |
+| 348–1716 | Form | 1 | 1 |
+| 1716–2622 | Keyboard | 2 | 3 |
+
+The top band includes the changing clock and a black island on the host
+that is absent in the reference. 35,173 / 35,133 pixels in this band
+exceed 12 levels. An additional crop of the first digit at x=[132,186),
+y=[123,171) has max error 0 / 1. The visual difference in system chrome
+remains open. The form layout checker intentionally continues to fail.
+
+### Framebuffer correction
+
+[Host after](../.local/native-argo/app-fvk3emgc/trial-s6vj9fkw/2_key.png) ·
+[Full counts](../.local/native-argo/app-fvk3emgc/trial-s6vj9fkw/stock-pixels.json) ·
+[Touch times](../.local/native-argo/app-fvk3emgc/trial-s6vj9fkw/times.json) ·
+[Top strips, stock above host](../.local/native-argo/status-inspect.png)
+
+The Argo probe now omits the shared host's extra black camera UIView
+when compiling its private Bars.m. This models the archived framebuffer
+capture. There is no pixel retouching, and the safe area remains intact.
+After the rerun 6,474 / 6,204 pixels exceed 12 levels in the top band.
+Outside the clock slot 3,254 still differ above threshold in each state.
+Stock has a solid battery and circular cellular dots. The host has an
+outlined battery and rounded squares, with a different Wi-Fi glyph.
+The other bands retain the maxima above. The fresh trial again passed
+the denial and input checks and failed the overlapping form check.

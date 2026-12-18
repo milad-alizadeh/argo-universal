@@ -15,34 +15,65 @@ This replaces the Mac-drawn iOS path (`../swift`, `../surface.m`, `../run.sh --c
 
 | File | Does |
 | --- | --- |
-| `Server.m` | Screen size, scale, safe area, the island's place, local drawing contexts, an always-active scene, immediate presentations, the screen keyboard, camera "not asked yet" |
-| `Clock.m` | A 60 Hz display for `CADisplayLink` and UIKit's update cycle |
-| `Events.m` | Starts UIKit's own touch pipeline and run loop modes |
-| `Touch.m` | Touch-screen events, typing, the list of controls |
-| `StatusBar.m` | UIKit's own status bar view, the island and the home bar |
-| `App.m` | Launches the app's delegate and scene, obeys orders on stdin |
-| `Keychain.m` | A keychain in the app's home folder |
-| `Composite.m` | Mac tool: layer archives to a PNG |
-| `phone.py`, `agent.py` | Python driver and the JSONL agent |
+| `Private.swift` | The one list of private names the host uses, the only way to look one up, and the check that reports which a runtime lacks |
+| `Server.swift` | `Device` (the phone's numbers), screen size, scale, safe area, the island's place, local drawing contexts, an always-active scene, immediate presentations, the screen keyboard, camera "not asked yet" |
+| `Clock.swift` | A 60 Hz display for `CADisplayLink` and UIKit's update cycle |
+| `Events.swift` | Starts UIKit's own touch pipeline and run loop modes |
+| `Touch.swift` | Touch-screen events, typing, the list of controls |
+| `StatusBar.swift` | UIKit's own status bar view, the island and the home bar |
+| `App.swift` | Launches the app's delegate and scene, obeys orders on stdin |
+| `Keychain.swift` | A keychain in the app's home folder |
+| `Composite.swift` | Mac tool: layer archives to a PNG. Stays up and draws one picture a line |
+| `../protocol.mts`, `../ios.mts`, `../agent.mts`, `../picture.mts` | The agent protocol, the driver that finds the runtime and starts the host, the JSONL agent, and picture comparison |
 | `Controls.swift`, `Host.swift`, `Reference.swift` | Ten system controls and the keyboard, for comparing with a real Simulator |
-| `run.py`, `reference.py`, `compare.py` | Draw them here, picture them on a leased Simulator, count differing pixels |
-| `argo.py` | Walks Argo's own menus, alert and sheet by touch |
+| `examples.mts`, `reference.mts` | Draw them here and count differing pixels; picture them on a leased Simulator |
+| `walk.mts` | Walks Argo's own menus, alert and sheet by touch |
+
+Everything is Swift or TypeScript. The host has no Objective-C or C: method replacement goes through the Objective-C runtime's C functions from Swift, and dyld's interpose table is a Swift `@section` constant.
 
 ## Use
 
 ```sh
 bash build.sh
-python3 run.py light list menu context alert actions sheet wheel dates fields bars keyboard
-python3 compare.py menu-light alert-light        # needs reference pictures
-python3 agent.py                                 # then JSON lines, see its docstring
-python3 argo.py <App.app/Argo> <home> <metro port> <picture folder>
+node examples.mts                      # all eleven, light and dark, each compared with its reference
+node examples.mts dark menu --marks    # one, and a picture of where it differs
+node ../agent.mts                      # then JSON lines, see ../protocol.mts
+node walk.mts <App.app/Argo> <home> <metro port> <picture folder>
+echo '{"op":"check","platform":"ios"}' | node ../agent.mts   # private names the runtime lacks
 ```
 
-`reference.py <udid> light <kinds>` takes the reference pictures. Pass only the UDID that Argo's `simulator.lease` returns.
+`node reference.mts <udid> light <kinds>` takes the reference pictures. Pass only the UDID that Argo's `simulator.lease` returns.
 
 For Argo: the app is a development build for the iOS Simulator, copied out of a device's app container. Start the `ios-prototype` Run (Metro) and the `pair-local` Run (an isolated test Server). `home` is any empty folder; pairing is done once by touch and is kept there, until the `pair-local` Run restarts: it makes a new Server each time.
 
+## A new Xcode or iOS runtime
+
+Nothing names a version. `build.sh` builds against the selected Xcode's Simulator SDK. `../ios.mts` asks `xcrun simctl list runtimes -j` and runs on the newest installed iOS runtime that has the phone; `PHONE_RUNTIME=27.2` (a version or an identifier) picks another, and `PHONE_DEVICE` another phone.
+
+What can break is a private name. All of them are in `Private.swift`, each with what stops working without it, and no other file can look one up: a name that is not in the list stops the host with "add ... to Private.swift". At every start the host prints each listed name the runtime lacks, and `check` returns them:
+
+```json
+{"ok":true,"report":{"runtime":"Version 27.2 (Build 24B8117)","names":100,"missing":[]}}
+```
+
+After an upgrade:
+
+1. `bash build.sh`. A compile error means a public API changed.
+2. `echo '{"op":"check","platform":"ios"}' | node ../agent.mts`. For each missing name, find what replaced it (`xcrun dyld_info -exports` or `-objc` on the framework in the runtime root, or lldb on the leased Simulator) and change the one line in `Private.swift` and its caller.
+3. Lease a Simulator on the new runtime, `node reference.mts <udid> light <kinds>` and `dark`, to retake the reference pictures.
+4. `node examples.mts`. Shares should stay at or below the table under "Measured". A higher share points at the control whose name or metric changed.
+5. Another phone than iPhone 18 Pro: change `Device` in `Server.swift` (size, scale, safe area, corner, island), `screen` in `../ios.mts`, and retake the references on that phone.
+
+## Shims
+
+None in another language. Two things to know:
+
+- **The interpose table needs `-enable-experimental-feature Extern`**, so that Swift can name a C symbol (`@_extern(c, "UIApplicationMain")`) without a thunk; dyld needs the symbol itself. It works in Swift 6.4. If a later Swift removes it, replace the `@section` constants in `App.swift`, `Events.swift` and `Keychain.swift` with one C file holding the same seven pairs.
+- **Two private selectors live outside `Private.swift`**: `_presentMenuAtLocation:` and `_performWithoutDeferringTransitions:` in `Controls.swift`, which is also compiled into the reference app for the real Simulator and so cannot use the host's list. `Composite.swift` runs on macOS and uses its `CAPackage` class and the `sourceLayer` key.
+
 ## Measured, 17 and 18 December 2026
+
+Measured again on 18 December after the host was rewritten in Swift: every share is the same as before.
 
 Share of pixels that differ from a leased iPhone 18 Pro on iOS 27.2 by more than 12 of 255, leaving out the status bar and home bar rows:
 
@@ -55,7 +86,7 @@ Share of pixels that differ from a leased iPhone 18 Pro on iOS 27.2 by more than
 | Action sheet | 0.064% | 0.000% |
 | Sheet with fields and stepper | 0.002% | 0.000% |
 | Wheel picker | 0.000% | 0.072% |
-| Date pickers | 0.001% | 0.001% |
+| Date pickers | 0.002% | 0.002% |
 | Text fields | 0.000% | 0.000% |
 | Navigation bar, large title, search bar | 0.381% | 0.693% |
 | Keyboard over a text field | 0.883% | 0.909% |
@@ -75,7 +106,8 @@ On a Mac at load 50 to 100, with the dev build loading from Metro: process ready
 - `identifierForVendor` is nil.
 - Motion is not compared. A picture waits for animations to end, for at most 5 s. Animations without an end (a blinking cursor, glass that follows another layer) do not count.
 - One app at a time, one screen size (iPhone 18 Pro).
-- It depends on private UIKit symbols and methods of iOS 27.2. Another runtime version will need the names checked.
+- It depends on 100 private UIKit, Core Animation and BackBoard names, tried on iOS 27.2 only. "A new Xcode or iOS runtime" above says how to check them on another.
+- `type` does not reach a SwiftUI text field's binding (Argo's Address field keeps its placeholder); touching the keyboard's keys does. The Objective-C host behaved the same.
 
 ## Fault found in Argo
 

@@ -9,9 +9,14 @@
 //   symbol()                a C function or value that the runtime exports
 //   Framework`_symbol       one it does not export, read from the framework's symbol table
 // A reason that starts with "optional" marks a name that some runtimes or apps do not have.
+//
+// Outside this list, for the reasons the README gives under "Shims": two selectors in
+// Controls.swift, and CAPackage and sourceLayer in Composite.swift, which runs on macOS.
 import Foundation
 import MachO
 import ObjectiveC
+
+typealias Pointer = UnsafeMutableRawPointer
 
 enum Private {
   static let uses: KeyValuePairs<String, String> = [
@@ -81,7 +86,8 @@ enum Private {
 
     // Events.swift: UIKit's touch pipeline, which UIApplicationMain starts on a phone.
     "BKSHIDEventRegisterEventCallbackOnQueue()": "no wait for BackBoard's touches",
-    "-[UIEventFetcher initWithWorkloopConfigurationBlock:]": "all touches",
+    // A direct method: no selector reaches it, only its symbol.
+    "UIKitCore`-[UIEventFetcher initWithWorkloopConfigurationBlock:]": "all touches",
     "-[UIEventFetcher _receiveHIDEvent:]": "all touches",
     "UIApplication._eventFetcher": "all touches",
     "-[UIApplication _run]": "UIKit's own start-up after launch",

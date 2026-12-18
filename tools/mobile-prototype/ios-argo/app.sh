@@ -34,7 +34,12 @@ sed -e '/^static void tell(.*{/a\
 grep -q 'reply(editorCommand' "$out/PrivateApp.m"
 # MaterialKit rejects the missing system pill settings. Omit only that
 # unsupported overlay until the shared implementation supplies them.
-cp ios-layout/StatusBar.m "$out/Bars.m"
+# Simulator framebuffer screenshots exclude the physical camera cutout.
+# Keep UIKit's native bar and scene safe areas. Drop only the extra black
+# UIView from this probe's generated copy, before compositing any layers.
+sed '/^  \[page addSubview:camera\];$/d' ios-layout/StatusBar.m > "$out/Bars.m"
+grep -Fq '[page addSubview:bar];' "$out/Bars.m"
+if grep -Fq 'addSubview:camera' "$out/Bars.m"; then exit 1; fi
 if grep -q 'homeBar, nil,' "$out/Bars.m"; then
   echo "Unsupported home indicator: missing MaterialKit settings" >&2
   sed -i '' '/^  addHomeBar(page);/d' "$out/Bars.m"

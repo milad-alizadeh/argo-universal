@@ -90,9 +90,15 @@ def tree(rows, hits):
                 label, value = (node['texts'] + ['', ''])[:2]
                 if node['role']=='Ime':
                     result['keyboardInset']=['keyboardInset',value]
+                    if 'motion' in node:
+                        result['imeMotion']=['imeMotion',node['motion']]
                     continue
                 left, top, right, bottom = node['bounds']
                 if right<=left or bottom<=top:
+                    continue
+                if node['role']=='Label':
+                    # Passive Compose text, never a click target.
+                    result['label.'+str(node['tag'])]=['label',label]
                     continue
                 if node['role'] == 'Back':
                     # The Android toolbar's own Back button.
@@ -201,6 +207,8 @@ def next_event(timeout):
 def matches(condition):
     if 'transition' in nodes or 'editorPending' in nodes: return False
     if 'all' in condition: return all(matches(c) for c in condition['all'])
+    if 'visibleLabel' in condition:
+        return any(item[:2]==['label',condition['visibleLabel']] for item in nodes.values())
     # A page without a title has no screen node to wait for.
     if not condition: return True
     key = condition.get('id', 'screen')
@@ -486,6 +494,10 @@ def dispatch(r):
     op = r['op']
     limit = 30 if op == 'launch' else 10
     deadline = clock()+min(limit, max(.001, r.get('timeout_ms',3000)/1000))
+    if op=='screenshot' and os.getenv('PROBE_NATIVE_WINDOW_ONLY')=='1' and os.getenv('PROBE_COMPOSE')=='1':
+        if r.get('source','composeWindow')!='composeWindow':
+            raise ValueError('only the Android Activity window is rendered')
+        r['source']='composeWindow'
     if op == 'logs':
         return {'logs':list(logs),'errors':list(errors)}
     if op == 'launch':
@@ -541,7 +553,17 @@ def dispatch(r):
         send('fontScale '+str(value))
         while next_event(deadline-clock())!='fontScaleResult': pass
         return dict(frame=generation,**font_scale_result)
-    if op in ime_ops:
+    if op=='imeStep':
+        if not android_state or os.getenv('PROBE_IME_MOTION')!='1' or 'imeMotion' not in nodes:
+            raise ValueError('no IME animation')
+        if window_focus!='focus': raise ValueError('window has no focus')
+        if r.get('at')!=generation: raise ValueError('stale frame')
+        previous=nodes['imeMotion']
+        if previous[1].endswith('-end'): raise ValueError('no IME animation')
+        send('imeStep')
+        while nodes.get('imeMotion')==previous:
+            next_event(deadline-clock())
+    elif op in ime_ops:
         ime_info=input_connection(r,deadline)
     elif op in ('background','foreground'):
         if op=='background':

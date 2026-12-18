@@ -598,6 +598,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let compose_enabled=std::env::var("PROBE_COMPOSE").as_deref()==Ok("1");
         #[cfg(not(arena))]
         if compose_enabled && activity.is_none(){return Err("Compose content requires the Argo Activity".into());}
+        // Android still traverses and draws. Semantic-only agents don't
+        // need a PNG copy of every mount in the legacy presentation layer.
+        #[cfg(not(arena))]
+        let native_only=agent && compose_enabled && std::env::var("PROBE_NATIVE_WINDOW_ONLY").as_deref()==Ok("1");
+        #[cfg(arena)]
+        let native_only=false;
         let mut child = Command::new("node")
             .env("PROBE_ACTIVITY_OPTIONS",launch)
             .env("PROBE_INITIAL_MOTION",motion_scale.to_string())
@@ -699,12 +705,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             continue;
                         }
                         #[cfg(not(arena))]
-                        if action=="composeTargets" || action=="composeCapture" || action=="composeEnter" || action.starts_with("composeTap ") || action.starts_with("composeType ") || action.starts_with("composeEdit ") {
+                        if action=="imeStep" || action=="composeTargets" || action=="composeCapture" || action=="composeEnter" || action.starts_with("composeTap ") || action.starts_with("composeType ") || action.starts_with("composeEdit ") {
                             let Some(host)=activity.as_mut().filter(|_|compose_enabled && foreground && hits.iter().any(|hit|hit.action=="compose")) else {
                                 println!("error\tno Compose content");
                                 continue;
                             };
-                            if action=="composeTargets" {
+                            if action=="imeStep" {
+                                if host.call("imeStep")?!="ok" {
+                                    println!("error\tno IME animation");
+                                } else {
+                                    compose_input(host,&mut input)?;
+                                }
+                            } else if action=="composeTargets" {
                                 println!("targets\t{}",host.call("targets")?);
                             } else if action=="composeCapture" {
                                 if host.call("capture .local/compose-window.png")?!="ok" {return Err("Compose capture failed".into());}
@@ -1426,11 +1438,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let host=activity.as_mut().filter(|_|compose_enabled).ok_or("missing Compose Activity")?;
                         if host.call(&format!("mount {}",&row[12..]))?!="ok" {return Err("Compose mount failed".into());}
                         compose_events(host,&mut input)?;
-                        if host.call(&format!("capture {COMPOSE_FRAME}"))?!="ok" {return Err("Compose frame failed".into());}
+                        if !native_only && host.call(&format!("capture {COMPOSE_FRAME}"))?!="ok" {return Err("Compose frame failed".into());}
                         // The agent sees what Compose's accessibility reports, not the React tree.
                         *row=format!("composeTree\t{}",host.call("targets")?);
                     }
-                    hits = paint(&lines, &mut peer, android_style)?;
+                    hits = if native_only {
+                        if !lines.iter().any(|line|line.starts_with("composeTree\t")) {
+                            return Err("missing Android Activity content".into());
+                        }
+                        vec![Hit{top:0.,action:"compose".into()}]
+                    } else {
+                        paint(&lines, &mut peer, android_style)?
+                    };
                     #[cfg(not(arena))]
                     {
                         if !appeared {

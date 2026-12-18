@@ -870,3 +870,87 @@ The crop stayed within 12 levels per channel of its endpoint from tick 33.
 The scanline overshot each final center by 2.5 and 4 px respectively.
 Those are estimates from the rendered thumb, not its layout coordinates.
 The clock is virtual. No stock motion series exists for this evidence.
+
+### Argo keyboard inset motion on the Android Activity, December 18
+
+With the isolated pair-local Argo Run ready, run
+`bash android-state/ime-motion.sh` from tools/mobile-prototype. It creates
+a fresh unpaired local phone. It never submits a code. Stop the owned Run
+afterwards. No Android APK, emulator, real keyboard or device permission.
+Argo pin 1dd85ba48ed250626aad988ad9d94e4f1f8be156. Host base
+5ca41f0f4a1faefda7c413e2b9a98432021d76b1 plus local prototype changes.
+
+The driver taps Enter code instead and observes the actual focused Android
+editor. It advances show, types 482 via InputConnection and sends Back.
+The window consumes Back for the IME. Hide retains focus and the typed code.
+The ordinary non-stepped Address dialog and editing test passed separately
+in [this trial](../.local/matched/android-argo-pair-hekotz7m/times.json).
+
+The opt-in host dispatches Android WindowInsetsAnimation prepare, final
+window insets, layout, start, progress and end through Layoutlib. A callback
+on the Activity content forwards the IME bottom via Rust to the existing
+JS shared-value adapter. The app's PinnedFooterKeyboard worklet computes
+the lift. Yoga, Android and Compose lay out and draw the actual button.
+The input service is absent. The host selects the installed API 37
+android/view/InsetsController.java synchronized curve (0.2,0,0,1) and
+285 ms duration. Occlusion 606 px comes from the archived 786 × 1704
+reference. The driver advances the virtual Choreographer by 16,666,667 ns
+per step and clamps the final fraction at 1. The initial sample and 18
+steps cover 300 virtual ms. This is a stepped diagnostic, without real
+time pacing, predictive Back, gesture interruption, dialog animation,
+a keyboard surface or actual Reanimated and keyboard controller runtimes.
+
+[Start](../.local/matched/android-ime-motion-k0mow0_1/show-0-progress.png) ·
+[Rising](../.local/matched/android-ime-motion-k0mow0_1/show-5-progress.png) ·
+[Shown](../.local/matched/android-ime-motion-k0mow0_1/show-18-end.png) ·
+[Returning](../.local/matched/android-ime-motion-k0mow0_1/hide-5-progress.png) ·
+[Hidden](../.local/matched/android-ime-motion-k0mow0_1/hide-18-end.png) ·
+[Callbacks](../.local/matched/android-ime-motion-k0mow0_1/callbacks.json)
+
+Connect's measured top moved from y=1424 to 866 and back. All ten
+sampled frames per run matched the semantic positions at x=142. The
+checker rejects discontinuous virtual time, lost focus, lost text,
+stale layout, unconsumed Back and missing lifecycle events.
+
+### Cost of exporting every frame
+
+With PROBE_NATIVE_WINDOW_ONLY=1 the Rust agent retains Android window
+rendering, skips exporting a second PNG into the legacy desktop surface
+on every mount and serves the actual Android image on demand. Only the
+stepped test opts in automatically. To repeat the interleaved comparison
+use the same isolated Run and execute sequentially.
+
+```sh
+export JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2
+for mode in 0 1 0 1; do
+  PROBE_NATIVE_WINDOW_ONLY=$mode bash android-state/ime-motion.sh || exit 1
+done
+# Substitute the four printed directories in run order.
+python3 -B android-state/ime_compare.py .local/matched/android-ime-motion-{02z9z_6b,gg_pyb3p,26xsio4m,k0mow0_1}
+```
+
+M5 Pro, 18 logical cores, 48 GiB, macOS 27.2.1. Same compiled host,
+JDK application archive disabled, light theme, two fresh processes per mode.
+[Raw A1](../.local/matched/android-ime-motion-02z9z_6b/actions.jsonl) ·
+[B1](../.local/matched/android-ime-motion-gg_pyb3p/actions.jsonl) ·
+[A2](../.local/matched/android-ime-motion-26xsio4m/actions.jsonl) ·
+[B2](../.local/matched/android-ime-motion-k0mow0_1/actions.jsonl) ·
+[Comparison](../.local/matched/android-ime-motion-k0mow0_1/comparison.json)
+
+| Local driver measurement | Export each mount | On demand |
+| --- | ---: | ---: |
+| Fresh open to first tree, ms | 4632, 3921 | 4500, 3895 |
+| Step to updated tree, median / p95 ms | 42.298 / 52.691 | 8.146 / 16.970 |
+| Median full response bytes | 431 | 429 |
+| Type 482 to observed value, ms | 222, 182 | 119, 147 |
+| Back to start of hide, ms | 55, 45 | 18, 14 |
+| Stale frame rejections retried | 0 | 2 |
+
+Each step is timed from before JSON encoding and pipe write to receipt of
+the new full tree line. Includes driver, IPC and app work. Sums rejected
+requests and recovery inspections into the corresponding successful step.
+The two modes produced identical action trees and images within two RGB
+levels per channel. Explicit screenshot requests and model time are excluded.
+No model drove this replay. Nearest-rank p95 across 72 correlated steps
+per mode, only two runs each. These are neither stock measurements nor
+display frame times. No matched Android Emulator motion recording exists.

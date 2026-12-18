@@ -48,12 +48,22 @@ public final class WindowBounds {
   }
 
   public static void insets(ViewGroup content,int statusBar,int navigationBar,int ime) {
-    content.dispatchApplyWindowInsets(new WindowInsets.Builder()
+    content.dispatchApplyWindowInsets(snapshot(statusBar,navigationBar,ime));
+  }
+
+  public static WindowInsets snapshot(int statusBar,int navigationBar,int ime) {
+    return new WindowInsets.Builder()
         .setInsets(WindowInsets.Type.ime(), android.graphics.Insets.of(0,0,0,ime))
         .setVisible(WindowInsets.Type.ime(),ime>0)
         .setInsets(WindowInsets.Type.statusBars(), android.graphics.Insets.of(0, statusBar, 0, 0))
         .setInsets(WindowInsets.Type.navigationBars(), android.graphics.Insets.of(0, 0, 0, navigationBar))
-        .build());
+        .build();
+  }
+
+  public static void observeInsets(View host,WindowInsetsAnimation.Callback callback) {
+    if (host.getListenerInfo().mWindowInsetsAnimationCallback!=null)
+      throw new IllegalStateException("Window already observes animations");
+    host.setWindowInsetsAnimationCallback(callback);
   }
 
   public static void detach(ViewGroup root) {

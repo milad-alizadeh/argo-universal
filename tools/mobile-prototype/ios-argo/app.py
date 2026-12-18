@@ -124,7 +124,7 @@ def save(name):
             raise TimeoutError(name+' geometry')
     path = folder/(name+'.png')
     p.picture(str(path), settle=False)
-    if name in ('manual','denied','keyboard','searched','cleared','blurred','sessions','settings','composer','returned','before-dark','after-system','appearance-System','appearance-Dark') or (options.picker and name in ('menu-select','select','menu-reset-choice','reset-choice','choice-reopened')):
+    if name in ('manual','denied','refused-again','2_key','Delete_key','keyboard','searched','cleared','blurred','sessions','settings','composer','returned','before-dark','after-system','appearance-System','appearance-Dark') or (options.picker and name in ('menu-select','select','menu-reset-choice','reset-choice','choice-reopened')):
         # Loading placeholders, menu geometry and labels continue to animate after the model changes.
         # Compare independently composited frames, without delaying input polls.
         first = path.read_bytes()
@@ -233,7 +233,7 @@ def tap(name, xy, check, to=None):
     if options.trace and not p.ask(trace=True,motion=capture).get('ok'):
         raise RuntimeError('RNSScreen trace unavailable')
     try:
-        if options.keyboard:
+        if options.keyboard or options.camera_denial:
             def released_and_changed():
                 return p.ask(progress=True)['released'] and check()
             observed = released_and_changed
@@ -282,10 +282,21 @@ def camera_case():
     act('deny',lambda: visible('Camera access is off')() and visible('Open Settings')(),camera='deny')
     save('denied')
     tap('manual',center('Enter code instead'),visible('Address'))
-    wait(lambda: field(4,'')['focused'] and visible('7_key')(), 'numeric keyboard')
+    wait(lambda: field(4,'')['focused'] and visible('2_key')(), 'numeric keyboard')
     save('manual')
     (folder/'manual-views.txt').write_text('\n'.join(p.ask(views=True)['views']))
     (folder/'manual-editor.json').write_text(json.dumps(field(4,'')))
+    for key,expected in [('2_key','2'),('Delete_key','')]:
+        item, = [i for i in p.controls() if i['id']==key and i['type']=='TUIKBKeyView' and phone.on_screen(i)]
+        x,y,w,h = item['box']
+        def applied():
+            state = field(4,expected)
+            return state['focused'] and state['matches'] and visible('2')()==bool(expected)
+        tap(key,[x+w/2,y+h/2],applied)
+        (folder/(key+'-editor.json')).write_text(json.dumps(field(4,expected)))
+        save(key)
+    tap('scan again',center('Scan instead'),lambda: visible('Camera access is off')() and not visible('2_key')())
+    save('refused-again')
     end = status('camera-final')
     if (not end['deniedReads'] or end['pending'] or end['requests']!=1
             or end['completions']!=1 or p.ask(camera='deny').get('ok')):

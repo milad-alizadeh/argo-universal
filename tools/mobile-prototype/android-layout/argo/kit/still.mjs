@@ -178,9 +178,10 @@ const height = heldValue(0);
 const progress = heldValue(0);
 
 // Physical pixels in the xhdpi Layoutlib window, reported as negative dp by the controller.
-export function receiveImeInset(pixels) {
+export function receiveImeInset(sample) {
+  const [pixels, maximum] = Array.isArray(sample) ? sample : [sample, sample];
   height.set(-pixels / 2);
-  progress.set(pixels ? 1 : 0);
+  progress.set(maximum ? pixels / maximum : 0);
 }
 
 const keyboard = (React, View) => ({

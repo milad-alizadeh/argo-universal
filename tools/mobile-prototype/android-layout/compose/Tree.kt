@@ -317,7 +317,9 @@ object ComposeTree {
         val owners = ArrayList<RootForTest>().also { roots(root, it) }
         val list = JSONArray()
         for (owner in owners) for (node in owner.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)) {
-            if (node.config.getOrNull(SemanticsActions.OnClick) == null) continue
+            val staticLabel = node.config.getOrNull(SemanticsActions.OnClick) == null
+            if (staticLabel && (System.getenv("PROBE_COMPOSE_LABELS") != "1" ||
+                node.config.getOrNull(SemanticsProperties.Text).isNullOrEmpty())) continue
             // Screen pixels: the window's place, then the Compose root's place in its window.
             var x = left
             var y = top
@@ -337,7 +339,8 @@ object ComposeTree {
             list.put(
                 JSONObject()
                     .put("texts", JSONArray(texts))
-                    .put("role", if (typed != null) "Input" else node.config.getOrNull(SemanticsProperties.Role)?.toString() ?: "")
+                    .put("tag", node.id)
+                    .put("role", if (staticLabel) "Label" else if (typed != null) "Input" else node.config.getOrNull(SemanticsProperties.Role)?.toString() ?: "")
                     .put("state", state)
                     .put("selected", node.config.getOrNull(SemanticsProperties.Selected) ?: JSONObject.NULL)
                     .put("enabled", node.config.getOrNull(SemanticsProperties.Disabled) == null)

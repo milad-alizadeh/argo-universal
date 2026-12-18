@@ -64,14 +64,99 @@ public class ComposeHost extends LayoutHost {
   static final int imeHeight=Integer.parseInt(System.getenv().getOrDefault("PROBE_IME_PX","0"));
   static int ime,reportedIme;
   static View dismissedEditor;
+  static final boolean stepped="1".equals(System.getenv("PROBE_IME_MOTION"));
+  static ImeMotion motion;
+
+  // The host replaces the missing insets service. Use the synchronized IME
+  // curve and duration from API 37 InsetsController, sampled by the driver.
+  static class ImeMotion extends WindowInsetsAnimation.Callback {
+    final ViewGroup content;
+    WindowInsetsAnimation animation;
+    int from,to,tick;
+    long epoch;
+    boolean pendingMount;
+    String phase="idle";
+    ImeMotion(ViewGroup content){
+      super(DISPATCH_MODE_CONTINUE_ON_SUBTREE);
+      this.content=content;
+      WindowBounds.observeInsets(content,this);
+    }
+
+    void begin(ViewGroup root,int target){
+      if(animation!=null)throw new IllegalStateException("Unfinished IME movement");
+      from=ime;to=target;tick=0;epoch=clock;
+      animation=new WindowInsetsAnimation(WindowInsets.Type.ime(),
+          new android.view.animation.PathInterpolator(.2f,0,0,1),285);
+      content.dispatchWindowInsetsAnimationPrepare(animation);
+      WindowBounds.insets(content,STATUS_BAR,NAVIGATION_BAR,to);
+      layout(root);
+      content.dispatchWindowInsetsAnimationStart(animation,new WindowInsetsAnimation.Bounds(
+          android.graphics.Insets.NONE,android.graphics.Insets.of(0,0,0,imeHeight)));
+      sample();
+    }
+
+    void sample(){
+      if(tick>0)frames(1);
+      if(clock-epoch!=tick*16_666_667L)throw new IllegalStateException("Skipped IME frame");
+      pendingMount=tick>0;
+      long elapsed=Math.min(clock-epoch,animation.getDurationMillis()*1_000_000L);
+      animation.setFraction((float)elapsed/(animation.getDurationMillis()*1_000_000L));
+      int value=from+Math.round((to-from)*animation.getInterpolatedFraction());
+      content.dispatchWindowInsetsAnimationProgress(WindowBounds.snapshot(STATUS_BAR,NAVIGATION_BAR,value),
+          java.util.List.of(animation));
+      if(ime!=value)throw new IllegalStateException("IME callback missed");
+      if(animation.getFraction()==1f){
+        content.dispatchWindowInsetsAnimationEnd(animation);
+        animation=null;
+      }
+    }
+
+    public void onPrepare(WindowInsetsAnimation a){
+      if(a==animation)phase="prepare";
+    }
+    public WindowInsetsAnimation.Bounds onStart(WindowInsetsAnimation a,WindowInsetsAnimation.Bounds bounds){
+      if(a==animation){
+        if(!phase.equals("prepare"))throw new IllegalStateException("Missing prepare");
+        phase="start";
+        System.err.println("source IME.start "+from+" "+to);
+      }
+      return bounds;
+    }
+    public WindowInsets onProgress(WindowInsets insets,java.util.List<WindowInsetsAnimation> running){
+      if(animation!=null && running.contains(animation)){
+        if(!phase.equals("start") && !phase.equals("progress"))throw new IllegalStateException("Missing start");
+        phase="progress";
+        ime=insets.getInsets(WindowInsets.Type.ime()).bottom;
+        System.err.println("source IME.progress "+tick+" "+animation.getFraction()+" "+ime+" "+clock);
+      }
+      return insets;
+    }
+    public void onEnd(WindowInsetsAnimation a){
+      if(a==animation){
+        if(!phase.equals("progress") || ime!=to)throw new IllegalStateException("Incomplete IME");
+        phase="end";
+        System.err.println("source IME.end "+ime);
+      }
+    }
+  }
 
   static void updateIme(ViewGroup root,ViewGroup content){
     var dialog=WindowBounds.above(root);
     var focused=(dialog==null?root:dialog).findFocus();
     if(focused!=dismissedEditor)dismissedEditor=null;
     int next=focused!=null && dismissedEditor==null && focused.onCheckIsTextEditor() ? imeHeight : 0;
+    if(stepped && motion!=null && motion.animation!=null){
+      if(next!=motion.to)throw new IllegalStateException("Unsupported IME interruption");
+      return;
+    }
     if(next==ime)return;
     if(next<0 || next>=HEIGHT-STATUS_BAR)throw new IllegalArgumentException("Invalid keyboard height");
+    if(stepped){
+      if(dialog!=null)throw new IllegalStateException("Stepped IME requires Activity focus");
+      if(motion==null)motion=new ImeMotion(content);
+      motion.begin(root,next);
+      return;
+    }
     ime=next;
     WindowBounds.insets(content,STATUS_BAR,NAVIGATION_BAR,ime);
     if(dialog!=null)place(dialog);
@@ -265,9 +350,20 @@ public class ComposeHost extends LayoutHost {
           // Screens attaches a page in its first frame. A header that attaches again has dropped its insets.
           // A queued view event returns directly to the controlled component.
           // Its first traversal belongs to the next display tick.
+          // During stepped motion the driver advances Choreographer once.
+          // Mount the corresponding React layout at that same display time.
+          if(motion!=null && (motion.animation!=null || motion.pendingMount)){
+            awaitingCommit=false;
+            WindowBounds.insets(content,STATUS_BAR,NAVIGATION_BAR,motion.to);
+            layout(root);
+            for(int pass=0;pass<4 && ReactLoader.arrange();pass++)layout(root);
+            draw(root,null,true);
+            motion.pendingMount=false;
+            break;
+          }
           if(!awaitingCommit)frames(1);
           awaitingCommit=false;
-          if(STATUS_BAR>0)WindowBounds.insets(content,STATUS_BAR,NAVIGATION_BAR,ime);
+          if(STATUS_BAR>0)WindowBounds.insets(content,STATUS_BAR,NAVIGATION_BAR,motion==null?ime:motion.to);
           settle(root);
           // A screen and a header size themselves in Android's layout; Yoga then lays out inside them.
           for(int pass=0;pass<4 && ReactLoader.arrange();pass++)settle(root,6);
@@ -303,6 +399,11 @@ public class ComposeHost extends LayoutHost {
           settle(root);
           for(int pass=0;pass<4 && ReactLoader.arrange();pass++)settle(root,6);
         }
+        case "imeStep" -> {
+          if(motion==null || motion.animation==null)return "idle";
+          motion.tick++;
+          motion.sample();
+        }
         case "windowBack" -> {
           if(ime>0){
             var dialog=WindowBounds.above(root);
@@ -311,7 +412,7 @@ public class ComposeHost extends LayoutHost {
             System.err.println("source IME consumed Back");
             reply="true";
           }else reply=Boolean.toString(windowBack(root));
-          if(reply.equals("true"))settle(root);
+          if(reply.equals("true") && (motion==null || motion.animation==null))settle(root);
         }
         case "events" -> reply=ComposeTree.drain();
         case "eventLines" -> {
@@ -321,7 +422,7 @@ public class ComposeHost extends LayoutHost {
           reply=compose.isEmpty() || react.isEmpty()?react+compose:react+"\u001e"+compose;
           if(reportedIme!=ime){
             reportedIme=ime;
-            reply+=(reply.isEmpty()?"":"\u001e")+"0 onImeInset "+ime;
+            reply+=(reply.isEmpty()?"":"\u001e")+"0 onImeInset "+(stepped?"["+ime+","+imeHeight+"]":ime);
             System.err.println("source WindowInsets.ime "+ime);
           }
         }
@@ -341,6 +442,10 @@ public class ComposeHost extends LayoutHost {
           }
           if(imeHeight>0){
             String node="{\"role\":\"Ime\",\"texts\":[\"Keyboard inset\",\""+ime+"\"]}";
+            if(motion!=null){
+              String state=(motion.to>0?"show":"hide")+"-"+motion.tick+"-"+motion.phase;
+              node=node.substring(0,node.length()-1)+",\"motion\":\""+state+"\"}";
+            }
             reply=reply.equals("[]")?"["+node+"]":"["+node+","+reply.substring(1);
           }
         }

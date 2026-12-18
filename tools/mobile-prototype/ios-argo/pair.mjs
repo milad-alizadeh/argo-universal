@@ -55,11 +55,15 @@ async function exchange(owner, asking, home) {
   );
   await confirmSubmission(lines, asking);
   const reg = await asking.first;
+  const android = process.argv[2] === '--android';
+  const name = android ? process.env.PROBE_CLAIM : 'iPhone';
+  if (android && !/^Android-[0-9a-f]{24}$/.test(name ?? ''))
+    throw new Error('Missing isolated Android test identity');
 
   if (
     isolatedRun().home !== home ||
-    reg.claimedName !== 'iPhone' ||
-    reg.claimedPlatform !== 'ios'
+    reg.claimedName !== name ||
+    reg.claimedPlatform !== (android ? 'android' : 'ios')
   )
     throw new Error('Unexpected registration');
   await owner.client.pairing.allow.mutate({ deviceId: reg.deviceId });

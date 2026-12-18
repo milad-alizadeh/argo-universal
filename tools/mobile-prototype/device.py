@@ -234,7 +234,7 @@ def dispatch(op, app=None, **args):
             return send(app,op,**args)
         if op in ('decision','fixture') and scanner and app == 'argo':
             return send(app, op, **args)
-        if op not in ('fontScale','hardwareBack','incomingURL', 'reduceMotion', 'windowFocus', 'accessibility', 'activate', 'escape', 'touchDown', 'touchUp', 'cancelTouch', 'moveTouch', 'wait', 'tap', 'type', 'edit', 'keyPress', 'imeState', 'setComposingText', 'commitText', 'finishComposingText', 'fieldTouch', 'selectRange', 'selection', 'choose', 'focus', 'back', 'screenshot'):
+        if op not in ('imeStep','fontScale','hardwareBack','incomingURL', 'reduceMotion', 'windowFocus', 'accessibility', 'activate', 'escape', 'touchDown', 'touchUp', 'cancelTouch', 'moveTouch', 'wait', 'tap', 'type', 'edit', 'keyPress', 'imeState', 'setComposingText', 'commitText', 'finishComposingText', 'fieldTouch', 'selectRange', 'selection', 'choose', 'focus', 'back', 'screenshot'):
             raise ValueError('unsupported device operation')
     reply=send(app, op, **args)
     if op=='hardwareBack' and reply.get('moveTaskToBack'):
