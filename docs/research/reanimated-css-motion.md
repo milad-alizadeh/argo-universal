@@ -1,29 +1,30 @@
 # Reanimated 4 CSS animations: what to move, and what moving actually buys
 
-Audited 2026-12-18 at `271554f9b`, read-only. Installed `react-native-reanimated` is **4.7.1**, resolved from `packages/kit`, `packages/client` and `apps/universal-app` (catalog pin in `pnpm-workspace.yaml`). Every animation in `apps/universal-app`, `packages/client` and `packages/kit` is inventoried below. Nothing was changed.
+Researched 2026-12-18 at `271554f9b`, read-only. Installed `react-native-reanimated` is **4.7.1**, resolved from `packages/kit`, `packages/client` and `apps/universal-app` (catalog pin in `pnpm-workspace.yaml`). Nothing was changed.
 
 ## Short answer
 
-Two of the premise's three claimed benefits do not hold on iOS and Android in 4.7.1, and the third does not hold on web the way it reads.
+The premise's native half does not survive contact with the installed package, and what replaces it is a sharper finding.
 
-1. **"No JS per frame on native" is already true of the worklet code.** A `useAnimatedStyle` driven by `withTiming` runs its updater on the UI thread; the JS thread does nothing per frame. Moving it to `animationName` removes no per-frame JS, because there is none.
-2. **"A C++ engine, so no commit" is not true here.** `CSSAnimationsRegistry` and `CSSTransitionsRegistry` flush through the *same* `performOperations` → `commitUpdatesBatch` path as `AnimatedPropsRegistry`, the registry that backs `useAnimatedStyle` (`Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp:778-793`). With `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` both `false` in the installed static flags, a CSS animation costs a Fabric commit per frame exactly as a worklet does. This is [`phone-performance.md`](phone-performance.md) cause 5, and the API change does not address it.
-3. **"Plain CSS on web" is true, and measured here it cut JS scripting about 4× but raised total main-thread time.** See [Measured](#measured).
+1. **Worklet motion already does no JS per frame on native.** A `useAnimatedStyle` driven by `withTiming` runs its updater on the UI thread. Moving it to `animationName` removes no per-frame JS, because there is none to remove.
+2. **The App already removed the per-frame commit, for some properties.** `apps/universal-app/package.json:110-114` sets `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` to `true` (added in `da796cb3c`, #2866). With them on, `performOperations` partitions each frame's updates by property name and writes the qualifying ones straight to the view, with no shadow-tree commit. `opacity`, `transform`, `backgroundColor`, every border colour and radius, the shadow props and `outline*` qualify (`Common/cpp/reanimated/Fabric/updates/SynchronousPropNames.h`). Layout properties do not.
+3. **This is true of CSS and worklets alike.** `performOperations` merges `cssTransitionsRegistry_`, `animatedPropsRegistry_` and `cssAnimationsRegistry_` into one batch and partitions that (`ReanimatedModuleProxy.cpp:778-797`). CSS is not on a separate, cheaper path; it is in the same batch, judged by the same property list.
+4. **So the lever is the property, not the API.** And one detail makes that sharper than it sounds: `performOperations` calls `partitionUpdates(..., /* allowPartialUpdates */ false)`, whose branch at `ReanimatedModuleProxy.cpp:133-147` sends **every** prop of a view through the commit as soon as **one** of them is not synchronous. Animating `height` and `opacity` together on one view therefore costs the commit for the opacity too.
 
-So the ranking below is **not** "worklet versus CSS". It is, in order of what the evidence supports:
+Which gives the ranking below, in this order:
 
-- **A. Stop animating layout properties.** `height`, `width`, `right`, `marginRight`, `paddingBottom` go through Yoga every frame on every one of the three platforms, whichever API sets them. Nine animations in the app do this today. This is the one change with measured precedent in this repo and the one worth doing first.
-- **B. Move *declarative, state-change* motion to CSS** for the code it deletes and the web parity it buys, not for native frame time.
+- **A. Stop animating layout properties.** Twelve animations in the app animate `height`, `width`, `top`/`bottom`/`right`, `margin*` or percentage sizes. Each one lays out every frame, on all three platforms, whichever API sets it — and each one drags any transform or opacity on the same view through the commit with it.
+- **B. Move declarative, state-change motion to CSS** for the code it deletes, the web parity it buys, and the convergence with the eleven places that are already CSS classes. Not for native frame time: there is none to win.
 - **C. Leave scroll-, gesture-, keyboard-, audio- and physics-driven motion as worklets.** CSS cannot express it.
 
-## How this was verified
+## How this was verified, and what that covers
 
-- **The inventory** is every file in `apps`, `packages` and `plugins` that imports `react-native-reanimated`, plus the one that imports RN's legacy `Animated` and the one that uses `LayoutAnimationConfig`, read in full.
-- **The mechanism claims** are read from the installed 4.7.1 package, not from the docs: `src/featureFlags/staticFlags.json`, `Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp`, `Common/cpp/reanimated/CSS/InterpolatorRegistry.cpp`, `Common/cpp/reanimated/CSS/common/values/CSSKeyword.cpp`, `src/css/web/managers/CSSAnimationsManager.ts`, `src/css/web/managers/CSSTransitionsManager.ts` and `src/ReanimatedModule/js-reanimated/index.ts`.
-- **The web numbers** are a controlled browser A/B, described under [Measured](#measured).
+- **The inventory** is three sweeps, not one: every file importing `react-native-reanimated`; the one file importing React Native's legacy `Animated` and the one using `LayoutAnimationConfig`; and every file carrying a Tailwind `animate-*` or `transition-*` class, which is how the kit's overlays and the web tints already animate. All three are listed below. Animation that belongs to a dependency — the `expo-router/drawer` Drawer, Burnt's platform toasts, Sonner's web toasts, `ActivityIndicator` — is listed as such and not inventoried further.
+- **The mechanism claims** are read from the installed 4.7.1 package, not from its documentation: `src/featureFlags/staticFlags.json`, `Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp`, `Common/cpp/reanimated/Fabric/updates/SynchronousPropNames.h`, `Common/cpp/reanimated/Fabric/updates/PropsLayoutFilter.h`, `Common/cpp/reanimated/CSS/InterpolatorRegistry.cpp`, `Common/cpp/reanimated/CSS/common/values/CSSKeyword.cpp`, `src/css/web/managers/CSSAnimationsManager.ts`, `src/css/web/managers/CSSTransitionsManager.ts` and `src/ReanimatedModule/js-reanimated/index.ts`.
+- **The web numbers** are a controlled browser A/B, below.
 - **The native numbers quoted are this repo's own**, from [`phone-performance.md`](phone-performance.md). No new native measurement was taken: see [Limits](#limits).
 
-Read [`profiling.md`](../agents/profiling.md) before re-measuring any of this, and [`shell-motion.md`](shell-motion.md), which already decided the desktop Frame's motion on the same grounds and reached the same conclusion about layout properties.
+Read [`profiling.md`](../agents/profiling.md) before re-measuring any of this, and [`shell-motion.md`](shell-motion.md), which decided the desktop Frame's motion on the same grounds and reached the same conclusion about layout properties.
 
 ## What 4.7.1 can and cannot do
 
@@ -31,20 +32,22 @@ Read [`profiling.md`](../agents/profiling.md) before re-measuring any of this, a
 | --- | --- |
 | CSS animations and transitions on iOS, Android and web | Yes. `css.create`, `css.keyframes`, `animationName`, `transitionProperty` (`src/css/stylesheet/index.ts`). |
 | On web, becomes real CSS | Yes. `CSSAnimationsManager` inserts a real `@keyframes` rule and sets `animation`; `CSSTransitionsManager` sets the element's own `transition`. |
-| On native, avoids the per-frame Fabric commit | **No.** Same `performOperations` flush as `useAnimatedStyle`. `IOS_CSS_CORE_ANIMATION` and `ANDROID_CSS_PLATFORM_TRANSITIONS`, the flags that would hand an animation to CoreAnimation or to a platform transition, are both `false`. |
-| Layout properties are interpolatable | Yes — `height`, `width`, `top`, `margin*`, `*Gap` and the rest are in `InterpolatorRegistry.cpp`. Being interpolatable does not make them cheap: each frame still lays out. |
-| `height: 0` → `height: 'auto'` | **No.** `auto` is a `CSSKeyword`, and `CSSKeyword::interpolate` returns `progress < 0.5 ? from : to` — it snaps at the halfway point. A collapsible still has to measure its content. |
-| Starts without a React render | Keyframe animations, yes: `animationName` plays as the view mounts. **Transitions, no** — `transitionProperty` needs a re-render to a new value to start. |
-| Reduced motion | Not automatic on native. There is no `ReduceMotion.System` equivalent; the component must read `useReducedMotionNow()` and pass a different style, as `stacked-prose.tsx` already does. |
-| Lifecycle callbacks | `onCSSAnimationEnd`, `onCSSTransitionEnd` and siblings exist, and are the replacement for a `withTiming` completion callback. |
+| On native, a cheaper path than `useAnimatedStyle` | **No.** Same merged batch, same partition by property name. `IOS_CSS_CORE_ANIMATION` and `ANDROID_CSS_PLATFORM_TRANSITIONS`, the flags that would hand an animation to CoreAnimation or a platform transition, are both `false` and are not overridable from `package.json` the way the synchronous-update flags are. |
+| Transform and opacity skip the commit in this App | **Yes**, because the App sets the two synchronous-update flags. Not because of CSS. |
+| Layout properties are interpolatable | Yes — `height`, `width`, `top`, `margin*`, `*Gap` and the rest are in `InterpolatorRegistry.cpp`. Interpolatable is not cheap: each frame lays out, and takes the view's other props into the commit with it. |
+| `height: 0` → `height: 'auto'` | **No.** `auto` is a `CSSKeyword`, and `CSSKeyword::interpolate` returns `progress < 0.5 ? from : to` — it snaps halfway. A collapsible still has to measure its content. |
+| Starts without a React render | Keyframes, yes: `animationName` plays as the view mounts. **Transitions, no** — a transition needs a re-render to a new value. |
+| Plays an exit animation | **No.** Only a layout animation (`exiting`) keeps an unmounting view alive. Every `FadeOut`/`Keyframe` exit below has to stay. |
+| Reduced motion | Not automatic on native. There is no `ReduceMotion.System` equivalent; the component reads `useReducedMotionNow()` and passes a different style, as `stacked-prose.tsx` does. |
+| Lifecycle callbacks | `onCSSAnimationEnd`, `onCSSTransitionEnd` and siblings exist, and replace a `withTiming` completion callback. |
 
-Two places in the repo already use the CSS API, both for the same reason and both on native: `packages/kit/src/primitives/content/markdown/stacked-prose.tsx:18-23` and `packages/kit/src/primitives/content/markdown/arriving-marker.tsx:11-16`. Their comments record why. That migration is the measured precedent for batch 1 below.
+Two places already use the CSS API, both on native and both for the same reason: `packages/kit/src/primitives/content/markdown/stacked-prose.tsx:18-23` and `arriving-marker.tsx:11-16`. Their comments record why, and `arriving-run.web.tsx:7` is the web twin as a Tailwind class. That migration is the measured precedent for batch 2.
 
 ## Measured
 
 ### Web mechanism A/B
 
-`updatePropsDOM` in `src/ReanimatedModule/js-reanimated/index.ts` shows that on web Reanimated applies an animated style by writing inline styles on the DOM node, from the main thread, every frame — there is no UI thread on web. The probe models that arm faithfully (a `requestAnimationFrame` loop writing `element.style.<prop>` on 120 nodes) and compares it against the same 120 nodes animated by a real `@keyframes` rule, in the same page, same browser, same frame sampler.
+`updatePropsDOM` in `src/ReanimatedModule/js-reanimated/index.ts` shows that on web Reanimated applies an animated style by writing inline styles on the DOM node from the main thread every frame — there is no UI thread on web, and no synchronous-update flag to help. The probe models that arm faithfully (a `requestAnimationFrame` loop writing `element.style.<prop>` on 120 nodes) against the same 120 nodes animated by a real `@keyframes` rule: same page, same browser, same frame sampler, identical DOM in both arms.
 
 Chromium 153.0.8010.12, 1280 × 900, no CPU throttle, 8-second windows, 120 animated nodes:
 
@@ -61,167 +64,183 @@ Chromium 153.0.8010.12, 1280 × 900, no CPU throttle, 8-second windows, 120 anim
 | `transform`, headful — frames over 25 ms | 1 of 472 | **0 of 480** |
 | Layout events, every run | **0** | **0** |
 
-Read it as three findings, not one:
+Three findings, not one:
 
-- **CSS removes the JS cost.** Scripting falls about 4×, and most of what is left is the probe's own sampler. On web that JS is on the same thread as React, so removing it is removing contention with rendering.
-- **CSS did not reduce total main-thread time in this environment; it raised it.** Chrome attributes a non-composited CSS animation's per-frame sampling to style recalculation, and 120 simultaneous animations is enough of it to show. The headful run, with the real compositor, moved the numbers but not the direction.
-- **Neither arm dropped a frame, and neither laid out.** The frame intervals are the same to within the sampler's resolution; the CSS arm's single advantage was that it had no 148 ms outlier.
+- **CSS removes the JS cost.** Scripting falls about 4×, and most of what remains is the probe's own sampler. On web that JS shares a thread with React, so removing it removes contention with rendering.
+- **CSS did not reduce total main-thread time here; it raised it.** Chrome attributes a non-composited CSS animation's per-frame sampling to style recalculation, and 120 at once is enough of it to show. The headful run, with the real compositor, moved the numbers but not the direction.
+- **Neither arm dropped a frame, and neither laid out.** Frame intervals matched to within the sampler's resolution; the CSS arm's one advantage was having no 148 ms outlier.
 
-The honest reading: on web, CSS is the better place for this motion because it takes it off the thread React renders on and because it is the platform's own mechanism, not because it is cheaper in total. It is not a frame-rate fix.
+The honest reading: on web, CSS is the better home for this motion because it takes it off the thread React renders on and because it is the platform's own mechanism — not because it is cheaper in total, and not as a frame-rate fix.
 
 ### Native, from this repo's existing work
 
-[`phone-performance.md`](phone-performance.md) measured the one CSS migration that has happened. The Markdown arriving-text fade used to step from a JS `requestAnimationFrame` loop with a `setState` per frame per run; as a CSS animation on one view it measured **5.5–20 fps → 38.7 fps** in a window with text arriving. That is a large, real win — but it is a win against *JS-driven* motion, not against a worklet, and it came with the move from animating text inside a paragraph to animating one view's opacity.
+[`phone-performance.md`](phone-performance.md) measured the one CSS migration that has happened. The Markdown arriving-text fade used to step from a JS `requestAnimationFrame` loop with a `setState` per frame per run; as a CSS animation on one view it measured **5.5–20 fps → 38.7 fps** in a window with text arriving. A large, real win — but against *JS-driven* motion, not against a worklet, and it came with the move from animating text inside a paragraph to animating one view's opacity.
 
-The same document's cause 4 is the other half of the lesson: the Conversation band's bars already step on the UI thread, and are still expensive, because each bar's style sets `height` and `top`. The property, not the API, is what costs.
+The same document's cause 4 is the other half: the Conversation band's bars already step on the UI thread, and are still expensive, because each bar's style sets `height` and `top`. Cause 5 says "the App does not set" the synchronous-update flags — that was true when it was written and **#2866 has since set them**, so cause 5 is closed for transform and opacity and still open for every layout property.
 
 ## Inventory
 
-Every animation in the app. "Driver" is what advances it; "Property" is what it sets.
+Every animation found by the three sweeps. Benefit, risk and effort are per row. "Driver" is what advances it; "Property" is what it sets, with layout properties in **bold** because those are the ones that cost.
 
-### Panels, panes and the shell
+### Frame: panes, the sidebar list and the Drawer
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | `packages/client/src/features/frame/components/frame-pane/frame-pane.tsx:98` | A Frame pane opening, closing, reflowing | Shared value + `withTiming` | State change (`transitionKey`) | `width` + `opacity`, and a FLIP `translateX` for a pane that stays | **Keep the FLIP; drop the `width` path.** The file already does the right thing for a reflowing pane and the wrong thing for one that shows or hides. |
-| 2 | `packages/client/src/features/frame/hooks/use-frame-offset.ts:68,86` | Frame parts sliding to a new offset | Shared value + `withTiming` | State change | `translateX` + `opacity` | **CSS transition.** Textbook fit: two transform/opacity properties, started by a re-render. |
-| 3 | `packages/client/src/features/frame/scaffold/scaffold.tsx:84` | The page content's slide | via #2 | State change | `translateX` + `opacity` | Follows #2. |
-| 4 | `packages/client/src/features/frame/scaffold/scaffold-workbench.tsx:59` | The Workbench panel's slide | via #2 | State change | `translateX` + `opacity` | Follows #2. |
-| 5 | `packages/kit/src/primitives/overlays/sheet/sheet-slide.android.ts:55,131` | Android sheet pages sliding between places | Shared values + `withTiming` | State change (`slot`) | `translateX` | **Keep, or move with care.** Three shared values encode *which* pages travel, and `offsetAt` is a worklet over all three. CSS would need the from/to pair as rendered props. |
-| 6 | `apps/universal-app/src/navigation/screen-layout.tsx:37` + `packages/client/src/features/frame/frame/connection-banner.tsx:60` | The phone banner following the native header height | **Legacy RN `Animated`** | `useAnimatedHeaderHeight()` from `expo-router/native-stack` | `translateY` | **Keep.** The only RN `Animated` left, and only because the navigator hands out an `Animated.AnimatedInterpolation`. Not a CSS candidate. |
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `frame/components/frame-pane/frame-pane.tsx:98` | A Frame pane opening, closing, reflowing | Shared value + `withTiming` | State change (`transitionKey`) | **`width`** + `opacity`; `translateX` for a pane that stays | Keep the FLIP path; reshape the show/hide path | Removes a layout per frame, and stops the same view's `opacity` being dragged into the commit | High — a 0-width pane's unclipped native shadow is why the opacity is there (#1703, `frame-pane.tsx:95`) | L |
+| 2 | `frame/hooks/use-frame-offset.ts:68,86` | Frame parts sliding to a new offset | Shared value + `withTiming` | State change | `translateX` + `opacity` | **CSS transition** | No native frame-time change; deletes `sync`/`move`/`reset` and two shared values; real CSS on web | Low–Medium — an interrupted transition must retarget from the rendered position ([`shell-motion.md`](shell-motion.md)) | M |
+| 3 | `frame/scaffold/scaffold.tsx:84` | The page content's slide | via #2 | State change | `translateX` + `opacity` | Follows #2 | As #2 | As #2 | S |
+| 4 | `frame/scaffold/scaffold-workbench.tsx:59` | The Workbench column's slide | via #2 | State change | `translateX` + `opacity` | Follows #2 | As #2 | As #2 | S |
+| 5 | `apps/universal-app/src/navigation/frame-navigator.tsx:15` | The compact window's Drawer opening | **`expo-router/drawer`** (React Navigation, its own Reanimated inside) | Gesture + state | Library-owned | **Keep.** Not ours to move; the iOS drawer's gesture implementation is recorded in [`shell-motion.md`](shell-motion.md) | — | — | — |
+| 6 | `apps/universal-app/src/navigation/screen-layout.tsx:37` + `frame/frame/connection-banner.tsx:60` | The phone banner following the native header height | **Legacy RN `Animated`** | `useAnimatedHeaderHeight()` | `translateY` | **Keep.** The only legacy `Animated` left, and only because the navigator hands out an `Animated.AnimatedInterpolation` | — | — | — |
 
-### Sheets, dialogs, overlays, menus
+### Sheets, dialogs, modals, popovers and menus
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 7 | `packages/kit/src/primitives/overlays/centred-overlay/centred-modal-motion.ts:5-13` | Scrim and card fading in and out | `FadeIn`/`FadeOut` layout animations | Mount / unmount | `opacity` | **Keep `exiting`; `entering` could be `animationName`.** An exit needs the view kept alive past unmount, which only a layout animation does. |
-| 8 | `packages/client/src/features/connection/components/connection-banner/connection-banner.tsx:23-31` | Banner sliding down as it fades in | `Keyframe` layout animation | Mount / unmount | `opacity` + `translateY` | **Keep.** Same reason as #7. The comment already records that web is excluded because the web `entering` path leaves the view absolutely placed — which is itself the argument for CSS keyframes *on web only*. |
-| 9 | `packages/client/src/features/feed/components/feed/feed-overlays.tsx:16-19` | Jump-to-latest appearing | `FadeIn` | Mount | `opacity` | **CSS keyframes.** Enter only, no exit (the comment says the old arrow is removed immediately), one property. Clean swap. |
-| 10 | `packages/client/src/features/composer/components/composer/composer-call-buttons.tsx:21` | Call buttons appearing | `FadeIn` | Mount | `opacity` | **CSS keyframes.** As #9. |
-| 11 | `packages/client/src/features/composer/components/composer/composer-conversation-surface.tsx:58,307` | The iOS conversation surface appearing | `FadeIn` | Mount | `opacity` | **CSS keyframes.** As #9. |
-| 12 | `packages/client/src/lib/product/plugin-registry/draft-drawing-nodes.tsx:9-11` | A Plugin Draft's nodes fading in and out | `FadeIn`/`FadeOut` | Mount / unmount + a timer | `opacity` | Keep the exit; the enter can be CSS. |
+The kit's web overlays already animate as Tailwind classes, so most of this section is "already CSS" rather than a candidate. Native overlays are `@expo/ui` sheets or layout animations.
 
-### Collapsibles and expanding rows
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 7 | `overlays/menu/menu-styles.ts:24` | A desktop menu opening | **Tailwind class** (`web:animate-in fade-in-0 slide-in-from-top-1`) | Radix open state | `opacity` + `translateY` | **Already CSS**, web only | — | — | — |
+| 8 | `overlays/menu/context-menu.tsx:77` | A context menu opening | **Tailwind class** | Radix open state | `opacity` + `translateY` | **Already CSS**, web only | — | — | — |
+| 9 | `fields/field-picker/field-picker-select-content.tsx:48` | A select popover opening | **Tailwind class** (adds `zoom-in-95`) | Radix open state | `opacity` + `transform` | **Already CSS**, web only | — | — | — |
+| 10 | `overlays/dialog/dialog-body.tsx:14,17` | A dialog opening; its close button's hover | **Tailwind class** | Open state; hover | `opacity` + `translateY` | **Already CSS**, web only | — | — | — |
+| 11 | `overlays/alert/alert.tsx:20` | An alert opening | **Tailwind class** (`zoom-in-95`) | Open state | `opacity` + `transform` | **Already CSS**, web only | — | — | — |
+| 12 | `overlays/sheet/sheet-modal.tsx:39` | A web sheet opening | **Tailwind class** | Open state | `opacity` + `translateY` | **Already CSS**, web only | — | — | — |
+| 13 | `overlays/centred-overlay/centred-modal.tsx:61` | The web scrim fading in | **Tailwind class** | Open state | `opacity` | **Already CSS**, web only | — | — | — |
+| 14 | `overlays/centred-overlay/centred-modal-motion.ts:5-13` | The phone scrim and card fading | `FadeIn`/`FadeOut` layout animations | Mount / unmount | `opacity` | Keep `exiting`; `entering` could be `animationName` | Native parity with #13; halves a split mechanism | Low | S |
+| 15 | `overlays/sheet/sheet-slide.android.ts:55,131` | Android sheet pages sliding between places | Shared values + `withTiming` | State change (`slot`) | `translateX` | **Keep, or move with care.** Three shared values encode *which* pages travel; `offsetAt` is a worklet over all three | None on frame time | Medium — the from/to pair would have to become rendered props | M |
+| 16 | `connection/components/connection-banner/connection-banner.tsx:23-31` | The Connection banner sliding down as it fades | `Keyframe` layout animation | Mount / unmount | `opacity` + `translateY` | **Keep on native; CSS keyframes would fix web.** The comment records that web is excluded because the web `entering` path leaves the view absolutely placed | Web parity, which it does not have today | Low | S |
+| 17 | `lib/product/plugin-registry/draft-drawing-nodes.tsx:9-11` | A Plugin Draft's nodes fading | `FadeIn`/`FadeOut` | Mount / unmount + a timer | `opacity` | Keep the exit; the enter can be CSS | Deletes one of two mechanisms | Low | S |
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 13 | `packages/kit/src/primitives/layout/collapsible/collapsible-native-motion.tsx:117` + `collapsible-content.native.tsx:40` | Tool-call cards, Feed disclosures, Workbench cards opening | Shared values + `withTiming`, over a measured height | State change (`open`) | **`height`** | **CSS transition on `height`, keeping the measurement.** Animating height is the cost and it stays; what goes is the whole `progress`/`unmount`/`runOnJS` dance, replaced by `transitionProperty: 'height'` plus `onCSSTransitionEnd`. `auto` will not work — see the capability table. |
-| 14 | `packages/kit/src/primitives/layout/collapsible/collapsible-content.tsx:41` | The same on web | Already a CSS class (`transition-height duration-200`) | State change | `height` | **Already CSS.** It is the model for #13. |
-| 15 | `packages/client/src/features/composer/hooks/use-todos-reveal.ts:15` | The Composer's Plan steps opening | Shared value + `withTiming` | State change (`expanded`) | **`height`** + `opacity` | **CSS transition.** Same shape as #13, and simpler: no unmount to coordinate. |
-| 16 | `packages/client/src/features/changes/components/changes-files/file-fold.tsx` | A Changes file folding | React state + `Easing`, rows held in a map | State change | Row membership | **Keep.** The motion is which rows a virtualized list holds, not a style. |
+### Toasts and banners
+
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 18 | `overlays/toast/toaster.tsx:20` | Web toasts entering and leaving | **Sonner's own CSS**, through Burnt's web Toaster | Toast queue | Library-owned | **Keep.** Already CSS, and not ours | — | — | — |
+| 19 | `overlays/toast/toaster.native.tsx:2` | Phone toasts | **Burnt** — the platform's own toast; the root Toaster draws nothing on native | — | Platform-owned | **Keep.** Nothing to migrate | — | — | — |
+
+The Connection banner is the one banner with motion of its own; it is row 16, above.
+
+### Collapsibles and expanding cards
+
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 21 | `layout/collapsible/collapsible-native-motion.tsx:117` + `collapsible-content.native.tsx:40` | Tool call cards, Feed disclosures and Workbench sections opening on a phone | Shared values + `withTiming`, over a measured height | State change (`open`) | **`height`** | **CSS transition on `height`, keeping the measurement** | Deletes the `progress`/`unmount`/`runOnJS` coordination and converges with #22; the layout cost stays | Medium — unmount-after-close moves to `onCSSTransitionEnd`; leave the virtualized `collapsible-snapped-content.tsx` path alone; `auto` will not work | M |
+| 22 | `layout/collapsible/collapsible-content.tsx:41` | The same on web | **Tailwind class** (`transition-height duration-200 … motion-reduce:transition-none`) | State change | `height` | **Already CSS.** The model for #21 | — | — | — |
+| 23 | `composer/hooks/use-todos-reveal.ts:15` | The Composer's Todo list steps opening | Shared value + `withTiming` | State change (`expanded`) | **`height`** + `opacity` | **CSS transition** | The clearest instance of finding 4: the `opacity` on the same view is only in the commit because the `height` is | Low — no unmount to coordinate | S |
+| 24 | `changes/components/changes-files/file-fold.tsx` | A Changes file folding | React state + `Easing`, rows held in a map | State change | Row membership | **Keep.** The motion is which rows a virtualized list holds, not a style | — | — | — |
 
 ### Composer
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 17 | `packages/client/src/features/composer/components/composer/composer-conversation-controls-motion.ts:49` | Mic and speaker opening room beside End | Shared values + `withTiming` + `withDelay` | State change (call connects / ends) | **`width`**, **`marginRight`**, `overflow`, plus two `opacity` | **Reshape, then CSS.** Two layout properties and a negative margin, staggered. The stagger is `animationDelay`; the room is the problem, not the API. |
-| 18 | `packages/client/src/features/composer/components/composer/composer-android-call-slot.tsx:17` | Android call controls opening out of the field | Shared value + `withTiming` | State change (`open`) | **`width`** | **Reshape, then CSS.** A clip plus a counter-translated child gives the same moving edge with no layout, as [`shell-motion.md`](shell-motion.md) sets out. |
-| 19 | `packages/client/src/features/composer/components/composer/composer-conversation-glyph-motion.ts:26` | The primary button's call glyph crossfading | Shared value + `withTiming` | State change (`sendState`) | `opacity` | **CSS keyframes.** It already re-renders on the phase change, and it replays a one-shot fade — exactly `animationName`. |
-| 20 | `packages/client/src/lib/product/glass-composer.tsx:42` | Home-indicator space following the keyboard | `useAnimatedStyle` over `useReanimatedKeyboardAnimation` | **Keyboard**, per frame | `paddingBottom` | **Keep the worklet; the property is the cost.** Not a CSS candidate — nothing re-renders per keyboard frame. |
-| 21 | `packages/client/src/lib/product/screen/screen.tsx:48` | Screen content clearing the keyboard | Same | **Keyboard**, per frame | padding | **Keep.** As #20. |
-| 22 | `packages/kit/src/primitives/scaffolds/pinned-footer/pinned-footer-keyboard.native.tsx:19` | A pinned footer riding the keyboard | Same | **Keyboard**, per frame | `paddingBottom` | **Keep.** As #20. |
-| 23 | `packages/client/src/features/composer/components/composer/composer-draft-scroll.native.tsx:60` | The draft following the caret | Worklets + `scrollTo` | **Keyboard / selection events** | Scroll offset | **Keep.** Imperative scroll, not a style. |
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 25 | `composer/components/composer/composer-conversation-controls-motion.ts:49` | Mic and speaker opening room beside End | Shared values + `withTiming` + `withDelay` | State change (call connects / ends) | **`width`**, **`marginRight`**, `overflow` + two `opacity` | **Reshape, then CSS.** The stagger becomes `animationDelay` | Removes a layout per frame from the most visible phone motion, and frees the two opacities from the commit | Medium — a negative margin gives the row's gap back | M |
+| 26 | `composer/components/composer/composer-android-call-slot.tsx:17` | Android call controls opening out of the field | Shared value + `withTiming` | State change (`open`) | **`width`** | **Reshape, then CSS.** A clip plus a counter-translated child, the pattern [`shell-motion.md`](shell-motion.md) sets out | As #25 | Medium | M |
+| 27 | `composer/components/composer/composer-conversation-glyph-motion.ts:26` | The primary button's call glyph crossfading | Shared value + `withTiming` | State change (`sendState`) | `opacity` | **CSS keyframes.** It re-renders on the phase change and replays a one-shot fade | Deletes a shared value and a ref; web parity | Low | S |
+| 28 | `lib/product/glass-composer.tsx:42` | Home-indicator space following the keyboard | `useAnimatedStyle` over `useReanimatedKeyboardAnimation` | **Keyboard**, per frame | **`paddingBottom`** | **Keep the worklet; the property is the cost.** Nothing re-renders per keyboard frame, so CSS cannot start | Would be a layout per keyboard frame removed, if a transform could replace it | — | — |
+| 29 | `lib/product/screen/screen.tsx:48` | Screen content clearing the keyboard | Same | **Keyboard**, per frame | **padding** | **Keep.** As #28 | — | — | — |
+| 30 | `scaffolds/pinned-footer/pinned-footer-keyboard.native.tsx:19` | A pinned footer riding the keyboard | Same | **Keyboard**, per frame | **`paddingBottom`** | **Keep.** As #28 | — | — | — |
+| 31 | `composer/components/composer/composer-draft-scroll.native.tsx:60` | The draft following the caret | Worklets + `scrollTo` | **Keyboard / selection events** | Scroll offset | **Keep.** Imperative scroll, not a style | — | — | — |
 
 ### Feed
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 24 | `packages/kit/src/primitives/content/markdown/stacked-prose.tsx:18` | Arriving text fading in | **Already CSS keyframes** | Mount | `opacity` | Done. The precedent. |
-| 25 | `packages/kit/src/primitives/content/markdown/arriving-marker.tsx:11` | The arriving marker fading in | **Already CSS keyframes** | Mount | `opacity` | Done. |
-| 26 | `packages/client/src/features/feed/components/shimmer-sweep.tsx:48` | The live title's shimmer, native | Shared value + `withRepeat` | Perpetual | `translateX` on a band and a counter-translated copy | **CSS keyframes, `animationIterationCount: 'infinite'`.** A perpetual linear loop is what keyframes are for, and the per-frame commit stays the same either way. |
-| 27 | `packages/client/src/features/feed/components/shimmer-disclosure-title.tsx:27` | The same shimmer's chevron, web | `useAnimatedStyle` over #26's progress | Perpetual | `opacity` | **CSS keyframes.** The clearest web win in the inventory: a perpetual main-thread JS write per frame per visible row, which CSS removes. |
-| 28 | `packages/client/src/features/feed/components/live-header/live-header.tsx:54` | The retry arrow turning | Shared value + `withRepeat` | Perpetual | `rotate` | **CSS keyframes.** As #26. |
-| 29 | `packages/client/src/features/feed/components/feed/live-header-row.tsx:38,61` | The Working line fading out into reserved space | `FadeOut` + `LayoutAnimationConfig skipExiting` | Unmount | `opacity` | **Keep.** Exit, and it depends on the layout-animation config. |
-| 30 | `packages/kit/src/primitives/status/orb/orb-frames.ts:46` | The Feed orb | `useFrameCallback` drawing Skia | Perpetual, UI thread | A Skia image | **Keep.** It draws a canvas, not a style. |
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 32 | `content/markdown/stacked-prose.tsx:18` | Arriving text fading in, native | **Already CSS keyframes** | Mount | `opacity` | Done. The precedent | — | — | — |
+| 33 | `content/markdown/arriving-marker.tsx:11` | The arriving marker fading in | **Already CSS keyframes** | Mount | `opacity` | Done | — | — | — |
+| 34 | `content/markdown/arriving-run.web.tsx:7` | The same on web | **Tailwind class** | Mount | `opacity` | **Already CSS** | — | — | — |
+| 35 | `feed/components/shimmer-sweep.tsx:48` | The live title's shimmer, native | Shared value + `withRepeat` | Perpetual | `translateX` on a band and a counter-translated copy | **CSS keyframes, infinite** | No native frame-time change; deletes an effect, a shared value and a `cancelAnimation` | Low | S |
+| 36 | `feed/components/shimmer-disclosure-title.tsx:27` | The same shimmer's chevron, web | `useAnimatedStyle` over #35's progress | Perpetual | `opacity` | **CSS keyframes** | The clearest web win in the inventory: a perpetual main-thread JS write per frame per visible row, which CSS removes | Low | S |
+| 37 | `feed/components/live-header/live-header.tsx:54` | The retry arrow turning | Shared value + `withRepeat` | Perpetual | `rotate` | **CSS keyframes** | As #35 | Low | S |
+| 38 | `feed/components/feed/live-header-row.tsx:38,61` | The Working line fading out into reserved space | `FadeOut` + `LayoutAnimationConfig skipExiting` | Unmount | `opacity` | **Keep.** An exit, and it depends on the layout-animation config | — | — | — |
+| 39 | `status/orb/orb-frames.ts:46` | The Feed orb | `useFrameCallback` drawing Skia | Perpetual, UI thread | A Skia image | **Keep.** It draws a canvas, not a style | — | — | — |
 
-### Lists, rows and selection
+### Lists, rows, selection and tints
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 31 | `packages/client/src/features/sessions/components/sessions-list/sessions-list-row-motion.ts:8` | Rows fading in as the list reorders | `FadeIn` | Mount | `opacity` | **CSS keyframes.** Enter only. The leaving side already goes through a `closing` class (`web:transition-opacity`), so this halves a split mechanism. |
-| 32 | `packages/client/src/features/sessions/components/session-row/session-row-logo.tsx:34` | A running Agent's logo turning | Shared value + `withRepeat`, gated by `useAnimatedReaction` on a focus shared value | Perpetual, paused off-screen | `rotate` | **CSS keyframes with `animationPlayState`.** The pause is the interesting part: `useSessionsLogoMotion` drives it from a shared value precisely to avoid a render, and `animationPlayState` would need a prop. Measure before and after. |
-| 33 | `packages/kit/src/primitives/status/status-dot/blinking-dot.tsx:77` | Status dots pulsing | Shared value + `withRepeat` | Perpetual | `opacity` | **CSS keyframes, `alternate`, infinite.** Deletes an effect, a shared value and a `cancelAnimation`; one static style object instead. Highest code-to-benefit ratio in the kit. |
-| 34 | `packages/kit/src/primitives/status/status-dot/status-pie.tsx:52` | The progress pie pulsing | via #33 | Perpetual | `opacity` | Follows #33. |
-| 35 | `packages/kit/src/primitives/lists/list/list-move-zone.tsx:119` | Rows sliding aside during a drag | Shared value + `withTiming` | **Drag**, but as a re-rendered `offset` prop | `translateY` | **CSS transition.** Already renders per offset change — the comment says so — so a transition fits and the shared value goes. |
-| 36 | `packages/kit/src/primitives/lists/list/list-drag-layer.tsx:36` | The lifted row following the pointer | `useAnimatedStyle` over ghost shared values | **Gesture**, per frame | `translateX`/`Y` | **Keep.** Pointer-driven. |
-| 37 | `packages/client/src/features/sessions/components/sessions-list/sessions-list-rows.tsx:88` | The row surface wrapper | `Animated.View` carrying #31 | Mount | `opacity` | Follows #31. |
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 40 | `sessions/components/sessions-list/sessions-list-row-motion.ts:8` | Rows fading in as the list reorders | `FadeIn` | Mount | `opacity` | **CSS keyframes** | The leaving side is already a `web:transition-opacity` class in the same file, so this halves a split mechanism | Low | S |
+| 41 | `kit/src/motion.ts:47` (`tintTransitionClassName`, 25 call sites) | Hover, pressed and selected tints — rows, rail tiles, menu rows, pills | **Tailwind class** (`web:transition-colors duration-150`) | Hover / press / selection | `background-color` | **Already CSS**, and web only by design: "a finger's tint follows the touch, with nothing to cross" | — | — | — |
+| 42 | `sessions/components/session-row/session-row-logo.tsx:34` | A running Agent's logo turning | Shared value + `withRepeat`, gated by `useAnimatedReaction` on a focus shared value | Perpetual, paused off-screen | `rotate` | **CSS keyframes with `animationPlayState`** | Deletes the shared value and the reaction | Medium — `useSessionsLogoMotion` drives the pause from a shared value precisely to avoid a render on focus change; `animationPlayState` needs a prop. Measure before and after | M |
+| 43 | `status/status-dot/blinking-dot.tsx:77` | Status dots pulsing | Shared value + `withRepeat` | Perpetual | `opacity` | **CSS keyframes, `alternate`, infinite** | Highest code-to-benefit ratio in the kit: an effect, a shared value and a `cancelAnimation` become one static style object | Low | S |
+| 44 | `status/status-dot/status-pie.tsx:52` | The progress pie pulsing | via #43 | Perpetual | `opacity` | Follows #43 | As #43 | Low | S |
+| 45 | `lists/list/list-move-zone.tsx:119` | Rows sliding aside during a drag | Shared value + `withTiming` | **Drag**, but as a re-rendered `offset` prop | `translateY` | **CSS transition.** The comment says it already renders per offset change, so the shared value is redundant | Deletes a hook; web parity | Low | S |
+| 46 | `lists/list/list-drag-layer.tsx:36` | The lifted row following the pointer | `useAnimatedStyle` over ghost shared values | **Gesture**, per frame | `translateX`/`Y` | **Keep.** Pointer-driven | — | — | — |
+| 47 | `sessions/components/sessions-list/sessions-list-rows.tsx:88` | The row surface wrapper | `Animated.View` carrying #40 | Mount | `opacity` | Follows #40 | As #40 | Low | S |
 
-### Controls, status and loaders
+### Loaders, progress and controls
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 38 | `packages/kit/src/primitives/status/chevron/chevron.tsx:89` | Every disclosure chevron turning | `useDerivedValue` + `withTiming` | State change (`open`) | `rotate` | **CSS transition.** The single most common state-change animation in the app, one property, already re-renders on `open`. Two hooks become one style. |
-| 39 | `packages/kit/src/primitives/actions/icon-button/pending-breath.tsx:30` | A pending control breathing | Shared value + `withRepeat` | Perpetual while pending | `opacity` + `scale` | **CSS keyframes, `alternate`.** As #33, and the reduced-motion branch is already explicit. |
-| 40 | `packages/kit/src/primitives/actions/icon-button/icon-button-inset.tsx:201` | An icon button's glyph crossfading | Shared value + `withTiming` in `useLayoutEffect` | State change (`alternateIcon.visible`) | `opacity` ×2 | **CSS transition.** Two opposed opacities off one boolean that already re-renders. |
-| 41 | `packages/kit/src/primitives/status/progress-bar/progress-bar-fill.tsx:35` | A progress bar filling | Shared value + `withSpring` (Material's spec) | Value change | **`width`** | **Keep for now.** A spring is not expressible as a CSS timing function, and the comment ties the constants to Compose's `ProgressAnimationSpec`. If the spring is negotiable, `scaleX` plus a transition is both cheaper and CSS. |
-| 42 | `packages/kit/src/primitives/status/progress-bar/progress-bar-sweep.tsx:45` | The glint running along a fill | `useFrameCallback` | Perpetual, speed depends on the live fill width | `translateX` | **Keep.** It reads `fillWidth` every frame on purpose, so a mid-pass resize speeds the band up. CSS cannot. |
-| 43 | `packages/kit/src/primitives/controls/search-field/search-field-motion.ts:53` | The search field growing out of its button | Shared value + `withSpring`, two dampings | State change (`open`) | **`width`**, **`right`**, `translateX`, `scale`, `rotate`, `opacity`, `display` | **Reshape, then decide.** The richest motion in the kit: five styles off one progress, two layout properties among them, and a spring whose damping differs opening and closing. A CSS transition cannot vary by direction off one declaration. Lowest priority, highest risk. |
-| 44 | `packages/kit/src/primitives/controls/fader/fader-surface.tsx:58` | A fader's fill | Shared value + `withTiming` | Value change | **`height`/`width` as a percentage** | **Reshape, then CSS.** `scaleY`/`scaleX` off a transform origin gives the same fill with no layout. |
-| 45 | `packages/kit/src/primitives/controls/fader/fader-drag.tsx` | The fader's drag | Gesture worklets | **Gesture** | — | **Keep.** |
-| 46 | `packages/client/src/features/composer/components/composer-status/context-gauge.tsx:123` | The context gauge | `interpolateColor` at render time, SVG arcs | Value change | SVG stroke | **Keep.** Not animated per frame at all; `interpolateColor` is used as a pure function. |
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 48 | `status/skeleton/skeleton.tsx:45` | Skeleton rows pulsing | **Tailwind class** (`motion-safe:animate-pulse`) | Perpetual while loading | `opacity` | **Already CSS** on web; on native Uniwind resolves the class, so nothing to move | — | — | — |
+| 49 | `status/spinner/spinner.tsx` | Every spinner | **`ActivityIndicator`** — the platform's own | Perpetual | Platform-owned | **Keep.** Not a Reanimated animation at all | — | — | — |
+| 50 | `status/chevron/chevron.tsx:89` | Every disclosure chevron turning | `useDerivedValue` + `withTiming` | State change (`open`) | `rotate` | **CSS transition** | The most-instantiated state-change animation in the app; one property; already re-renders on `open`. Two hooks become one style in the most-mounted primitive there is | Low | S |
+| 51 | `actions/icon-button/pending-breath.tsx:30` | A pending control breathing | Shared value + `withRepeat` | Perpetual while pending | `opacity` + `scale` | **CSS keyframes, `alternate`** | As #43; the reduced-motion branch is already explicit | Low | S |
+| 52 | `actions/icon-button/icon-button-inset.tsx:201` | An icon button's glyph crossfading | Shared value + `withTiming` in `useLayoutEffect` | State change (`alternateIcon.visible`) | `opacity` ×2 | **CSS transition** | Two opposed opacities off a boolean that already re-renders | Low | S |
+| 53 | `status/progress-bar/progress-bar-fill.tsx:35` | A progress bar filling | Shared value + `withSpring` (Material's spec) | Value change | **`width`** | **Keep for now, or reshape.** A spring is not a CSS timing function, and the comment ties the constants to Compose's `ProgressAnimationSpec` | `scaleX` would remove a layout per frame — but it changes the agreed motion | Medium — the spring is a design decision, not an implementation detail | M |
+| 54 | `status/progress-bar/progress-bar-sweep.tsx:45` | The glint running along a fill | `useFrameCallback` | Perpetual; speed depends on the live fill width | `translateX` | **Keep.** It reads `fillWidth` every frame on purpose, so a mid-pass resize speeds the band up. CSS cannot | — | — | — |
+| 55 | `controls/search-field/search-field-motion.ts:53` | The search field growing out of its button | Shared value + `withSpring`, two dampings | State change (`open`) | **`width`**, **`right`**, `translateX`, `scale`, `rotate`, `opacity`, `display` | **Reshape, then decide.** Five styles off one progress, two layout properties among them, and a spring whose damping differs opening and closing — which one CSS declaration cannot express | Removing the two layout properties would free the other five from the commit | High — the richest motion in the kit, and `display` is in the layout set too | L |
+| 56 | `controls/fader/fader-surface.tsx:58` | A fader's fill | Shared value + `withTiming` | Value change | **percentage `height`/`width`** | **Reshape, then CSS.** `scaleY`/`scaleX` off a transform origin | Removes a layout per frame | Low | S |
+| 57 | `controls/fader/fader-drag.tsx` | The fader's drag | Gesture worklets | **Gesture** | — | **Keep** | — | — | — |
+| 58 | `composer/components/composer-status/context-gauge.tsx:123` | The context gauge | `interpolateColor` at render time, SVG arcs | Value change | SVG stroke | **Keep.** Not animated per frame at all; `interpolateColor` is used as a pure function | — | — | — |
+| 59 | `content/diagram/diagram-artwork.tsx:51` | — | `web:cursor-zoom-in` is a cursor, not an animation | — | — | Not an animation; listed because the class sweep found it | — | — | — |
 
 ### Conversation and voice
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 47 | `packages/client/src/features/conversation/components/conversation-band/use-band-frame.ts:171` | The voice band's bars | `useFrameCallback` over a shared frame | **Audio levels**, per frame | **`height` + `top`** per bar | **Keep the worklet; fix the properties.** `phone-performance.md` cause 4 names this: about 30 bars each committing a layout per frame. `scaleY` is the fix, not CSS. |
-| 48 | `packages/client/src/lib/product/session-voice-glow.tsx:109` | The glow's placement | `useAnimatedStyle` over keyboard clearance | **Keyboard** | `bottom` | **Keep.** Keyboard-driven. |
-| 49 | `packages/kit/src/primitives/status/orb/orb-renderer.tsx` | The orb's drawing | Skia on the UI thread | Perpetual | A canvas | **Keep.** |
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 60 | `conversation/components/conversation-band/use-band-frame.ts:171` | The voice band's bars | `useFrameCallback` over a shared frame | **Audio levels**, per frame | **`height` + `top`** per bar | **Keep the worklet; fix the properties.** `phone-performance.md` cause 4 names this | About 30 views each committing a layout per audio frame, removed. The largest single win in the inventory | Medium — the caps and middle are three stacked views per bar | M |
+| 61 | `lib/product/session-voice-glow.tsx:109` | The glow's placement | `useAnimatedStyle` over keyboard clearance | **Keyboard** | **`bottom`** | **Keep.** Keyboard-driven, so CSS cannot start it | — | — | — |
+| 62 | `status/orb/orb-renderer.tsx` | The orb's drawing | Skia on the UI thread | Perpetual | A canvas | **Keep** | — | — | — |
 
-### Scroll-driven
+### Scroll-driven, and the Simulator
 
-| # | Where | What animates | Tech | Driver | Property | Recommendation |
-| --- | --- | --- | --- | --- | --- | --- |
-| 50 | `packages/kit/src/scroll-fade/scroll-fade-tracking.ts:40` and `scroll-fade-frame-view.tsx:101` | Every list's edge fade | `useScrollOffset` + `useAnimatedStyle` | **Scroll**, per frame | `opacity` | **Keep.** The textbook worklet case, and the comment says why: "scrolling never renders React". |
-| 51 | `packages/client/src/features/sessions/components/simulator/use-frame-reveal.ts:21` | The Simulator frame cross-fading in | Shared value + `withTiming` | State change (`ready`) | `opacity` ×2 | **CSS transition.** Two opposed opacities off a boolean. |
-| 52 | `packages/client/src/features/sessions/components/simulator/simulator-stage.tsx:75` | The loading spinner's half of #51 | via #51 | State change | `opacity` | Follows #51. |
+| # | Where | What animates | Tech | Driver | Property | Recommendation | Benefit | Risk | Effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 63 | `scroll-fade/scroll-fade-tracking.ts:40` + `scroll-fade-frame-view.tsx:101` | Every list's edge fade | `useScrollOffset` + `useAnimatedStyle` | **Scroll**, per frame | `opacity` | **Keep.** The textbook worklet case, and the comment says why: "scrolling never renders React" | — | — | — |
+| 64 | `sessions/components/simulator/use-frame-reveal.ts:21` | The Simulator frame cross-fading in | Shared value + `withTiming` | State change (`ready`) | `opacity` ×2 | **CSS transition** | Two opposed opacities off a boolean | Low | S |
+| 65 | `sessions/components/simulator/simulator-stage.tsx:75` | The loading spinner's half of #64 | via #64 | State change | `opacity` | Follows #64 | As #64 | Low | S |
 
 ## Ranked
 
-Ranked by evidence of benefit, not by how neatly CSS fits. "JS/frame" is whether the JS thread does work per frame today.
+Ranked by evidence of benefit, not by how neatly CSS fits.
 
-| Rank | Change | Inventory # | JS/frame today | Why it ranks here | Risk | Effort |
-| ---: | --- | --- | --- | --- | --- | --- |
-| 1 | **Stop the voice band animating `height` + `top`** | 47 | No (UI thread) | ~30 views committing a layout per audio frame. This repo already measured it as a cause of the watchdog deadlock. `scaleY` removes the layout; the worklet stays. | Medium — the caps and middle are three stacked views. | M |
-| 2 | **Stop the two call-control slots animating `width`** | 17, 18 | No | Layout per frame during the most visible motion on a phone. A clip plus counter-translation is the pattern `shell-motion.md` already proved on desktop. | Medium | M |
-| 3 | **Stop the fader fill animating percentage `height`/`width`** | 44 | No | Same cost; `scaleY`/`scaleX` is a drop-in with a transform origin. | Low | S |
-| 4 | **Chevron turn → CSS transition** | 38 | No | Highest instance count in the app; one property; already re-renders on `open`. Deletes two hooks from the most-mounted primitive there is. | Low | S |
-| 5 | **Perpetual loops → CSS keyframes** | 26, 27, 28, 33, 34, 39 | 27 only, and on web per visible row | Removes the one measured per-frame JS cost (#27, web), and deletes six effect/shared-value/`cancelAnimation` triples. Native frame cost is unchanged — say so in the PR. | Low | M |
-| 6 | **Frame part slides → CSS transition** | 2, 3, 4 | No | Pure transform + opacity off a `transitionKey` that already re-renders. The `useFrameOffset`/`sync`/`move`/`reset` machinery goes. | Low–Medium — interruption must retarget from the rendered position, which `shell-motion.md` warns about. | M |
-| 7 | **Enter-only fades → CSS keyframes** | 9, 10, 11, 31, 37, 12-enter, 7-enter | No | Six `FadeIn` layout animations that never need the exit side. Small, independent, each reviewable alone. | Low | S |
-| 8 | **Opposed-opacity crossfades → CSS transition** | 40, 51, 52, 19 | No | Boolean-driven, two properties, already re-render. | Low | S |
-| 9 | **Collapsible native height → CSS transition** | 13, 15 | No | Keeps the layout cost but deletes the `progress`/`unmount`/`runOnJS` coordination, and converges with the web side (#14), which is already a CSS class. | Medium — unmount-after-close has to move to `onCSSTransitionEnd`. | M |
-| 10 | **Drag-aside slide → CSS transition** | 35 | No | Already renders per offset; the shared value is redundant. | Low | S |
-| 11 | **Frame pane show/hide `width`** | 1 | No | The reflow path is already FLIP and correct. Only the show/hide path animates `width`, and a 0-width pane has a shadow problem the comment records (#1703). | High | L |
-| 12 | **Progress bar fill** | 41 | No | Needs the Material spring to be renegotiated first, or a `scaleX` reshape. | Medium | M |
-| 13 | **Search field morph** | 43 | No | Five styles, two layout properties, direction-dependent damping. Do last, or not at all. | High | L |
+| Rank | Change | Rows | Costs a commit + layout per frame today | Why it ranks here | Risk | Effort |
+| ---: | --- | --- | :-: | --- | --- | --- |
+| 1 | **Voice band: `height` + `top` → `scaleY`** | 60 | Yes | ~30 views laying out per audio frame, already named in this repo as a cause of the watchdog deadlock. No API change: the worklet stays | Medium | M |
+| 2 | **Call controls: `width`/`marginRight` → clip + counter-translate** | 25, 26 | Yes | Layout per frame during the most visible motion on a phone, and it drags two opacities into the commit with it | Medium | M |
+| 3 | **Todo list reveal: `height` → CSS transition** | 23 | Yes | Smallest of the layout-property fixes and the clearest illustration of finding 4 | Low | S |
+| 4 | **Fader fill: percentage size → `scaleX`/`scaleY`** | 56 | Yes | Same cost, drop-in with a transform origin | Low | S |
+| 5 | **Chevron turn → CSS transition** | 50 | No | Highest instance count in the app; one property; already re-renders. The batch that sets the repo's CSS conventions | Low | S |
+| 6 | **Perpetual loops → CSS keyframes** | 35, 36, 37, 43, 44, 51 | No | Lands the one measured per-frame JS cost (#36, web) and deletes six effect / shared-value / `cancelAnimation` triples. Native frame cost unchanged — say so in the PR | Low | M |
+| 7 | **Frame part slides → CSS transition** | 2, 3, 4 | No | Transform and opacity off a `transitionKey` that already re-renders; `useFrameOffset`'s machinery goes | Low–Medium | M |
+| 8 | **Enter-only fades and crossfades → CSS** | 14, 16, 17, 27, 40, 47, 52, 64, 65 | No | Nine sites, mechanical, each reviewable alone; converges native with the eleven overlays that are already CSS classes | Low | M |
+| 9 | **Collapsible native height → CSS transition** | 21 | Yes, and stays so | Keeps the layout cost but deletes the coordination and converges with #22, already a CSS class | Medium | M |
+| 10 | **Drag-aside slide → CSS transition** | 45 | No | Already renders per offset; the shared value is redundant | Low | S |
+| 11 | **Logo spin → CSS keyframes + `animationPlayState`** | 42 | No | Needs the off-screen pause to survive becoming a prop | Medium | M |
+| 12 | **Frame pane show/hide `width`** | 1 | Yes | The reflow path is already FLIP and correct; only show/hide animates `width`, and a 0-width pane has the #1703 shadow problem | High | L |
+| 13 | **Progress bar fill** | 53 | Yes | Needs the Material spring renegotiated, or a `scaleX` reshape that changes the motion | Medium | M |
+| 14 | **Search field morph** | 55 | Yes | Five styles, three layout properties counting `display`, direction-dependent damping. Last, or not at all | High | L |
 
-Not ranked, and recommended to stay as they are: 5, 6, 8, 16, 20, 21, 22, 23, 29, 30, 36, 42, 45, 46, 48, 49, 50 — scroll, gesture, keyboard, audio, physics, Skia, exit animations, and the one legacy `Animated` the navigator forces.
+Recommended to stay as they are: rows 5, 6, 15, 18, 19, 22, 24, 28, 29, 30, 31, 32, 33, 34, 38, 39, 41, 46, 48, 49, 54, 57, 58, 59, 60 (worklet), 61, 62, 63 — scroll, gesture, keyboard, audio, physics, Skia, exits, the platform's own loaders and toasts, the library's Drawer, and the eleven places already animating as CSS.
 
-## Proposed migration plan
+## Suggested batches
 
-Each batch is one PR, each independently revertable, and each carries before/after screenshots per [`pr-evidence.md`](../agents/pr-evidence.md) — appearance is proved by screenshots, not tests ([`storybook.md`](../agents/storybook.md)).
+A sketch for sequencing, not a committed plan — specs live in GitHub Issues ([AGENTS.md](../../AGENTS.md)). One PR each, each independently revertable, each carrying before/after screenshots per [`pr-evidence.md`](../agents/pr-evidence.md), because appearance is proved by screenshots and not by tests ([`storybook.md`](../agents/storybook.md)).
 
-**Batch 0 — decide the premise.** Before any of this, settle whether to turn on `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`. It is a `package.json` entry and a native rebuild, and it addresses the per-frame commit that neither API avoids. `phone-performance.md` cause 5 already names it, and `shell-motion.md` already warns that the flags have touch-detection caveats. If that flag lands, every ranking below shifts; if it does not, batches 1–3 are still the right first moves. **This is a question for the owner, not a change to make.**
+1. **Layout properties (ranks 1–4).** No API change at all: these stay worklets and change what they set. The batch with measured justification. Measure before and after on a Release build on a quiet machine.
+2. **The chevron (rank 5), alone.** Widest blast radius in the kit, so a regression is unambiguous — and it is where the repo decides where a CSS style object lives, how `useReducedMotionNow()` is read, and how a `motionDuration` token reaches `transitionDuration`.
+3. **Perpetual loops (rank 6).** Six animations, one shape, and the web win.
+4. **Enters and crossfades (ranks 8, 10).** Ten small sites, no coordination between them.
+5. **Frame slides (rank 7).** Needs interruption thought through; [`shell-motion.md`](shell-motion.md)'s warnings about committing and clearing styles apply.
+6. **Collapsible height (rank 9).** Converges native with web; `onCSSTransitionEnd` takes over from the `withTiming` completion callback.
+7. **Deferred (ranks 11–14).** Each needs a design decision first, not a mechanical change.
 
-**Batch 1 — layout properties (ranks 1–3).** The voice band, the two call slots, the fader fill. No API change at all: these stay worklets and change what they set. This is the batch with measured justification, and it should be measured again on a Release build, on a quiet machine, before and after.
-
-**Batch 2 — the chevron (rank 4).** One primitive, one property, the widest blast radius in the kit. Ship it alone so a regression is unambiguous. It is also the batch that establishes the repo's CSS conventions: where the style object lives, how reduced motion is read, and how a `motionDuration` token reaches `transitionDuration`.
-
-**Batch 3 — perpetual loops (rank 5).** Six animations, one shape. Lands the web win (#27) and deletes the most code. Keep `useReducedMotionNow()` branches exactly as they are; CSS gives nothing for free there.
-
-**Batch 4 — enters and crossfades (ranks 7, 8, 10).** Ten small sites, mechanical, no coordination between them. Could be split further if review gets long.
-
-**Batch 5 — the Frame slides (rank 6).** Needs the interruption behaviour thought through: a CSS transition retargeted mid-flight animates from the current computed value, which is what is wanted, but `shell-motion.md`'s warnings about committing and clearing styles apply.
-
-**Batch 6 — collapsible height (rank 9).** Converges native with web. Needs `onCSSTransitionEnd` to take over from the `withTiming` completion callback, and needs the virtualized-list `syncLayout` path (`collapsible-snapped-content.tsx`) left alone.
-
-**Deferred — ranks 11–13.** The frame pane's show/hide, the progress bar and the search field. Each needs a design decision first, not a mechanical change.
+Reduced motion is a review item in every batch, not an afterthought: 4.7.1 gives no native `ReduceMotion.System` equivalent for CSS, so each migrated site has to keep its existing branch by hand.
 
 ## Limits
 
-- **No new native measurement.** A Release build on a leased simulator was in scope, and was not run: this Mac mini had a 15-minute load average of 53 and two other Sessions running XCUITest against their own simulators when the audit started. `profiling.md` is explicit that timings from a busy machine are not readable, and a build here would have contended with those Sessions. The native numbers quoted are this repo's own prior measurements, cited where used. **Batch 1 should not ship without a fresh before/after on a quiet machine.**
+- **No new native measurement.** A Release build on a leased simulator was in scope and was not run. When the audit started this Mac mini had a 15-minute load average of 53 with two other Sessions running XCUITest against their own simulators; [`profiling.md`](../agents/profiling.md) is explicit that timings from a busy machine are not readable, and a build here would have contended with those Sessions. No lease was taken, because the build it was for was not started. The native figures quoted are this repo's prior measurements, cited where used. **Batch 1 should not ship without a fresh before/after on a quiet machine.**
 - **The web A/B is a model, not the app.** It reproduces the mechanism `_updatePropsJS` uses, with identical DOM in both arms, but it is 120 synthetic nodes, not the Feed. It supports the claim about where the work lands; it does not predict a frame rate.
 - **The style-recalculation result is unexplained.** CSS keyframes raised main-thread style recalculation three to four times in every run, headless and headful. The likely reading is Chrome attributing per-frame animation sampling there, but it was not confirmed against a trace. Anyone relying on "CSS is cheaper on web" should confirm it first.
-- **Reduced motion was not tested per candidate.** Every recommendation above assumes the existing `useReducedMotionNow()` / `ReduceMotion.System` behaviour is preserved by hand, because 4.7.1 gives no native equivalent. That is a review item for each batch, not an afterthought.
-- **The inventory covers `apps`, `packages` and `plugins` as of `271554f9b`.** The in-repo Plugins draw no animations of their own.
+- **The synchronous-update finding is read from source, not measured.** That the App sets both flags is a fact in `package.json`; that transform and opacity therefore skip the commit is read from `partitionUpdates` and `SynchronousPropNames.h`. It was not confirmed on a device, and [`shell-motion.md`](shell-motion.md) notes the flags have touch-detection caveats worth watching for.
+- **Scope.** `apps`, `packages` and `plugins` at `271554f9b`. The in-repo Plugins draw no animations of their own.
