@@ -22,8 +22,6 @@ const SessionRequest = z.object({
 
 export type SessionRequest = z.infer<typeof SessionRequest>;
 
-export type RequestedFile = z.infer<typeof RequestedFile>;
-
 const SessionRequestText = z
   .string()
   .transform((text, context) => {
