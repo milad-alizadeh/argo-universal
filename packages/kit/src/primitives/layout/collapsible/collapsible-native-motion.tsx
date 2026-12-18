@@ -12,7 +12,7 @@ interface NativeVisibility {
   forceMount?: boolean;
 }
 
-export interface NativeContentMotion {
+interface NativeContentMotion {
   mounted: boolean;
   style: CSSStyle<ViewStyle>;
   onLayout: (event: LayoutChangeEvent) => void;
