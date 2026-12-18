@@ -7,7 +7,8 @@ import { isDismissible } from './sheet-dismissible';
 import type { SheetProps } from './sheet-props';
 import { SheetScreenHeader } from './sheet-screen-header';
 import type { SheetScreenEntry, SheetStack } from './sheet-screens';
-import { useScreenSlide, type SlideMotion } from './sheet-slide.android';
+import { arrives } from './sheet-slide-places';
+import { screenSlideStyle, type Slide } from './sheet-slide.android';
 
 export type ScreensProps = SheetProps & { stack: SheetStack };
 
@@ -22,19 +23,21 @@ export type ScreenProps = FrameProps & {
   // The page's own place among the pages, which is both where it is laid out and where it slides from.
   index: number;
   root: boolean;
-  // False while the pages are sliding: a pushed page stands in for itself until the motion stops.
-  settled: boolean;
-  motion: SlideMotion;
+  // While the pages are sliding, a pushed page stands in for itself until the motion stops.
+  slide: Slide;
 };
 
 const screenStyle = (width: number): ViewStyle => ({ width, flexShrink: 0 });
 
 export function SlideScreen(props: ScreenProps): ReactElement {
-  const slide = useScreenSlide(props.motion, props.index, props.width);
   const viewport = usePageViewport(props.height);
+  const { slide, index, width } = props;
 
   return (
-    <Animated.View style={[screenStyle(props.width), slide]}>
+    <Animated.View
+      style={[screenStyle(width), screenSlideStyle(slide, index, width)]}
+      onCSSAnimationEnd={arrives(slide, index) ? slide.settle : undefined}
+    >
       <View onLayout={viewport.onHeaderLayout}>
         <ScreenHeader {...props} />
       </View>
@@ -107,8 +110,9 @@ function ScreenContent(
  * the sheet mounts on the way in has anything to stand in for.
  */
 const sliding = (
-  props: Pick<ScreenProps, 'root' | 'settled' | 'page'>,
-): boolean => !props.root && !props.settled && props.page.standby !== true;
+  props: Pick<ScreenProps, 'root' | 'slide' | 'page'>,
+): boolean =>
+  !props.root && !props.slide.settled && props.page.standby !== true;
 
 const loadingLabel = 'Loading';
 
