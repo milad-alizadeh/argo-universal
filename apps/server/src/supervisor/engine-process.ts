@@ -1,9 +1,7 @@
 import { fileURLToPath } from 'node:url';
-import { lockDatabaseFolder, unlockDatabaseFolder } from '@repo/db';
-import { releaseAgentGroups } from '@repo/engine/agent-runtime';
+import { releaseRecordedGroups } from '@repo/engine/home-ownership';
 import { EngineMessage } from '@repo/engine/ipc';
 import { resolveRuntimeDirectory } from '@repo/engine/server-runtime';
-import { releaseShellGroups } from '@repo/engine/shell-runtime';
 import { createRejectionCounter } from '@repo/machine-log';
 import {
   type ChildHandle,
@@ -82,36 +80,19 @@ const releaseLimits = (input: EngineProcessInput): ReleaseLimits => ({
   graceMs: input.killTimeoutMs ?? engineStopGraceMs,
 });
 
-// Release the Engine group first, then recorded Agent and Background Task groups.
+// Release the Engine group first, then the recorded Agent and Background Task groups this home's owner left.
 const releaseEngine = async (
   engine: ChildHandle,
   { home, graceMs }: ReleaseLimits,
 ): Promise<GroupRelease> => {
   if ((await engine.stop(graceMs)) !== 'released') return 'unresolved';
 
-  return releaseRecordedGroups(home);
-};
-
-// The records belong to whichever Engine owns the home. While another Engine holds it, as when a second Supervisor's
-// Engine could not open the database, its Agents and Background Tasks are running Turns and stay.
-const releaseRecordedGroups = async (home: string): Promise<GroupRelease> => {
   try {
-    lockDatabaseFolder(home);
+    return (await releaseRecordedGroups(home)) === 'unresolved'
+      ? 'unresolved'
+      : 'released';
   } catch {
-    return 'released';
-  }
-
-  try {
-    const groups = await Promise.allSettled([
-      releaseAgentGroups(home),
-      releaseShellGroups(home),
-    ]);
-
-    return groups.every((group) => group.status === 'fulfilled')
-      ? 'released'
-      : 'unresolved';
-  } finally {
-    unlockDatabaseFolder(home);
+    return 'unresolved';
   }
 };
 

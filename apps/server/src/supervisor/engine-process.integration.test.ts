@@ -9,8 +9,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { lockDatabaseFolder, unlockDatabaseFolder } from '@repo/db';
 import { isAlive } from '@repo/process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type AnyActorRef, createActor, setup } from 'xstate';
@@ -94,15 +94,12 @@ beforeEach((): void => {
   events = [];
   killTimeoutMs = undefined;
   watch = false;
+  recordedAgents = [];
   vi.stubEnv('ARGO_FIXTURE_PIDFILE', join(folder, 'pids.json'));
   vi.stubEnv('ARGO_HOME', folder);
 });
 
 let recordedAgents: ChildProcess[];
-
-beforeEach((): void => {
-  recordedAgents = [];
-});
 
 afterEach((): void => {
   supervisor.stop();
@@ -180,12 +177,16 @@ function recordAgentGroup(): number {
 it('leaves the Agents of another Engine that owns the home running', async () => {
   const agent = recordAgentGroup();
   // A live Engine from another Supervisor holds the home, so this Engine never owned its Agents.
-  const owner = new DatabaseSync(join(folder, 'engine.lock'));
-  owner.exec('BEGIN EXCLUSIVE');
-  const { engine } = await startEngine();
-  engine.send(stopEvent);
-  await vi.waitFor(() => expect(outcomes()).toContain(exitedType), patience);
-  owner.close();
+  lockDatabaseFolder(folder);
+
+  try {
+    const { engine } = await startEngine();
+    engine.send(stopEvent);
+    await vi.waitFor(() => expect(outcomes()).toContain(exitedType), patience);
+  } finally {
+    unlockDatabaseFolder(folder);
+  }
+
   expect(isAlive(agent)).toBe(true);
 });
 

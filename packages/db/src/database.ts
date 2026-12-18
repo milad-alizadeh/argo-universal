@@ -28,6 +28,9 @@ export function openDatabase(
 
 const folderLockFile = 'engine.lock';
 
+// Another live process holds the folder's lock.
+export class FolderInUseError extends Error {}
+
 // The lock each locked folder holds, by folder.
 const folderLocks = new Map<string, DatabaseSync>();
 
@@ -40,7 +43,9 @@ export function lockDatabaseFolder(folder: string): void {
     lock.exec('BEGIN EXCLUSIVE');
   } catch (error) {
     lock.close();
-    throw new Error(`Another process is using ${folder}`, { cause: error });
+    throw new FolderInUseError(`Another process is using ${folder}`, {
+      cause: error,
+    });
   }
 
   folderLocks.set(folder, lock);
