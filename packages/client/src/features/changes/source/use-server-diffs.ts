@@ -185,12 +185,14 @@ function pageAsker(
       !query.open ||
       !reader ||
       !current?.hasNextPage ||
+      current.error ||
       current.data?.length !== pages - 1
     )
       wanted.delete(path);
     else if (current.isFetching) wanted.set(path, pages);
     else {
-      wanted.delete(path);
+      // Kept until the page lands, so a diff refresh that supersedes this read asks for it again once it ends.
+      wanted.set(path, pages);
       void reader.fetchNextPage({ cancelRefetch: false });
     }
   };
