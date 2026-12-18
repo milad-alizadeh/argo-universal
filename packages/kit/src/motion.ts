@@ -13,6 +13,8 @@ export const easingCurve = {
   decelerate: { x1: 0.22, y1: 1, x2: 0.36, y2: 1 },
   // The ease iOS uses when a transparent header gains its scroll edge.
   standard: { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1 },
+  // Ease-out cubic, for a level or a list that grows or shrinks to where it was set.
+  easeOutCubic: { x1: 0.33, y1: 1, x2: 0.68, y2: 1 },
   /*
    * The VoiceGlow's rise, `(1 - e^-3t) / (1 - e^-3)` (VoiceGlowEngine `shape`), as a Bézier: quick to show and long
    * to settle. Text fading in as it streams on iOS and Android eases on it, so it arrives as the glow behind the

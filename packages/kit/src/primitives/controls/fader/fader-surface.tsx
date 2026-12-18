@@ -5,6 +5,7 @@ import Animated, {
   cubicBezier,
   useReducedMotion,
 } from 'react-native-reanimated';
+import { easingCurve } from '#kit/motion';
 import { cn } from '#kit/utils';
 import { useSkeletonLoading } from '#primitives/status/skeleton';
 import { Adjustable } from './fader-adjustable';
@@ -26,14 +27,19 @@ const tint = (fill: readonly string[]): ViewStyle => ({
 
 const fillMilliseconds = 220;
 
-// Ease-out cubic.
-const fillEasing = cubicBezier(0.33, 1, 0.68, 1);
+const { x1, y1, x2, y2 } = easingCurve.easeOutCubic;
+const fillEasing = cubicBezier(x1, y1, x2, y2);
 
-// The edge the fill grows from: the bottom, or the leading edge.
-function fillOriginOf(orientation: Orientation): ViewStyle['transformOrigin'] {
-  if (orientation === 'vertical') return 'bottom';
+type FillScale = Pick<ViewStyle, 'transform' | 'transformOrigin'>;
 
-  return isRightToLeft() ? 'right' : 'left';
+function fillScaleOf(orientation: Orientation, share: number): FillScale {
+  if (orientation === 'vertical')
+    return { transform: [{ scaleY: share }], transformOrigin: 'bottom' };
+
+  return {
+    transform: [{ scaleX: share }],
+    transformOrigin: isRightToLeft() ? 'right' : 'left',
+  };
 }
 
 /*
@@ -43,15 +49,12 @@ function fillOriginOf(orientation: Orientation): ViewStyle['transformOrigin'] {
 function fillStyleOf(
   orientation: Orientation,
   share: number,
-  animated: boolean,
+  animates: boolean,
 ): CSSStyle<ViewStyle> {
   return {
-    transform: [
-      orientation === 'vertical' ? { scaleY: share } : { scaleX: share },
-    ],
-    transformOrigin: fillOriginOf(orientation),
+    ...fillScaleOf(orientation, share),
     transitionProperty: 'transform',
-    transitionDuration: animated ? fillMilliseconds : 0,
+    transitionDuration: animates ? fillMilliseconds : 0,
     transitionTimingFunction: fillEasing,
   };
 }
@@ -86,14 +89,14 @@ function Fill({
   if (share > 0 && previousFill !== fill) setPreviousFill(fill);
 
   const colours = share === 0 ? previousFill : fill;
-  const animated = !hasPendingValue && !reducedMotion;
+  const animates = !hasPendingValue && !reducedMotion;
 
   return (
     <Animated.View
       testID="fader-fill"
       pointerEvents="none"
       className={cn('absolute inset-0', !colours && 'bg-accent')}
-      style={fillStyleOf(orientation, share, animated)}
+      style={fillStyleOf(orientation, share, animates)}
     >
       {colours ? <Gradient fill={colours} orientation={orientation} /> : null}
     </Animated.View>
