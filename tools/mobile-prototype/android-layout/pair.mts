@@ -17,13 +17,16 @@ const { connectOwner, watchForDevice } = createRequire(import.meta.url)("../.loc
 
 const { port } = isolatedRun() as { port: number };
 const address = `127.0.0.1:${port}`;
-const phone = await AndroidPhone.launch();
+// Local Server Device only. The phone uses Noise.
+const owner = connectOwner(`ws://${address}`);
+const phone = await AndroidPhone.launch().catch((error: unknown) => {
+  owner.close();
+  throw error;
+});
 const tap = async (name: string): Promise<void> => {
   const at = centre(await phone.find(name, 30));
   await phone.touch(at, at, 0.06);
 };
-// Local Server Device only. The phone uses Noise.
-const owner = connectOwner(`ws://${address}`);
 let asking: Asking | undefined;
 try {
   const first = await phone.find("button.*", 60);

@@ -60,13 +60,13 @@ Where it ends:
 - [x] 5 Android driver, build steps and the emulator comparison in TypeScript; `Internals.kt` with a check at start
 - [ ] 5b The 17 Java files to Kotlin, their reflection through `Internals.kt`, and the old `android-state` suites as TypeScript tests
 - [ ] 6 Hermes for Android's JS: not tried
-- [x] 7 Deletions and README (the `.local` scratch is not deleted yet)
+- [ ] 7 Deletions and README: done for tracked files; the ignored `.local` scratch, which still holds old Python and Objective-C, is not deleted yet
 - [x] 8 Measurements
-- [x] 9 Draft pull request
+- [x] 9 Draft pull request, opened with steps 5b, 6 and the scratch still open
 
 ## Where the port stands (18 December 2026, 03:45)
 
-**Done.** The folder holds Swift, Kotlin, TypeScript, the Java and shell listed under "Shims" in the [README](README.md), and the Android JS bridge in `.mjs`. No Rust, Python, Objective-C or C++ is left. Both platforms answer the same agent protocol (`node agent.mts`). After each step the pixel comparisons were run again: iOS's eleven controls are unchanged (0.000% to 0.909%), and seven Argo pages on Android differ from the emulator's pictures in 0.000% of pixels, light and dark (`node android-layout/compare.mts`).
+**Done.** The folder holds Swift, Kotlin, TypeScript, the Java and shell listed under "Shims" in the [README](README.md), and the Android JS bridge in `.mjs`. No tracked Rust, Python, Objective-C or C++ is left. Both platforms answer the same agent protocol (`node agent.mts`). After each step the pixel comparisons were run again: iOS's eleven controls are unchanged (0.000% to 0.909%), and seven Argo pages on Android differ from the emulator's pictures in 0.000% of pixels, light and dark (`node android-layout/compare.mts`).
 
 **Found on the way.** The iOS host spent five of its seven seconds of launch inside QuartzCore, waiting for a render server that does not exist here. `ios-layout/Clock.swift` now makes that wait take no real time; In a side-by-side run before the fix (load 9.4 to 6.7) the app started in 8478 ms here against 3162 ms on the leased Simulator; after it, 2987 ms against 3418 ms (table below).
 
@@ -122,7 +122,8 @@ node measure.mts android <avd> 5580 .local/argo-1dd85ba48-preview-arm64.apk
 3. **The old Android suites.** `android-state/argo-compose*.py` and the others were deleted with Python and not rewritten. What covers the Kotlin path now: `android-layout/compare.mts`, `android-layout/pair.mts`, `measure.mts`, `android-state/compose-event.test.mjs`. Their assertions on events, the keyboard inset, Back, dialogs, links and appearance changes are in git history at `5734fae7d` and earlier.
 4. **The `.mjs` bridge** still imports modules for removed paths (`arena`, `glass.mjs`, `camera.mjs`, parts of `input` and `navigation`). They load and do nothing. Prune them, and move the bridge to TypeScript.
 5. **`.local` scratch** (several GB: old builds, pictures, `native-argo`) is still on disk. Nothing tracked needs it except the pinned trees, the reference pictures in `.local/device` and `.local/ios-layout`, the release iOS build and the APK.
-6. **`pnpm verify`** was not run; only `tsc -p tools/tsconfig.json` and the checks above.
+6. **Review findings left open** (the repo's `code-review` skill, both axes, 18 December): `ArgoHost.kt` does not catch a malformed request line; `lines.mts` kills a host that will not close after 20 s, which can orphan the JS bridge; `compare.mts` waits without a limit for a screen that never stops moving; the hosts' own orders are untyped, only the agent's requests are in `protocol.mts`; the tap-by-name steps repeat in five scripts; `agent.mts` and "host" collide with the glossary's Agent and Server terms.
+7. **`pnpm verify`** was not run; only `tsc -p tools/tsconfig.json` and the checks above.
 
 ### Lost with the deletions
 

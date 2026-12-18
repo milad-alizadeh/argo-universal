@@ -11,7 +11,7 @@ A throwaway prototype: Argo's phone app running on this Mac without an iOS Simul
 
 `ios-input` holds iOS input and appearance checks by the Codex Session that shared this Checkout during the port; its README describes them.
 
-There is no Rust, Python, Objective-C or C++ in this folder. What the port removed, and what was lost with it, is in [HANDOFF.md](HANDOFF.md).
+No tracked file in this folder is Rust, Python, Objective-C or C++. The ignored `.local` scratch still holds old ones. What the port removed, and what was lost with it, is in [HANDOFF.md](HANDOFF.md).
 
 ## Use
 

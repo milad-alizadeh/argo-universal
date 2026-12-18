@@ -60,6 +60,7 @@ async function answer(request: Request): Promise<Result> {
   }
   if (request.op === "launch") {
     await phone?.close();
+    phone = undefined;
     phone = await launch(request);
     return {};
   }

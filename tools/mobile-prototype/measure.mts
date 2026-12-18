@@ -16,7 +16,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { AndroidPhone } from "./android.mts";
-import { closeCompositor, IosPhone, screen as iosScreen } from "./ios.mts";
+import { closeCompositor, IosPhone, screen as iosScreen, systemRows } from "./ios.mts";
 import { difference, type Margins, readPng } from "./picture.mts";
 import { centre, type Pair } from "./protocol.mts";
 
@@ -193,10 +193,9 @@ async function ios(udid: string, bundle: string, session: string): Promise<Resul
   const app = resolve(bundle);
   const id = run("plutil", ["-extract", "CFBundleIdentifier", "raw", join(app, "Info.plist")]).trim();
   const name = run("plutil", ["-extract", "CFBundleExecutable", "raw", join(app, "Info.plist")]).trim();
-  const margins = { top: 186, bottom: 102 };
+  const margins = systemRows;
   const home = join(scratch, "ios-home");
   const argo = new Argo();
-  await argo.open();
   const simctl = (...words: string[]): string => run("xcrun", ["simctl", ...words]);
 
   let phone: IosPhone | undefined;
@@ -255,6 +254,7 @@ async function ios(udid: string, bundle: string, session: string): Promise<Resul
     memory: () => resident(device),
   };
   try {
+    await argo.open();
     simctl("uninstall", udid, id);
     simctl("install", udid, app);
     const result: Result = { real: await measure(real, 5, 12), ours: await measure(ours, 5, 12) };
@@ -299,7 +299,7 @@ async function android(avd: string, port: string, apk: string): Promise<Result> 
     }
   };
   const shutdown = async (): Promise<void> => {
-    if (!emulator) return;
+    if (!emulator || emulator.exitCode !== null) return;
     const gone = new Promise((done) => emulator?.once("exit", done));
     adb("emu", "kill");
     await gone;
