@@ -15,18 +15,21 @@ interface MeterProps {
   percent: number;
   // A Context meter tints its fill by zone and marks where the smart zone ends, when that falls inside the window.
   zone?: ContextMeterZone;
+  // A Usage limit close to its end fills in red.
+  nearEnd?: boolean;
   className?: string;
 }
 
 export const zoneBackgroundClassName = (zone: ContextZone): string =>
   zone === 'smart' ? successBackgroundClassName : warningBackgroundClassName;
 
-function MeterFill({ percent, zone }: MeterProps): JSX.Element {
+function MeterFill({ percent, zone, nearEnd }: MeterProps): JSX.Element {
   return (
     <View
       className={cn(
         'h-full rounded-full bg-foreground',
         zone && zoneBackgroundClassName(zone.current),
+        nearEnd && 'bg-danger',
       )}
       style={{ width: `${Math.max(0, Math.min(fullPercent, percent))}%` }}
     />
@@ -37,7 +40,7 @@ function MeterFill({ percent, zone }: MeterProps): JSX.Element {
 const trackClassName = 'h-1.5 rounded-full bg-foreground/10 overflow-hidden';
 
 export function Meter(props: MeterProps): JSX.Element {
-  const { percent, zone, className } = props;
+  const { percent, zone, nearEnd, className } = props;
 
   return (
     <View
@@ -47,7 +50,7 @@ export function Meter(props: MeterProps): JSX.Element {
       aria-valuenow={percent}
       className={cn(trackClassName, className)}
     >
-      <MeterFill percent={percent} zone={zone} />
+      <MeterFill percent={percent} zone={zone} nearEnd={nearEnd} />
       {zone?.boundaryPercent !== undefined && (
         <SmartZoneBoundary percent={zone.boundaryPercent} />
       )}

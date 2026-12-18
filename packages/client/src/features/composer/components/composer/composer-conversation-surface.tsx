@@ -199,6 +199,7 @@ function ConversationDraft(props: DraftProps): JSX.Element {
             {...layout}
             conversation
             context={layout.props.status?.context}
+            usage={layout.props.status?.usage}
           />
         )
       }

@@ -1,4 +1,4 @@
-import type { ContextUsage, PlanEntry } from '@repo/contracts';
+import type { ContextUsage, PlanEntry, UsageWindow } from '@repo/contracts';
 
 export const fullPercent = 100;
 
@@ -40,7 +40,13 @@ export interface UsageLimit {
   label: string;
   usedPercent: number;
   resets?: string;
+  // How long the limit runs before it resets, as the Agent reported it.
+  window?: UsageWindow;
 }
+
+// A Usage limit past this share is drawn in red, as Context is past it.
+export const usageNearlyFull = (limit: UsageLimit): boolean =>
+  limit.usedPercent > nearlyFullPercent;
 
 export type ComposerContext = ContextUsage & {
   onCompact?: () => void;

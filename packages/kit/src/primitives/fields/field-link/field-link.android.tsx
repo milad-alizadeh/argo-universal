@@ -13,6 +13,8 @@ import {
 import { FieldStatusDot } from '../field-row/field-status-dot.android';
 import { FieldLinkMark } from './field-link-mark';
 import type { FieldLinkRowProps } from './field-link-props';
+import { FieldLinkRing } from './field-link-ring';
+import { ringValueTone } from './field-link-ring-values';
 import { linkLabel, linkTone } from './field-link-tone';
 
 /*
@@ -68,16 +70,18 @@ const valueModifiers = [fillMaxWidth(valueShare)];
 const trailingValue = ({
   value,
   status,
+  ring,
 }: FieldLinkRowProps): ReactElement | undefined =>
-  value || status?.tone ? (
+  value || status?.tone || ring ? (
     <Box
       contentAlignment="centerEnd"
       modifiers={value ? valueModifiers : undefined}
     >
       <Row verticalAlignment="center" horizontalArrangement={{ spacedBy: 6 }}>
         {status?.tone && <FieldStatusDot tone={status.tone} />}
+        {ring && <FieldLinkRing ring={ring} />}
         {value && (
-          <NativeText tone="muted" numberOfLines={1}>
+          <NativeText tone={ringValueTone(ring)} numberOfLines={1}>
             {value}
           </NativeText>
         )}

@@ -4,7 +4,7 @@ import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
-import type { ComposerContext } from '../../utils/status';
+import type { ComposerContext, ComposerStatusProps } from '../../utils/status';
 import { nothingToConfigure } from '../composer-configuration/agent-model-control';
 import { useAgentModelSections } from '../composer-configuration/agent-model-menu';
 import { addingAfterClose } from '../composer-configuration/agent-model-sheet';
@@ -19,7 +19,7 @@ import {
 import { ModeContents } from '../composer-configuration/mode-choices';
 import { useOptimisticConfig } from '../composer-configuration/use-optimistic-config';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
-import { ContextField } from '../composer-status/context-field';
+import { contextAndUsageSection, usageScreen } from './composer-actions-usage';
 import { screenShareChoice } from './composer-attach-choices';
 import { composerFieldControlSize } from './composer-control-sizes';
 import type { AttachChoice } from './composer-slash-commands-choice';
@@ -29,9 +29,12 @@ const permissionPage = 'mode';
 
 const agentsTitle = 'Agent and model';
 
+type Usage = NonNullable<ComposerStatusProps['usage']>;
+
 type ActionsSheetLayout = AttachLayout & {
   conversation?: boolean;
   context?: ComposerContext;
+  usage?: Usage;
 };
 
 const composerActionsButton = {
@@ -44,8 +47,9 @@ const composerActionsButton = {
 
 /*
  * The phone's plus button: Add (Camera, Files, Photos and Share screen), then the Agent and model rows (the Agent,
- * Model, the Agent's other choices, Effort, its switches and Permission), then Context. Their choices open as pages
- * on the sheet's own stack, so nothing needs a second sheet.
+ * Model, the Agent's other choices, Effort, its switches and Permission), then Context and usage. Their choices and
+ * the Usage limits open as pages on the sheet's own stack, so nothing needs a second sheet. It holds enough to open
+ * at full height.
  */
 export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
@@ -63,7 +67,7 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
       onOpenChange={after.onOpenChange}
       onClosed={after.closed}
       contentScrolls
-      detents={['medium', 'large']}
+      detents={['large']}
       trigger={<ComposerActionsTrigger {...layout} />}
     >
       <Sheet.Screen name="actions" title="Composer">
@@ -92,6 +96,7 @@ export function ComposerActionsSheet(layout: ActionsSheetLayout): ReactElement {
           />
         </Sheet.Screen>
       ) : null}
+      {layout.usage ? usageScreen(layout.usage, after.close) : null}
     </Sheet>
   );
 }
@@ -203,15 +208,11 @@ function ActionGroups({
             <PermissionLink {...permission} />
           </FieldGroup.Section>
         )}
-        {layout.context && agents.length > 0 && (
-          <FieldGroup.Section title="Context">
-            <ContextField
-              context={layout.context}
-              close={() => close()}
-              labelled={false}
-            />
-          </FieldGroup.Section>
-        )}
+        {contextAndUsageSection({
+          context: agents.length > 0 ? layout.context : undefined,
+          usage: layout.usage,
+          close,
+        })}
         {layout.wide && (
           <FieldGroup.Section>
             <Action
@@ -256,7 +257,7 @@ function addSection({ layout, close }: SectionProps): ReactElement {
         close={close}
       />
       <Action
-        title="Photos"
+        title="Photos and videos"
         icon="photos"
         run={props.onAttachImages}
         close={close}

@@ -72,7 +72,7 @@ export function attachmentMenus(width: number): Story {
         width < wideBreakpoint()
           ? ([
               ['Camera', args.onAttachCamera],
-              ['Photos', args.onAttachImages],
+              ['Photos and videos', args.onAttachImages],
               ['Files', args.onAttachFiles],
             ] as const)
           : ([
@@ -107,12 +107,17 @@ function absentAttachmentChoice(width: number): string {
 
 // Each phone action gets its own fixture and checks the callback after the sheet closes.
 export function phoneAttachmentAction(
-  label: 'Camera' | 'Photos' | 'Files',
+  label: 'Camera' | 'Photos and videos' | 'Files',
 ): Story {
   const camera = fn();
   const photos = fn();
   const files = fn();
-  const callbacks = { Camera: camera, Photos: photos, Files: files };
+
+  const callbacks = {
+    Camera: camera,
+    'Photos and videos': photos,
+    Files: files,
+  };
 
   return {
     args: {
@@ -132,9 +137,9 @@ export function phoneAttachmentAction(
         expect(overlay.queryByRole('dialog')).not.toBeInTheDocument(),
       );
 
-      for (const other of (['Camera', 'Photos', 'Files'] as const).filter(
-        (name) => name !== label,
-      )) {
+      for (const other of (
+        ['Camera', 'Photos and videos', 'Files'] as const
+      ).filter((name) => name !== label)) {
         await expect(callbacks[other]).not.toHaveBeenCalled();
       }
     },
