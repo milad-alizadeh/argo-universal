@@ -1,19 +1,26 @@
 import type * as React from 'react';
-import { useEffect } from 'react';
 import type { ViewStyle } from 'react-native';
 import Animated, {
-  type SharedValue,
-  cancelAnimation,
-  useSharedValue,
-  withRepeat,
-  withTiming,
+  type CSSStyle,
+  cubicBezier,
+  useReducedMotion,
 } from 'react-native-reanimated';
 import { cn } from '#kit/utils';
-import { useAnimatedStyle } from '../../../animated-hooks';
 
 const dimmedOpacity = 0.45;
 
 const blinkMilliseconds = 650;
+
+type BlinkingStyle = CSSStyle<ViewStyle>;
+
+// Dims and brightens again, forever, on the ease-in-out quad a timing animation takes by default.
+const blink: BlinkingStyle = {
+  animationName: { from: { opacity: 1 }, to: { opacity: dimmedOpacity } },
+  animationDuration: blinkMilliseconds,
+  animationTimingFunction: cubicBezier(0.45, 0, 0.55, 1),
+  animationIterationCount: 'infinite',
+  animationDirection: 'alternate',
+};
 
 export interface BlinkingDotProps {
   // A background class such as `bg-warning`.
@@ -45,16 +52,14 @@ function AnimatedDotView({
   props,
 }: {
   props: BlinkingDotProps & {
-    style: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+    style: BlinkingStyle;
   };
 }): React.JSX.Element {
   return <Animated.View {...animatedDotProps(props)} />;
 }
 
 function animatedDotProps(
-  props: BlinkingDotProps & {
-    style: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
-  },
+  props: BlinkingDotProps & { style: BlinkingStyle },
 ): React.ComponentProps<typeof Animated.View> {
   return {
     testID: props.testID,
@@ -66,29 +71,9 @@ function animatedDotProps(
   };
 }
 
-export function useBlinkingStyle(
-  blinking: boolean,
-): ReturnType<typeof useAnimatedStyle<ViewStyle>> {
-  const opacity = useBlinkingOpacity(blinking);
+// A blink that holds still under reduced motion, where it would end where it began.
+export function useBlinkingStyle(blinking: boolean): BlinkingStyle {
+  const reducedMotion = useReducedMotion();
 
-  return useAnimatedStyle(() => ({ opacity: opacity.get() }), [opacity]);
-}
-
-function useBlinkingOpacity(blinking: boolean): SharedValue<number> {
-  const opacity = useSharedValue(1);
-  useEffect(() => {
-    opacity.set(blinking ? blink() : 1);
-
-    return (): void => cancelAnimation(opacity);
-  }, [blinking, opacity]);
-
-  return opacity;
-}
-
-function blink(): number {
-  return withRepeat(
-    withTiming(dimmedOpacity, { duration: blinkMilliseconds }),
-    -1,
-    true,
-  );
+  return blinking && !reducedMotion ? blink : {};
 }
