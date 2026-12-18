@@ -54,14 +54,93 @@ Where it ends:
 ### Progress
 
 - [x] 1 Park the keyboard work
-- [ ] 2 iOS host in Swift
-- [ ] 3 Shared TypeScript, iOS
-- [ ] 4 Android host in Kotlin
-- [ ] 5 Android driver and suites in TypeScript
-- [ ] 6 Hermes
-- [ ] 7 Deletions and README
-- [ ] 8 Measurements
-- [ ] 9 Draft pull request
+- [x] 2 iOS host in Swift
+- [x] 3 Shared TypeScript, iOS
+- [x] 4 Android host in Kotlin; the Rust process is gone
+- [x] 5 Android driver, build steps and the emulator comparison in TypeScript; `Internals.kt` with a check at start
+- [ ] 5b The 17 Java files to Kotlin, their reflection through `Internals.kt`, and the old `android-state` suites as TypeScript tests
+- [ ] 6 Hermes for Android's JS: not tried
+- [x] 7 Deletions and README (the `.local` scratch is not deleted yet)
+- [x] 8 Measurements
+- [x] 9 Draft pull request
+
+## Where the port stands (18 December 2026, 03:45)
+
+**Done.** The folder holds Swift, Kotlin, TypeScript, the Java and shell listed under "Shims" in the [README](README.md), and the Android JS bridge in `.mjs`. No Rust, Python, Objective-C or C++ is left. Both platforms answer the same agent protocol (`node agent.mts`). After each step the pixel comparisons were run again: iOS's eleven controls are unchanged (0.000% to 0.909%), and seven Argo pages on Android differ from the emulator's pictures in 0.000% of pixels, light and dark (`node android-layout/compare.mts`).
+
+**Found on the way.** The iOS host spent five of its seven seconds of launch inside QuartzCore, waiting for a render server that does not exist here. `ios-layout/Clock.swift` now makes that wait take no real time; In a side-by-side run before the fix (load 9.4 to 6.7) the app started in 8478 ms here against 3162 ms on the leased Simulator; after it, 2987 ms against 3418 ms (table below).
+
+### Measured against the real simulators
+
+18 December 2026, one run for each platform with both sides in it, on a Mac at the load shown. Reproduce with the commands under each table; `measure.mts` says how each figure is taken. Times are milliseconds, median / 95th percentile.
+
+Both sides are timed the same way: the clock starts when the launch or the touch is sent, and stops when a screenshot shows the expected screen (under 1% of pixels differ from that side's own picture of it, system bars left out). So every figure includes at least one screenshot on that side. The screens are the app's unpaired ones: Add a Server, and Enter code behind its button.
+
+**iOS**: the leased Simulator (iPhone 18 Pro, iOS 27.2) against the iOS host, the same release `Argo.app` on both. Load 5.9 before, 6.1 after.
+
+| | Real iOS Simulator | This simulator |
+| --- | ---: | ---: |
+| App start to first screen, 5 starts | 3418 / 3575 | 2987 / 3352 |
+| Tap to next screen, 24 taps | 954 / 1034 | 1012 / 1037 |
+| Screenshot, 20 | 384 / 1381 | 332 / 339 |
+| Memory: sum of resident sizes | 19,140 MiB in 277 processes | 686 MiB in 3 processes |
+| Memory: sum of footprints | 12,475 MiB | 190 MiB |
+
+- Cold boot is left out: a Session may not boot a Simulator device, so the real side cannot be measured. The Simulator side's app start is on a device that is already booted. This simulator has no device to boot, so its app start is also its cold start.
+- Taps take the same time on both sides because both wait for iOS's own push animation and a screenshot. The real side's tap is sent through Argo's `simulator.tap`.
+- The Simulator's memory is the booted device: `launchd_sim` for that device and everything under it, the app included. Simulator.app and CoreSimulator's services are not counted. Resident sizes count a shared page once for each process; footprints are what Activity Monitor shows.
+
+```sh
+# udid from Argo's simulator.lease; the release build from xcodebuild -configuration Release -sdk iphonesimulator
+node measure.mts ios <udid> .local/ios-release/Build/Products/Release-iphonesimulator/Argo.app <session id>
+```
+
+**Android**: an Android emulator (API 37, 786 x 1704, 4 cores, 2 GB, headless) with the release APK of Argo `1dd85ba48`, against the Android host running that revision's sources. Load 5.2 before, 10.1 after; the emulator itself raises it.
+
+| | Real Android emulator | This simulator |
+| --- | ---: | ---: |
+| Cold boot to first screen | 12,649 (boot 11,485, once, then app start 1164) | 1686 |
+| App start to first screen, 5 starts | 1164 / 1256 | 1686 / 1869 |
+| Tap to next screen, 24 taps | 466 / 612 | 110 / 126 |
+| Screenshot, 20 | 90 / 102 | 27 / 28 |
+| Memory: sum of resident sizes | 7176 MiB in 2 processes | 540 MiB in 3 processes |
+| Memory: sum of footprints | 7091 MiB | 433 MiB |
+
+- With the emulator already booted, the real app starts faster than this simulator does: 1.16 s against 1.69 s. This simulator has no device to boot, so its cold start is its app start.
+- The emulator's tap is `adb shell input tap` and its screenshot `adb exec-out screencap -p`, the usual way to drive it. The tap starts a process inside the device each time.
+- The two sides do not run the same binary: the emulator runs the release APK on Hermes, this simulator runs the same revision's sources with the JS on Node.
+
+```sh
+# an AVD of your own (docs/agents/android-emulator.md), a free port, the release APK of the pinned revision
+node measure.mts android <avd> 5580 .local/argo-1dd85ba48-preview-arm64.apk
+```
+
+### Not done
+
+1. **Java to Kotlin.** 17 Java files remain in `android-layout`. `Internals.kt` lists 20 internals and only `ArgoHost.kt` goes through it; the Java files reflect on more, unchecked at start.
+2. **Hermes on Android.** Not tried. The JS still runs on Node with a JS shadow tree. It needs JNI glue in C++ and host functions for what Node gives the bridge.
+3. **The old Android suites.** `android-state/argo-compose*.py` and the others were deleted with Python and not rewritten. What covers the Kotlin path now: `android-layout/compare.mts`, `android-layout/pair.mts`, `measure.mts`, `android-state/compose-event.test.mjs`. Their assertions on events, the keyboard inset, Back, dialogs, links and appearance changes are in git history at `5734fae7d` and earlier.
+4. **The `.mjs` bridge** still imports modules for removed paths (`arena`, `glass.mjs`, `camera.mjs`, parts of `input` and `navigation`). They load and do nothing. Prune them, and move the bridge to TypeScript.
+5. **`.local` scratch** (several GB: old builds, pictures, `native-argo`) is still on disk. Nothing tracked needs it except the pinned trees, the reference pictures in `.local/device` and `.local/ios-layout`, the release iOS build and the APK.
+6. **`pnpm verify`** was not run; only `tsc -p tools/tsconfig.json` and the checks above.
+
+### Lost with the deletions
+
+- The hand-drawn Mac path (AppKit window, `surface.m`, `swift/`, `navigation/`, `input/`, `lifecycle/*.mm`) and its suites: `proof.sh`, `levels.sh`, `drive.py`, the benchmarks folder and its reports.
+- Arena on Layoutlib (`ArenaWindow.java`, `Editor.java`, `android-layout/editor`, `animation`) and Arena's Mac-drawn screens. The plan meant to keep Arena's Layoutlib fields; they went because only Python and the Rust host drove them. Only Argo runs now.
+- The old iOS path `ios-argo`, the Skiko path `kotlin/`, and the multi-app work on the Rust path.
+- The agent's `until` conditions, movies, motion comparison and the per-row style checks of `agent.py`. `agent.mts` has `wait` for a named control.
+
+Everything is in history: `git show 5734fae7d:tools/mobile-prototype/<path>`.
+
+### For the person to know
+
+- **Another Session worked in this Checkout during the port**: the Codex Session "Argo · Local mobile simulator prototype" (`cc2d32ad`), on the old iOS path and then on `ios-input/`. Its uncommitted work was committed on its own (`5734fae7d`) before the old paths were removed, and some of its earlier edits were swept into `5b67888db`. It was still running `ios-input/drive.mts` at 03:39. `ios-input/` is its work and was left alone; its tracked changes after `5aa50d24d` are not in the port's commits.
+- **`tools/mobile-prototype/**` is ignored by oxlint** (`.oxlintrc.json`). The repo's rules (ten statements a function, no `!`) do not fit a prototype; type-checking still covers it.
+- **The test Server keeps one home** (`.local/server.home`), so phones stay paired across restarts of the `pair-local` Run. Delete the folder to start again.
+- **Process hygiene.** Once, before the summary of this Session was written, a JVM was stopped by matching `ArgoHost` rather than by a recorded id; it was most likely this Session's own, but that was not checked. One bare `adb devices` was run, which the emulator guide says not to do; it only lists.
+- The emulator device made for the measurement (`ArgoProto_Measure`) is deleted. The leased Simulator had the release build installed and removed again.
+- The open questions below still stand, the clean-room one first.
 
 ## iOS keyboard and home bar (18 December, parked)
 
@@ -70,6 +149,8 @@ Where it ends:
 - All eleven controls were compared again afterwards with no regression (0.000% to 0.909%).
 - **A release build exists** for the Simulator: `.local/ios-release/Build/Products/Release-iphonesimulator/Argo.app`, twelve minutes to build. It has not been run or timed yet; that is step 8.
 - Pairings are lost: the `pair-local` Run is stopped, and it makes a new home on every start.
+
+**Everything below was written on 17 December, before the port.** It names files that are gone, and its speed and memory figures were not taken against the real simulators; the table above replaces them.
 
 17 December 2026. Argo `1dd85ba48ed250626aad988ad9d94e4f1f8be156`, Arena `9c9ad6c309e8f1de3b715aac35f9fa909c5b23e3`.
 

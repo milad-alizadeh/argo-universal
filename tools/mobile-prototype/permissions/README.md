@@ -1,3 +1,5 @@
+> Written before the port to Kotlin and TypeScript (18 December 2026). The findings stand; commands that name `.py` files, `run.sh --agent`, `device.py` or the Rust host no longer exist. Current use: [README](../README.md).
+
 # Expo camera permission path
 
 Run from tools/mobile-prototype with [the isolated test Server](../PAIRED.md) ready, installed workspace dependencies and Android Studio's bundled Kotlin compiler and JBR.

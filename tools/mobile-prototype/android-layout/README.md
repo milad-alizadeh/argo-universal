@@ -1,3 +1,5 @@
+> Written before the port to Kotlin and TypeScript (18 December 2026). The findings stand; commands that name `.py` files, `run.sh --agent`, `device.py` or the Rust host no longer exist. Current use: [README](../README.md).
+
 # Android EditText in Arena Search
 
 From tools/mobile-prototype, with pair-local ready through Argo Runs, run the normal case. Set PROBE_REPLAY_OLD_TEXT=1 too for the delayed-render regression. Substitute android-state/ime.sh to test five keyboard and Back cycles.

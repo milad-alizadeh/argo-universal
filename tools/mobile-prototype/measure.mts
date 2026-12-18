@@ -38,12 +38,18 @@ type Side = {
   forward(): Promise<void>;
   back(): Promise<void>;
   stop(): Promise<void>;
-  /** Resident memory of every process of the simulator and the app, in MiB. */
-  memory(): number;
+  /** Memory of every process of the simulator and the app. */
+  memory(): Memory;
 };
 
-/** Resident memory in MiB of the processes given and all their descendants. */
-function resident(roots: number[], skip: number[] = [], countRoots = true): number {
+type Memory = { rssMiB: number; footprintMiB: number; processes: number };
+
+/**
+ * Memory of the processes given and all their descendants: the sum of their resident sizes, which
+ * counts a page shared by several of them once for each, and the sum of their footprints as
+ * Activity Monitor shows them, which does not.
+ */
+function resident(roots: number[], skip: number[] = [], countRoots = true): Memory {
   const rows = run("ps", ["-Ao", "pid=,ppid=,rss="]).trim().split("\n").map((row) => row.trim().split(/\s+/).map(Number) as [number, number, number]);
   const wanted = new Set(roots);
   for (let grew = true; grew; ) {
@@ -55,9 +61,16 @@ function resident(roots: number[], skip: number[] = [], countRoots = true): numb
       }
     }
   }
-  let sum = 0;
-  for (const [pid, , rss] of rows) if (wanted.has(pid) && (countRoots || !roots.includes(pid))) sum += rss;
-  return Math.round(sum / 1024);
+  if (!countRoots) for (const root of roots) wanted.delete(root);
+  let rss = 0;
+  for (const [pid, , size] of rows) if (wanted.has(pid)) rss += size;
+  const units: Record<string, number> = { B: 1 / 1048576, K: 1 / 1024, M: 1, G: 1024 };
+  let footprint = 0;
+  for (const row of run("top", ["-l", "1", "-stats", "pid,mem"]).split("\n")) {
+    const found = /^(\d+)\*?\s+(\d+)([BKMG])/.exec(row.trim());
+    if (found && wanted.has(Number(found[1]))) footprint += Number(found[2]) * (units[found[3] ?? "M"] ?? 1);
+  }
+  return { rssMiB: Math.round(rss / 1024), footprintMiB: Math.round(footprint), processes: wanted.size };
 }
 
 function shows(path: string, reference: string, margins: Margins): boolean {
@@ -132,7 +145,7 @@ async function measure(side: Side, starts: number, trips: number): Promise<Resul
   }
   const memory = side.memory();
   await side.stop();
-  return { start: summary(launches), tap: summary(taps), screenshot: summary(pictures), memoryMiB: memory };
+  return { start: summary(launches), tap: summary(taps), screenshot: summary(pictures), memory };
 }
 
 /** Argo's own tools on one connection, for touches on the leased Simulator. */
@@ -294,11 +307,25 @@ async function android(avd: string, port: string, apk: string): Promise<Result> 
   };
 
   let points: { forward: Pair; back: Pair } | undefined;
+  let activity = "";
+  /** Waits until the booted device can list the app: its package service starts after boot completes. */
+  const installed = async (): Promise<void> => {
+    for (let tries = 0; tries < 120; tries++) {
+      try {
+        if (adb("shell", "pm", "path", id).includes("package:")) return;
+      } catch {
+        // The package service is not up yet.
+      }
+      await sleep(1000);
+    }
+    throw new Error(`the emulator never listed ${id}`);
+  };
   const real: Side = {
     name: "android-real",
     margins: { top: 120, bottom: 120 },
     async start() {
-      adb("shell", "monkey", "-p", id, "-c", "android.intent.category.LAUNCHER", "1");
+      activity ||= adb("shell", "cmd", "package", "resolve-activity", "--brief", id).trim().split("\n").pop() ?? "";
+      adb("shell", "am", "start", "-n", activity);
       await Promise.resolve();
     },
     async picture(path) {
@@ -352,11 +379,17 @@ async function android(avd: string, port: string, apk: string): Promise<Result> 
     memory: () => resident([process.pid], [emulator?.pid ?? -1], false),
   };
   try {
-    // The first boot of a new device sets it up; install the app, shut down, and time the next boot.
-    await boot();
-    adb("install", "-r", resolve(apk));
-    await shutdown();
-    const booted = await boot();
+    // Time a boot with the app already installed. A new device gets it first, and boots again.
+    let booted = await boot();
+    await sleep(5000);
+    if (!adb("shell", "pm", "list", "packages", id).includes(id)) {
+      adb("install", "-r", resolve(apk));
+      await installed();
+      adb("shell", "sync");
+      await shutdown();
+      booted = await boot();
+      await installed();
+    }
     // One untimed launch, so the first timed one is not the app's first run after install.
     await real.start();
     await sleep(15_000);

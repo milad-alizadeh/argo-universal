@@ -68,7 +68,8 @@ After an upgrade:
 
 None in another language. Two things to know:
 
-- **The interpose table needs `-enable-experimental-feature Extern`**, so that Swift can name a C symbol (`@_extern(c, "UIApplicationMain")`) without a thunk; dyld needs the symbol itself. It works in Swift 6.4. If a later Swift removes it, replace the `@section` constants in `App.swift`, `Events.swift` and `Keychain.swift` with one C file holding the same seven pairs.
+- **The interpose table needs `-enable-experimental-feature Extern`**, so that Swift can name a C symbol (`@_extern(c, "UIApplicationMain")`) without a thunk; dyld needs the symbol itself. It works in Swift 6.4. If a later Swift removes it, replace the `@section` constants in `App.swift`, `Events.swift`, `Clock.swift` and `Keychain.swift` with one C file holding the same nine pairs.
+- **`Clock.swift` stands in for `usleep` and `mach_continuous_time` until the app has launched.** QuartzCore waits five seconds for a render server at the first use of `UIScreen`; with these two the wait takes no real time. Both are public symbols, so `check` cannot tell if a new runtime waits in another way: watch the app start time in `measure.mts`.
 - **Two private selectors live outside `Private.swift`**: `_presentMenuAtLocation:` and `_performWithoutDeferringTransitions:` in `Controls.swift`, which is also compiled into the reference app for the real Simulator and so cannot use the host's list. `Composite.swift` runs on macOS and uses its `CAPackage` class and the `sourceLayer` key.
 
 ## Measured, 17 and 18 December 2026
@@ -95,7 +96,7 @@ The remaining differences are not explained yet, except two. The bars row is the
 
 Argo's real development build, by touch: pairing with the test Server, Sessions, the filter menu, the drawer, Settings with scrolling, the Appearance and Auto-compact menus, the Server page, the Unpair alert, New Session and the Attach sheet, in light and dark. The leased Simulator's Argo is not paired, so only Add a Server and Enter code were compared with it, by eye: they agree, including Argo's own fault there (below).
 
-On a Mac at load 50 to 100, with the dev build loading from Metro: process ready in 9 to 13 s, Sessions shown in 18 to 45 s, a tap to the next screen 1.1 to 2.9 s, a picture 0.4 to 0.7 s, memory footprint 1.1 GB. These are not the figures of a release build or a quiet Mac; neither was measured.
+Speed and memory against the leased Simulator, side by side: [README](../README.md), "Measured against the real simulators".
 
 ## Not there
 

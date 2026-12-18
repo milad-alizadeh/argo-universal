@@ -1,3 +1,5 @@
+> Written before the port to Kotlin and TypeScript (18 December 2026). The findings stand; commands that name `.py` files, `run.sh --agent`, `device.py` or the Rust host no longer exist. Current use: [README](../README.md).
+
 # React Native Android lifecycle on the independent host
 
 From tools/mobile-prototype, with [local paired Argo and guest Arena](../benchmarks/DEVICE.md) ready, run
