@@ -1,7 +1,11 @@
-import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import { useState } from 'react';
 import type { LayoutChangeEvent, ViewStyle } from 'react-native';
-import { type CSSStyle, cubicBezier, steps } from 'react-native-reanimated';
+import {
+  type CSSStyle,
+  cubicBezier,
+  steps,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import { maximumTodoStepsHeight } from '../utils/status';
 
 const revealMilliseconds = 200;
@@ -42,7 +46,7 @@ function revealStyleOf(
 export function useTodosReveal(): TodosReveal {
   const [expanded, setExpanded] = useState(false);
   const [stepsHeight, setStepsHeight] = useState(0);
-  const reducedMotion = useReducedMotionNow();
+  const reducedMotion = useReducedMotion();
   const toggle = (): void => setExpanded(!expanded);
 
   const onLayout = (event: LayoutChangeEvent): void =>

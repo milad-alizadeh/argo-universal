@@ -1,7 +1,10 @@
 import { useState, type ReactElement } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import Animated, { type CSSStyle, cubicBezier } from 'react-native-reanimated';
-import { useReducedMotionNow } from '#kit/use-reduced-motion-now';
+import Animated, {
+  type CSSStyle,
+  cubicBezier,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import { cn } from '#kit/utils';
 import { useSkeletonLoading } from '#primitives/status/skeleton';
 import { Adjustable } from './fader-adjustable';
@@ -76,7 +79,7 @@ function Fill({
   share,
   hasPendingValue,
 }: FillProps): ReactElement {
-  const reducedMotion = useReducedMotionNow();
+  const reducedMotion = useReducedMotion();
   const [previousFill, setPreviousFill] = useState(fill);
 
   // Retain the gradient while it drains when a light switches off.
