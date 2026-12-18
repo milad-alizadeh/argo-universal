@@ -1,6 +1,15 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { isAlive } from '@repo/process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -89,8 +98,15 @@ beforeEach((): void => {
   vi.stubEnv('ARGO_HOME', folder);
 });
 
+let recordedAgents: ChildProcess[];
+
+beforeEach((): void => {
+  recordedAgents = [];
+});
+
 afterEach((): void => {
   supervisor.stop();
+  for (const agent of recordedAgents) agent.kill('SIGKILL');
   vi.unstubAllEnvs();
   rmSync(folder, { recursive: true, force: true });
 });
@@ -137,4 +153,46 @@ it('forwards watch mode to the running Engine as a script argument', async () =>
   engine.send(stopEvent);
   await vi.waitFor(() => expect(outcomes()).toContain(exitedType), patience);
   expect(args).toContain('--watch');
+});
+
+// An Agent group recorded in the home, as an Engine records each Agent it launches.
+function recordAgentGroup(): number {
+  const token = randomUUID();
+  const agent = spawn(
+    process.execPath,
+    ['-e', 'setInterval(() => {}, 1000)', token],
+    { detached: true, stdio: 'ignore' },
+  );
+  recordedAgents.push(agent);
+  const pid = agent.pid;
+
+  if (pid === undefined) throw new Error('The recorded Agent did not start');
+
+  mkdirSync(join(folder, 'agent-processes'), { recursive: true });
+  writeFileSync(
+    join(folder, 'agent-processes', `${token}.json`),
+    JSON.stringify({ pid, token }),
+  );
+
+  return pid;
+}
+
+it('leaves the Agents of another Engine that owns the home running', async () => {
+  const agent = recordAgentGroup();
+  // A live Engine from another Supervisor holds the home, so this Engine never owned its Agents.
+  const owner = new DatabaseSync(join(folder, 'engine.lock'));
+  owner.exec('BEGIN EXCLUSIVE');
+  const { engine } = await startEngine();
+  engine.send(stopEvent);
+  await vi.waitFor(() => expect(outcomes()).toContain(exitedType), patience);
+  owner.close();
+  expect(isAlive(agent)).toBe(true);
+});
+
+it('releases the recorded Agents of a home no Engine owns', async () => {
+  const agent = recordAgentGroup();
+  const { engine } = await startEngine();
+  engine.send(stopEvent);
+  await vi.waitFor(() => expect(outcomes()).toContain(exitedType), patience);
+  expect(isAlive(agent)).toBe(false);
 });
