@@ -13,25 +13,26 @@ import { startConversationWork } from '#mocks/conversation-work';
  */
 
 describe('Feed rows during a Conversation', () => {
-  it("draws the Agent's answer and the voice reading it out as a voice row", async () => {
+  it("draws the Agent's answer and drops the voice reading it out", async () => {
     const answer = 'Nothing was running and nothing was changed.';
     const work = await callAnswering('anything running', answer);
     const { call } = work.provider;
 
     call.personSays('Is anything running?', 'p1');
     await untilHandedOver(work, 'is anything running', answer);
-    // GPT-Live reads the relayed result aloud in its own words: a read-out, stored as a voice row.
+    // The voice reads the relayed result aloud in its own words: a read-out, never stored.
     call.voiceSays('Nothing was running.', 'v1');
+    call.personSays('Okay.', 'p2');
     await rowsDrawn(work, 3);
 
     expect(await messageRows(work)).toEqual([
       'person_transcript: Is anything running?',
       `agent_message: ${answer}`,
-      'voice_transcript: Nothing was running.',
+      'person_transcript: Okay.',
     ]);
   });
 
-  it('stores the voice row when the voice says the Agent’s answer verbatim', async () => {
+  it('drops the voice row when the voice says the Agent’s answer verbatim', async () => {
     const answer = 'Yes, I can hear you.';
     const work = await callAnswering('can you hear me', answer);
     const { call } = work.provider;
@@ -39,12 +40,13 @@ describe('Feed rows during a Conversation', () => {
     call.personSays('Can you hear me?', 'p1');
     await untilHandedOver(work, 'can you hear me', answer);
     call.voiceSays(answer, 'v1');
+    call.personSays('Great.', 'p2');
     await rowsDrawn(work, 3);
 
     expect(await messageRows(work)).toEqual([
       'person_transcript: Can you hear me?',
       `agent_message: ${answer}`,
-      `voice_transcript: ${answer}`,
+      'person_transcript: Great.',
     ]);
   });
 

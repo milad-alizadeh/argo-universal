@@ -242,7 +242,7 @@ it('says a failed Turn once the person finishes speaking', async () => {
     .toEqual([relayWords.failed('Out of credits')]);
 });
 
-it('keeps a held result a Read-out, and stores the voice saying it', async () => {
+it('keeps a held result a Read-out, and does not store the voice saying it', async () => {
   const call = await connected();
 
   call.provider.call.personSpeaking(opening);
@@ -253,5 +253,5 @@ it('keeps a held result a Read-out, and stores the voice saying it', async () =>
 
   call.provider.call.voiceSays(checkInWords, 'voice-2');
 
-  expect(call.stored()).toHaveLength(storedBefore + 1);
+  expect(call.stored()).toHaveLength(storedBefore);
 });

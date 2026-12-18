@@ -17,7 +17,7 @@ A person can talk to a Session instead of typing. A Conversation is attached to 
 - **A Conversation is attached to one Session.** It stays with that Session when the person looks at another one. One Conversation runs per App. The Session's Agent already has Argo's Operations, so it can start, prompt and watch other Sessions with no voice-specific work. Proposed, pending Milad's approval (#2967, [ADR-0073](0073-the-app-keeps-one-query-cache-keyed-by-server-and-a-page-carries-its-server.md)): the Conversation's host is pinned to the Conversation's Server, above any page's Server scope, so looking at another Server never ends or remounts it.
 - **Conversation providers sit behind one interface.** A provider starts a Conversation from an offer, reports what the person and the voice said, reports each request for work, accepts text to speak or to keep as background, and ends the Conversation. The interface names no vendor; only the provider module does.
 - **A request for work is a Prompt sent by the Conversation.** The Conversation is a Prompt sender (ADR-0012). The Prompt goes through the Server's prompt queue (ADR-0054) like any other: it steers a running Turn when the Agent supports that, and otherwise waits its turn. Because Argo sent the Prompt, the Turn has a start, a user side and a stop reason like every other Turn.
-- **The Feed is the transcript of the person and the voice, plus the Agent's work.** What the person said and what the voice said in its own words are stored as Feed rows; the voice's Read-out of an Agent's result is not (amended below). The Agent's Turn is drawn as usual. The text passed between the voice and the Agent is stored and never drawn.
+- **The Feed is the transcript of the person and the voice, plus the Agent's work.** What the person said and what the voice said in its own words are stored as Feed rows; the voice's Read-out of an Agent's result is not. The Agent's Turn is drawn as usual. The text passed between the voice and the Agent is stored and never drawn.
 - **The Session is the Conversation's memory.** A Conversation keeps nothing between Conversations. A new Conversation is briefed from the Session's title, working folder and recent Feed, which includes the earlier Conversation's transcript.
 - **Every Agent is told how to answer a voice.** The first Prompt of each Conversation carries an instruction to mark each message as progress, as a result, or as silent analysis. The Feed strips the marks, and drops silent analysis whole (amended below). An unmarked message counts as progress until the Turn ends.
 - **Spoken consent is the person's own.** The voice announces a Permission request in plain words from the request's title, kind and target. The person's spoken allow-once or reject is applied through the same path a click uses (ADR-0044), and only when a spoken turn of the person's arrived after the announcement. Always-allow stays a click. Saying "stop" cancels the Turn.
@@ -44,7 +44,7 @@ A person can talk to a Session instead of typing. A Conversation is attached to 
 
 Owner amendment, 2026-11-19. On live Conversations the Agent's answer showed twice: once as the Agent's message, and again as the voice saying it in its own words, first as live words at the Feed's tail and then as a stored row. Silent analysis also showed in the Agent's message, and the voice was told it.
 
-- **A Read-out is never a Feed row** (superseded by the proposal at the end of this ADR). When the Engine hands the voice an Agent's result to speak, what the voice says next, until the person speaks again, is a Read-out: it is neither stored nor drawn as live words. The Agent's message is the record and the Read-out only repeats it. The person's words, the voice's own replies, and the voice turn already under way at the hand-over, such as its filler line, stay rows.
+- **A Read-out is never a Feed row.** When the Engine hands the voice an Agent's result to speak, what the voice says next, until the person speaks again, is a Read-out: it is neither stored nor drawn as live words. The Agent's message is the record and the Read-out only repeats it. The person's words, the voice's own replies, and the voice turn already under way at the hand-over, such as its filler line, stay rows.
 - **Silent analysis is dropped whole.** A section marked as analysis, up to the next mark, is left out of the Agent's message wherever it is read, and the voice is never told it. The instruction already says analysis must stay silent; telling the voice in the background broke that.
 - **Hanging up keeps what was said.** Words the voice or the person had said when the Conversation ended are stored like any others, unless they are a Read-out.
 
@@ -153,7 +153,7 @@ Owner amendment, 2026-12-01 (#2811). The voice spoke a Started Session's hand-ba
 - **Urgent words never wait.** The answer to the person's own request, a Permission request, a picture of the screen, a failed Turn, a failed Started Session, and a Session or Agent waiting on the person are told at once.
 - **Only the person's speech holds it.** The voice's own speech does not. (amended below)
 - **A Conversation that ends drops what waits.** The Agent's messages are in the Feed.
-- **A held result is still a Read-out** (stored as voice rows if the proposal at the end is approved). The Read-out starts when the voice is handed the result, so a result that waited is not stored when the voice says it.
+- **A held result is still a Read-out.** The Read-out starts when the voice is handed the result, so a result that waited is not stored when the voice says it.
 
 ## Unsolicited results wait for the voice to finish speaking
 
@@ -164,13 +164,9 @@ Owner amendment, 2026-12-03. GPT-Live folded a Schedule's update into a voice tu
 - This includes results from Schedules, delegated results, and other Turns the person did not prompt by voice.
 - Answers to the person's voice Prompts still go straight to the voice, including a final answer picked up at Turn end. The other urgent words above also go straight to the voice.
 
-## Proposed: a Read-out is stored as voice rows
+## ~~Proposed: a Read-out is stored as voice rows~~
 
-Proposed 2026-12-05, pending Milad's approval. It would reverse "A Read-out is never a Feed row" in the amendment of 2026-11-19. Words the voice said as a Read-out went missing from the Feed, so the transcript looked incomplete.
-
-- **Everything the voice says is a Feed row.** The person's words, the voice's own replies and its Read-outs are all stored and drawn as transcript rows, in the order spoken.
-- **A Read-out is still tracked.** The Server still logs it and confirms the result was said; it is no longer left out of the Feed.
-- **The Agent's message stays.** The Feed may show a result as the Agent's message and again as the voice's words.
+Rejected by Milad on 2026-12-18: when the voice summarizes or paraphrases an Agent's message (such as Grok), storing the Read-out duplicates the Agent's message in the Feed. "The Agent's answer is the record, so the Read-out is not stored" (2026-11-19) stands.
 
 ## Proposed: the voice is sent the start of a long Agent message
 
