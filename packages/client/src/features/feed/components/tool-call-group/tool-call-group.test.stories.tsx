@@ -13,6 +13,7 @@ import { ToolCallGroup } from './tool-call-group';
 import {
   failedCommandsGroup,
   allowedOnceHeaderGroup,
+  oneCommandGroup,
 } from './tool-call-group-fixtures';
 import {
   commandAndFileSummary,
@@ -114,19 +115,19 @@ export const Running: Story = {
       canvas.getByRole('button', { name: readFileTitle }),
     ).toBeVisible();
 
-    // Behind the read, the running command is a row of its own, open with the group over its Shell box.
+    // Behind the read, the running command is a row of its own, folded until pressed.
     const command = canvas.getByRole('button', { name: commandLine });
 
     await expect(command).toBeVisible();
-    await expect(command).toHaveAttribute(expandedAttribute, 'true');
-    await expect(canvas.getByRole('group', { name: 'Shell' })).toBeVisible();
+    await expect(command).toHaveAttribute(expandedAttribute, 'false');
     await expect(
       canvas
         .getByRole('button', { name: readFileTitle })
         .compareDocumentPosition(command) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     await userEvent.click(command);
-    await expect(command).toHaveAttribute(expandedAttribute, 'false');
+    await expect(command).toHaveAttribute(expandedAttribute, 'true');
+    await expect(canvas.getByRole('group', { name: 'Shell' })).toBeVisible();
     await userEvent.click(group);
     await waitFor(() =>
       expect(canvas.queryAllByRole('button', { name: /^Read / })).toHaveLength(
@@ -182,8 +183,8 @@ export const AgentParity: Story = {
       name: 'Read /repo/app.txt',
     });
 
-    // The read that ran as a command is a row of the group, open over its Shell box.
-    await expect(readCommand).toHaveAttribute(expandedAttribute, 'true');
+    // The read that ran as a command is a row of the group, folded until pressed.
+    await expect(readCommand).toHaveAttribute(expandedAttribute, 'false');
     await expect(canvas.queryByText('Explored')).not.toBeInTheDocument();
 
     for (const group of groups) await userEvent.click(group);
@@ -325,6 +326,8 @@ if (!command)
 
 const outputPreviewId = 'command-output-preview';
 
+const shellBox = { name: 'Shell' };
+
 export const FailedCommands: Story = {
   args: failedCommandsGroup,
   play: async ({ canvas, userEvent }) => {
@@ -334,34 +337,49 @@ export const FailedCommands: Story = {
       name: 'Ran 2 commands · 1 failed',
     });
 
-    await expect(group).toBeVisible();
-    await expect(
-      canvas.queryByRole('button', { name: command }),
-    ).not.toBeInTheDocument();
-    await expect(canvas.queryByText('Shell')).not.toBeInTheDocument();
     await userEvent.click(group);
 
-    // Opening the group opens every command over its Shell box and what it printed.
+    // The failed command, once a person opens its row, says how it exited.
     const row = canvas.getByRole('button', { name: command });
 
-    await expect(row).toBeVisible();
-    await expect(row).toHaveAttribute(expandedAttribute, 'true');
-    await expect(
-      canvas.queryByRole('button', { name: 'Ran command' }),
-    ).not.toBeInTheDocument();
-    await expect(canvas.getAllByText('Shell')).toHaveLength(2);
-    await expect(canvas.getAllByTestId(outputPreviewId)).toHaveLength(2);
+    await userEvent.click(row);
     await expect(canvas.getByText(/^exit 2 ·/)).toBeVisible();
+  },
+};
 
-    // A command's row folds that command alone away.
+// Nothing opens by itself: opening the group leaves each row folded, and a row opens only on its own press.
+export const RowsStayFoldedUntilPressed: Story = {
+  args: failedCommandsGroup,
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('phone');
+
+    const group = canvas.getByRole('button', {
+      name: 'Ran 2 commands · 1 failed',
+    });
+
+    await expect(group).toHaveAttribute(expandedAttribute, 'false');
+    await userEvent.click(group);
+
+    const row = canvas.getByRole('button', { name: command });
+
+    await expect(row).toHaveAttribute(expandedAttribute, 'false');
+    await expect(canvas.queryByRole('group', shellBox)).toBeNull();
     await userEvent.click(row);
-    await waitFor(() =>
-      expect(canvas.getAllByTestId(outputPreviewId)).toHaveLength(1),
-    );
-    await userEvent.click(row);
-    await waitFor(() =>
-      expect(canvas.getAllByTestId(outputPreviewId)).toHaveLength(2),
-    );
+    await expect(row).toHaveAttribute(expandedAttribute, 'true');
+    await expect(canvas.getAllByRole('group', shellBox)).toHaveLength(1);
+  },
+};
+
+// The only command of a group draws its box under the group's title, its output folded until a person shows it.
+export const OneCommandOutputFoldedUntilPressed: Story = {
+  args: oneCommandGroup,
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('phone');
+    await userEvent.click(canvas.getByRole('button', { expanded: false }));
+    await expect(canvas.getByRole('group', shellBox)).toBeVisible();
+    await expect(canvas.queryByTestId(outputPreviewId)).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Show output' }));
+    await expect(canvas.getByTestId(outputPreviewId)).toBeVisible();
   },
 };
 

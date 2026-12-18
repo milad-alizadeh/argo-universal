@@ -49,13 +49,16 @@ function parallelCalls(agentIndex: number): Story {
 
 export const ParallelCallsFirstAgent = parallelCalls(0);
 
-// This Agent reports both reads as commands; the completed one is a row of the group, open over what it printed.
+// This Agent reports both reads as commands; the completed one is a row of the group, showing what it printed once pressed.
 const secondAgent = parallelCalls(1);
 
 export const ParallelCallsSecondAgent: Story = {
   ...secondAgent,
   play: async (context) => {
     await secondAgent.play?.(context);
+    await context.userEvent.click(
+      context.canvas.getByRole('button', { name: /^Read / }),
+    );
     await expect(
       context.canvas.getByTestId('command-output-text'),
     ).toHaveTextContent('alpha beta');

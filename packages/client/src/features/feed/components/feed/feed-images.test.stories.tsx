@@ -263,6 +263,10 @@ function stepsFromCommandOutput(width: number): Story {
       await userEvent.click(
         await canvas.findByRole('button', { name: commandTitle }),
       );
+      // A lone command's output stays folded until a person shows it.
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Show output' }),
+      );
 
       // The command's header ends in its image's thumbnail; the one in its output comes after it.
       const opener = await waitFor(() => {
