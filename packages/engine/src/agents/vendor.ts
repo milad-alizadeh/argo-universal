@@ -17,6 +17,7 @@ export const vendorRegistryIds = {
   claude: 'claude-acp',
   codex: 'codex-acp',
   pi: 'pi-acp',
+  cursor: 'cursor',
 } as const;
 
 // Everything Argo sets for one Agent rather than learning from it over ACP. An Agent with no entry gets none of it.

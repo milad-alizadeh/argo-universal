@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs';
 import { session } from '@repo/db/schema';
 import { createCheckout, type CreatedCheckout } from '@repo/git';
 import { eq } from 'drizzle-orm';
+import { inheritCheckoutTrust } from '../../agents';
 import { titleFromPrompt } from '../../feed';
 import type { NewSessionInput, SessionData } from '../session-data';
 import { readStoredCheckout } from '../session-record';
@@ -111,7 +112,16 @@ export async function createSessionCheckout(
   input: NewSessionInput,
   signal?: AbortSignal,
 ): Promise<SessionData> {
-  return dataForCheckout(input, await sessionCheckout(input, signal));
+  const checkout = await sessionCheckout(input, signal);
+
+  // The Agent opens this folder next, and Cursor refuses one it has no record of (Folder trust, `GLOSSARY.md`).
+  await inheritCheckoutTrust({
+    agent: input.agent,
+    projectPath: input.projectPath,
+    checkoutPath: checkout.path,
+  });
+
+  return dataForCheckout(input, checkout);
 }
 
 type SessionInsertData = typeof session.$inferInsert;

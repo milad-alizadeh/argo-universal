@@ -617,7 +617,7 @@ The person's Always allow answer to Argo's Permission request for an Operation t
 _Avoid_: Allowlist, permission rule, trust
 
 **Folder trust**:
-The owner's yes to an Agent opening a folder, asked when the Agent refuses a Session's folder as not trusted (today only Cursor does). Argo shows the refusal as a Trust callout with Trust and Don't Trust. Trust writes the Agent's own record that the folder is trusted, then opens the Session again; Don't Trust leaves it closed. Only a Project's folder or a Session's Checkout can be trusted. It is not a Permission request, which asks about a Tool call.
+The owner's yes to an Agent opening a folder, asked when the Agent refuses a Session's folder as not trusted (today only Cursor does). Argo shows the refusal as a Trust callout with Trust and Don't Trust. Trust writes the Agent's own record that the folder is trusted, then opens the Session again; Don't Trust leaves it closed. Only a Project's folder or a Checkout of one can be trusted: a Checkout Argo made and already removed is recorded as the folder Argo keeps that Project's worktrees in, which covers the Checkout the retry makes. A Checkout whose Project the owner already trusts is recorded before the Agent opens it, so a new worktree asks nothing. It is not a Permission request, which asks about a Tool call.
 _Avoid_: Workspace trust, approval
 
 **Elicitation**:
