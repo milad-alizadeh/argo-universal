@@ -133,7 +133,7 @@ export const startedSessions = {
 
 const cursorTurn = 'cursor-turn';
 
-const cursorSteps = [
+const cursorTexts = [
   "I'll read the previous session's history and the repo's `AGENTS.md` first.",
   'The previous session already committed a 246-line audit doc. Let me check the PR it opened.',
   [
@@ -149,26 +149,25 @@ const cursorCalls = [
   { title: '`gh pr view 3302 --json state`', kind: 'execute' },
 ] as const;
 
-// The Tool call after the nth text segment.
-const cursorCall = (n: number): SessionUpdate[] => {
-  const step = cursorCalls[n];
+const cursorCall = (n: number, position: number): SessionUpdate[] => {
+  const toolCall = cursorCalls[n];
 
-  if (!step) return [];
+  if (!toolCall) return [];
 
   return [
     call({
-      ...step,
+      ...toolCall,
       id: `cursor-call-${n}`,
       toolCallId: `cursor-call-${n}`,
       turnId: cursorTurn,
-      position: 3 + n * 2,
+      position,
       state: 'settled',
       status: 'completed',
     }),
   ];
 };
 
-// A Cursor Agent's Turn: each text segment is its own message, between the Tool calls that separate them.
+// A Cursor Agent's Turn: each text it sends is its own Agent message, between the Tool calls that separate them.
 export const cursorTurnSteps = {
   ...feedArgs,
   items: toFeedView(
@@ -181,13 +180,17 @@ export const cursorTurnSteps = {
         }),
         turnId: cursorTurn,
       },
-      ...cursorSteps.flatMap((text, n) => [
-        {
-          ...said(reply, { id: `cursor-step-${n}`, position: 2 + n * 2, text }),
-          turnId: cursorTurn,
-        },
-        ...cursorCall(n),
-      ]),
+      ...cursorTexts.flatMap((text, n) => {
+        const position = 2 + n * 2;
+
+        return [
+          {
+            ...said(reply, { id: `cursor-text-${n}`, position, text }),
+            turnId: cursorTurn,
+          },
+          ...cursorCall(n, position + 1),
+        ];
+      }),
     ],
     longSnapshot,
   ).items,

@@ -19,7 +19,7 @@ const matchesLocalMessageScope = (
 ): boolean =>
   stream.turnId === input.turnId && stream.acpSessionId === input.acpSessionId;
 
-// An idless message continues only while it is the newest row: text after a Tool call is the Agent's next message.
+// An idless message or thought continues only while it is the newest row: text after a Tool call or any other row starts the next one.
 const isNewestRow = (
   stream: MessageStream,
   input: ContentAssemblyInput,

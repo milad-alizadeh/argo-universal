@@ -48,5 +48,4 @@ export const StartedSessions: Story = {
 
 export const ShellCalls: Story = { args: shellCalls };
 
-// A Cursor Agent's Turn, its text segments as messages between their Tool calls.
 export const CursorTurnSteps: Story = { args: cursorTurnSteps };

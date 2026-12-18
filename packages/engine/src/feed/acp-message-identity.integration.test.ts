@@ -106,7 +106,10 @@ const cursorTurn: AcpFeedUpdates = [
 it('idless text segments separated by Tool calls become messages in their places', async () => {
   const { host, sessionId } = await openAcpFeedSession(cursorTurn);
 
-  const { rows } = await host.caller.feed.page({ sessionId, direction: 'tail' });
+  const { rows } = await host.caller.feed.page({
+    sessionId,
+    direction: 'tail',
+  });
 
   expect(
     rows.map((row) =>
