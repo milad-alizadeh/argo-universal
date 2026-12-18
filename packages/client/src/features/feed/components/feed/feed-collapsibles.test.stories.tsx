@@ -362,6 +362,20 @@ const shellBox = { name: 'Shell' };
 // The commands run as one group, titled by the command that waits for approval.
 const shellGroup = { name: /^rm -rf node_modules/ };
 
+// Waits for at least `least` rows drawn by `rowsOf`, as a group draws its rows after it opens.
+function rowsDrawn(
+  rowsOf: () => HTMLElement[],
+  least = 1,
+): Promise<HTMLElement[]> {
+  return waitFor(() => {
+    const rows = rowsOf();
+
+    if (rows.length < least) throw new Error('The rows have not drawn yet');
+
+    return rows;
+  });
+}
+
 // Opens the group of commands, then each command's row, which stays folded until pressed, and returns their Shell boxes.
 async function openedShellBoxes(
   canvas: ReturnType<typeof within>,
@@ -371,15 +385,9 @@ async function openedShellBoxes(
   await expect(canvas.queryByRole('group', shellBox)).toBeNull();
   await openRow(group);
 
-  const rows = await waitFor(() => {
-    const folded = canvas
-      .getAllByRole('button', { expanded: false })
-      .filter(isRow);
-
-    if (folded.length === 0) throw new Error('The group has drawn no rows');
-
-    return folded;
-  });
+  const rows = await rowsDrawn(() =>
+    canvas.queryAllByRole('button', { expanded: false }).filter(isRow),
+  );
 
   for (const row of rows) await openRow(row);
 
@@ -476,20 +484,15 @@ function CompletingShell(args: FeedProps): ReactElement {
   );
 }
 
-export const ShellStaysOpen: Story = {
+// A Shell box a person opened stays open through completion; once a second command joins, each is a folded row.
+export const ShellStaysOpenUntilASecondCommand: Story = {
   args: shellCalls,
   render: (args) => <CompletingShell {...args} />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     await settleLayout('wide');
 
-    // A command alone is a group of one: opening it shows its Shell box and what it printed.
-    const [group] = await waitFor(() => {
-      const rows = disclosureRows(canvasElement);
-
-      if (rows.length === 0) throw new Error('No command drawn yet');
-
-      return rows;
-    });
+    // The running command titles its group: opening the group shows its Shell box and what it prints.
+    const [group] = await rowsDrawn(() => disclosureRows(canvasElement));
 
     if (!group) throw new Error('No command to open');
     await openRow(group);
@@ -499,13 +502,10 @@ export const ShellStaysOpen: Story = {
     await userEvent.click(advance);
 
     // A second command makes each a row of the group, folded until a person opens it.
-    const [first] = await waitFor(() => {
-      const rows = closedDisclosureRows(canvasElement).filter(isRow);
-
-      if (rows.length < 2) throw new Error('The group has not drawn its rows');
-
-      return rows;
-    });
+    const [first] = await rowsDrawn(
+      () => closedDisclosureRows(canvasElement).filter(isRow),
+      2,
+    );
 
     if (!first) throw new Error('No command row');
     await expect(canvas.queryByRole('group', shellBox)).toBeNull();

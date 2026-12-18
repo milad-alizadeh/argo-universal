@@ -67,6 +67,14 @@ export const failedCommandsGroup = {
   group: recordedGroup(commandOutcomes),
 } satisfies ToolCallGroupFixture;
 
+// A settled group of one command: the group's title stands for it, so its box draws under the title.
+export const oneCommandGroup = {
+  group: {
+    ...failedCommandsGroup.group,
+    items: failedCommandsGroup.group.items.slice(0, 1),
+  },
+} satisfies ToolCallGroupFixture;
+
 const allowedCall = allowedOnceGroup.group.items
   .flatMap((item) => (item.type === 'tool_call' ? [item.row] : []))
   .find((row) => row._meta?.argo?.permissionOutcome);

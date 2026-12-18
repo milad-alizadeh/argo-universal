@@ -19,8 +19,8 @@ export interface CommandCallRowProps {
 }
 
 /*
- * One command of the Feed. Inside a group it is a row named by its command, open from the start so opening the
- * group shows every command and what it printed; the row folds that one command away. Alone it is its box.
+ * One command of the Feed. Inside a group it is a row named by its command, folded until a person opens it, when
+ * it shows what it printed. Alone, or the only command of its group, it is its box, its output folded until pressed.
  */
 export function CommandCallRow({
   call,
@@ -31,15 +31,18 @@ export function CommandCallRow({
   const isTitledByGroup = use(GroupLiveId) === call.row.id;
   const facts = toolCallFacts(call.row);
 
+  const ownRow = isGrouped && !isOnlyCommand && !isTitledByGroup;
+
+  // A row a person opened, or the running command that titles the group they opened, shows its output at once.
   const box = (
     <CommandTranscript
       calls={[call]}
       now={now}
-      initialOutputMode={isGrouped ? 'expanded' : undefined}
+      initialOutputMode={ownRow || isTitledByGroup ? 'expanded' : undefined}
     />
   );
 
-  if (!isGrouped || isOnlyCommand || isTitledByGroup) return box;
+  if (!ownRow) return box;
 
   // The box under the row says how the command was answered; the row only strikes a denied command's name.
   return (
