@@ -111,7 +111,7 @@ interface SlidingProps {
   children: ReactNode;
 }
 
-// Moves aside while another row is dragged past it, where rows slide apart. An interrupted slide turns from where it has got to.
+// Moves aside while another row is dragged past it, where rows slide apart. A new offset mid-slide sets off from where the row has reached.
 function useSlide(offset: number): CSSStyle<ViewStyle> {
   const reducedMotion = useReducedMotion();
 
