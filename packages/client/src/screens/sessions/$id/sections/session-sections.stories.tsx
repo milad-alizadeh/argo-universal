@@ -293,15 +293,6 @@ export const RunInspector: Story = {
   ),
 };
 
-export const ShellTerminals: Story = {
-  args: {
-    content: {
-      ...everySection,
-      runs: { ...shellTerminalActions, runs: [] },
-    },
-  },
-};
-
 export const ShellTerminalInspector: Story = {
   args: { content: { ...everySection, runs: shellTerminalActions } },
   render: ({ content }) => (

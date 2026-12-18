@@ -17,7 +17,8 @@ export const dangerStatusDot = { tone: 'danger' } satisfies StatusDotProps;
 export const doneStatusDot = { tone: 'done' } satisfies StatusDotProps;
 
 export const pulsingStatusDot = {
-  tone: 'success',
+  tone: 'warning',
+  size: 'sm',
   pulse: true,
 } satisfies StatusDotProps;
 

@@ -52,6 +52,7 @@ export const Danger: Story = { args: dangerStatusDot };
 
 export const Done: Story = { args: doneStatusDot };
 
+// The render gate draws a blinking dot as a still one, so this pulses the small warning dot the Simulator notice bar shows.
 export const Pulsing: Story = { args: pulsingStatusDot };
 
 // A share of work done: the dot grows into a ring that fills like a pie.

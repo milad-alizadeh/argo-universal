@@ -5,14 +5,13 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { View, type ViewInstance } from 'react-native';
+import { View, type ViewInstance, type ViewStyle } from 'react-native';
 import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
+  type CSSStyle,
+  useReducedMotion,
 } from 'react-native-reanimated';
-import { motionDuration } from '../../../motion';
+import { cssBezier } from '../../../bezier-easing';
+import { easingCurve, motionDuration } from '../../../motion';
 import type { ListDrag } from './list-drag-controller';
 import { useDragValue } from './list-drag-layer';
 import type { MeasureZone } from './list-drag-measure';
@@ -98,10 +97,7 @@ export function SectionMoveZone({
   );
 }
 
-const slideTiming = {
-  duration: motionDuration.exit,
-  reduceMotion: ReduceMotion.System,
-};
+const slideEasing = cssBezier(easingCurve.easeInOutQuad);
 
 // How far a row or Section header moves aside, by its key, while a row is dragged; none where rows do not slide apart.
 export const slideOf = <Key,>(
@@ -115,16 +111,16 @@ interface SlidingProps {
   children: ReactNode;
 }
 
-// Moves aside while another row is dragged past it, where rows slide apart.
-function useSlide(offset: number): ReturnType<typeof useAnimatedStyle> {
-  const slid = useSharedValue(offset);
+// Moves aside while another row is dragged past it, where rows slide apart. A new offset mid-slide sets off from where the row has reached.
+function useSlide(offset: number): CSSStyle<ViewStyle> {
+  const reducedMotion = useReducedMotion();
 
-  // The style stays one worklet; only a new offset starts a slide.
-  useEffect(() => slid.set(withTiming(offset, slideTiming)), [slid, offset]);
-
-  return useAnimatedStyle(() => ({
-    transform: [{ translateY: slid.get() }],
-  }));
+  return {
+    transform: [{ translateY: offset }],
+    transitionProperty: 'transform',
+    transitionDuration: reducedMotion ? 0 : motionDuration.exit,
+    transitionTimingFunction: slideEasing,
+  };
 }
 
 export function Sliding({

@@ -118,12 +118,11 @@ const placed = (
   page: SheetScreenEntry,
   index: number,
   slide: Slide,
-): Pick<ScreenProps, 'page' | 'index' | 'root' | 'settled' | 'motion'> => ({
+): Pick<ScreenProps, 'page' | 'index' | 'root' | 'slide'> => ({
   page,
   index,
   root: index === 0,
-  settled: slide.settled,
-  motion: slide.motion,
+  slide,
 });
 
 /*

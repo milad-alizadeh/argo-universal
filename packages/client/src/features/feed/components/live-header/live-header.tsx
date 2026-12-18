@@ -3,7 +3,6 @@ import type {
   LiveHeader as LiveHeaderValue,
   ToolCallUpdate,
 } from '@repo/contracts';
-import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import { formatElapsed, millisecondsPerSecond } from '@repo/kit/format-elapsed';
 import { fullTurnDegrees } from '@repo/kit/motion';
 import { Icon, IconSlot } from '@repo/kit/primitives/content/icon';
@@ -11,15 +10,10 @@ import { Text } from '@repo/kit/primitives/content/text';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { useClock } from '@repo/kit/use-clock';
 import type * as React from 'react';
-import { useEffect } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import Animated, {
-  cancelAnimation,
-  Easing,
+  type CSSStyle,
   useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
 } from 'react-native-reanimated';
 import { toolCallFacts } from '../../view/feed-row-facts';
 import { namedToolCallTitle } from '../../view/tool-call-title';
@@ -38,38 +32,25 @@ export interface LiveHeaderProps {
   now?: number;
 }
 
-const spin = (): number =>
-  withRepeat(
-    withTiming(fullTurnDegrees, {
-      duration: millisecondsPerSecond,
-      easing: Easing.linear,
-    }),
-    -1,
-  );
-
-type RotationStyle = ReturnType<
-  typeof useAnimatedStyle<{ transform: { rotate: string }[] }>
->;
-
-function useRetryRotation(): RotationStyle {
-  const rotation = useSharedValue(0);
-  const reducedMotion = useReducedMotion();
-  useEffect(() => {
-    if (!reducedMotion) rotation.set(spin());
-
-    return (): void => cancelAnimation(rotation);
-  }, [reducedMotion, rotation]);
-
-  return useAnimatedStyle(
-    () => ({ transform: [{ rotate: `${rotation.get()}deg` }] }),
-    [rotation],
-  );
-}
+const spin: CSSStyle<ViewStyle> = {
+  animationName: {
+    from: { transform: [{ rotate: '0deg' }] },
+    to: { transform: [{ rotate: `${fullTurnDegrees}deg` }] },
+  },
+  animationDuration: millisecondsPerSecond,
+  animationTimingFunction: 'linear',
+  animationIterationCount: 'infinite',
+};
 
 // The retry arrow turns once a second, and holds still under reduced motion.
 function RetryIcon(): React.JSX.Element {
+  const reducedMotion = useReducedMotion();
+
   return (
-    <Animated.View testID="live-header-retry" style={useRetryRotation()}>
+    <Animated.View
+      testID="live-header-retry"
+      style={reducedMotion ? undefined : spin}
+    >
       <Icon name="retry" className="text-muted-foreground" />
     </Animated.View>
   );

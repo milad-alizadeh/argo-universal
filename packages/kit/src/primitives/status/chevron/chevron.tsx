@@ -1,9 +1,16 @@
 import type * as React from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
-import Animated, { ReduceMotion, withTiming } from 'react-native-reanimated';
+import Animated, {
+  type CSSStyle,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import { Icon, useIconSize } from '#primitives/content/icon';
-import { useAnimatedStyle, useDerivedValue } from '../../../animated-hooks';
-import { motionDuration, quarterTurnDegrees } from '../../../motion';
+import { cssBezier } from '../../../bezier-easing';
+import {
+  easingCurve,
+  motionDuration,
+  quarterTurnDegrees,
+} from '../../../motion';
 import {
   iosChevronScale,
   nativeChevronBoxShare,
@@ -92,20 +99,15 @@ function Turning({
   );
 }
 
-type TurnStyle = ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+const turnEasing = cssBezier(easingCurve.easeInOutQuad);
 
-function useTurn(open: boolean): TurnStyle {
-  const rotation = useDerivedValue(
-    () =>
-      withTiming(open ? quarterTurnDegrees : 0, {
-        duration: motionDuration.enter,
-        reduceMotion: ReduceMotion.System,
-      }),
-    [open],
-  );
+function useTurn(open: boolean): CSSStyle<ViewStyle> {
+  const reducedMotion = useReducedMotion();
 
-  return useAnimatedStyle<ViewStyle>(
-    () => ({ transform: [{ rotate: `${rotation.get()}deg` }] }),
-    [rotation],
-  );
+  return {
+    transform: [{ rotate: `${open ? quarterTurnDegrees : 0}deg` }],
+    transitionProperty: 'transform',
+    transitionDuration: reducedMotion ? 0 : motionDuration.enter,
+    transitionTimingFunction: turnEasing,
+  };
 }

@@ -21,6 +21,8 @@ export const easingCurve = {
    * Composer rises.
    */
   glow: { x1: 0.19, y1: 0.6, x2: 0.36, y2: 0.9 },
+  // Ease-in-out quad: starts and settles gently, for a short move between two resting states.
+  easeInOutQuad: { x1: 0.45, y1: 0, x2: 0.55, y2: 1 },
 };
 
 export type CubicBezier = (typeof easingCurve)[keyof typeof easingCurve];
