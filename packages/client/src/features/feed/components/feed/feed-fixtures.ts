@@ -131,6 +131,71 @@ export const startedSessions = {
   ).items,
 } satisfies FeedProps;
 
+const cursorTurn = 'cursor-turn';
+
+const cursorTexts = [
+  "I'll read the previous session's history and the repo's `AGENTS.md` first.",
+  'The previous session already committed a 246-line audit doc. Let me check the PR it opened.',
+  [
+    'The audit is finished. I pushed it to the existing [pull request](https://github.com/milad-alizadeh/argo-universal/pull/3302) and updated its description.',
+    '**What was already done.** The previous session had committed `docs/research/reanimated-css-motion.md` and opened that pull request, with CI green.',
+    '**Writing the styles out changed three recommendations:**',
+    "- **The Frame's sliding parts stay on shared values.**\n- **The Android sheet's page slide moves to CSS keyframes.**\n- **The fader fill becomes a clipped, translated view.**",
+  ].join('\n\n'),
+];
+
+const cursorCalls = [
+  { title: 'Read AGENTS.md', kind: 'read' },
+  { title: '`gh pr view 3302 --json state`', kind: 'execute' },
+] as const;
+
+const cursorCall = (n: number, position: number): SessionUpdate[] => {
+  const toolCall = cursorCalls[n];
+
+  if (!toolCall) return [];
+
+  return [
+    call({
+      ...toolCall,
+      id: `cursor-call-${n}`,
+      toolCallId: `cursor-call-${n}`,
+      turnId: cursorTurn,
+      position,
+      state: 'settled',
+      status: 'completed',
+    }),
+  ];
+};
+
+// A Cursor Agent's Turn: each text it sends is its own Agent message, between the Tool calls that separate them.
+export const cursorTurnSteps = {
+  ...feedArgs,
+  items: toFeedView(
+    [
+      {
+        ...said(startPrompt, {
+          id: 'cursor-prompt',
+          position: 1,
+          text: 'Finish the Reanimated CSS audit',
+        }),
+        turnId: cursorTurn,
+      },
+      ...cursorTexts.flatMap((text, n) => {
+        const position = 2 + n * 2;
+
+        return [
+          {
+            ...said(reply, { id: `cursor-text-${n}`, position, text }),
+            turnId: cursorTurn,
+          },
+          ...cursorCall(n, position + 1),
+        ];
+      }),
+    ],
+    longSnapshot,
+  ).items,
+} satisfies FeedProps;
+
 const script =
   "cd tools; python3 - <<'PY'\nimport json\nprint(json.dumps({'count': 42}))\nPY";
 
