@@ -1,18 +1,24 @@
 // Runs an iOS app on the host in ios-layout: finds the installed iOS Simulator runtime, starts the
 // app's own Simulator build with the host inserted, and speaks to it. No device is booted.
-import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
-
-import { Lines } from "./lines.mts";
-import { centre, type Control, type Pair, type Phone, pick, type Report } from "./protocol.mts";
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { Lines } from './lines.mts';
+import {
+  centre,
+  type Control,
+  type Pair,
+  type Phone,
+  pick,
+  type Report,
+} from './protocol.mts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** Where build.sh puts the host, and where pictures go by default. */
-export const out = join(here, ".local", "ios-layout");
+export const out = join(here, '.local', 'ios-layout');
 
 /** The phone's screen in points, as `Device` in Server.swift has it. */
 export const screen: Pair = [402, 874];
@@ -21,7 +27,13 @@ const scale = 3;
 /** The status bar and home bar rows, in pixels, which belong to the system and are not compared. */
 export const systemRows = { top: 186, bottom: 102 };
 
-type Runtime = { identifier: string; version: string; root: string; device: string; model: string };
+type Runtime = {
+  identifier: string;
+  version: string;
+  root: string;
+  device: string;
+  model: string;
+};
 
 type Listed = {
   identifier: string;
@@ -42,58 +54,113 @@ function newestFirst(one: Listed, other: Listed): number {
  * `Device` in Server.swift must then hold that phone's numbers.
  */
 export function runtime(): Runtime {
-  const phone = process.env["PHONE_DEVICE"] ?? "iPhone 18 Pro";
-  const wanted = process.env["PHONE_RUNTIME"];
-  const listed = JSON.parse(execFileSync("xcrun", ["simctl", "list", "runtimes", "-j"], { encoding: "utf8" })) as {
+  const phone = process.env['PHONE_DEVICE'] ?? 'iPhone 18 Pro';
+  const wanted = process.env['PHONE_RUNTIME'];
+  const listed = JSON.parse(
+    execFileSync('xcrun', ['simctl', 'list', 'runtimes', '-j'], {
+      encoding: 'utf8',
+    }),
+  ) as {
     runtimes: Listed[];
   };
   const usable = listed.runtimes
-    .filter((item) => item.isAvailable && (item.platform ?? "iOS") === "iOS")
-    .filter((item) => !wanted || item.version === wanted || item.identifier === wanted)
+    .filter((item) => item.isAvailable && (item.platform ?? 'iOS') === 'iOS')
+    .filter(
+      (item) =>
+        !wanted || item.version === wanted || item.identifier === wanted,
+    )
     .sort(newestFirst);
   for (const item of usable) {
-    const device = item.supportedDeviceTypes.find((type) => type.name === phone);
+    const device = item.supportedDeviceTypes.find(
+      (type) => type.name === phone,
+    );
     if (!device) continue;
-    const profile = join(device.bundlePath, "Contents", "Resources", "profile.plist");
-    const model = execFileSync("plutil", ["-extract", "modelIdentifier", "raw", profile], { encoding: "utf8" }).trim();
-    return { identifier: item.identifier, version: item.version, root: item.runtimeRoot, device: device.bundlePath, model };
+    const profile = join(
+      device.bundlePath,
+      'Contents',
+      'Resources',
+      'profile.plist',
+    );
+    const model = execFileSync(
+      'plutil',
+      ['-extract', 'modelIdentifier', 'raw', profile],
+      { encoding: 'utf8' },
+    ).trim();
+    return {
+      identifier: item.identifier,
+      version: item.version,
+      root: item.runtimeRoot,
+      device: device.bundlePath,
+      model,
+    };
   }
-  const found = listed.runtimes.map((item) => `${item.identifier}${item.isAvailable ? "" : " (unavailable)"}`).join(", ");
-  throw new Error(`no installed iOS runtime${wanted ? ` ${wanted}` : ""} has ${phone}. Installed: ${found || "none"}`);
+  const found = listed.runtimes
+    .map(
+      (item) => `${item.identifier}${item.isAvailable ? '' : ' (unavailable)'}`,
+    )
+    .join(', ');
+  throw new Error(
+    `no installed iOS runtime${wanted ? ` ${wanted}` : ''} has ${phone}. Installed: ${found || 'none'}`,
+  );
 }
 
 /** What the Simulator's launcher sets for a process, pointed at a home folder of its own. */
-export function environment(home: string, chosen: Runtime = runtime()): Record<string, string> {
-  for (const name of ["Library/Caches", "Library/Application Support", "Documents", "tmp"]) {
+export function environment(
+  home: string,
+  chosen: Runtime = runtime(),
+): Record<string, string> {
+  for (const name of [
+    'Library/Caches',
+    'Library/Application Support',
+    'Documents',
+    'tmp',
+  ]) {
     mkdirSync(join(home, name), { recursive: true });
   }
   return {
     DYLD_ROOT_PATH: chosen.root,
     // The runtime's prelinked frameworks, as the Simulator's launcher gives them. Without it dyld
     // loads and binds several hundred frameworks one by one, which takes seconds.
-    DYLD_SHARED_CACHE_DIR: join(chosen.root, "System", "Library", "Caches", "com.apple.dyld"),
+    DYLD_SHARED_CACHE_DIR: join(
+      chosen.root,
+      'System',
+      'Library',
+      'Caches',
+      'com.apple.dyld',
+    ),
     SIMULATOR_ROOT: chosen.root,
     IPHONE_SIMULATOR_ROOT: chosen.root,
     SIMULATOR_RUNTIME_VERSION: chosen.version,
     SIMULATOR_MODEL_IDENTIFIER: chosen.model,
-    SIMULATOR_CAPABILITIES: join(chosen.device, "Contents", "Resources", "capabilities.plist"),
+    SIMULATOR_CAPABILITIES: join(
+      chosen.device,
+      'Contents',
+      'Resources',
+      'capabilities.plist',
+    ),
     SIMULATOR_SHARED_RESOURCES_DIRECTORY: home,
     HOME: home,
     CFFIXED_USER_HOME: home,
-    TMPDIR: join(home, "tmp"),
-    PATH: process.env["PATH"] ?? "",
+    TMPDIR: join(home, 'tmp'),
+    PATH: process.env['PATH'] ?? '',
   };
 }
 
 let compositor: Lines | undefined;
 
 /** Draws layer archives to a PNG with the Mac's Core Animation. One process serves every picture. */
-export async function composite(picture: string, layers: string[]): Promise<void> {
-  compositor ??= new Lines(join(out, "composite"), [], {
-    env: { PHONE_PIXELS: `${screen[0] * scale} ${screen[1] * scale} ${scale}`, PATH: process.env["PATH"] ?? "" },
+export async function composite(
+  picture: string,
+  layers: string[],
+): Promise<void> {
+  compositor ??= new Lines(join(out, 'composite'), [], {
+    env: {
+      PHONE_PIXELS: `${screen[0] * scale} ${screen[1] * scale} ${scale}`,
+      PATH: process.env['PATH'] ?? '',
+    },
   });
   const answer = await compositor.ask({ picture, layers });
-  if (answer["error"]) throw new Error(`composite: ${String(answer["error"])}`);
+  if (answer['error']) throw new Error(`composite: ${String(answer['error'])}`);
 }
 
 export async function closeCompositor(): Promise<void> {
@@ -101,7 +168,8 @@ export async function closeCompositor(): Promise<void> {
   compositor = undefined;
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+const sleep = (ms: number): Promise<void> =>
+  new Promise((done) => setTimeout(done, ms));
 
 /** One app running on the iOS host. */
 export class IosPhone implements Phone {
@@ -110,21 +178,32 @@ export class IosPhone implements Phone {
 
   private constructor(host: Lines, home: string) {
     this.host = host;
-    this.scratch = join(home, "tmp", "settle");
+    this.scratch = join(home, 'tmp', 'settle');
   }
 
   /** Starts the app at a path to its executable, with its files under `home`. */
-  static async launch(app: string, home: string, link?: string): Promise<IosPhone> {
+  static async launch(
+    app: string,
+    home: string,
+    link?: string,
+  ): Promise<IosPhone> {
     const folder = resolve(home);
-    const env = { ...environment(folder), DYLD_INSERT_LIBRARIES: join(out, "libPhone.dylib") };
+    const env = {
+      ...environment(folder),
+      DYLD_INSERT_LIBRARIES: join(out, 'libPhone.dylib'),
+    };
     if (link) Object.assign(env, { PHONE_LINK: link });
-    const host = new Lines(resolve(app), [], { env, cwd: folder, log: join(folder, "log.txt") });
+    const host = new Lines(resolve(app), [], {
+      env,
+      cwd: folder,
+      log: join(folder, 'log.txt'),
+    });
     await host.ask();
     return new IosPhone(host, folder);
   }
 
   async controls(): Promise<Control[]> {
-    return (await this.host.ask({ controls: true }))["controls"] as Control[];
+    return (await this.host.ask({ controls: true }))['controls'] as Control[];
   }
 
   async find(name: string, timeoutSeconds = 20): Promise<Control> {
@@ -150,7 +229,7 @@ export class IosPhone implements Phone {
 
   async type(text: string): Promise<void> {
     const answer = await this.host.ask({ type: text });
-    if (!answer["ok"]) throw new Error("no text field is in focus");
+    if (!answer['ok']) throw new Error('no text field is in focus');
   }
 
   async open(link: string): Promise<void> {
@@ -164,9 +243,12 @@ export class IosPhone implements Phone {
     let same = 0;
     for (;;) {
       const answer = await this.host.ask({ layers: prefix });
-      const files = answer["layers"] as string[];
+      const files = answer['layers'] as string[];
       const now = files.map((file) => readFileSync(file));
-      const still = !answer["moving"] && last?.length === now.length && now.every((data, index) => last?.[index]?.equals(data));
+      const still =
+        !answer['moving'] &&
+        last?.length === now.length &&
+        now.every((data, index) => last?.[index]?.equals(data));
       same = still ? same + 1 : 0;
       if (same === 2 || Date.now() > end) return files;
       last = now;
@@ -183,35 +265,61 @@ export class IosPhone implements Phone {
   }
 }
 
-function run(command: string, words: string[], env: Record<string, string>, seconds: number): Promise<string> {
+function run(
+  command: string,
+  words: string[],
+  env: Record<string, string>,
+  seconds: number,
+): Promise<string> {
   return new Promise((done, fail) => {
-    const child = spawn(command, words, { env, stdio: ["ignore", "pipe", "pipe"] });
-    let said = "";
-    const timer = setTimeout(() => child.kill("SIGKILL"), seconds * 1000);
-    child.stdout.on("data", (data: Buffer) => (said += data.toString()));
+    const child = spawn(command, words, {
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let said = '';
+    const timer = setTimeout(() => child.kill('SIGKILL'), seconds * 1000);
+    child.stdout.on('data', (data: Buffer) => (said += data.toString()));
     child.stderr.resume();
-    child.on("exit", (code, signal) => {
+    child.on('exit', (code, signal) => {
       clearTimeout(timer);
       if (code === 0 || said) done(said);
-      else fail(new Error(`${command} ${words.join(" ")} ended with ${signal ?? code}`));
+      else
+        fail(
+          new Error(
+            `${command} ${words.join(' ')} ended with ${signal ?? code}`,
+          ),
+        );
     });
   });
 }
 
 /** Which private names the host uses that the installed runtime does not have. */
 export async function check(): Promise<Report> {
-  const env = { ...environment(join(out, "home")), PHONE_CHECK: "1" };
-  const said = await run(join(out, "Phone.app", "Phone"), ["list", "light", join(out, "check.caar")], env, 60);
-  return JSON.parse(said.slice(said.lastIndexOf("{"))) as Report;
+  const env = { ...environment(join(out, 'home')), PHONE_CHECK: '1' };
+  const said = await run(
+    join(out, 'Phone.app', 'Phone'),
+    ['list', 'light', join(out, 'check.caar')],
+    env,
+    60,
+  );
+  return JSON.parse(said.slice(said.lastIndexOf('{'))) as Report;
 }
 
 /** Draws one of the examples in Controls.swift on the host, to `<out>/<kind>-<scheme>.png`. */
-export async function drawExample(kind: string, scheme: "light" | "dark"): Promise<string> {
+export async function drawExample(
+  kind: string,
+  scheme: 'light' | 'dark',
+): Promise<string> {
   const picture = join(out, `${kind}-${scheme}.png`);
   const layers = `${picture}.caar`;
   const over = [0, 1, 2, 3].map((index) => `${layers}.over${index}`);
   for (const old of over) rmSync(old, { force: true });
-  await run(join(out, "Phone.app", "Phone"), [kind, scheme, layers], environment(join(out, "home")), 60);
+  await run(
+    join(out, 'Phone.app', 'Phone'),
+    [kind, scheme, layers],
+    environment(join(out, 'home')),
+    60,
+  );
   const drawn = over.filter((file) => {
     try {
       return readFileSync(file).length > 0;

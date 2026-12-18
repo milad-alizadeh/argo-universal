@@ -1,8 +1,12 @@
 // Reads PNG pictures and says how far two of them differ. No tool outside Node is needed.
-import { readFileSync, writeFileSync } from "node:fs";
-import { deflateSync, inflateSync } from "node:zlib";
+import { readFileSync, writeFileSync } from 'node:fs';
+import { deflateSync, inflateSync } from 'node:zlib';
 
-export type Picture = { width: number; height: number; /** Red, green, blue for each pixel. */ rgb: Uint8Array };
+export type Picture = {
+  width: number;
+  height: number;
+  /** Red, green, blue for each pixel. */ rgb: Uint8Array;
+};
 
 /** A band of rows to leave out, such as the system's status bar. */
 export type Margins = { top: number; bottom: number };
@@ -30,28 +34,29 @@ function paeth(left: number, up: number, corner: number): number {
 /** Decodes a PNG of 8 or 16 bits a channel, grey, colour or either with alpha, not interlaced. */
 export function decodePng(file: Uint8Array): Picture {
   const data = Buffer.from(file.buffer, file.byteOffset, file.byteLength);
-  if (!data.subarray(0, 8).equals(signature)) throw new Error("not a PNG");
+  if (!data.subarray(0, 8).equals(signature)) throw new Error('not a PNG');
   const parts: Buffer[] = [];
   let width = 0;
   let height = 0;
   let depth = 0;
   let kind = 0;
-  for (let at = 8; at < data.length; ) {
+  for (let at = 8; at < data.length;) {
     const length = data.readUInt32BE(at);
-    const name = data.toString("latin1", at + 4, at + 8);
+    const name = data.toString('latin1', at + 4, at + 8);
     const body = data.subarray(at + 8, at + 8 + length);
-    if (name === "IHDR") {
+    if (name === 'IHDR') {
       width = body.readUInt32BE(0);
       height = body.readUInt32BE(4);
       depth = body[8]!;
       kind = body[9]!;
-      if (body[12] !== 0) throw new Error("interlaced PNG");
+      if (body[12] !== 0) throw new Error('interlaced PNG');
     }
-    if (name === "IDAT") parts.push(body);
+    if (name === 'IDAT') parts.push(body);
     at += 12 + length;
   }
   const channels = { 0: 1, 2: 3, 4: 2, 6: 4 }[kind];
-  if (!channels || (depth !== 8 && depth !== 16)) throw new Error(`PNG colour type ${kind}, depth ${depth}`);
+  if (!channels || (depth !== 8 && depth !== 16))
+    throw new Error(`PNG colour type ${kind}, depth ${depth}`);
   const bytes = depth / 8;
   const step = channels * bytes;
   const stride = width * step;
@@ -65,7 +70,9 @@ export function decodePng(file: Uint8Array): Picture {
       const left = x >= step ? rows[to + x - step]! : 0;
       const up = y > 0 ? rows[to + x - stride]! : 0;
       const corner = x >= step && y > 0 ? rows[to + x - stride - step]! : 0;
-      const guess = [0, left, up, (left + up) >> 1, paeth(left, up, corner)][filter];
+      const guess = [0, left, up, (left + up) >> 1, paeth(left, up, corner)][
+        filter
+      ];
       if (guess === undefined) throw new Error(`PNG filter ${filter}`);
       rows[to + x] = raw[from + x]! + guess;
     }
@@ -87,36 +94,55 @@ export function readPng(path: string): Picture {
 
 const crcTable = Array.from({ length: 256 }, (_, index) => {
   let value = index;
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+  for (let bit = 0; bit < 8; bit++)
+    value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
   return value >>> 0;
 });
 
 function chunk(name: string, body: Uint8Array): Buffer {
   const out = Buffer.alloc(12 + body.length);
   out.writeUInt32BE(body.length, 0);
-  out.write(name, 4, "latin1");
+  out.write(name, 4, 'latin1');
   out.set(body, 8);
   let crc = 0xffffffff;
-  for (let at = 4; at < 8 + body.length; at++) crc = crcTable[(crc ^ out[at]!) & 255]! ^ (crc >>> 8);
+  for (let at = 4; at < 8 + body.length; at++)
+    crc = crcTable[(crc ^ out[at]!) & 255]! ^ (crc >>> 8);
   out.writeUInt32BE((crc ^ 0xffffffff) >>> 0, 8 + body.length);
   return out;
 }
 
 /** Encodes one byte a pixel as a grey PNG. */
-export function encodeGreyPng(width: number, height: number, grey: Uint8Array): Buffer {
+export function encodeGreyPng(
+  width: number,
+  height: number,
+  grey: Uint8Array,
+): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header[8] = 8;
   const raw = Buffer.alloc((width + 1) * height);
-  for (let y = 0; y < height; y++) raw.set(grey.subarray(y * width, (y + 1) * width), y * (width + 1) + 1);
-  return Buffer.concat([signature, chunk("IHDR", header), chunk("IDAT", deflateSync(raw)), chunk("IEND", new Uint8Array())]);
+  for (let y = 0; y < height; y++)
+    raw.set(grey.subarray(y * width, (y + 1) * width), y * (width + 1) + 1);
+  return Buffer.concat([
+    signature,
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', new Uint8Array()),
+  ]);
 }
 
 /** Compares two pictures of one size, leaving out the rows in the margins. */
-export function difference(one: Picture, other: Picture, margins: Margins = { top: 0, bottom: 0 }, threshold = 12): Difference {
+export function difference(
+  one: Picture,
+  other: Picture,
+  margins: Margins = { top: 0, bottom: 0 },
+  threshold = 12,
+): Difference {
   if (one.width !== other.width || one.height !== other.height) {
-    throw new Error(`sizes differ: ${one.width}x${one.height} and ${other.width}x${other.height}`);
+    throw new Error(
+      `sizes differ: ${one.width}x${one.height} and ${other.width}x${other.height}`,
+    );
   }
   const { width, height } = one;
   const marks = new Uint8Array(width * height);
@@ -136,13 +162,26 @@ export function difference(one: Picture, other: Picture, margins: Margins = { to
     sum += most;
   }
   const compared = width * Math.max(0, height - margins.top - margins.bottom);
-  return { share: compared ? (100 * far) / compared : 0, average: compared ? sum / compared : 0, marks };
+  return {
+    share: compared ? (100 * far) / compared : 0,
+    average: compared ? sum / compared : 0,
+    marks,
+  };
 }
 
 /** Compares two PNG files and, when asked, writes where they differ. */
-export function compareFiles(real: string, ours: string, margins: Margins, marksPath?: string): Difference {
+export function compareFiles(
+  real: string,
+  ours: string,
+  margins: Margins,
+  marksPath?: string,
+): Difference {
   const one = readPng(real);
   const result = difference(one, readPng(ours), margins);
-  if (marksPath) writeFileSync(marksPath, encodeGreyPng(one.width, one.height, result.marks));
+  if (marksPath)
+    writeFileSync(
+      marksPath,
+      encodeGreyPng(one.width, one.height, result.marks),
+    );
   return result;
 }

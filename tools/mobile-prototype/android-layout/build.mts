@@ -2,14 +2,21 @@
 // the installed React Native sources so they compile against the host, and unpacking the class
 // jars and resources that Gradle already cached. Each step fails loudly when the source it reads
 // has changed shape. Usage: node android-layout/build.mts <step> <arguments>
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const read = (path: string): string => readFileSync(path, "utf8");
+const read = (path: string): string => readFileSync(path, 'utf8');
 
 function fail(message: string): never {
   throw new Error(message);
@@ -20,8 +27,15 @@ function count(text: string, part: string): number {
 }
 
 /** The text from `start`, which must occur once, up to `end`; `keep` characters of `end` stay. */
-function section(text: string, start: string, end: string, keep = 0, name = start): string {
-  if (count(text, start) !== 1) fail(`${name}: expected once, found ${count(text, start)} times`);
+function section(
+  text: string,
+  start: string,
+  end: string,
+  keep = 0,
+  name = start,
+): string {
+  if (count(text, start) !== 1)
+    fail(`${name}: expected once, found ${count(text, start)} times`);
   const from = text.indexOf(start);
   const to = text.indexOf(end, from);
   if (to < 0) fail(`${name}: no end`);
@@ -31,19 +45,33 @@ function section(text: string, start: string, end: string, keep = 0, name = star
 /** React Native's Back methods, compiled against the host's own Activity. */
 function back(source: string, out: string): void {
   const method = (file: string, signature: string): string => {
-    const found = section(read(join(source, file)), signature, "\n  }", 4, file);
-    if (count(found, "{") !== count(found, "}")) fail(`${file}: unbalanced ${signature}`);
+    const found = section(
+      read(join(source, file)),
+      signature,
+      '\n  }',
+      4,
+      file,
+    );
+    if (count(found, '{') !== count(found, '}'))
+      fail(`${file}: unbalanced ${signature}`);
     return found;
   };
-  const templates = join(here, "activity");
+  const templates = join(here, 'activity');
   writeFileSync(
-    join(out, "ReactActivity.java"),
-    read(join(templates, "ReactActivity.java"))
-      .replace("  // BACK", () => method("ReactActivity.java", "  public void onBackPressed() {"))
-      .replace("  // DEFAULT", () => method("ReactActivity.java", "  public void invokeDefaultOnBackPressed() {")),
+    join(out, 'ReactActivity.java'),
+    read(join(templates, 'ReactActivity.java'))
+      .replace('  // BACK', () =>
+        method('ReactActivity.java', '  public void onBackPressed() {'),
+      )
+      .replace('  // DEFAULT', () =>
+        method(
+          'ReactActivity.java',
+          '  public void invokeDefaultOnBackPressed() {',
+        ),
+      ),
   );
   writeFileSync(
-    join(out, "ActivityBack.java"),
+    join(out, 'ActivityBack.java'),
     `package com.facebook.react;
 import java.util.Objects;
 public abstract class ActivityBack {
@@ -52,71 +80,136 @@ public abstract class ActivityBack {
   public double takeBack(){ return mReactDelegate.takeBack(); }
   public void defaultBack(){ mReactDelegate.defaultBack(); }
   public int backCount(){ return mReactDelegate.getEmissions(); }
-${method("ReactActivityDelegate.java", "  public boolean onBackPressed() {")}
+${method('ReactActivityDelegate.java', '  public boolean onBackPressed() {')}
 }
 `,
   );
   writeFileSync(
-    join(out, "ReactDelegate.kt"),
-    read(join(templates, "Back.kt.in"))
-      .replace("  // HOST", () => method("runtime/ReactHostImpl.kt", "  override fun onBackPressed(): Boolean {"))
-      .replace("  // DELEGATE", () => method("ReactDelegate.kt", "  public fun onBackPressed(): Boolean {")),
+    join(out, 'ReactDelegate.kt'),
+    read(join(templates, 'Back.kt.in'))
+      .replace('  // HOST', () =>
+        method(
+          'runtime/ReactHostImpl.kt',
+          '  override fun onBackPressed(): Boolean {',
+        ),
+      )
+      .replace('  // DELEGATE', () =>
+        method('ReactDelegate.kt', '  public fun onBackPressed(): Boolean {'),
+      ),
   );
-  const spec = read(join(here, "..", "android-state", "Spec.kt"));
+  const spec = read(join(here, '..', 'android-state', 'Spec.kt'));
   writeFileSync(
-    join(out, "BackSpec.kt"),
-    `package com.facebook.fbreact.specs\nimport com.facebook.react.bridge.ReactApplicationContext\n${section(spec, "abstract class NativeDeviceEventManagerSpec", "abstract class NativeIntentAndroidSpec")}`,
+    join(out, 'BackSpec.kt'),
+    `package com.facebook.fbreact.specs\nimport com.facebook.react.bridge.ReactApplicationContext\n${section(spec, 'abstract class NativeDeviceEventManagerSpec', 'abstract class NativeIntentAndroidSpec')}`,
   );
 }
 
 /** Expo's Back method in its Activity delegate wrapper. */
 function wrapper(source: string, out: string): void {
-  const body = section(read(source), "  override fun onBackPressed(): Boolean {", "\n  }", 4);
-  if (!body.includes("delegate.onBackPressed()")) fail("ReactActivityDelegateWrapper's Back changed");
-  writeFileSync(out, read(join(here, "argo", "Wrapper.kt.in")).replace("    // BACK", () => body));
+  const body = section(
+    read(source),
+    '  override fun onBackPressed(): Boolean {',
+    '\n  }',
+    4,
+  );
+  if (!body.includes('delegate.onBackPressed()'))
+    fail("ReactActivityDelegateWrapper's Back changed");
+  writeFileSync(
+    out,
+    read(join(here, 'argo', 'Wrapper.kt.in')).replace(
+      '    // BACK',
+      () => body,
+    ),
+  );
 }
 
 /** ReactRootView's two keyboard methods, in the window inset adapter. */
 function keyboard(source: string, template: string, out: string): void {
   const text = read(source);
-  const parts = ["    private void checkForKeyboardEvents()", "    private WritableMap createKeyboardEventPayload("].map((signature) =>
-    section(text, signature, "\n    }\n", 6),
+  const parts = [
+    '    private void checkForKeyboardEvents()',
+    '    private WritableMap createKeyboardEventPayload(',
+  ].map((signature) => section(text, signature, '\n    }\n', 6));
+  writeFileSync(
+    out,
+    read(template).replace('  // INSERT_METHODS', () => parts.join('\n')),
   );
-  writeFileSync(out, read(template).replace("  // INSERT_METHODS", () => parts.join("\n")));
 }
 
 /** ReactEditText's two event counter methods, in a small base class. */
 function counter(source: string, out: string): void {
-  const lines = read(source).split("\n");
-  const methods = ["public fun incrementAndGetEventCounter(", "public fun canUpdateWithEventCount("].map((signature) => {
+  const lines = read(source).split('\n');
+  const methods = [
+    'public fun incrementAndGetEventCounter(',
+    'public fun canUpdateWithEventCount(',
+  ].map((signature) => {
     const found = lines.filter((line) => line.trim().startsWith(signature));
     const [method] = found;
-    if (found.length !== 1 || !method?.includes(" = ") || !method.includes("nativeEventCount")) fail("ReactEditText's counter changed");
+    if (
+      found.length !== 1 ||
+      !method?.includes(' = ') ||
+      !method.includes('nativeEventCount')
+    )
+      fail("ReactEditText's counter changed");
     return method;
   });
-  writeFileSync(out, `package com.facebook.react.views.textinput\n\ninternal open class NativeCounter {\n  protected var nativeEventCount: Int = 0\n${methods.join("\n")}\n}\n`);
+  writeFileSync(
+    out,
+    `package com.facebook.react.views.textinput\n\ninternal open class NativeCounter {\n  protected var nativeEventCount: Int = 0\n${methods.join('\n')}\n}\n`,
+  );
 }
 
 /** React's modal listeners, unchanged, in the state host's dialog. */
 function modal(source: string, out: string): void {
-  const view = read(join(source, "ReactModalHostView.kt"));
-  const manager = read(join(source, "ReactModalHostManager.kt"));
+  const view = read(join(source, 'ReactModalHostView.kt'));
+  const manager = read(join(source, 'ReactModalHostManager.kt'));
   writeFileSync(
     out,
-    read(join(here, "..", "android-state", "Modal.kt.in"))
-      .replace("    // INTERFACE", () => section(view, "  public fun interface OnRequestCloseListener", "  private companion object"))
-      .replace("        // MANAGER", () => section(manager, "      view.onRequestCloseListener =", "      view.onShowListener ="))
-      .replace("        // LISTENERS", () => section(view, "    val handleCloseAction:", "    window.setSoftInputMode")),
+    read(join(here, '..', 'android-state', 'Modal.kt.in'))
+      .replace('    // INTERFACE', () =>
+        section(
+          view,
+          '  public fun interface OnRequestCloseListener',
+          '  private companion object',
+        ),
+      )
+      .replace('        // MANAGER', () =>
+        section(
+          manager,
+          '      view.onRequestCloseListener =',
+          '      view.onShowListener =',
+        ),
+      )
+      .replace('        // LISTENERS', () =>
+        section(
+          view,
+          '    val handleCloseAction:',
+          '    window.setSoftInputMode',
+        ),
+      ),
   );
 }
 
 // The libraries the Compose host loads, as Argo's Android build resolves them.
-const compose = "1.12.1";
+const compose = '1.12.1';
 const composeLibraries = [
-  ["ui", "ui"], ["ui", "ui-geometry"], ["ui", "ui-graphics"], ["ui", "ui-text"], ["ui", "ui-unit"], ["ui", "ui-util"],
-  ["runtime", "runtime"], ["runtime", "runtime-saveable"], ["runtime", "runtime-annotation"], ["runtime", "runtime-retain"],
-  ["foundation", "foundation"], ["foundation", "foundation-layout"], ["animation", "animation"], ["animation", "animation-core"],
-].map(([group, name]) => `androidx.compose.${group}:${name}-android:${compose}`);
+  ['ui', 'ui'],
+  ['ui', 'ui-geometry'],
+  ['ui', 'ui-graphics'],
+  ['ui', 'ui-text'],
+  ['ui', 'ui-unit'],
+  ['ui', 'ui-util'],
+  ['runtime', 'runtime'],
+  ['runtime', 'runtime-saveable'],
+  ['runtime', 'runtime-annotation'],
+  ['runtime', 'runtime-retain'],
+  ['foundation', 'foundation'],
+  ['foundation', 'foundation-layout'],
+  ['animation', 'animation'],
+  ['animation', 'animation-core'],
+].map(
+  ([group, name]) => `androidx.compose.${group}:${name}-android:${compose}`,
+);
 const libraries = [
   ...composeLibraries,
   ...`
@@ -191,25 +284,63 @@ com.facebook.fresco:ui-core:3.7.0
 com.facebook.fresco:middleware:3.7.0
 io.github.expo:expo-modules-v2-react:0.3.0
 io.github.expo.pika:pika-api:1.1.0
-`.trim().split("\n"),
+`
+    .trim()
+    .split('\n'),
 ];
 
-const kinds = ["attr", "id", "string", "color", "dimen", "drawable", "style", "layout", "bool", "integer", "anim", "animator", "interpolator", "font", "raw", "plurals", "array", "mipmap", "transition", "xml", "menu"];
+const kinds = [
+  'attr',
+  'id',
+  'string',
+  'color',
+  'dimen',
+  'drawable',
+  'style',
+  'layout',
+  'bool',
+  'integer',
+  'anim',
+  'animator',
+  'interpolator',
+  'font',
+  'raw',
+  'plurals',
+  'array',
+  'mipmap',
+  'transition',
+  'xml',
+  'menu',
+];
 const hex = (value: number): string => `0x${value.toString(16)}`;
-const list = (folder: string): string[] => (existsSync(folder) ? readdirSync(folder).sort() : []);
+const list = (folder: string): string[] =>
+  existsSync(folder) ? readdirSync(folder).sort() : [];
 
 /** The direct children of an XML file's root that carry a name: their tag, name and type. */
-function children(xml: string): Array<{ tag: string; name: string; type: string | undefined }> {
-  const found: Array<{ tag: string; name: string; type: string | undefined }> = [];
+function children(
+  xml: string,
+): Array<{ tag: string; name: string; type: string | undefined }> {
+  const found: Array<{ tag: string; name: string; type: string | undefined }> =
+    [];
   let depth = 0;
-  for (const [, comment, closing, tag = "", attributes = "", empty] of xml.matchAll(/<(!--[\s\S]*?--|\?[\s\S]*?\?)>|<(\/)?([\w.:-]+)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/)?>/g)) {
+  for (const [
+    ,
+    comment,
+    closing,
+    tag = '',
+    attributes = '',
+    empty,
+  ] of xml.matchAll(
+    /<(!--[\s\S]*?--|\?[\s\S]*?\?)>|<(\/)?([\w.:-]+)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/)?>/g,
+  )) {
     if (comment) continue;
     if (closing) {
       depth -= 1;
       continue;
     }
     const name = /\bname="([^"]*)"/.exec(attributes)?.[1];
-    if (depth === 1 && name !== undefined) found.push({ tag, name, type: /\btype="([^"]*)"/.exec(attributes)?.[1] });
+    if (depth === 1 && name !== undefined)
+      found.push({ tag, name, type: /\btype="([^"]*)"/.exec(attributes)?.[1] });
     if (!empty) depth += 1;
   }
   return found;
@@ -222,87 +353,144 @@ function children(xml: string): Array<{ tag: string; name: string; type: string 
  * holding the ids of its attributes.
  */
 function libs(out: string, ui: string, core: string, sources: string[]): void {
-  const caches = join(homedir(), ".gradle", "caches");
-  const cache = join(caches, "modules-2", "files-2.1");
-  const jars = join(out, "jars");
+  const caches = join(homedir(), '.gradle', 'caches');
+  const cache = join(caches, 'modules-2', 'files-2.1');
+  const jars = join(out, 'jars');
   mkdirSync(jars, { recursive: true });
   const tables = new Map<string, string[]>();
   const folders: string[] = [];
-  const unzip = (file: string, entry: string): Buffer => execFileSync("unzip", ["-p", file, entry], { maxBuffer: 1 << 30 });
+  const unzip = (file: string, entry: string): Buffer =>
+    execFileSync('unzip', ['-p', file, entry], { maxBuffer: 1 << 30 });
 
-  const record = (name: string, manifest: string, table: string, files: boolean, extract: (target: string) => void): void => {
-    const id = /package="([^"]+)"/.exec(manifest)?.[1] ?? fail(`${name}: no package`);
+  const record = (
+    name: string,
+    manifest: string,
+    table: string,
+    files: boolean,
+    extract: (target: string) => void,
+  ): void => {
+    const id =
+      /package="([^"]+)"/.exec(manifest)?.[1] ?? fail(`${name}: no package`);
     const rows = tables.get(id) ?? [];
-    rows.push(...table.split("\n").map((row) => row.trim()).filter(Boolean));
+    rows.push(
+      ...table
+        .split('\n')
+        .map((row) => row.trim())
+        .filter(Boolean),
+    );
     tables.set(id, rows);
     if (!files) return;
-    extract(join(out, "res", name.slice(0, -4)));
+    extract(join(out, 'res', name.slice(0, -4)));
     folders.push(name.slice(0, -4));
   };
 
   const unpack = (file: string, name: string): void => {
-    if (file.endsWith(".jar")) {
+    if (file.endsWith('.jar')) {
       cpSync(file, join(jars, name));
       return;
     }
-    const entries = execFileSync("unzip", ["-Z1", file], { encoding: "utf8" }).split("\n");
-    writeFileSync(join(jars, name), unzip(file, "classes.jar"));
-    record(name, unzip(file, "AndroidManifest.xml").toString(), entries.includes("R.txt") ? unzip(file, "R.txt").toString() : "",
-      entries.some((entry) => entry.startsWith("res/") && !entry.endsWith("/")),
+    const entries = execFileSync('unzip', ['-Z1', file], {
+      encoding: 'utf8',
+    }).split('\n');
+    writeFileSync(join(jars, name), unzip(file, 'classes.jar'));
+    record(
+      name,
+      unzip(file, 'AndroidManifest.xml').toString(),
+      entries.includes('R.txt') ? unzip(file, 'R.txt').toString() : '',
+      entries.some((entry) => entry.startsWith('res/') && !entry.endsWith('/')),
       (target) => {
         mkdirSync(target, { recursive: true });
-        execFileSync("unzip", ["-q", "-o", file, "res/*", "-d", target]);
-      });
+        execFileSync('unzip', ['-q', '-o', file, 'res/*', '-d', target]);
+      },
+    );
   };
 
   /** An AAR that Gradle kept only unpacked, in its transforms cache. */
   const unpackExploded = (folder: string, name: string): void => {
-    cpSync(join(folder, "jars", "classes.jar"), join(jars, name));
-    const table = join(folder, "R.txt");
-    record(name, read(join(folder, "AndroidManifest.xml")), existsSync(table) ? read(table) : "", existsSync(join(folder, "res")),
-      (target) => cpSync(join(folder, "res"), join(target, "res"), { recursive: true }));
+    cpSync(join(folder, 'jars', 'classes.jar'), join(jars, name));
+    const table = join(folder, 'R.txt');
+    record(
+      name,
+      read(join(folder, 'AndroidManifest.xml')),
+      existsSync(table) ? read(table) : '',
+      existsSync(join(folder, 'res')),
+      (target) =>
+        cpSync(join(folder, 'res'), join(target, 'res'), { recursive: true }),
+    );
   };
 
   /** A library that ships as source, such as React Native Screens: its res folder and R names. */
   const unpackSource = (id: string, res: string): void => {
     const rows: string[] = [];
     for (const folder of list(res)) {
-      const [kind = ""] = folder.split("-");
+      const [kind = ''] = folder.split('-');
       for (const file of list(join(res, folder))) {
-        if (kind !== "values") {
-          rows.push(`int ${kind} ${file.split(".")[0]} 0x0`);
+        if (kind !== 'values') {
+          rows.push(`int ${kind} ${file.split('.')[0]} 0x0`);
           continue;
         }
-        for (const item of children(read(join(res, folder, file)))) rows.push(`int ${item.type ?? item.tag} ${item.name.replace(/[.:-]/g, "_")} 0x0`);
+        for (const item of children(read(join(res, folder, file))))
+          rows.push(
+            `int ${item.type ?? item.tag} ${item.name.replace(/[.:-]/g, '_')} 0x0`,
+          );
       }
     }
-    record(`${id}.jar`, `package="${id}"`, rows.join("\n"), true, (target) => cpSync(res, join(target, "res"), { recursive: true }));
+    record(`${id}.jar`, `package="${id}"`, rows.join('\n'), true, (target) =>
+      cpSync(res, join(target, 'res'), { recursive: true }),
+    );
   };
 
   for (const library of libraries) {
-    const [group = "", artifact = "", version = ""] = library.split(":");
+    const [group = '', artifact = '', version = ''] = library.split(':');
     const versions = join(cache, group, artifact, version);
-    const found = list(versions).flatMap((hash) => list(join(versions, hash)).map((file) => join(versions, hash, file)))
-      .filter((file) => /\.(aar|jar)$/.test(file) && !/sources|javadoc|debug/.test(basename(file)));
-    const exploded = found.length ? [] : list(caches).flatMap((each) => list(join(caches, each, "transforms")).map((hash) => join(caches, each, "transforms", hash, "transformed", `${artifact}-${version}`)))
-      .filter((folder) => existsSync(join(folder, "jars"))).sort();
+    const found = list(versions)
+      .flatMap((hash) =>
+        list(join(versions, hash)).map((file) => join(versions, hash, file)),
+      )
+      .filter(
+        (file) =>
+          /\.(aar|jar)$/.test(file) &&
+          !/sources|javadoc|debug/.test(basename(file)),
+      );
+    const exploded = found.length
+      ? []
+      : list(caches)
+          .flatMap((each) =>
+            list(join(caches, each, 'transforms')).map((hash) =>
+              join(
+                caches,
+                each,
+                'transforms',
+                hash,
+                'transformed',
+                `${artifact}-${version}`,
+              ),
+            ),
+          )
+          .filter((folder) => existsSync(join(folder, 'jars')))
+          .sort();
     const [file] = found;
     const [folder] = exploded;
     if (file) unpack(file, `${artifact}-${version}.jar`);
     else if (folder) unpackExploded(folder, `${artifact}-${version}.jar`);
     else fail(`Not in the local Gradle cache: ${library}`);
   }
-  unpack(ui, "expo-ui.jar");
+  unpack(ui, 'expo-ui.jar');
   for (const source of sources) {
-    const at = source.indexOf("=");
+    const at = source.indexOf('=');
     unpackSource(source.slice(0, at), source.slice(at + 1));
   }
-  cpSync(core, join(jars, "expo-modules-core.jar"));
+  cpSync(core, join(jars, 'expo-modules-core.jar'));
 
   // AAR styles are not loaded, and Layoutlib cannot resolve an unknown style. Compose builds its
   // dialog window on these two; android.R.style.ThemeOverlay is the framework's empty overlay.
-  const ids = new Map<string, number>(["DialogWindowTheme", "FloatingDialogWindowTheme"].map((name) => [`style ${name}`, 16974407]));
-  const perKind = new Map<string, number>([["style", 2]]);
+  const ids = new Map<string, number>(
+    ['DialogWindowTheme', 'FloatingDialogWindowTheme'].map((name) => [
+      `style ${name}`,
+      16974407,
+    ]),
+  );
+  const perKind = new Map<string, number>([['style', 2]]);
   const resource = (kind: string, name: string): number => {
     const key = `${kind} ${name}`;
     const known = ids.get(key);
@@ -316,8 +504,8 @@ function libs(out: string, ui: string, core: string, sources: string[]): void {
     return id;
   };
   const split = (row: string): [string, string, string, string] => {
-    const [java = "", kind = "", name = "", ...rest] = row.split(" ");
-    return [java, kind, name, rest.join(" ")];
+    const [java = '', kind = '', name = '', ...rest] = row.split(' ');
+    return [java, kind, name, rest.join(' ')];
   };
 
   /**
@@ -326,19 +514,26 @@ function libs(out: string, ui: string, core: string, sources: string[]): void {
    */
   const styleables = (rows: string[]): Map<string, number[]> => {
     const arrays = new Map<string, number[]>();
-    let current = "";
+    let current = '';
     for (const row of rows) {
       const [java, kind, name, value] = split(row);
-      if (kind !== "styleable") continue;
-      if (java === "int[]") {
+      if (kind !== 'styleable') continue;
+      if (java === 'int[]') {
         current = name;
-        arrays.set(name, (value.match(/0x[0-9a-fA-F]+/g) ?? []).map((item) => Number.parseInt(item, 16)));
+        arrays.set(
+          name,
+          (value.match(/0x[0-9a-fA-F]+/g) ?? []).map((item) =>
+            Number.parseInt(item, 16),
+          ),
+        );
         continue;
       }
-      if (!name.startsWith(`${current}_`)) fail(`Styleable index ${name} outside ${current}`);
+      if (!name.startsWith(`${current}_`))
+        fail(`Styleable index ${name} outside ${current}`);
       const attribute = name.slice(current.length + 1);
       const array = arrays.get(current) ?? fail(`No styleable ${current}`);
-      if (!attribute.startsWith("android_")) array[Number(value)] = resource("attr", attribute);
+      if (!attribute.startsWith('android_'))
+        array[Number(value)] = resource('attr', attribute);
     }
     return arrays;
   };
@@ -349,29 +544,61 @@ function libs(out: string, ui: string, core: string, sources: string[]): void {
     for (const row of [...new Set(rows)].sort()) {
       const [java, kind, name, value] = split(row);
       let field = `public static int ${name}=${value};`;
-      if (kind !== "styleable") field = `public static int ${name}=${hex(resource(kind, name))};`;
-      else if (java === "int[]") field = `public static int[] ${name}={${(arrays.get(name) ?? []).map(hex).join(",")}};`;
+      if (kind !== 'styleable')
+        field = `public static int ${name}=${hex(resource(kind, name))};`;
+      else if (java === 'int[]')
+        field = `public static int[] ${name}={${(arrays.get(name) ?? []).map(hex).join(',')}};`;
       groups.set(kind, [...(groups.get(kind) ?? []), field]);
     }
-    const folder = join(out, "r", ...id.split("."));
+    const folder = join(out, 'r', ...id.split('.'));
     mkdirSync(folder, { recursive: true });
-    const body = [...groups].map(([kind, fields]) => `public static final class ${kind} {${fields.join("")}}\n`).join("");
-    writeFileSync(join(folder, "R.java"), `package ${id};\npublic final class R {\n${body}}\n`);
+    const body = [...groups]
+      .map(
+        ([kind, fields]) =>
+          `public static final class ${kind} {${fields.join('')}}\n`,
+      )
+      .join('');
+    writeFileSync(
+      join(folder, 'R.java'),
+      `package ${id};\npublic final class R {\n${body}}\n`,
+    );
   }
-  mkdirSync(join(out, "classes"), { recursive: true });
+  mkdirSync(join(out, 'classes'), { recursive: true });
   // Every id above, for LayoutHost to tell Layoutlib which resource an id names, and the res folders.
-  writeFileSync(join(out, "classes", "aar-ids.tsv"), [...ids].filter(([, value]) => value >= 0x7f000000).map(([key, value]) => `${hex(value)}\t${key.replace(" ", "\t")}\n`).join(""));
-  writeFileSync(join(out, "classes", "aar-res.txt"), folders.map((folder) => `${resolve(out, "res", folder, "res")}\n`).join(""));
+  writeFileSync(
+    join(out, 'classes', 'aar-ids.tsv'),
+    [...ids]
+      .filter(([, value]) => value >= 0x7f000000)
+      .map(([key, value]) => `${hex(value)}\t${key.replace(' ', '\t')}\n`)
+      .join(''),
+  );
+  writeFileSync(
+    join(out, 'classes', 'aar-res.txt'),
+    folders.map((folder) => `${resolve(out, 'res', folder, 'res')}\n`).join(''),
+  );
 }
 
 const [step, ...rest] = process.argv.slice(2);
-const [one = "", two = "", three = ""] = rest;
+const [one = '', two = '', three = ''] = rest;
 switch (step) {
-  case "back": back(one, two); break;
-  case "wrapper": wrapper(one, two); break;
-  case "keyboard": keyboard(one, two, three); break;
-  case "counter": counter(one, two); break;
-  case "modal": modal(one, two); break;
-  case "libs": libs(one, two, three, rest.slice(3)); break;
-  default: fail(`unknown step ${step}`);
+  case 'back':
+    back(one, two);
+    break;
+  case 'wrapper':
+    wrapper(one, two);
+    break;
+  case 'keyboard':
+    keyboard(one, two, three);
+    break;
+  case 'counter':
+    counter(one, two);
+    break;
+  case 'modal':
+    modal(one, two);
+    break;
+  case 'libs':
+    libs(one, two, three, rest.slice(3));
+    break;
+  default:
+    fail(`unknown step ${step}`);
 }
