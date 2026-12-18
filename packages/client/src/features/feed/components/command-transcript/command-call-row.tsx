@@ -52,7 +52,6 @@ export function CommandCallRow({
         'reject',
       )}
       entryKey={call.row.id}
-      initialOpen
     >
       {box}
     </FeedDisclosure>
