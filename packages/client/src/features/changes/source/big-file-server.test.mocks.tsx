@@ -8,13 +8,15 @@ import type { AppRouter } from '@repo/engine/router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCClient, TRPCClientError, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
-import { type JSX, useState, useSyncExternalStore } from 'react';
-import { View } from 'react-native';
+import { type JSX, type ReactNode, useState, useSyncExternalStore } from 'react';
+import { Button, View } from 'react-native';
 import { ConnectionContext, TRPCProvider } from '#features/connection';
 import { ownServerId } from '#lib/product/server-scope';
 import { connectionOf } from '../../../../mocks/feed/connection-link';
 import { ChangesFiles } from '../components/changes-files/changes-files';
-import { useChanges } from '../use-changes';
+import { initialChangesState } from '../state/changes-state';
+import { type KeptViewedStore, keptViewed } from '../state/kept-viewed';
+import { type HeldChanges, useChanges } from '../use-changes';
 import { diffLinesPerPage } from './changes-source';
 
 // One new file far longer than a page of its diff, as an Agent that writes a whole module leaves.
@@ -194,13 +196,19 @@ const watchRevision = (read: () => void): (() => void) => {
   return (): void => void revisionReaders.delete(read);
 };
 
-function BigFileList(): JSX.Element {
+// The Session page's held state and Device store, as the App gives them; a story may leave both out.
+interface BigFileHold {
+  held?: HeldChanges;
+  kept?: KeptViewedStore;
+}
+
+function BigFileList({ held, kept }: BigFileHold): JSX.Element {
   const current = useSyncExternalStore(watchRevision, () => revision);
-  const changes = useChanges({
-    sessionId: 'session-1',
-    open: true,
-    revision: current,
-  });
+  const changes = useChanges(
+    { sessionId: 'session-1', open: true, revision: current },
+    held,
+    kept,
+  );
 
   return (
     <View className="h-175 w-full">
@@ -209,8 +217,7 @@ function BigFileList(): JSX.Element {
   );
 }
 
-// A Session's Changes of one long file, read from the Server as the App reads them.
-export function BigFileStory(): JSX.Element {
+function BigFileProviders({ children }: { children: ReactNode }): JSX.Element {
   const [{ client, server }] = useState(drawnStory);
 
   return (
@@ -221,9 +228,43 @@ export function BigFileStory(): JSX.Element {
           queryClient={client}
           keyPrefix={ownServerId}
         >
-          <BigFileList />
+          {children}
         </TRPCProvider>
       </QueryClientProvider>
     </ConnectionContext.Provider>
   );
+}
+
+// A Session's Changes of one long file, read from the Server as the App reads them.
+export function BigFileStory(): JSX.Element {
+  return (
+    <BigFileProviders>
+      <BigFileList />
+    </BigFileProviders>
+  );
+}
+
+// The list as the App holds it, its state new on each run. A run's marks come back from this Device's kept Viewed marks.
+function BigFileRun(): JSX.Element {
+  const held = useState(initialChangesState);
+
+  return <BigFileList held={held} kept={keptViewed} />;
+}
+
+// Restarts the list as the App restarts: its state is new, and only what this Device kept is read back.
+export function RestartableBigFileStory(): JSX.Element {
+  const [run, restart] = useState(0);
+
+  return (
+    <BigFileProviders>
+      <Button title="Restart the App" onPress={() => restart(run + 1)} />
+      <BigFileRun key={run} />
+    </BigFileProviders>
+  );
+}
+
+// Forgets the Viewed marks this Device kept, as a new install would.
+export function forgetKeptViewed(): void {
+  for (const key of Object.keys(window.localStorage))
+    if (key.startsWith('changes-viewed:')) window.localStorage.removeItem(key);
 }

@@ -6,6 +6,8 @@ import { expect, screen, userEvent, waitFor } from 'storybook/test';
 import {
   BigFileStory,
   bigFile,
+  forgetKeptViewed,
+  RestartableBigFileStory,
   bigFileLastLine,
   bigFileLines,
   bigFileWork,
@@ -26,6 +28,7 @@ const meta = {
   ),
   beforeEach: async (): Promise<void> => {
     freshBigFile();
+    forgetKeptViewed();
     await settleLayout('wide');
   },
 } satisfies Meta;
@@ -199,5 +202,24 @@ export const APageReachedDuringAReloadStillLoads: Story = {
     await scrollToTheEnd(canvasElement);
 
     await expect(diffLines()).toHaveLength(bigFileLines);
+  },
+};
+
+// A mark made on a file is still there, and the file still folded, once the App restarts.
+export const ViewedSurvivesARestart: Story = {
+  render: () => <RestartableBigFileStory />,
+  play: async () => {
+    await firstPageDrawn();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Viewed' }));
+    await isOpen(false);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Restart the App' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Viewed' })).toBeChecked(),
+    );
+    await isOpen(false);
   },
 };

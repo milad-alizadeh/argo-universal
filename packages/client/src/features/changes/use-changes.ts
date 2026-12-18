@@ -22,11 +22,14 @@ import { useServerDiffs } from './source/use-server-diffs';
 import {
   type ChangesState,
   compared,
+  comparisonKey,
   initialChangesState,
   markedViewed,
   refreshed,
+  restored,
   setOpen,
 } from './state/changes-state';
+import type { KeptViewedStore } from './state/kept-viewed';
 import { branchesOf, changesQuery, filesFromPages } from './state/files-pages';
 import type { ChangesComparison } from './view/changes-comparison';
 import type { ChangesImages } from './view/changes-images';
@@ -183,18 +186,57 @@ function useRefreshedMarks(
 }
 
 /*
+ * The Viewed marks a Session's comparison kept on this Device are read when its Changes mount, and each change to
+ * them is kept again once that read has landed, so a mark made before the read is never written over the stored ones.
+ */
+function useKeptViewedMarks(
+  sessionId: string,
+  state: ChangesState,
+  update: Update,
+  kept: KeptViewedStore | undefined,
+): void {
+  const { comparison, viewed } = state;
+  const [restoredFor, setRestoredFor] = useState<string>();
+  const key = comparisonKey(comparison);
+
+  useEffect(() => {
+    if (!kept) return;
+
+    let live = true;
+
+    void kept.load(sessionId, comparison).then((stored) => {
+      if (!live) return;
+
+      update((last) => restored(last, comparison, stored));
+      setRestoredFor(key);
+    });
+
+    return (): void => {
+      live = false;
+    };
+  }, [kept, sessionId, comparison, key, update]);
+
+  useEffect(() => {
+    if (kept && restoredFor === key) kept.keep(sessionId, comparison, viewed);
+  }, [kept, sessionId, comparison, key, restoredFor, viewed]);
+}
+
+/*
  * A Session's Changes for the comparison picked (kept with the Session when `held`): the changed files a page at a time, each opened file's diff a page
  * of lines at a time, and the paths marked Viewed. Picking another comparison starts all of it over. Nothing loads
  * for a scope that is not open, and a new revision reloads them. A Session page is open while it is drawn, because
- * its Workbench card summarises the same reading its Inspector tab shows.
+ * its Workbench card summarises the same reading its Inspector tab shows. With `kept`, the Viewed marks also outlive
+ * the App's run on this Device.
  */
 export function useChanges(
   scope: ChangesScope,
   held?: HeldChanges,
+  kept?: KeptViewedStore,
 ): ChangesViewProps {
   const [state, update, actions] = useChangesState(held);
   const loaded = useLoaded(scope, state);
 
+  useKeptViewedMarks(scope.sessionId, state, update, kept);
   useRefreshedMarks(loaded.files, state, update);
 
   const shown = useShown(state);
