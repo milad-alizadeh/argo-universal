@@ -1,7 +1,6 @@
 import { type ComponentType, type ReactElement, useContext } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useAnimatedStyle } from '../../../animated-hooks';
 import {
   CollapsibleLayoutSyncContext,
   contentAccessibility,
@@ -24,26 +23,17 @@ type NativeHeightProps = {
 
 function NativeHeight(props: NativeHeightProps): ReactElement {
   const { motion, open, children } = props;
-  const style = useNativeHeightStyle(motion);
 
   return (
     <CollapsibleRegion contentProps={props.contentProps}>
-      <Animated.View style={style} {...contentAccessibility(open)}>
+      <Animated.View
+        style={motion.style}
+        onCSSTransitionEnd={motion.onSettled}
+        {...contentAccessibility(open)}
+      >
         {children}
       </Animated.View>
     </CollapsibleRegion>
-  );
-}
-
-type NativeHeightStyle = { height: number; overflow: 'hidden' };
-
-function useNativeHeightStyle({
-  height,
-  progress,
-}: NativeMotion): ReturnType<typeof useAnimatedStyle<NativeHeightStyle>> {
-  return useAnimatedStyle(
-    () => ({ height: height.get() * progress.get(), overflow: 'hidden' }),
-    [height, progress],
   );
 }
 
@@ -97,7 +87,7 @@ function renderNativeContent(
   );
 }
 
-// A phone animates the content's measured height on the UI thread; inside a virtualized list it snaps instead.
+// A phone eases the content's measured height; inside a virtualized list it snaps instead.
 export function CollapsibleContent(props: ContentProps): ReactElement | null {
   const layoutSync = useContext(CollapsibleLayoutSyncContext);
 
