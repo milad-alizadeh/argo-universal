@@ -69,6 +69,37 @@ export const ArrowKeysMoveItByAStep: Story = {
   },
 };
 
+const fillOf = (canvas: Canvas): HTMLElement =>
+  canvas.getByTestId('fader-fill');
+
+function trackOf(fill: HTMLElement): HTMLElement {
+  if (!fill.parentElement) throw new Error('The fill sits in no track');
+
+  return fill.parentElement;
+}
+
+// The fill keeps the whole track's box and scales to its share, so moving the Fader never lays it out.
+export const MovingItScalesTheFillWithoutResizingIt: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const track = trackOf(fillOf(canvas));
+    slider(canvas).focus();
+
+    await userEvent.keyboard('{Home}');
+    await waitFor(() =>
+      expect(fillOf(canvas).getBoundingClientRect().height).toBe(0),
+    );
+    await expect(fillOf(canvas).offsetHeight).toBe(track.offsetHeight);
+
+    await userEvent.keyboard('{End}');
+    await waitFor(() =>
+      expect(fillOf(canvas).getBoundingClientRect().height).toBeCloseTo(
+        track.getBoundingClientRect().height,
+      ),
+    );
+    await expect(fillOf(canvas).offsetHeight).toBe(track.offsetHeight);
+  },
+};
+
 interface Coords {
   clientX: number;
   clientY: number;
