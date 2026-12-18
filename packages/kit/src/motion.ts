@@ -19,7 +19,7 @@ export const easingCurve = {
    * Composer rises.
    */
   glow: { x1: 0.19, y1: 0.6, x2: 0.36, y2: 0.9 },
-  // Ease-in-out quad, the curve a Reanimated timing animation takes by default.
+  // Ease-in-out quad, for a glyph that flips between two states, such as a chevron's turn or a dot's blink.
   easeInOutQuad: { x1: 0.45, y1: 0, x2: 0.55, y2: 1 },
 };
 

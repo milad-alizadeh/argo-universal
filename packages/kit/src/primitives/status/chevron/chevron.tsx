@@ -2,10 +2,10 @@ import type * as React from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
 import Animated, {
   type CSSStyle,
-  cubicBezier,
   useReducedMotion,
 } from 'react-native-reanimated';
 import { Icon, useIconSize } from '#primitives/content/icon';
+import { cssBezier } from '../../../bezier-easing';
 import {
   easingCurve,
   motionDuration,
@@ -99,8 +99,7 @@ function Turning({
   );
 }
 
-const { x1, y1, x2, y2 } = easingCurve.easeInOutQuad;
-const turnEasing = cubicBezier(x1, y1, x2, y2);
+const turnEasing = cssBezier(easingCurve.easeInOutQuad);
 
 function useTurn(open: boolean): CSSStyle<ViewStyle> {
   const reducedMotion = useReducedMotion();
