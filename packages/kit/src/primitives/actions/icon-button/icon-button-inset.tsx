@@ -1,11 +1,6 @@
-import { type ReactElement, useLayoutEffect } from 'react';
-import { Pressable, View } from 'react-native';
-import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import type { ReactElement } from 'react';
+import { Pressable, View, type ViewStyle } from 'react-native';
+import Animated, { type CSSStyle } from 'react-native-reanimated';
 import { useUniwind } from 'uniwind';
 import {
   insetControlHeight,
@@ -16,7 +11,7 @@ import {
 import { cn } from '#kit/utils';
 import { Icon } from '#primitives/content/icon';
 import { LiquidGlass } from '#primitives/content/liquid-glass';
-import { bezierEasing } from '../../../bezier-easing';
+import { cssBezier } from '../../../bezier-easing';
 import { easingCurve, motionDuration } from '../../../motion';
 import { useReducedMotionNow } from '../../../use-reduced-motion-now';
 import type { IconButtonProps } from './icon-button';
@@ -192,32 +187,23 @@ function InsetGlyph({
   );
 }
 
-const fade = {
-  duration: motionDuration.exit,
-  easing: bezierEasing(easingCurve.standard),
-  reduceMotion: ReduceMotion.Never,
-};
+const fadeEasing = cssBezier(easingCurve.standard);
+
+function fadeStyleOf(shown: boolean): CSSStyle<ViewStyle> {
+  return {
+    opacity: shown ? 1 : 0,
+    transitionProperty: 'opacity',
+    transitionDuration: motionDuration.exit,
+    transitionTimingFunction: fadeEasing,
+  };
+}
 
 function InsetGlyphCrossfade({
   alternateIcon,
   ...props
 }: GlyphProps &
   Required<Pick<IconButtonProps, 'alternateIcon'>>): ReactElement {
-  const target = Number(alternateIcon.visible);
   const reducedMotion = useReducedMotionNow();
-  const progress = useSharedValue(target);
-
-  useLayoutEffect(() => {
-    progress.set(reducedMotion ? target : withTiming(target, fade));
-  }, [progress, reducedMotion, target]);
-
-  const primaryOpacity = useAnimatedStyle(() => ({
-    opacity: 1 - progress.get(),
-  }));
-
-  const alternateOpacity = useAnimatedStyle(() => ({
-    opacity: progress.get(),
-  }));
 
   if (reducedMotion)
     return (
@@ -229,12 +215,12 @@ function InsetGlyphCrossfade({
 
   return (
     <View pointerEvents="none" accessible={false} accessibilityElementsHidden>
-      <Animated.View style={primaryOpacity}>
+      <Animated.View style={fadeStyleOf(!alternateIcon.visible)}>
         <InsetGlyph {...props} />
       </Animated.View>
       <Animated.View
         className="absolute inset-0 items-center justify-center"
-        style={alternateOpacity}
+        style={fadeStyleOf(alternateIcon.visible)}
       >
         <InsetGlyph {...props} icon={alternateIcon.name} />
       </Animated.View>

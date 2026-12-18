@@ -1,48 +1,39 @@
-import { useAnimatedStyle } from '@repo/kit/animated-hooks';
-import { bezierEasing } from '@repo/kit/bezier-easing';
+import { cssBezier } from '@repo/kit/bezier-easing';
 import { easingCurve, motionDuration } from '@repo/kit/motion';
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import { useEffect, useState } from 'react';
 import type { ViewStyle } from 'react-native';
-import {
-  cancelAnimation,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import type { CSSStyle } from 'react-native-reanimated';
 
-const frameFadeEase = bezierEasing(easingCurve.decelerate);
+const frameFadeEase = cssBezier(easingCurve.decelerate);
+
+type RevealStyle = CSSStyle<ViewStyle>;
 
 export interface FrameReveal {
-  frameStyle: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
-  loadingStyle: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+  frameStyle: RevealStyle;
+  loadingStyle: RevealStyle;
   showLoading: boolean;
+}
+
+// Hiding is instant; only a reveal fades.
+function revealStyleOf(opacity: number, fades: boolean): RevealStyle {
+  return {
+    opacity,
+    transitionProperty: 'opacity',
+    transitionDuration: fades ? motionDuration.enter : 0,
+    transitionTimingFunction: frameFadeEase,
+  };
 }
 
 export function useFrameReveal(ready: boolean, revealKey: string): FrameReveal {
   const reduced = useReducedMotionNow();
-  const opacity = useSharedValue(ready ? 1 : 0);
 
   const [revealedFor, setRevealedFor] = useState<string | null>(
     ready ? revealKey : null,
   );
 
   useEffect(() => {
-    if (!ready) {
-      cancelAnimation(opacity);
-      opacity.set(0);
-
-      return;
-    }
-
-    if (reduced) {
-      opacity.set(1);
-
-      return;
-    }
-
-    opacity.set(
-      withTiming(1, { duration: motionDuration.enter, easing: frameFadeEase }),
-    );
+    if (!ready || reduced) return;
 
     const timer = setTimeout(
       () => setRevealedFor(revealKey),
@@ -50,23 +41,14 @@ export function useFrameReveal(ready: boolean, revealKey: string): FrameReveal {
     );
 
     return (): void => clearTimeout(timer);
-  }, [ready, reduced, opacity, revealKey]);
+  }, [ready, reduced, revealKey]);
 
-  useEffect(() => (): void => cancelAnimation(opacity), [opacity]);
-
-  const frameStyle = useAnimatedStyle(
-    () => ({ opacity: opacity.get() }),
-    [opacity],
-  );
-
-  const loadingStyle = useAnimatedStyle(
-    () => ({ opacity: 1 - opacity.get() }),
-    [opacity],
-  );
+  const fades = ready && !reduced;
+  const shown = ready ? 1 : 0;
 
   return {
-    frameStyle,
-    loadingStyle,
+    frameStyle: revealStyleOf(shown, fades),
+    loadingStyle: revealStyleOf(1 - shown, fades),
     showLoading: !ready || (!reduced && revealedFor !== revealKey),
   };
 }
