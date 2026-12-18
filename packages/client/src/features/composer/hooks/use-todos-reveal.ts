@@ -1,55 +1,52 @@
-import { useAnimatedStyle } from '@repo/kit/animated-hooks';
-import { useEffect, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
+import { easingCurve, motionDuration } from '@repo/kit/motion';
+import { useState } from 'react';
+import type { LayoutChangeEvent, ViewStyle } from 'react-native';
 import {
-  cancelAnimation,
-  Easing,
-  useSharedValue,
-  withTiming,
+  type CSSStyle,
+  cubicBezier,
+  steps,
+  useReducedMotion,
 } from 'react-native-reanimated';
-import type { SharedValue } from 'react-native-reanimated';
 import { maximumTodoStepsHeight } from '../utils/status';
 
-const revealTiming = { duration: 200, easing: Easing.out(Easing.cubic) };
+const { x1, y1, x2, y2 } = easingCurve.easeOutCubic;
 
-function useRevealHeight(
-  expanded: boolean,
-  stepsHeight: number,
-): SharedValue<number> {
-  const revealHeight = useSharedValue(0);
-  useEffect(() => {
-    revealHeight.set(withTiming(expanded ? stepsHeight : 0, revealTiming));
+const revealEasing = cubicBezier(x1, y1, x2, y2);
 
-    return (): void => cancelAnimation(revealHeight);
-  }, [expanded, stepsHeight, revealHeight]);
-
-  return revealHeight;
-}
+type RevealStyle = CSSStyle<Pick<ViewStyle, 'height' | 'opacity'>>;
 
 interface TodosReveal {
   expanded: boolean;
   toggle: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
-  style: ReturnType<typeof useRevealStyle>;
+  style: RevealStyle;
 }
 
-function useRevealStyle(
-  revealHeight: SharedValue<number>,
-): ReturnType<typeof useAnimatedStyle<{ height: number; opacity: number }>> {
-  return useAnimatedStyle(
-    () => ({
-      height: revealHeight.get(),
-      opacity: revealHeight.get() === 0 ? 0 : 1,
-    }),
-    [revealHeight],
-  );
+/*
+ * The steps show from the first frame of an opening and hide on the last frame of a closing, so nothing of them shows
+ * at no height.
+ */
+function revealStyleOf(
+  expanded: boolean,
+  stepsHeight: number,
+  reducedMotion: boolean,
+): RevealStyle {
+  return {
+    height: expanded ? stepsHeight : 0,
+    opacity: expanded ? 1 : 0,
+    transitionProperty: ['height', 'opacity'],
+    transitionDuration: reducedMotion ? 0 : motionDuration.enter,
+    transitionTimingFunction: [
+      revealEasing,
+      steps(1, expanded ? 'jump-start' : 'jump-end'),
+    ],
+  };
 }
 
 export function useTodosReveal(): TodosReveal {
   const [expanded, setExpanded] = useState(false);
   const [stepsHeight, setStepsHeight] = useState(0);
-  const revealHeight = useRevealHeight(expanded, stepsHeight);
-  const style = useRevealStyle(revealHeight);
+  const reducedMotion = useReducedMotion();
   const toggle = (): void => setExpanded(!expanded);
 
   const onLayout = (event: LayoutChangeEvent): void =>
@@ -57,5 +54,10 @@ export function useTodosReveal(): TodosReveal {
       Math.min(maximumTodoStepsHeight, event.nativeEvent.layout.height),
     );
 
-  return { expanded, toggle, onLayout, style };
+  return {
+    expanded,
+    toggle,
+    onLayout,
+    style: revealStyleOf(expanded, stepsHeight, reducedMotion),
+  };
 }

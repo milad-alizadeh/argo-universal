@@ -69,6 +69,24 @@ export const ArrowKeysMoveItByAStep: Story = {
   },
 };
 
+// The fill has no role, so it is found by its test ID.
+const fillOf = (canvas: Canvas): HTMLElement =>
+  canvas.getByTestId('fader-fill');
+
+// The fill keeps the whole Fader's box and scales to its share, so emptying it never lays the Fader out.
+export const EmptyingItScalesTheFillWithoutResizingIt: Story = {
+  play: async ({ canvas, userEvent }) => {
+    slider(canvas).focus();
+
+    await userEvent.keyboard('{Home}');
+
+    await waitFor(() =>
+      expect(fillOf(canvas).getBoundingClientRect().height).toBe(0),
+    );
+    await expect(fillOf(canvas).offsetHeight).toBe(slider(canvas).offsetHeight);
+  },
+};
+
 interface Coords {
   clientX: number;
   clientY: number;

@@ -1,15 +1,15 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated, {
-  Easing,
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
+  type CSSStyle,
+  cubicBezier,
+  useReducedMotion,
 } from 'react-native-reanimated';
+import { easingCurve } from '#kit/motion';
 import { cn } from '#kit/utils';
 import { useSkeletonLoading } from '#primitives/status/skeleton';
 import { Adjustable } from './fader-adjustable';
+import { isRightToLeft } from './fader-direction';
 import { Gradient } from './fader-gradient';
 import { fractionOf } from './fader-math';
 import type { FaderProps } from './fader-props';
@@ -20,23 +20,45 @@ type Orientation = NonNullable<FaderProps['orientation']>;
 // The unfilled part is the fill's first colour at this opacity.
 const unfilledOpacity = 0.18;
 
-const fullPercent = 100;
-
 const tint = (fill: readonly string[]): ViewStyle => ({
   backgroundColor: fill[0],
   opacity: unfilledOpacity,
 });
 
-const fillEdges = {
-  vertical: { left: 0, right: 0, bottom: 0 },
-  horizontal: { top: 0, bottom: 0, start: 0 },
-} as const satisfies Record<Orientation, ViewStyle>;
+const fillMilliseconds = 220;
 
-const fillTiming = {
-  duration: 220,
-  easing: Easing.out(Easing.cubic),
-  reduceMotion: ReduceMotion.System,
-};
+const { x1, y1, x2, y2 } = easingCurve.easeOutCubic;
+
+const fillEasing = cubicBezier(x1, y1, x2, y2);
+
+type FillScale = Pick<ViewStyle, 'transform' | 'transformOrigin'>;
+
+function fillScaleOf(orientation: Orientation, share: number): FillScale {
+  if (orientation === 'vertical')
+    return { transform: [{ scaleY: share }], transformOrigin: 'bottom' };
+
+  return {
+    transform: [{ scaleX: share }],
+    transformOrigin: isRightToLeft() ? 'right' : 'left',
+  };
+}
+
+/*
+ * The fill covers the whole track and is scaled down to its share, so a change never lays the Fader out. The gradient
+ * is stretched over the fill's box either way, so scaling it draws what sizing it did.
+ */
+function fillStyleOf(
+  orientation: Orientation,
+  share: number,
+  animates: boolean,
+): CSSStyle<ViewStyle> {
+  return {
+    ...fillScaleOf(orientation, share),
+    transitionProperty: 'transform',
+    transitionDuration: animates ? fillMilliseconds : 0,
+    transitionTimingFunction: fillEasing,
+  };
+}
 
 // Without colours the unfilled part is the muted surface.
 function Unfilled(props: Pick<FaderProps, 'fill'>): ReactElement {
@@ -61,31 +83,21 @@ function Fill({
   share,
   hasPendingValue,
 }: FillProps): ReactElement {
-  const progress = useSharedValue(share);
+  const reducedMotion = useReducedMotion();
   const [previousFill, setPreviousFill] = useState(fill);
 
   // Retain the gradient while it drains when a light switches off.
   if (share > 0 && previousFill !== fill) setPreviousFill(fill);
 
   const colours = share === 0 ? previousFill : fill;
-
-  useEffect(() => {
-    progress.set(hasPendingValue ? share : withTiming(share, fillTiming));
-  }, [hasPendingValue, progress, share]);
-
-  const size = useAnimatedStyle(() => {
-    const percent: `${number}%` = `${progress.get() * fullPercent}%`;
-
-    return orientation === 'vertical'
-      ? { height: percent }
-      : { width: percent };
-  });
+  const animates = !hasPendingValue && !reducedMotion;
 
   return (
     <Animated.View
+      testID="fader-fill"
       pointerEvents="none"
-      className={cn('absolute', !colours && 'bg-accent')}
-      style={[fillEdges[orientation], size]}
+      className={cn('absolute inset-0', !colours && 'bg-accent')}
+      style={fillStyleOf(orientation, share, animates)}
     >
       {colours ? <Gradient fill={colours} orientation={orientation} /> : null}
     </Animated.View>
