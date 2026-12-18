@@ -1,7 +1,7 @@
 import type { LiveHeader, ToolCallUpdate } from '@repo/contracts';
 import type { FeedActivity, FeedGroup } from '../../view/feed-view';
 import { groupTitle } from '../../view/group-title';
-import { mcpToolIdentity } from '../../view/mcp-tool-call';
+import { mcpToolName } from '../../view/mcp-tool-call';
 import { namedToolCallTitle, toolCallTitle } from '../../view/tool-call-title';
 
 type LiveToolCall = Extract<FeedGroup, { state: 'open' }>['live'];
@@ -133,7 +133,7 @@ function genericOutput(
     row.content.length > 0,
     row.rawInput != null,
     row.rawOutput != null,
-    mcpToolIdentity(row) !== undefined,
+    mcpToolName(row) !== undefined,
   ].some(Boolean);
 }
 

@@ -41,3 +41,25 @@ export const mcpDetails = {
   },
   initialOpen: true,
 } satisfies ToolCallRowProps;
+
+const argoServer = 'argo-e998a34297004e808319cc59295d24a0';
+
+// An Agent's call of an Argo Operation that the Server refused, as Claude reports it.
+export const failedArgoOperation = {
+  row: {
+    ...recordedToolCall('mcp-raw'),
+    name: `mcp__${argoServer}__operation_run`,
+    title: `${argoServer}: operation_run`,
+    status: 'failed',
+    state: 'settled',
+    rawInput: {
+      id: 'simulator.lease',
+      params: { sessionId: 'e998a342-9700-4e80-8319-cc59295d24a0' },
+    },
+    rawOutput: {
+      error:
+        'This Mac has 3 Simulators in use, booted or leased, and allows 3; none ended in time. Try again once a Session archives or its app Run stops, or ask the person to shut down a Simulator booted outside Argo.',
+    },
+  },
+  initialOpen: true,
+} satisfies ToolCallRowProps;

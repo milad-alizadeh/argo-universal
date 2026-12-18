@@ -1,3 +1,4 @@
+import { operations } from '@repo/contracts/operations';
 import { describe, expect, it } from 'vitest';
 import { liveHeaderMocks } from '#mocks/live-header';
 import { headerText, running } from '#mocks/live-header-input';
@@ -80,3 +81,50 @@ describe.each(liveHeaderMocks)(
     });
   },
 );
+
+describe('live header for an Argo Operation', () => {
+  const [mock] = liveHeaderMocks;
+
+  if (!mock) throw new Error('Recorded live headers need an Agent');
+  const { command } = mock;
+
+  const server = 'argo-e998a34297004e808319cc59295d24a0';
+
+  const argoCall = {
+    ...command,
+    kind: 'other' as const,
+    name: 'operation_run',
+    title: `${server}: operation_run`,
+    rawInput: { id: 'simulator.lease', params: {} },
+    _meta: undefined,
+    content: [],
+  };
+
+  it('names the Operation, never the MCP server and tool', (): void => {
+    const text = headerText(toLiveHeader(running, [argoCall]));
+
+    expect(text).toBe(operations['simulator.lease'].label);
+    expect(
+      headerText(
+        toLiveHeader(running, [
+          {
+            ...argoCall,
+            rawInput: {
+              server,
+              tool: 'operation_run',
+              arguments: { id: 'simulator.lease' },
+            },
+          },
+        ]),
+      ),
+    ).toBe(text);
+  });
+
+  it('names an unknown Operation as an Argo Operation', (): void => {
+    expect(
+      headerText(
+        toLiveHeader(running, [{ ...argoCall, rawInput: { waitId: 'w' } }]),
+      ),
+    ).not.toMatch(/argo-|operation_run/);
+  });
+});

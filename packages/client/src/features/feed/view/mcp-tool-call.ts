@@ -85,37 +85,50 @@ export function mcpToolTitle(row: ToolCallUpdate): string | undefined {
   return `${server} · ${readableName(call.tool)}`;
 }
 
+// The server an MCP call goes to and the tool it calls there.
+export interface McpToolName {
+  server: string;
+  tool: string;
+}
+
 const paired = new WeakMap<
   ToolCallUpdate,
   { identity: string; row: ToolCallUpdate }
 >();
 
-const pairedIdentities = new WeakMap<ToolCallUpdate, string>();
+const pairedNames = new WeakMap<ToolCallUpdate, McpToolName>();
+
+export const mcpToolNameText = ({ server, tool }: McpToolName): string =>
+  `${server}: ${tool}`;
 
 export function withMcpToolIdentity(
   row: ToolCallUpdate,
   source: ToolCallUpdate,
 ): ToolCallUpdate {
-  const identity = mcpToolIdentity(source);
+  const name = mcpToolName(source);
 
-  if (!identity) return row;
+  if (!name) return row;
+  const identity = mcpToolNameText(name);
   const previous = paired.get(row);
 
   if (previous?.identity === identity) return previous.row;
   const next = { ...row };
 
   paired.set(row, { identity, row: next });
-  pairedIdentities.set(next, identity);
+  pairedNames.set(next, name);
 
   return next;
 }
 
-export function mcpToolIdentity(row: ToolCallUpdate): string | undefined {
-  return pairedIdentities.get(row) ?? rawMcpToolIdentity(row);
+// The server and tool an MCP call names, kept on an Engine row paired with the Agent's call.
+export function mcpToolName(row: ToolCallUpdate): McpToolName | undefined {
+  const call = pairedNames.get(row) ?? mcpToolCall(row);
+
+  return call && { server: call.server, tool: call.tool };
 }
 
-function rawMcpToolIdentity(row: ToolCallUpdate): string | undefined {
-  const call = mcpToolCall(row);
+export function mcpToolIdentity(row: ToolCallUpdate): string | undefined {
+  const name = mcpToolName(row);
 
-  return call && `${call.server}: ${call.tool}`;
+  return name && mcpToolNameText(name);
 }

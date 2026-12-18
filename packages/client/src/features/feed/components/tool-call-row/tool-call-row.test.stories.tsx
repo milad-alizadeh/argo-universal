@@ -1,10 +1,11 @@
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { completedRead, readMocks } from '../tool-call.mocks';
 import { ToolCallRow } from './tool-call-row';
 import {
   commandWithoutOutput,
+  failedArgoOperation,
   rawToolCall,
   toolCallWithoutOutput,
 } from './tool-call-row-fixtures';
@@ -118,5 +119,28 @@ export const RawInputAndOutput: Story = {
     await expect(input).toHaveTextContent('"issue": 1918');
     await expect(output).toHaveTextContent('"title": "Live detail"');
     await expect(canvas.queryByText('Shell')).not.toBeInTheDocument();
+  },
+};
+
+// Input and output wrap inside their cards: nothing scrolls or spills sideways.
+export const RawOutputWraps: Story = {
+  args: failedArgoOperation,
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+    const scrolls = canvas.getAllByTestId('code-scroll');
+
+    await expect(scrolls.length).toBeGreaterThan(0);
+
+    for (const scroll of scrolls) {
+      const box = scroll.getBoundingClientRect();
+
+      for (const text of within(scroll).getAllByTestId('code-text')) {
+        const textBox = text.getBoundingClientRect();
+
+        await expect(textBox.right).toBeLessThanOrEqual(box.right + 0.5);
+      }
+    }
+
+    await expect(canvas.getByText(/none ended in time/)).toBeVisible();
   },
 };

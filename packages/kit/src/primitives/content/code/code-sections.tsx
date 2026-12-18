@@ -41,12 +41,13 @@ function Section(section: CodeSection): ReactElement {
         code={section.code}
         language={section.language}
         runs={section.runs}
+        wrap
       />
     </View>
   );
 }
 
-// Related blocks, such as a call's input and its output, as one tray: each card under its own caption.
+// Related blocks, such as a call's input and its output, as one tray: each card under its own caption, its lines wrapped to the tray's width.
 export function CodeSections({ sections }: CodeSectionsProps): ReactElement {
   return (
     <View className={cn(trayClassName, 'cursor-auto')}>
