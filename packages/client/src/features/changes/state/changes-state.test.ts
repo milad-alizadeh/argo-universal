@@ -75,8 +75,13 @@ describe('a Viewed file that changes', () => {
 });
 
 describe('Viewed marks kept from an earlier run', () => {
-  const fingerprint = [fileA.operation, fileA.oldPath, fileA.added, fileA.removed]
-    .join(':');
+  const fingerprint = [
+    fileA.operation,
+    fileA.oldPath,
+    fileA.added,
+    fileA.removed,
+  ].join(':');
+
   const kept = { [pathA]: fingerprint };
 
   it('are Viewed and folded as marking them is', () => {

@@ -4,6 +4,7 @@ import { memoryStorage } from '../../../../mocks/memory-storage';
 import { keptViewedOnDevice } from './kept-viewed';
 
 const session = 'session-1';
+
 const main = { kind: 'main' } as const;
 
 const marks = { '/repo/a.ts': 'modify:::2:1' };
@@ -16,7 +17,7 @@ function stubMemoryStorage(): ReturnType<typeof memoryStorage> {
 }
 
 describe('Viewed marks kept on this Device', () => {
-  it('keeps a Session comparison\'s marks past a restart of the App', async () => {
+  it("keeps a Session comparison's marks past a restart of the App", async () => {
     stubMemoryStorage();
     const before = keptViewedOnDevice();
     before.keep(session, main, marks);

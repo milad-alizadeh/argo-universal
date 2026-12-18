@@ -33,21 +33,16 @@ function keepFailed(cause: unknown): void {
   console.error('Could not keep the Viewed files', cause);
 }
 
-function parsed(stored: string | null): KeptViewed {
-  if (stored === null) return {};
-
-  const marks = Marks.safeParse(safeJson(stored));
-
-  return marks.success ? marks.data : {};
-}
-
-const safeJson = (text: string): unknown => {
+// Text this Device did not write, or wrote in another shape, reads as no marks.
+function parsed(stored: string): KeptViewed {
   try {
-    return JSON.parse(text);
+    const marks = Marks.safeParse(JSON.parse(stored));
+
+    return marks.success ? marks.data : {};
   } catch {
-    return undefined;
+    return {};
   }
-};
+}
 
 // Viewed marks kept on this Device, per Session and comparison, written in order; a read waits for the writes before it.
 export function keptViewedOnDevice(): KeptViewedStore {
@@ -59,8 +54,9 @@ export function keptViewedOnDevice(): KeptViewedStore {
   ): Promise<KeptViewed> => {
     await writes;
 
-    const stored = await AsyncStorage.getItem(keyOf(sessionId, comparison))
-      .catch(loadFailed);
+    const stored = await AsyncStorage.getItem(
+      keyOf(sessionId, comparison),
+    ).catch(loadFailed);
 
     return stored === null ? {} : parsed(stored);
   };

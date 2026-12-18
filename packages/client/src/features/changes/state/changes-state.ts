@@ -100,7 +100,8 @@ export const restored = (
   comparison: ChangesComparison,
   viewed: Readonly<Record<string, string>>,
 ): ChangesState => {
-  if (comparisonKey(comparison) !== comparisonKey(state.comparison)) return state;
+  if (comparisonKey(comparison) !== comparisonKey(state.comparison))
+    return state;
 
   const added = Object.keys(viewed).filter(
     (path) => !Object.hasOwn(state.viewed, path),

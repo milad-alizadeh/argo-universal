@@ -135,6 +135,7 @@ export const ScrollingABigFileDrawsEachLineOnce: Story = {
     await firstPageDrawn();
 
     let blank = 0;
+
     const counts = await renders.during(canvasElement, async () => {
       blank = await mostBlankDuring(canvasElement, () =>
         scrollToTheEnd(canvasElement),
@@ -184,9 +185,7 @@ export const ACheckoutChangeRedrawsNothingOfAnUnchangedFile: Story = {
       await answered();
     });
 
-    await expect(bigFileWork().reads.slice(before)).toContain(
-      'session.diff:0',
-    );
+    await expect(bigFileWork().reads.slice(before)).toContain('session.diff:0');
     await expect(mounts(counts.LoadingMore)).toBe(0);
     await expect(updates(counts.ChangesRow)).toBe(0);
     await expect(mounts(counts.ChangesRow)).toBe(0);

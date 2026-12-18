@@ -6,9 +6,19 @@ import {
 } from '@repo/contracts';
 import type { AppRouter } from '@repo/engine/router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createTRPCClient, TRPCClientError, type TRPCLink } from '@trpc/client';
+import {
+  createTRPCClient,
+  type Operation,
+  TRPCClientError,
+  type TRPCLink,
+} from '@trpc/client';
 import { observable } from '@trpc/server/observable';
-import { type JSX, type ReactNode, useState, useSyncExternalStore } from 'react';
+import {
+  type JSX,
+  type ReactNode,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button, View } from 'react-native';
 import { ConnectionContext, TRPCProvider } from '#features/connection';
 import { ownServerId } from '#lib/product/server-scope';
@@ -80,19 +90,43 @@ function diffAnswer(input: SessionDiffInput): SessionDiffOutput {
   };
 }
 
-function answer(path: string, input: unknown): unknown {
-  switch (path) {
-    case 'session.changes':
-      SessionChangesInput.parse(input);
+const branchesAnswer = { branches: [{ name: 'main', ref: 'refs/heads/main' }] };
 
-      return changesAnswer();
-    case 'session.diff':
-      return diffAnswer(SessionDiffInput.parse(input));
-    case 'session.listBranches':
-      return { branches: [{ name: 'main', ref: 'refs/heads/main' }] };
-    default:
-      return undefined;
+// What one read answers: its name in the Server's log, and its data, which is none for a read the Server does not know.
+interface Read {
+  name: string;
+  data?: object;
+}
+
+const changesRead = (): Read => ({
+  name: 'session.changes',
+  data: changesAnswer(),
+});
+
+const branchesRead = (): Read => ({
+  name: 'session.listBranches',
+  data: branchesAnswer,
+});
+
+const diffRead = (input: SessionDiffInput): Read => ({
+  name: `session.diff:${input.cursor ?? 0}`,
+  data: diffAnswer(input),
+});
+
+// The read's answer, each input parsed as the Server parses it, at the boundary.
+function readOf(op: Operation): Read {
+  if (op.path === 'session.diff')
+    return diffRead(SessionDiffInput.parse(op.input));
+
+  if (op.path === 'session.changes') {
+    SessionChangesInput.parse(op.input);
+
+    return changesRead();
   }
+
+  if (op.path === 'session.listBranches') return branchesRead();
+
+  return { name: op.path };
 }
 
 // What the Server was asked for, in order: each read's path and, for a diff, the cursor of its page.
@@ -101,11 +135,6 @@ interface BigFileServer {
   reads: string[];
   waiting: Set<number>;
 }
-
-const readName = (path: string, input: unknown): string =>
-  path === 'session.diff'
-    ? `${path}:${SessionDiffInput.parse(input).cursor ?? 0}`
-    : path;
 
 // A Server that answers each read a moment later, as one across a network does.
 function bigFileServer(delayMs: number): BigFileServer {
@@ -116,19 +145,19 @@ function bigFileServer(delayMs: number): BigFileServer {
     () =>
     ({ op }) =>
       observable((observer) => {
-        reads.push(readName(op.path, op.input));
+        const answer = readOf(op);
+        reads.push(answer.name);
         waiting.add(op.id);
 
         const timer = setTimeout(() => {
           waiting.delete(op.id);
-          const data = answer(op.path, op.input);
 
-          if (data === undefined)
+          if (answer.data === undefined)
             observer.error(
               TRPCClientError.from(new Error(`Unanswered ${op.path}`)),
             );
           else {
-            observer.next({ result: { data } });
+            observer.next({ result: { data: answer.data } });
             observer.complete();
           }
         }, delayMs);
@@ -204,6 +233,7 @@ interface BigFileHold {
 
 function BigFileList({ held, kept }: BigFileHold): JSX.Element {
   const current = useSyncExternalStore(watchRevision, () => revision);
+
   const changes = useChanges(
     { sessionId: 'session-1', open: true, revision: current },
     held,

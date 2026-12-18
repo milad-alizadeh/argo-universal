@@ -154,12 +154,54 @@ function openReaders(
       }
 
       for (const path of paths) startWatching(path);
-      changed(undefined);
+      changed();
     },
     close() {
       for (const path of watched.keys()) stopWatching(path);
     },
   };
+}
+
+/*
+ * A page asked for while its file's loaded pages are being read again waits, and is asked for once that read ends. A
+ * page asked for when the reader is not due one is dropped, as the list asks again when it draws.
+ */
+interface PageAsker {
+  askFor: ChangesDiffReads['onLoadDiff'];
+  changed: (path?: string) => void;
+}
+
+function pageAsker(
+  query: ChangesQuery,
+  readers: () => ReadonlyMap<string, DiffObserver>,
+): PageAsker {
+  const wanted = new Map<string, number>();
+
+  const askFor = (path: string, pages: number): void => {
+    const reader = readers().get(path);
+    const current = reader?.getCurrentResult();
+
+    if (
+      !query.open ||
+      !reader ||
+      !current?.hasNextPage ||
+      current.data?.length !== pages - 1
+    )
+      wanted.delete(path);
+    else if (current.isFetching) wanted.set(path, pages);
+    else {
+      wanted.delete(path);
+      void reader.fetchNextPage({ cancelRefetch: false });
+    }
+  };
+
+  const changed = (path?: string): void => {
+    const pages = path === undefined ? undefined : wanted.get(path);
+
+    if (path !== undefined && pages !== undefined) askFor(path, pages);
+  };
+
+  return { askFor, changed };
 }
 
 function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
@@ -169,43 +211,12 @@ function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
     for (const listener of listeners) listener();
   });
 
-  // The next page a file asked for while its loaded pages were being read again, asked for once that read ends.
-  const wanted = new Map<string, number>();
+  const asker = pageAsker(query, () => readers);
 
-  const askFor = (path: string, pages: number): void => {
-    const reader = readers.get(path);
-    const current = reader?.getCurrentResult();
-
-    if (
-      !query.open ||
-      !reader ||
-      !current?.hasNextPage ||
-      current.data?.length !== pages - 1
-    ) {
-      wanted.delete(path);
-
-      return;
-    }
-
-    if (current.isFetching) {
-      wanted.set(path, pages);
-
-      return;
-    }
-
-    wanted.delete(path);
-    void reader.fetchNextPage({ cancelRefetch: false });
-  };
-
-  const changed = (path?: string): void => {
-    const pages = path === undefined ? undefined : wanted.get(path);
-
-    if (path !== undefined && pages !== undefined) askFor(path, pages);
-
+  const { readers, ...reading } = openReaders(connection, query, (path) => {
+    asker.changed(path);
     notify();
-  };
-
-  const { readers, ...reading } = openReaders(connection, query, changed);
+  });
 
   let entries: ReadonlyArray<readonly [string, FileDiffPages]> = [];
   let snapshot: ChangesDiffReads['diffs'] = {};
@@ -232,7 +243,7 @@ function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
 
       return snapshot;
     },
-    onLoadDiff: askFor,
+    onLoadDiff: asker.askFor,
   };
 }
 
