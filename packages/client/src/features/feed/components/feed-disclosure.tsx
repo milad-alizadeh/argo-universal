@@ -33,6 +33,8 @@ export interface FeedDisclosureProps extends Omit<
   disabled?: boolean;
   // The identity of a group whose header can stay mounted in a recycled cell.
   entryKey?: string;
+  // Quiet words after the title, such as who serves a Tool call or that it failed.
+  badge?: ReactNode;
   // Drawn at the far end of the header row, outside the trigger, so it can take its own taps.
   aside?: ReactNode;
   // The body starts under the header with no padding of its own on a phone, where the header's touch target already spaces it.
@@ -56,6 +58,7 @@ function FeedDisclosureTitle(
   return (
     <>
       {props.title ?? <FeedDisclosureLabel {...props} hovered={hovered} />}
+      {props.badge}
       {props.awaitingApproval && <AwaitingApprovalBadge />}
     </>
   );
@@ -88,7 +91,9 @@ function titleRenderer(
     ? `${props.label} ${props.trailing}`
     : props.label;
 
-  return (chevron) => <ShimmerDisclosureTitle text={text} chevron={chevron} />;
+  return (chevron) => (
+    <ShimmerDisclosureTitle text={text} badge={props.badge} chevron={chevron} />
+  );
 }
 
 function FeedDisclosureHeader(

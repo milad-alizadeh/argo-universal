@@ -1,5 +1,5 @@
 import type { ToolCallContent, ToolCallUpdate } from '@repo/contracts';
-import { shellScript } from '../../../lib/product/embedded-code';
+import { shellScript } from '../../../lib/product/shell-script';
 import { toolCallFacts } from './feed-row-facts';
 import type { FeedActivity, FeedToolCall } from './feed-view';
 import { unfencedText } from './fenced-text';

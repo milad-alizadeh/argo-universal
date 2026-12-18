@@ -3,10 +3,11 @@ import { CommandTranscript } from './command-transcript';
 import {
   awaitingApprovalCommand,
   commandBurst,
-  embeddedPrograms,
+  failedTestRun,
   expandedCommands,
   longCommand,
   longOutput,
+  passedTypecheck,
   runningCommandTranscript,
   settledCommands,
   stoppedCommandTranscript,
@@ -49,7 +50,10 @@ export const Stopped: Story = { args: stoppedCommandTranscript };
 
 export const LongCommand: Story = { args: longCommand };
 
-export const EmbeddedPrograms: Story = { args: embeddedPrograms };
+// A failed run: only each command's name is coloured; its status sits on the mark, the meta and the rule.
+export const FailedTestRun: Story = { args: failedTestRun };
+
+export const PassedTypecheck: Story = { args: passedTypecheck };
 
 export const LongOutput: Story = { args: longOutput };
 

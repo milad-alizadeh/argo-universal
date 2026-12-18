@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { toolCallFacts } from './feed-row-facts';
 import { call } from './feed-row-facts.mocks';
+import { mcpToolSource } from './mcp-tool-source';
 import { recordedClaudeOperationIdentity } from './operation-call.mocks';
 import {
   operationRecords,
@@ -67,7 +68,7 @@ it('uses the catalog label on an exact discovery call', () => {
 });
 
 it.each([
-  { rawInput: {}, expected: 'Figma · Get screenshot' },
+  { rawInput: {}, expected: 'Get screenshot' },
   {
     rawInput: {
       server: 'figma-688241988e5d4453b682b7a37ad4ac62',
@@ -75,7 +76,7 @@ it.each([
       tool: 'get_screenshot',
       arguments: {},
     },
-    expected: 'Figma Design · Get screenshot',
+    expected: 'Get screenshot',
   },
 ])('names a third-party MCP call $expected', ({ rawInput, expected }) => {
   const row = call({
@@ -161,7 +162,8 @@ it('uses the server in a Claude MCP title before applying Argo presentation', ()
   const argo = call({ ...base, title: `${server}: operation_run` });
 
   expect(toolCallTitle(argo)).toBe(feedLabel);
-  expect(toolCallTitle(foreign)).toBe('Other · Operation run');
+  expect(toolCallTitle(foreign)).toBe('Operation run');
+  expect(mcpToolSource(foreign)?.server).toBe('Other');
   expect(isTodoCall({ ...foreign, rawInput: { id: 'session.setTodos' } })).toBe(
     false,
   );
