@@ -69,6 +69,9 @@ export function environment(home: string, chosen: Runtime = runtime()): Record<s
   }
   return {
     DYLD_ROOT_PATH: chosen.root,
+    // The runtime's prelinked frameworks, as the Simulator's launcher gives them. Without it dyld
+    // loads and binds several hundred frameworks one by one, which takes seconds.
+    DYLD_SHARED_CACHE_DIR: join(chosen.root, "System", "Library", "Caches", "com.apple.dyld"),
     SIMULATOR_ROOT: chosen.root,
     IPHONE_SIMULATOR_ROOT: chosen.root,
     SIMULATOR_RUNTIME_VERSION: chosen.version,

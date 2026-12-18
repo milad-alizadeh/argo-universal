@@ -133,3 +133,35 @@ func phoneDisplay() {
   replace("-[UIScreen displayConfiguration]", { _ in display } as Object)
   replace("+[CADisplay mainDisplay]", { _ in panel } as Object)
 }
+
+// QuartzCore asks the render server for the displays when UIScreen is first used. With no server
+// it tries again for five seconds, sleeping between tries: five seconds of every launch. Until
+// the app has launched, a sleep on the main thread returns at once and the time it asked for is
+// added to the continuous clock instead, so the wait is over after its tries and no real time.
+nonisolated(unsafe) var phoneLaunched = false
+nonisolated(unsafe) private var skipped: UInt64 = 0
+
+typealias Sleep = @convention(c) (UInt32) -> Int32
+typealias Ticks = @convention(c) () -> UInt64
+
+@_cdecl("phone_usleep")
+func phoneSleep(_ microseconds: UInt32) -> Int32 {
+    if phoneLaunched || pthread_main_np() == 0 { return realSleep(microseconds) }
+    var base = mach_timebase_info_data_t()
+    mach_timebase_info(&base)
+    skipped += UInt64(microseconds) * 1000 * UInt64(base.denom) / UInt64(base.numer)
+    return 0
+}
+
+@_cdecl("phone_continuous_time")
+func phoneTicks() -> UInt64 { realTicks() + skipped }
+
+@_extern(c, "usleep")
+func realSleep(_ microseconds: UInt32) -> Int32
+@_extern(c, "mach_continuous_time")
+func realTicks() -> UInt64
+
+@section("__DATA,__interpose") @used
+let sleepTaken: (Sleep, Sleep) = (phoneSleep, realSleep)
+@section("__DATA,__interpose") @used
+let ticksTaken: (Ticks, Ticks) = (phoneTicks, realTicks)

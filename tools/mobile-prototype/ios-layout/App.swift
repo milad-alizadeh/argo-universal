@@ -184,6 +184,7 @@ private func runApp(_ delegate: NSObject.Type?) -> Never {
     _ = app?.application?(application, willFinishLaunchingWithOptions: nil)
     _ = app?.application?(application, didFinishLaunchingWithOptions: nil)
     tell(UIApplication.didFinishLaunchingNotification, application)
+    phoneLaunched = true
     phoneAccessibility()
     connectScene(application)
     listen()
