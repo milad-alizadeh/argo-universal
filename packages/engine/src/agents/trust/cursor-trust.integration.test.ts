@@ -88,7 +88,8 @@ it('collapses a run of non-alphanumeric characters into one dash, as Cursor does
  */
 it('counts a trusted folder above the path, as Cursor does', async () => {
   const home = await newHome();
-  const above = await realpath(await mkdtemp(join(tmpdir(), 'trusted-')));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'trusted-')));
+  const above = join(root, 'code');
   const below = join(above, 'app', 'src');
 
   await mkdir(below, { recursive: true });
