@@ -13,6 +13,10 @@ export { StartSessionIn } from './components/start-session-in/start-session-in';
 
 export { useAttachmentDraft } from './hooks/use-attachment-draft';
 
+export { handedFilesAt } from './hooks/pick-attachments';
+
+export type { PickedAttachment } from './utils/attachment-draft';
+
 export type { AttachmentError } from './utils/attachment-upload';
 
 export { ComposerStack } from './components/composer-stack/composer-stack';

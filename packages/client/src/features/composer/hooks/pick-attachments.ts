@@ -10,6 +10,8 @@ import {
   pickFiles as chooseFiles,
   pickLibraryMedia as chooseLibraryMedia,
   pickedMedia,
+  handedFiles,
+  type HandedFile,
 } from './attachment-picker';
 
 export { droppedFiles } from './attachment-picker';
@@ -32,3 +34,7 @@ export async function pickCamera(): Promise<PickedAttachment[]> {
     fileAt,
   );
 }
+
+export const handedFilesAt = (
+  files: readonly HandedFile[],
+): Promise<PickedAttachment[]> => handedFiles(files, fileAt);

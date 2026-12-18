@@ -11,6 +11,13 @@ export interface PickedAttachment {
   file: Blob;
 }
 
+// A Prompt and files another app asked for; a refusal says why it is left unsent.
+export interface RequestedDraft {
+  text: string;
+  picked: readonly PickedAttachment[];
+  refusal?: string;
+}
+
 export interface AttachmentDraftState {
   draft: ComposerDraft;
   // The file behind each attachment, by its id in the draft.
@@ -31,6 +38,7 @@ export type AttachmentDraftEvent =
   | { type: 'ownerChanged'; key: DraftKey; kept: KeptAttachmentsOfDraft }
   | { type: 'restored'; key: DraftKey; text: string }
   | { type: 'sentForgotten'; key: DraftKey; sent: ComposerDraft }
+  | { type: 'requested'; requested: RequestedDraft }
   | { type: 'cleared' };
 
 export const attachmentSelectionFailureMessage =
@@ -119,6 +127,18 @@ function attachedFiles(
   ]);
 }
 
+// The requested Prompt replaces the draft, so the person's kept draft is never sent with it by surprise.
+function requestedDraft(
+  { ownerKey }: AttachmentDraftState,
+  { text, picked, refusal }: RequestedDraft,
+): AttachmentDraftState {
+  return {
+    ...attach({ ...emptyAttachmentDraft, ownerKey }, picked),
+    draft: { text, attachments: picked.map(({ attachment }) => attachment) },
+    selectionError: refusal,
+  };
+}
+
 type DraftTransition = (
   state: AttachmentDraftState,
   event: AttachmentDraftEvent,
@@ -149,6 +169,10 @@ const draftTransitions: Record<AttachmentDraftEvent['type'], DraftTransition> =
     sentForgotten: (state, event) =>
       event.type === 'sentForgotten' && holdsSentDraft(state, event)
         ? cleared(state)
+        : state,
+    requested: (state, event) =>
+      event.type === 'requested'
+        ? requestedDraft(state, event.requested)
         : state,
     cleared,
   };

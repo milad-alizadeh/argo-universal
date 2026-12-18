@@ -112,4 +112,53 @@ describe('attachmentDraftReducer', () => {
 
     expect([...next.files.keys()]).toEqual(['second']);
   });
+
+  it("replaces the draft with a requested Prompt and its files, so the Shortcut's own is what is sent", () => {
+    const withImage = attachmentDraftReducer(withText, {
+      type: 'picked',
+      picked: [picked('kept')],
+    });
+
+    const next = attachmentDraftReducer(withImage, {
+      type: 'requested',
+      requested: {
+        text: 'The Save button does nothing',
+        picked: [picked('recording')],
+      },
+    });
+
+    expect(next.draft).toEqual({
+      text: 'The Save button does nothing',
+      attachments: [image('recording')],
+    });
+    expect([...next.files.keys()]).toEqual([image('recording').id]);
+  });
+
+  it('keeps a requested Prompt when the kept draft is read back later', () => {
+    const requested = attachmentDraftReducer(
+      { ...withText, awaitedKey: 'composer-draft:new-session:p1' },
+      { type: 'requested', requested: { text: 'Fix it', picked: [] } },
+    );
+
+    expect(
+      attachmentDraftReducer(requested, {
+        type: 'restored',
+        key: 'composer-draft:new-session:p1',
+        text: 'An older draft',
+      }).draft.text,
+    ).toBe('Fix it');
+  });
+
+  it('says why a requested Prompt was left unsent', () => {
+    expect(
+      attachmentDraftReducer(withText, {
+        type: 'requested',
+        requested: {
+          text: 'Fix it',
+          picked: [],
+          refusal: 'No Project is named “argo”.',
+        },
+      }),
+    ).toMatchObject({ selectionError: 'No Project is named “argo”.' });
+  });
 });

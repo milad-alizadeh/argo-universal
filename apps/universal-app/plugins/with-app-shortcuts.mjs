@@ -4,14 +4,21 @@ import { fileURLToPath } from 'node:url';
 import configPlugins from 'expo/config-plugins';
 
 /*
- * Argo's iOS App Shortcut: Start Conversation, which the Action button, Shortcuts and Siri can run. Its App Intent is
- * compiled into the App's own target, where Xcode reads every App Shortcut the App offers.
+ * Argo's iOS App Shortcuts: Start Conversation and Start Session, which the Action button, Shortcuts and Siri can run.
+ * Their App Intents are compiled into the App's own target, where Xcode reads every App Shortcut the App offers.
  *
- * The path is written out here as well as in `@repo/contracts/session-route`. A prebuild plugin and the App it builds
- * are separate contexts, so the path is duplicated with the seam left visible; the test beside this file imports the
- * App's path and holds the two together.
+ * The paths and request names are written out here as well as in `@repo/contracts/session-route`. A prebuild plugin and
+ * the App it builds are separate contexts, so they are duplicated with the seam left visible; the test beside this
+ * file imports the App's own and holds the two together.
  */
 export const startConversationPath = '/sessions/new?conversation=start';
+
+// New Session opened for a Start Session request; the intent appends the request's id.
+const sessionRequestLinkPath = '/sessions/new?request=';
+
+const sessionRequestsFolder = 'session-requests';
+
+const sessionRequestFile = 'request.json';
 
 const intentFile = 'StartConversationIntent.swift';
 
@@ -31,12 +38,21 @@ export function linkScheme(scheme) {
   return first;
 }
 
-// The intent's Swift with the link it opens filled in.
+// The intents' Swift with the links they open and where Start Session leaves its request filled in.
 export function intentSource(source, scheme) {
-  return source.replace(
-    '{{START_CONVERSATION_LINK}}',
-    `${linkScheme(scheme)}:/${startConversationPath}`,
-  );
+  const appScheme = linkScheme(scheme);
+
+  return source
+    .replace(
+      '{{START_CONVERSATION_LINK}}',
+      `${appScheme}:/${startConversationPath}`,
+    )
+    .replace(
+      '{{SESSION_REQUEST_LINK}}',
+      `${appScheme}:/${sessionRequestLinkPath}`,
+    )
+    .replace('{{SESSION_REQUESTS_FOLDER}}', sessionRequestsFolder)
+    .replace('{{SESSION_REQUEST_FILE}}', sessionRequestFile);
 }
 
 function addIntent(config) {
