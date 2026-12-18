@@ -2,9 +2,9 @@ import type * as React from 'react';
 import type { ViewStyle } from 'react-native';
 import Animated, {
   type CSSStyle,
-  cubicBezier,
   useReducedMotion,
 } from 'react-native-reanimated';
+import { cssBezier } from '#kit/bezier-easing';
 import { easingCurve } from '#kit/motion';
 import { cn } from '#kit/utils';
 
@@ -12,15 +12,12 @@ const dimmedOpacity = 0.45;
 
 const blinkMilliseconds = 650;
 
-const { x1, y1, x2, y2 } = easingCurve.easeInOutQuad;
-
 type BlinkingStyle = CSSStyle<ViewStyle>;
 
-// Dims and brightens again, forever.
 const blink: BlinkingStyle = {
   animationName: { from: { opacity: 1 }, to: { opacity: dimmedOpacity } },
   animationDuration: blinkMilliseconds,
-  animationTimingFunction: cubicBezier(x1, y1, x2, y2),
+  animationTimingFunction: cssBezier(easingCurve.easeInOutQuad),
   animationIterationCount: 'infinite',
   animationDirection: 'alternate',
 };
@@ -74,7 +71,7 @@ function animatedDotProps(
   };
 }
 
-// A blink that holds still under reduced motion, where it would end where it began.
+// The blink holds still under reduced motion.
 export function useBlinkingStyle(blinking: boolean): BlinkingStyle {
   const reducedMotion = useReducedMotion();
 

@@ -44,10 +44,12 @@ const spin: CSSStyle<ViewStyle> = {
 
 // The retry arrow turns once a second, and holds still under reduced motion.
 function RetryIcon(): React.JSX.Element {
+  const reducedMotion = useReducedMotion();
+
   return (
     <Animated.View
       testID="live-header-retry"
-      style={useReducedMotion() ? undefined : spin}
+      style={reducedMotion ? undefined : spin}
     >
       <Icon name="retry" className="text-muted-foreground" />
     </Animated.View>
