@@ -28,6 +28,7 @@ const tint = (fill: readonly string[]): ViewStyle => ({
 const fillMilliseconds = 220;
 
 const { x1, y1, x2, y2 } = easingCurve.easeOutCubic;
+
 const fillEasing = cubicBezier(x1, y1, x2, y2);
 
 type FillScale = Pick<ViewStyle, 'transform' | 'transformOrigin'>;

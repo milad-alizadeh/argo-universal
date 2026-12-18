@@ -10,6 +10,7 @@ import {
 import { maximumTodoStepsHeight } from '../utils/status';
 
 const { x1, y1, x2, y2 } = easingCurve.easeOutCubic;
+
 const revealEasing = cubicBezier(x1, y1, x2, y2);
 
 type RevealStyle = CSSStyle<Pick<ViewStyle, 'height' | 'opacity'>>;
