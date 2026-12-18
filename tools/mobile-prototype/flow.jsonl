@@ -1,0 +1,7 @@
+{"id":1,"op":"launch","until":{"id":"button.enter-code-instead","enabled":true}}
+{"id":2,"op":"tap","target":"button.enter-code-instead","until":{"id":"code"}}
+{"id":3,"op":"type","target":"code","text":"2"}
+{"id":4,"op":"type","target":"address","text":"localhost:4000"}
+{"id":5,"op":"inspect","since":2}
+{"id":6,"op":"screenshot"}
+{"id":7,"op":"tap","target":"button.scan-instead","until":{"id":"button.enter-code-instead"}}

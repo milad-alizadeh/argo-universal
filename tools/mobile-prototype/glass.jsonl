@@ -1,0 +1,5 @@
+{"id":1,"op":"launch","until":{"id":"glass","value":"regular"}}
+{"id":2,"op":"screenshot"}
+{"id":3,"op":"tap","target":"reverse","until":{"id":"stripe.0","value":"#30ba91"}}
+{"id":4,"op":"screenshot"}
+{"id":5,"op":"logs"}

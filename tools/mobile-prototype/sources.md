@@ -1,0 +1,169 @@
+# Public reading index
+
+December 16, 2026. Local snapshots and SHA-256 digests.
+
+- [why](https://peachsim.com/why) `74d9aa9b0731497c51617f52de41f3867fc1aed1ea47de5ca5c1c29df7971ea5`
+- [llms.txt](https://peachsim.com/llms.txt) `f225dd790c00be83a8a6f2aac689e881d9d2eae45a9f86c883649d7751ec48ec`
+- [llms-full.txt](https://peachsim.com/llms-full.txt) `43f7e99e82e962a651db81647c4b8b80e2659ad34c2810fab8291a0ead03dc27`
+
+## White paper
+
+- [How Peach runs unmodified apps](https://peachsim.com/why#boundary)
+- [Compiling an iPhone app](https://peachsim.com/why#compiler)
+  - A 64-bit app in a 32-bit address space
+  - Linking apps that use dynamic dispatch
+  - Our implementation of Apple’s SDK
+  - Compiling React Native packages from source
+  - Android
+- [Splitting the SDK and app for fast launch](https://peachsim.com/why#loading)
+- [The native engine](https://peachsim.com/why#engine)
+  - The frame loop
+  - Model and presentation layers
+  - Retained layers
+  - Text
+- [Moving the frame loop to native](https://peachsim.com/why#port)
+- [Measuring accuracy against iOS and Android](https://peachsim.com/why#accuracy)
+  - Memory and behavior checks
+  - Grading animations frame by frame
+  - Packages and system surfaces
+- [Liquid Glass case study](https://peachsim.com/why#glass)
+  - Tracking accuracy across four builds
+  - Remaining differences
+- [Performance](https://peachsim.com/why#performance)
+  - Precompiling GPU pipelines
+  - Startup and UI test speed
+- [Browsers and native hosts](https://peachsim.com/why#hosts)
+  - Memory limits on iPhone
+  - Defects in underlying runtimes
+- [Streaming app scenes to a browser](https://peachsim.com/why#streaming)
+  - Playout buffering
+  - Recording and rendering on CPU-only machines
+  - Resuming a live app from a recording
+- [How coding agents built Peach](https://peachsim.com/why#agents)
+- [Known gaps](https://peachsim.com/why#gaps)
+- [Related work](https://peachsim.com/why#related)
+- [Method and sources](https://peachsim.com/why#method)
+  - References
+
+## Manual
+
+Each range runs from its URL to the next chapter in the full text. All 118 links in the directory matched.
+
+- [peach](https://peachsim.com/docs/peach) L9–168
+- [peach/install](https://peachsim.com/docs/peach/install) L169–424
+- [peach/platforms](https://peachsim.com/docs/peach/platforms) L425–485
+- [peach/quickstart](https://peachsim.com/docs/peach/quickstart) L486–670
+- [peach/guides/try-without-project](https://peachsim.com/docs/peach/guides/try-without-project) L671–786
+- [peach/first-test](https://peachsim.com/docs/peach/first-test) L787–875
+- [peach/plans](https://peachsim.com/docs/peach/plans) L876–930
+- [peach/faq](https://peachsim.com/docs/peach/faq) L931–1084
+- [peach/coverage/devices](https://peachsim.com/docs/peach/coverage/devices) L1085–1173
+- [peach/device-state](https://peachsim.com/docs/peach/device-state) L1174–1416
+- [peach/testing](https://peachsim.com/docs/peach/testing) L1417–1471
+- [peach/testing/maestro](https://peachsim.com/docs/peach/testing/maestro) L1472–1594
+- [peach/testing/detox](https://peachsim.com/docs/peach/testing/detox) L1595–1706
+- [peach/testing/ai](https://peachsim.com/docs/peach/testing/ai) L1707–1758
+- [peach/guides/canvas](https://peachsim.com/docs/peach/guides/canvas) L1759–1807
+- [peach/guides/sharing](https://peachsim.com/docs/peach/guides/sharing) L1808–1942
+- [peach/guides/screenshots-app-store](https://peachsim.com/docs/peach/guides/screenshots-app-store) L1943–2085
+- [peach/guides/github-previews](https://peachsim.com/docs/peach/guides/github-previews) L2086–2428
+- [peach/testing/ci](https://peachsim.com/docs/peach/testing/ci) L2429–2623
+- [peach/testing/results](https://peachsim.com/docs/peach/testing/results) L2624–2696
+- [peach/agents/setup](https://peachsim.com/docs/peach/agents/setup) L2697–2825
+- [peach/agents/cli](https://peachsim.com/docs/peach/agents/cli) L2826–2952
+- [peach/agents/inspect](https://peachsim.com/docs/peach/agents/inspect) L2953–3060
+- [peach/guides/mcp](https://peachsim.com/docs/peach/guides/mcp) L3061–3119
+- [peach/guides/configuration](https://peachsim.com/docs/peach/guides/configuration) L3120–3402
+- [peach/guides/reporting-issues](https://peachsim.com/docs/peach/guides/reporting-issues) L3403–3545
+- [peach/guides/troubleshooting](https://peachsim.com/docs/peach/guides/troubleshooting) L3546–3659
+- [peach/architecture](https://peachsim.com/docs/peach/architecture) L3660–3897
+- [peach/architecture/proof](https://peachsim.com/docs/peach/architecture/proof) L3898–4049
+- [peach/stream](https://peachsim.com/docs/peach/stream) L4050–4199
+- [peach/stream/limits](https://peachsim.com/docs/peach/stream/limits) L4200–4238
+- [peach/api/config](https://peachsim.com/docs/peach/api/config) L4239–4401
+- [peach/api/settings](https://peachsim.com/docs/peach/api/settings) L4402–4450
+- [peach/api/skills](https://peachsim.com/docs/peach/api/skills) L4451–4498
+- [peach/api/test-bridge](https://peachsim.com/docs/peach/api/test-bridge) L4499–4634
+- [peach/api/detox-driver](https://peachsim.com/docs/peach/api/detox-driver) L4635–4773
+- [peach/api/maestro-driver](https://peachsim.com/docs/peach/api/maestro-driver) L4774–4900
+- [peach/api/rest](https://peachsim.com/docs/peach/api/rest) L4901–4937
+- [peach/api/rest/auth](https://peachsim.com/docs/peach/api/rest/auth) L4938–4987
+- [peach/api/rest/previews](https://peachsim.com/docs/peach/api/rest/previews) L4988–5085
+- [peach/api/rest/builds](https://peachsim.com/docs/peach/api/rest/builds) L5086–5159
+- [peach/api/rest/test-runs](https://peachsim.com/docs/peach/api/rest/test-runs) L5160–5208
+- [peach/api/rest/cloud-sessions](https://peachsim.com/docs/peach/api/rest/cloud-sessions) L5209–5335
+- [peach/api/rest/billing](https://peachsim.com/docs/peach/api/rest/billing) L5336–5368
+- [peach/api/rest/rate-limits](https://peachsim.com/docs/peach/api/rest/rate-limits) L5369–5400
+- [peach/api/rest/errors](https://peachsim.com/docs/peach/api/rest/errors) L5401–5438
+- [peach/cli](https://peachsim.com/docs/peach/cli) L5439–5644
+- [peach/cli/test](https://peachsim.com/docs/peach/cli/test) L5645–5785
+- [peach/cli/cleanup](https://peachsim.com/docs/peach/cli/cleanup) L5786–5823
+- [peach/cli/record](https://peachsim.com/docs/peach/cli/record) L5824–5914
+- [peach/cli/storage](https://peachsim.com/docs/peach/cli/storage) L5915–5965
+- [peach/cli/permissions](https://peachsim.com/docs/peach/cli/permissions) L5966–6007
+- [peach/cli/location](https://peachsim.com/docs/peach/cli/location) L6008–6049
+- [peach/cli/push](https://peachsim.com/docs/peach/cli/push) L6050–6082
+- [peach/cli/state](https://peachsim.com/docs/peach/cli/state) L6083–6117
+- [peach/cli/defaults](https://peachsim.com/docs/peach/cli/defaults) L6118–6152
+- [peach/cli/reset](https://peachsim.com/docs/peach/cli/reset) L6153–6188
+- [peach/cli/camera](https://peachsim.com/docs/peach/cli/camera) L6189–6227
+- [peach/cli/perf](https://peachsim.com/docs/peach/cli/perf) L6228–6290
+- [peach/cli/describe](https://peachsim.com/docs/peach/cli/describe) L6291–6335
+- [peach/cli/find](https://peachsim.com/docs/peach/cli/find) L6336–6386
+- [peach/cli/assert](https://peachsim.com/docs/peach/cli/assert) L6387–6440
+- [peach/cli/screenshot](https://peachsim.com/docs/peach/cli/screenshot) L6441–6509
+- [peach/cli/get](https://peachsim.com/docs/peach/cli/get) L6510–6590
+- [peach/cli/do](https://peachsim.com/docs/peach/cli/do) L6591–6736
+- [peach/cli/wait](https://peachsim.com/docs/peach/cli/wait) L6737–6777
+- [peach/cli/shell](https://peachsim.com/docs/peach/cli/shell) L6778–6818
+- [peach/cli/mode](https://peachsim.com/docs/peach/cli/mode) L6819–6897
+- [peach/cli/device](https://peachsim.com/docs/peach/cli/device) L6898–6941
+- [peach/cli/settings](https://peachsim.com/docs/peach/cli/settings) L6942–6997
+- [peach/cli/network](https://peachsim.com/docs/peach/cli/network) L6998–7053
+- [peach/cli/logs](https://peachsim.com/docs/peach/cli/logs) L7054–7103
+- [peach/cli/debug](https://peachsim.com/docs/peach/cli/debug) L7104–7199
+- [peach/cli/what-happened](https://peachsim.com/docs/peach/cli/what-happened) L7200–7249
+- [peach/cli/timeline](https://peachsim.com/docs/peach/cli/timeline) L7250–7286
+- [peach/cli/ios](https://peachsim.com/docs/peach/cli/ios) L7287–7344
+- [peach/cli/attach](https://peachsim.com/docs/peach/cli/attach) L7345–7396
+- [peach/cli/android](https://peachsim.com/docs/peach/cli/android) L7397–7456
+- [peach/cli/stream](https://peachsim.com/docs/peach/cli/stream) L7457–7518
+- [peach/cli/open](https://peachsim.com/docs/peach/cli/open) L7519–7662
+- [peach/cli/build](https://peachsim.com/docs/peach/cli/build) L7663–7695
+- [peach/cli/preview](https://peachsim.com/docs/peach/cli/preview) L7696–7733
+- [peach/cli/list](https://peachsim.com/docs/peach/cli/list) L7734–7789
+- [peach/cli/use](https://peachsim.com/docs/peach/cli/use) L7790–7827
+- [peach/cli/skill](https://peachsim.com/docs/peach/cli/skill) L7828–7865
+- [peach/cli/claim](https://peachsim.com/docs/peach/cli/claim) L7866–7902
+- [peach/cli/agent](https://peachsim.com/docs/peach/cli/agent) L7903–7963
+- [peach/cli/close](https://peachsim.com/docs/peach/cli/close) L7964–8008
+- [peach/cli/setup](https://peachsim.com/docs/peach/cli/setup) L8009–8074
+- [peach/cli/doctor](https://peachsim.com/docs/peach/cli/doctor) L8075–8108
+- [peach/cli/compat](https://peachsim.com/docs/peach/cli/compat) L8109–8151
+- [peach/cli/project-report](https://peachsim.com/docs/peach/cli/project-report) L8152–8193
+- [peach/cli/support](https://peachsim.com/docs/peach/cli/support) L8194–8252
+- [peach/cli/desktop](https://peachsim.com/docs/peach/cli/desktop) L8253–8303
+- [peach/cli/daemon](https://peachsim.com/docs/peach/cli/daemon) L8304–8349
+- [peach/cli/version](https://peachsim.com/docs/peach/cli/version) L8350–8375
+- [peach/cli/upgrade](https://peachsim.com/docs/peach/cli/upgrade) L8376–8410
+- [peach/cli/serve](https://peachsim.com/docs/peach/cli/serve) L8411–8448
+- [peach/cli/runtime](https://peachsim.com/docs/peach/cli/runtime) L8449–8495
+- [peach/cli/auth](https://peachsim.com/docs/peach/cli/auth) L8496–8534
+- [peach/cli/login](https://peachsim.com/docs/peach/cli/login) L8535–8579
+- [peach/cli/logout](https://peachsim.com/docs/peach/cli/logout) L8580–8604
+- [peach/cli/config](https://peachsim.com/docs/peach/cli/config) L8605–8637
+- [peach/ios](https://peachsim.com/docs/peach/ios) L8638–8746
+- [peach/ios/swift-apps](https://peachsim.com/docs/peach/ios/swift-apps) L8747–8991
+- [peach/ios/guides/run-swiftui-app](https://peachsim.com/docs/peach/ios/guides/run-swiftui-app) L8992–9158
+- [peach/react-native](https://peachsim.com/docs/peach/react-native) L9159–9246
+- [peach/react-native/setup](https://peachsim.com/docs/peach/react-native/setup) L9247–9366
+- [peach/react-native/guides/run-expo-app](https://peachsim.com/docs/peach/react-native/guides/run-expo-app) L9367–9557
+- [peach/react-native/runtime](https://peachsim.com/docs/peach/react-native/runtime) L9558–9681
+- [peach/react-native/compatibility](https://peachsim.com/docs/peach/react-native/compatibility) L9682–9892
+- [peach/react-native/coverage/core](https://peachsim.com/docs/peach/react-native/coverage/core) L9893–9949
+- [peach/react-native/coverage/libraries](https://peachsim.com/docs/peach/react-native/coverage/libraries) L9950–11007
+- [peach/react-native/custom-stubs](https://peachsim.com/docs/peach/react-native/custom-stubs) L11008–11314
+- [peach/react-native/peach-kit](https://peachsim.com/docs/peach/react-native/peach-kit) L11315–11587
+- [peach/android](https://peachsim.com/docs/peach/android) L11588–11693
+- [peach/android/compose-apps](https://peachsim.com/docs/peach/android/compose-apps) L11694–11887
+- [peach/android/guides/run-compose-app](https://peachsim.com/docs/peach/android/guides/run-compose-app) L11888–12130

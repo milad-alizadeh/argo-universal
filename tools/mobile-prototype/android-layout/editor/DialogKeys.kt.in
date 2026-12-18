@@ -1,0 +1,85 @@
+package com.facebook.react.views.modal
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.DialogInterface
+import android.view.KeyEvent
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.os.SystemClock
+
+private class ReactContext(val currentActivity:Activity)
+private object UIManagerHelper {
+    fun getSurfaceId(context:ReactContext) = 1
+}
+
+// Only the installed key listener and request-close path. No AndroidX
+// dispatcher, predictive Back or other key routing is advertised.
+class ReactModalHostView(private val newDialog:Dialog, activity:Activity) {
+    private val context:Any=ReactContext(activity)
+    private var id=0
+    private var request:RequestCloseEvent?=null
+    private var onRequestCloseListener:OnRequestCloseListener?=null
+    private fun dispatchEvent(event:RequestCloseEvent){
+        check(request==null && id>0 && event.viewTag==id && event.surfaceId==1)
+        check(event.getEventData().entries.isEmpty())
+        request=event
+    }
+    // INTERFACE
+    init {
+        val view=this
+        val dispatcher=this
+        val reactContext=context as ReactContext
+        // MANAGER
+        // CLOSE
+        // KEYS
+    }
+
+    // Bridge.init registers Generic.kcm on a numbered Layoutlib keyboard.
+    private val keyboard=InputDevice.getDeviceIds().asList().mapNotNull { InputDevice.getDevice(it) }
+        .single { it.isEnabled && it.keyboardType==InputDevice.KEYBOARD_TYPE_ALPHABETIC }
+    private val map=KeyCharacterMap.load(keyboard.id)
+
+    private fun pair(code:Int)=arrayOf(KeyEvent(KeyEvent.ACTION_DOWN,code),KeyEvent(KeyEvent.ACTION_UP,code))
+
+    fun typeKey(text:String) {
+        check(newDialog.currentFocus is android.widget.EditText)
+        val events=when(text){
+            "Backspace" -> pair(KeyEvent.KEYCODE_DEL)
+            "ArrowLeft" -> pair(KeyEvent.KEYCODE_DPAD_LEFT)
+            "ArrowRight" -> pair(KeyEvent.KEYCODE_DPAD_RIGHT)
+            else -> {
+                check(text.length==1)
+                checkNotNull(map.getEvents(text.toCharArray())).also {
+                    check(it.size==2 && it[0].action==KeyEvent.ACTION_DOWN &&
+                        it[1].action==KeyEvent.ACTION_UP && it[0].keyCode==it[1].keyCode)
+                    check(map.get(it[0].keyCode,0)==text.single().code)
+                }
+            }
+        }
+        val start=SystemClock.uptimeMillis()
+        for(event in events){
+            val key=KeyEvent(start,SystemClock.uptimeMillis(),event.action,event.keyCode,
+                0,event.metaState,keyboard.id,event.scanCode,event.flags,InputDevice.SOURCE_KEYBOARD)
+            val handled=newDialog.dispatchKeyEvent(key)
+            System.err.println("source SearchDialog key device=${keyboard.id} code=${key.keyCode} action=${key.action} handled=$handled")
+            if(key.action==KeyEvent.ACTION_DOWN)check(handled)
+        }
+    }
+
+    fun back(tag:Int):String {
+        check(tag>0 && newDialog.window!!.decorView.hasWindowFocus())
+        id=tag
+        request=null
+        val start=SystemClock.uptimeMillis()
+        fun send(action:Int)=newDialog.dispatchKeyEvent(KeyEvent(start,SystemClock.uptimeMillis(),
+            action,KeyEvent.KEYCODE_BACK,0,0,keyboard.id,0,0,InputDevice.SOURCE_KEYBOARD))
+        val down=send(KeyEvent.ACTION_DOWN)
+        check(request==null)
+        val up=send(KeyEvent.ACTION_UP)
+        val event=checkNotNull(request)
+        check(down && up)
+        System.err.println("source SearchDialog Back device=${keyboard.id} down=$down up=$up tag=$tag")
+        return "${event.getEventName()} ${event.surfaceId} ${event.viewTag}"
+    }
+}

@@ -1,0 +1,8 @@
+{"op":"launch","until":{"id":"button.homescreen-searchboxbutton","enabled":true}}
+{"op":"screenshot"}
+{"op":"tap","target":"button.homescreen-searchboxbutton","until":{"all":[{"id":"search","value":""},{"id":"focus","value":"focused"}]}}
+{"op":"type","target":"search","text":"rookie","until":{"id":"button.searchbox-crossbutton","enabled":true}}
+{"op":"screenshot"}
+{"op":"tap","target":"button.searchbox-crossbutton","until":{"id":"search","value":""}}
+{"op":"tap","target":"button.search-history-modal-background-dismiss","until":{"id":"button.homescreen-searchboxbutton","enabled":true}}
+{"op":"logs"}
