@@ -16,7 +16,7 @@ export interface SlidePlaces {
   settled: boolean;
 }
 
-export interface PagePlacement {
+export interface ScreenPlacement {
   rest: ViewStyle;
   // Where a travelling page sets off from and comes to rest; none for a page standing still.
   travel?: { from: ViewStyle; to: ViewStyle };
@@ -40,11 +40,11 @@ const travels = (index: number, slide: SlidePlaces): boolean =>
  * Only the page being left and the page being gone to travel; the rest are already parked off screen and stay
  * there. A settled page has no travel, so a new width cannot replay the last slide.
  */
-export function pagePlacement(
+export function screenPlacement(
   slide: SlidePlaces,
   index: number,
   width: number,
-): PagePlacement {
+): ScreenPlacement {
   // The pages are laid out side by side, so a page's own place in the row comes off where it is to stand.
   const at = (offset: number): ViewStyle => ({
     transform: [{ translateX: (offset - index) * width }],

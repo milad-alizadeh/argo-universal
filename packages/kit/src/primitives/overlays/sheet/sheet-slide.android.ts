@@ -3,7 +3,7 @@ import type { ViewStyle } from 'react-native';
 import { useReducedMotion, type CSSStyle } from 'react-native-reanimated';
 import { cssBezier } from '../../../bezier-easing';
 import {
-  pagePlacement,
+  screenPlacement,
   type Places,
   type SlidePlaces,
 } from './sheet-slide-places';
@@ -52,7 +52,7 @@ export function screenSlideStyle(
   index: number,
   width: number,
 ): CSSStyle<ViewStyle> {
-  const { rest, travel } = pagePlacement(slide, index, width);
+  const { rest, travel } = screenPlacement(slide, index, width);
 
   if (travel === undefined) return rest;
 
