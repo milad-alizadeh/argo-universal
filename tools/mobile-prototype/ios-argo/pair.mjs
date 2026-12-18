@@ -101,4 +101,6 @@ try {
 } catch {
   console.error('Isolated owner stopped without confirming pairing');
   process.exitCode = 1;
+} finally {
+  process.stdin.destroy();
 }

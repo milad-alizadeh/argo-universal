@@ -18,6 +18,7 @@ export function install({ React, bindings, load, client, query }) {
     ...phone({ React, bindings, load, client }),
     net,
     React,
+    bindings,
     context,
     store,
     load,
@@ -39,6 +40,9 @@ function bind({ net, React, bindings, transport }) {
     '@repo/contracts': net.contracts,
     '@react-native-async-storage/async-storage': storage,
     '#features/connection': {
+      // The isolated host has no discovery service. A typed loopback
+      // address bypasses discovery and still runs the actual key exchange.
+      browseServers: null,
       bonjourDeclared: () => false,
       pairWithServer: net.pairWithServer,
       requestServerKey: net.requestServerKey,
@@ -149,7 +153,13 @@ function routes(options) {
       [id, host, port],
     );
 
-    if (!session) return h('Text', null, 'Connecting…');
+    if (!session) {
+      if (process.env.PROBE_COMPOSE !== '1')
+        return h('Text', null, 'Connecting…');
+      // Keep the host's transient connection message in the Activity too.
+      const { Text } = options.bindings['@repo/kit/primitives/content/text'];
+      return h('View', { style: [{ flex: 1 }] }, h(Text, null, 'Connecting…'));
+    }
 
     return h(
       transport,

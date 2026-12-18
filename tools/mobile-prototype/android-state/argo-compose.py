@@ -1,5 +1,5 @@
 """Drive Argo's Android field components, drawn by Compose, via the device protocol."""
-import json,shutil,subprocess,sys,tempfile,time
+import json,os,shutil,subprocess,sys,tempfile,time
 from pathlib import Path
 from picture import Picture
 
@@ -30,6 +30,37 @@ def capture(name):
     path=out/(name+'.png')
     shutil.copy(call('screenshot',source='composeWindow')['file'],path)
     return Picture(path)
+
+def language_round(i,home):
+    def arena(op,name=None,**args):
+        return call(op,name,app='arena',**args)
+    def capture_window(name,frame):
+        shot=arena('screenshot',source='androidWindow',at=frame)
+        shutil.copy(shot['file'],out/(name+'.png'))
+
+    row='button.profilerow-languageregionscreen'
+    profile=arena('tap',f'profile_{i}',target='button.menubutton',
+                  until={'id':row,'enabled':True})
+    if not i: capture_window('profile',profile['frame'])
+    before=arena('accessibility',f'observe_{i}',target='androidLabels')
+    label,=[item for item in before['elements'] if item['visible'] and item['text']=='Language & Region']
+    x,y,right,bottom=label['screenBoundsPx']
+    screen=arena('tap',f'language_{i}',at=before['frame'],target=row,
+                 pointPx=[(x+right)//2,(y+bottom)//2],until={'id':'screen','value':'LanguageRegionScreen'})
+    after=arena('accessibility',f'observed_{i}',target='androidLabels',at=screen['frame'])
+    assert [v['text'] for v in after['elements'] if v['visible']]==[
+        'Language & Region','English','United States','English','United Kingdom']
+    if not i: capture_window('language',screen['frame'])
+    returned=arena('hardwareBack',f'profile_back_{i}',at=screen['frame'],until={'id':row,'enabled':True})
+    assert returned['tree']==profile['tree']
+    if not i:
+        capture_window('profile-return',returned['frame'])
+        assert Picture(out/'profile.png')==Picture(out/'profile-return.png')
+    result=arena('hardwareBack',f'home_back_{i}',at=returned['frame'],
+                 until={'id':'button.menubutton','enabled':True})
+    assert result['tree']==home['tree']
+    return result
+
 
 try:
     settings=call('open','launch_ms')['tree']
@@ -62,6 +93,8 @@ try:
         arena=call('open',f'arena_{i}',app='arena')
         assert arena['tree']['button.menubutton']
         if not i: shutil.copy(call('screenshot',app='arena',source='androidWindow')['file'],out/'arena.png')
+        if os.getenv('PROBE_MATCHED_NAV')=='1':
+            arena=language_round(i,arena)
         hidden=call('inspect')
         assert hidden['state']=='background' and not hidden['focused'] and hidden['tree']==changed
         call('tap',target=toggle,error='app is backgrounded')
@@ -70,6 +103,13 @@ try:
         window=result['nextWindow']
         assert window['focused'] and window['state']=='active' and window['tree']==changed
         assert capture(f'resumed-{i}')==toggled
+    if os.getenv('PROBE_MATCHED_NAV')=='1':
+        arena_logs=call('logs',app='arena')['logs']
+        states=[s.split()[-1] for s in arena_logs if s.startswith('source navigation state ')]
+        assert states==['RootScreen','HomeScreen']+['ProfileScreen','LanguageRegionScreen','ProfileScreen','HomeScreen']*5,states
+        callbacks=[s.split()[-1] for s in arena_logs if s.startswith('source native callback ')]
+        assert callbacks==['WillAppear','Appear']+['WillDisappear','WillAppear','Disappear','Appear']*20,callbacks
+        (out/'arena-events.json').write_text(json.dumps(dict(states=states,callbacks=callbacks)))
     lifecycle=[s for s in call('logs')['logs'] if s.startswith('source Compose lifecycle ')]
     assert [s.split()[-1] for s in lifecycle][-20:]==['ON_PAUSE','ON_STOP','ON_START','ON_RESUME']*5,lifecycle
     (out/'lifecycle.json').write_text(json.dumps(lifecycle,indent=2))
@@ -149,6 +189,11 @@ try:
     assert any('/@expo/ui/src/jetpack-compose/Host/index.tsx' in s for s in logs)
     subprocess.run([sys.executable,'android-state/compose-summary.py',str(out)],check=True)
     print(times)
+    if os.getenv('PROBE_MATCHED_NAV')=='1':
+        assert any(s.startswith('source encrypted system.info') for s in logs)
+        dropped=[s for s in logs if s.startswith('source dropped event ')]
+        assert all(s.startswith('source dropped event HeaderHeightChange ') for s in dropped),dropped
+        (out/'mode.json').write_text(json.dumps(dict(native_only=os.environ['PROBE_NATIVE_WINDOW_ONLY']=='1')))
     print('PASS argo compose')
 finally:
     device.stdin.close()

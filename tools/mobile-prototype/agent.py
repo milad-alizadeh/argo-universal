@@ -11,7 +11,7 @@ import time
 
 clock = time.perf_counter
 events = queue.Queue()
-logs = collections.deque(maxlen=16384 if os.getenv("PROBE_MOTION_TRACE")=="1" or os.getenv("PROBE_KEYS")=="1" else 4096 if os.environ.get('ARENA_LAYOUT') or os.environ.get('PAIR_RUN') else 1024)
+logs = collections.deque(maxlen=16384 if os.getenv("PROBE_MATCHED_NAV")=="1" or os.getenv("PROBE_MOTION_TRACE")=="1" or os.getenv("PROBE_KEYS")=="1" else 4096 if os.environ.get('ARENA_LAYOUT') or os.environ.get('PAIR_RUN') else 1024)
 errors = collections.deque(maxlen=400)
 generation = 0
 nodes, targets = {}, {}
@@ -489,6 +489,11 @@ def finish_pointer(phase,deadline):
     if phase==3 and result!='suppressed': raise ValueError('cancel fired a press')
     return result=='pressed'
 
+def capture_path(name):
+    suffix = f'-{host.pid}' if os.getenv('PROBE_PRIVATE_CAPTURE')=='1' else ''
+    return str(pathlib.Path(f'.local/{name}{suffix}.png').resolve())
+
+
 def dispatch(r):
     global host,held
     op = r['op']
@@ -888,7 +893,7 @@ def dispatch(r):
         send('androidWindow')
         while next_event(deadline-clock())!='captured': pass
         if generation!=frame: raise ValueError('stale frame')
-        return dict(frame=frame,source='androidWindow',file=str(pathlib.Path('.local/android-window.png').resolve()))
+        return dict(frame=frame,source='androidWindow',file=capture_path('android-window'))
     elif op=='screenshot' and r.get('source')=='composeWindow':
         if r.get('at',generation)!=generation: raise ValueError('stale frame')
         # The app may commit again while the window is read, as a Screen does once its
@@ -905,7 +910,7 @@ def dispatch(r):
                 continue
             if generation==frame: break
             if 'at' in r: raise ValueError('stale frame')
-        return dict(frame=frame,source='composeWindow',file=str(pathlib.Path('.local/compose-window.png').resolve()))
+        return dict(frame=frame,source='composeWindow',file=capture_path('compose-window'))
     elif op=='screenshot' and r.get('source')=='compositor':
         deadline=max(deadline,clock()+4)
         if os.getenv('ARENA_LAYOUT') or android_state:

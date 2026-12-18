@@ -172,7 +172,13 @@ fn editor_events(module:&mut compose::Peer,tag:u32,legacy:impl FnOnce()->String)
 }
 // The Compose peer's frame, as the host draws it below the screen title.
 #[cfg(not(arena))]
-const COMPOSE_FRAME:&str=".local/compose-frame.png";
+fn compose_path(name:&str)->String {
+    if std::env::var("PROBE_PRIVATE_CAPTURE").as_deref()==Ok("1") {
+        format!(".local/{name}-{}.png",std::process::id())
+    } else {
+        format!(".local/{name}.png")
+    }
+}
 #[cfg(not(arena))]
 const COMPOSE_TOP:f64=96.;
 /// Sends the Compose peer's queued view events to React, one per line.
@@ -314,7 +320,7 @@ fn paint(lines: &[String], peer: &mut Option<compose::Peer>, _android_style: Opt
             }
             #[cfg(not(arena))]
             ["composeTree", _] => {
-                let path=CString::new(COMPOSE_FRAME)?;
+                let path=CString::new(compose_path("compose-frame"))?;
                 // A stack's frame is the whole Android window, its own header in it.
                 let top=if lines.iter().any(|line|line.starts_with("androidStack\t")) {0.} else {COMPOSE_TOP};
                 if unsafe {window_image(path.as_ptr(),top)}!=1 {
@@ -719,7 +725,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             } else if action=="composeTargets" {
                                 println!("targets\t{}",host.call("targets")?);
                             } else if action=="composeCapture" {
-                                if host.call("capture .local/compose-window.png")?!="ok" {return Err("Compose capture failed".into());}
+                                if host.call(&format!("capture {}",compose_path("compose-window")))?!="ok" {return Err("Compose capture failed".into());}
                                 println!("captured");
                             } else if action=="composeEnter" || action.starts_with("composeType ") || action.starts_with("composeEdit ") {
                                 let sent=match action.strip_prefix("composeType ") {
@@ -1438,7 +1444,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let host=activity.as_mut().filter(|_|compose_enabled).ok_or("missing Compose Activity")?;
                         if host.call(&format!("mount {}",&row[12..]))?!="ok" {return Err("Compose mount failed".into());}
                         compose_events(host,&mut input)?;
-                        if !native_only && host.call(&format!("capture {COMPOSE_FRAME}"))?!="ok" {return Err("Compose frame failed".into());}
+                        if !native_only && host.call(&format!("capture {}",compose_path("compose-frame")))?!="ok" {return Err("Compose frame failed".into());}
                         // The agent sees what Compose's accessibility reports, not the React tree.
                         *row=format!("composeTree\t{}",host.call("targets")?);
                     }

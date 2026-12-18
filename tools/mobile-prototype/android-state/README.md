@@ -228,3 +228,56 @@ For each installed RN revision, counter-source.py extracts the two expression-bo
 The [replay trace](../.local/matched/android-text-kznjc_nr/counter.json) shows rejected counts 0, 2, 4 and 6. The adapter checked the actual text, editor identity and selection before and after each protected paint. UTF-16 lengths were 9, 8, 8 and 0 with collapsed carets at 9, 2, 2 and 0. [Event order](../.local/matched/android-text-kznjc_nr/trace.json) includes five visits to paired Settings. [Before](../.local/matched/android-text-kznjc_nr/before.png) and [return](../.local/matched/android-text-kznjc_nr/return.png) match byte for byte. [Normal execution](../.local/matched/android-text-5yh1q3ba/counter.json) saw no stale updates. The [keyboard and Back regression](../.local/matched/android-ime-vk9o3crb/trace.json) passed separately.
 
 Same machine, pinned app sources and JSONL timing boundary as above. The four distinct edits in [normal order](../.local/matched/android-text-5yh1q3ba/raw.jsonl) took 22.193, 7.159, 7.012 and 6.154 ms. With [forced replay](../.local/matched/android-text-kznjc_nr/raw.jsonl) they took 25.308, 12.547, 11.538 and 10.111 ms. Each case ran once per configuration. These samples do not isolate the cost of the counter check or compare Android OS performance.
+
+### Paired Settings and Arena in one phone
+
+Start a fresh isolated `pair-local` through Argo Runs. From tools/mobile-prototype run
+`bash android-state/multi-app.sh` and stop that Run afterwards. This requires this
+checkout's cached Android Studio, SDK, dependencies and the local Arena checkout.
+Uses the Java Activity peer from 8ea4a58ea in .local/line-activity because the
+current Kotlin launcher expects JSON and the Rust host speaks the older line
+protocol. The optional peer flag only affects this driver. No emulator or APK.
+
+Argo 1dd85ba48ed250626aad988ad9d94e4f1f8be156 uses the generated development
+MainActivity, React Android view managers, React Native Screens and Expo UI
+Compose on Layoutlib. A host route mounts the app's screens and supplies the
+transient Connecting message. Discovery is disabled. A disposable phone types
+a loopback address and one-time code through the Android input connection.
+The isolated owner checks the unique Android claim and the driver checks the
+waiting UI before approval. An encrypted system.info reply is required.
+The private key and app state use a private directory under the Run's home.
+A failed registration can leave a pending request. The owner fails closed.
+Start a clean isolated Run before repeating.
+
+Arena 9c9ad6c309e8f1de3b715aac35f9fa909c5b23e3 uses guest Home and the locale
+test launch option. The host supplies navigation and motion adapters, no
+remote listings or media. The driver picks the center of the visible Language
+& Region label and checks both the screen name and the accessible labels,
+then verifies Profile and Home on Back. Root Back brings the retained Argo
+task forward. The driver rejects touches on inactive windows and verifies
+the restored Compose pixels and switch state. Five round trips must emit
+22 Arena states, 82 screen callbacks and five Argo visibility cycles.
+
+Both runs use a persistent JSON Lines driver. Argo mirror mode copies the
+Android frame into the desktop surface on every commit. On-demand mode skips
+that copy and reads the Android window for explicit captures. Compare all
+named semantic trees, lifecycle logs, and 18 captures with at most two channel
+levels of rounding. The foreground app still draws through Layoutlib. These
+are host checks, with Node and a custom Fabric bridge, no system IME,
+TalkBack service, SurfaceFlinger, Hermes or device hardware validation.
+
+[Matched replay](../.local/matched/android-argo-compose-7mk53ndo/comparison.json)
+on an M5 Pro, 48 GiB, macOS 27.2.1. The same paired test identity ran
+[on demand](../.local/matched/android-argo-compose-7mk53ndo/raw.jsonl)
+and [mirrored](../.local/matched/android-argo-compose-4qvpqu3p/raw.jsonl).
+Warm switch tap to updated tree, 20 samples per mode, median and nearest-rank
+p95 in ms, was 56.37 / 65.80 and 84.77 / 92.50 respectively. Median driver
+ack was 1.97 and 5.01 ms. Arena observe through tap to observed labels was
+334.48 and 334.47 ms over five visits per mode. This includes the driver
+and IPC, excludes model inference, and includes trace writes between calls.
+One process launch to Settings each, 4778 and 3600 ms, with cached builds
+and AOT off. No OS boot phase. Shared machine load varies. One earlier run
+lost Arena on its fifth return to Home. A separate toolbar Back crash on
+late layout events from a removed Argo screen motivated the regression test.
+The comparison includes only completed runs and cannot establish reliability
+or a speed advantage over stock devices.

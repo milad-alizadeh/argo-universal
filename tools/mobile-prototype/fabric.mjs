@@ -107,7 +107,7 @@ function materialize(node, next, parent = null) {
 function emit(tag, name, payload) {
   const target = mounted.get(tag);
 
-  if (!target) throw new Error('Detached Fabric target');
+  if (!target) throw new Error(`Detached Fabric target ${name} ${tag}`);
   console.error('source Fabric event', name, tag);
   dispatch(target.handle, name, { ...payload, target: tag });
 }

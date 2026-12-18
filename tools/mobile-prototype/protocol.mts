@@ -23,7 +23,8 @@ export type Control = {
 export type Target = { name: string; timeout?: number } | { at: Pair };
 
 export type Request = { id?: number | string } & (
-  | { op: "launch"; platform: Platform; app: string; home: string; link?: string }
+  | { op: "launch"; platform: "ios"; app: string; home: string; link?: string }
+  | { op: "launch"; platform: "android"; scheme?: "light" | "dark" }
   | { op: "check"; platform: Platform }
   | { op: "inspect" }
   | ({ op: "tap" } & Target)

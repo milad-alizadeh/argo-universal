@@ -20,7 +20,13 @@ impl Peer {
     }
     #[cfg(not(arena))]
     pub fn argo_activity() -> io::Result<Self> {
-        Self::launch(Command::new("bash").arg("android-layout/argo/run.sh"))
+        // The line protocol and the JSON launcher have different wire formats.
+        let launcher = if std::env::var("PROBE_LINE_ACTIVITY").as_deref() == Ok("1") {
+            ".local/line-activity/run.sh"
+        } else {
+            "android-layout/argo/run.sh"
+        };
+        Self::launch(Command::new("bash").arg(launcher))
     }
     /// The state modules inside the Activity's own JVM.
     #[cfg(not(arena))]

@@ -314,7 +314,10 @@ const char *android_label_nodes(bool controls){
 bool arena_window_capture(void){
   if(backgrounded || !useAndroidField() || !editTask)return false;
   NSData *png=exchangeField(@"navCapture");
-  return png.length>8 && [png writeToFile:@".local/android-window.png" atomically:YES];
+  NSString *path=@".local/android-window.png";
+  if([NSProcessInfo.processInfo.environment[@"PROBE_PRIVATE_CAPTURE"] isEqualToString:@"1"])
+    path=[NSString stringWithFormat:@".local/android-window-%d.png",NSProcessInfo.processInfo.processIdentifier];
+  return png.length>8 && [png writeToFile:path atomically:YES];
 }
 const char *arena_launch_options(bool locale){
   static NSString *initial;

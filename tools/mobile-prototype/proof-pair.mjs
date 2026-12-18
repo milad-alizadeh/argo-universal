@@ -305,7 +305,7 @@ async function approve(owner, asking) {
   const reg = await asking.first;
 
   if (reg.claimedName !== claim || reg.claimedPlatform !== 'ios')
-    throw new Error('unrecognized Device');
+    throw new Error('unrecognized Device ' + JSON.stringify(reg) + ' wanted ' + claim);
   const t = now();
   await owner.client.pairing.allow.mutate({ deviceId: reg.deviceId });
   samples.push({ stage, wall_ms: now() - t });

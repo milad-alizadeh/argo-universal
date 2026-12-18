@@ -1,9 +1,11 @@
 // The simulator's agent: one request a line on stdin, one answer a line on stdout, as
 // protocol.mts defines them. Usage: node agent.mts, then for example
 //   {"op":"launch","platform":"ios","app":".../Argo.app/Argo","home":".local/ios-home"}
+//   {"op":"launch","platform":"android"}
 //   {"op":"tap","name":"Settings"}   {"op":"screenshot","path":"/tmp/a.png"}   {"op":"stop"}
 import { createInterface } from "node:readline";
 
+import { AndroidPhone, check as checkAndroid } from "./android.mts";
 import { check as checkIos, closeCompositor, IosPhone } from "./ios.mts";
 import { type Answer, centre, type Pair, type Phone, type Request } from "./protocol.mts";
 
@@ -11,7 +13,7 @@ type Result = Omit<Extract<Answer, { ok: true }>, "id" | "ms" | "ok">;
 
 async function launch(request: Extract<Request, { op: "launch" }>): Promise<Phone> {
   if (request.platform === "ios") return IosPhone.launch(request.app, request.home, request.link);
-  throw new Error("the Android host is not ported to this agent yet; see HANDOFF.md");
+  return AndroidPhone.launch(request.scheme ? { scheme: request.scheme } : {});
 }
 
 /** Where a tap or hold lands: the place given, or the middle of the named control once it is still. */
@@ -54,8 +56,7 @@ let phone: Phone | undefined;
 
 async function answer(request: Request): Promise<Result> {
   if (request.op === "check") {
-    if (request.platform !== "ios") throw new Error("the Android check is not ported yet");
-    return { report: await checkIos() };
+    return { report: request.platform === "ios" ? await checkIos() : checkAndroid() };
   }
   if (request.op === "launch") {
     await phone?.close();

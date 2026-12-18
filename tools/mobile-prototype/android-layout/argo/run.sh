@@ -44,11 +44,14 @@ PY
   inputs+=(android-state/{Readable,Proguard}.kt android-layout/navigation/UiThreadUtil.kt)
   inputs+=("$rn"/modules/core/{DeviceEventManagerModule,DefaultHardwareBackBtnHandler}.kt "$rn"/bridge/JavaScriptModule.kt "$rn"/module/annotations/ReactModule.kt)
   java=("$out"/{ReactActivity,ActivityBack}.java android-layout/activity/Build.java)
-  host=(android-layout/{GuestWindow,LayoutHost,LibraryResources,WindowBounds}.java android-layout/argo/ArgoHost.java)
-  shasum -a 256 "${inputs[@]}" "${java[@]}" "${host[@]}" android-layout/argo/run.sh > "$out/inputs"
+  host=(android-layout/{GuestWindow,LayoutHost,LibraryResources,WindowBounds}.java)
+  entry=(android-layout/Internals.kt android-layout/ArgoHost.kt)
+  shasum -a 256 "${inputs[@]}" "${java[@]}" "${host[@]}" "${entry[@]}" android-layout/argo/run.sh > "$out/inputs"
   if ! cmp -s "$out/inputs" "$out/built" || [[ ! -f "$out/ArgoHost.class" || "$lib" -nt "$out/built" ]]; then
     "$S/plugins/Kotlin/kotlinc/bin/kotlinc" -jvm-target 17 -classpath "$lib:$out/splash.jar:$out/core.jar:$sdk/android.jar" "${inputs[@]}" "${java[@]}" -d "$out/argo.jar"
     "$J/javac" -proc:none -cp "$CP" -d "$out" "${java[@]}" "${host[@]}"
+    # The host's entry, in Kotlin, against the Java above and the app's classes.
+    "$S/plugins/Kotlin/kotlinc/bin/kotlinc" -nowarn -jvm-target 17 -classpath "$CP" "${entry[@]}" -d "$out"
     cp "$out/inputs" "$out/built"
   fi
   if [[ ${PROBE_COMPOSE:-} == 1 ]]; then

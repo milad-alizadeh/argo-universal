@@ -3,8 +3,9 @@ set -eu
 umask 077
 dir="$PWD/tools/mobile-prototype/.local"
 mkdir -p "$dir"
-home=$(mktemp -d "$dir/server.XXXXXXXX")
-mkdir "$home/shipped-plugins" "$home/project"
+# One home across restarts of the Run, so the phones stay paired. Delete it to start again.
+home="$dir/server.home"
+mkdir -p "$home/shipped-plugins" "$home/project"
 echo '{"outcome":"success","released":true}' >"$home/install.json"
 echo '{"version":"1.0.0","extensions":[],"agents":[]}' >"$home/registry.json"
 printf '%s\n' "$home" >"$dir/server-path"

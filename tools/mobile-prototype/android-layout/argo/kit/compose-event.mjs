@@ -11,8 +11,14 @@ export function composeEvent(line, mounted, emit) {
 
   if (name === 'Measures') return receiveMeasures(JSON.parse(body));
 
-  // React drops a touch or a layout whose view an earlier event of the same batch removed.
-  if (/^(Touch|Layout$)/.test(name) && !mounted.has(Number(tag))) return;
+  // React drops an event whose view is gone: an earlier event of the same batch removed it, or
+  // the JS committed again while Android was still drawing the frame the event came from.
+  if (!mounted.has(Number(tag))) {
+    if (!/^(Touch|Layout(Content)?$)/.test(name))
+      console.error('source dropped event', name, tag);
+
+    return;
+  }
 
   const payload = JSON.parse(body);
 
