@@ -4,7 +4,7 @@ import type { ChangesComparison } from '../view/changes-comparison';
 import { comparisonKey } from './changes-state';
 
 // Each path marked Viewed with the fingerprint of the file as it was then; a file that has changed since no longer matches.
-export type KeptViewed = Readonly<Record<string, string>>;
+type KeptViewed = Readonly<Record<string, string>>;
 
 export interface KeptViewedStore {
   load: (
