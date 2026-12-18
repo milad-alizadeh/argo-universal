@@ -218,6 +218,8 @@ function useKeptViewedMarks({
 
     return (): void => {
       live = false;
+      // Once the comparison moves on, its marks are read again before anything is kept for it.
+      setRestoredFor(undefined);
     };
   }, [kept, sessionId, comparison, key, update]);
 

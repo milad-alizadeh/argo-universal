@@ -14,7 +14,6 @@ import {
   checkoutChanged,
   freshBigFile,
 } from '../../source/big-file-server.test.mocks';
-import { diffLinesPerPage } from '../../source/changes-source';
 
 const renders = renderCounter();
 
@@ -59,8 +58,11 @@ const mounts = (count?: RenderCount): number => count?.mounts ?? 0;
 const answered = (): Promise<void> =>
   waitFor(() => expect(bigFileWork().waiting).toBe(0), { timeout: 10_000 });
 
-// The lines the first page brings, drawn before the reader scrolls.
-const firstPageLines = diffLinesPerPage;
+/*
+ * The lines the first page brings, drawn before the reader scrolls. Written out, so the
+ * expected numbers do not follow the production constant (`diffLinesPerPage`).
+ */
+const firstPageLines = 80;
 
 async function firstPageDrawn(): Promise<void> {
   await waitFor(() => expect(diffLines()).toHaveLength(firstPageLines), {
