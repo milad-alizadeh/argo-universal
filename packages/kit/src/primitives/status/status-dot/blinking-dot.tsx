@@ -5,19 +5,22 @@ import Animated, {
   cubicBezier,
   useReducedMotion,
 } from 'react-native-reanimated';
+import { easingCurve } from '#kit/motion';
 import { cn } from '#kit/utils';
 
 const dimmedOpacity = 0.45;
 
 const blinkMilliseconds = 650;
 
+const { x1, y1, x2, y2 } = easingCurve.easeInOutQuad;
+
 type BlinkingStyle = CSSStyle<ViewStyle>;
 
-// Dims and brightens again, forever, on the ease-in-out quad a timing animation takes by default.
+// Dims and brightens again, forever.
 const blink: BlinkingStyle = {
   animationName: { from: { opacity: 1 }, to: { opacity: dimmedOpacity } },
   animationDuration: blinkMilliseconds,
-  animationTimingFunction: cubicBezier(0.45, 0, 0.55, 1),
+  animationTimingFunction: cubicBezier(x1, y1, x2, y2),
   animationIterationCount: 'infinite',
   animationDirection: 'alternate',
 };
