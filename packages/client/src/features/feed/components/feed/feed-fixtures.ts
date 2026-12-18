@@ -137,8 +137,8 @@ const cursorTexts = [
   "I'll read the previous session's history and the repo's `AGENTS.md` first.",
   'The previous session already committed a 246-line audit doc. Let me check the PR it opened.',
   [
-    'The audit is finished. I pushed it to the existing PR [#3302](https://github.com/milad-alizadeh/argo-universal/pull/3302) and updated its description.',
-    '**What was already done.** The previous session had committed `docs/research/reanimated-css-motion.md` and opened #3302, with CI green.',
+    'The audit is finished. I pushed it to the existing [pull request](https://github.com/milad-alizadeh/argo-universal/pull/3302) and updated its description.',
+    '**What was already done.** The previous session had committed `docs/research/reanimated-css-motion.md` and opened that pull request, with CI green.',
     '**Writing the styles out changed three recommendations:**',
     "- **The Frame's sliding parts stay on shared values.**\n- **The Android sheet's page slide moves to CSS keyframes.**\n- **The fader fill becomes a clipped, translated view.**",
   ].join('\n\n'),
