@@ -40,11 +40,13 @@ async function openGroupTitled(
 const openGroup = (feed: Locator): Promise<void> =>
   openGroupTitled(feed, groupTitle, (group) => group.click());
 
-// A group's rows open with it, so the command's row already shows its output.
-async function expectOpenCommand(feed: Locator): Promise<void> {
-  await expect(
-    feed.getByRole('button', { name: commandLine, exact: true }),
-  ).toHaveAttribute(expandedAttribute, 'true');
+// A group's rows stay folded when it opens; the person opens the command's row to see its output.
+async function openCommand(feed: Locator): Promise<void> {
+  const command = feed.getByRole('button', { name: commandLine, exact: true });
+
+  await expect(command).toHaveAttribute(expandedAttribute, 'false');
+  await command.click();
+  await expect(command).toHaveAttribute(expandedAttribute, 'true');
 }
 
 async function openEdit(feed: Locator): Promise<void> {
@@ -64,7 +66,7 @@ Then(
     ).toBeVisible();
     await openGroup(feed);
     await openEdit(feed);
-    await expectOpenCommand(feed);
+    await openCommand(feed);
     await expect(
       feed.getByText('Greeting check passed', { exact: true }),
     ).toBeVisible();
@@ -138,7 +140,7 @@ async function openStoppedCommand(feed: Locator): Promise<void> {
   await expect(
     feed.getByRole('button', { name: /^Edited greeting\.txt/ }),
   ).toBeVisible();
-  await expectOpenCommand(feed);
+  await openCommand(feed);
   await expect(feed.getByText('Stopped', { exact: true })).toBeVisible();
   await expect(
     feed.getByText('Greeting check passed', { exact: true }),
