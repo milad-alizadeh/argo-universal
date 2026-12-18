@@ -5,6 +5,7 @@ import {
   initialChangesState,
   markedViewed,
   refreshed,
+  restored,
   setOpen,
 } from './changes-state';
 
@@ -70,5 +71,64 @@ describe('a Viewed file that changes', () => {
 
   it('keeps the state while the file is as it was', () => {
     expect(refreshed(marked, [fileA])).toBe(marked);
+  });
+});
+
+describe('Viewed marks kept from an earlier run', () => {
+  const fingerprint = [
+    fileA.operation,
+    fileA.oldPath,
+    fileA.added,
+    fileA.removed,
+  ].join(':');
+
+  const kept = { [pathA]: fingerprint };
+
+  it('are Viewed and folded as marking them is', () => {
+    const shown = restored(
+      initialChangesState,
+      initialChangesState.comparison,
+      kept,
+    );
+
+    expect(shown.viewed).toEqual(kept);
+    expect(shown.folded).toEqual([pathA]);
+  });
+
+  it('give way to a mark made in this run', () => {
+    const made = refreshed(markedViewed(initialChangesState, pathA, true), [
+      fileA,
+    ]);
+
+    expect(
+      restored(made, made.comparison, { [pathA]: 'an older fingerprint' })
+        .viewed,
+    ).toEqual(made.viewed);
+  });
+
+  it('are not applied to another comparison', () => {
+    const release = compared(initialChangesState, {
+      kind: 'branch',
+      branch: 'release',
+    });
+
+    expect(restored(release, initialChangesState.comparison, kept)).toBe(
+      release,
+    );
+  });
+
+  it('that the file no longer matches open again when the files load', () => {
+    const shown = refreshed(
+      restored(initialChangesState, initialChangesState.comparison, kept),
+      [{ ...fileA, added: 9 }],
+    );
+
+    expect(shown.viewed).toEqual({});
+    expect(shown.folded).toEqual([]);
+  });
+
+  it('change nothing when there is nothing new to restore', () => {
+    expect(restored(marked, marked.comparison, {})).toBe(marked);
+    expect(restored(marked, marked.comparison, { [pathA]: 'x' })).toBe(marked);
   });
 });

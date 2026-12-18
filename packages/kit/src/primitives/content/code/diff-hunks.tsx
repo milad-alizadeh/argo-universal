@@ -88,7 +88,10 @@ export function useDiffLineHeight(): number {
 
 const diffHunkGap = 6;
 
-function CodeLine(props: LineProps & { height: number }): React.JSX.Element {
+// A line keeps its object as its hunk grows, so a long diff's next page or next frame of lines draws only the new ones.
+const CodeLine = memo(function CodeLine(
+  props: LineProps & { height: number },
+): React.JSX.Element {
   const { background } = lineStyles[props.line.kind];
 
   return (
@@ -101,7 +104,7 @@ function CodeLine(props: LineProps & { height: number }): React.JSX.Element {
       <LineText {...props} />
     </View>
   );
-}
+});
 
 // A hunk already drawn keeps its identity, so drawing more lines or a fold's start and end redraw only the hunk that changed.
 const DiffHunk = memo(function DiffHunk({
@@ -166,7 +169,15 @@ function firstHunks(hunks: readonly Hunk[], limit: number): readonly Hunk[] {
 function useDrawnLines(total: number): number {
   // Never fewer than the first screen, so a diff that grows within it, such as a preview shown in full, draws at once.
   const [drawn, draw] = useState(firstLines);
+  const [seen, see] = useState(total);
   const held = use(DiffLinesHeld);
+
+  // A diff drawn in full that grows, as when its next page arrives, draws a screen of the new lines at once.
+  if (total !== seen) {
+    see(total);
+
+    if (total > seen && drawn >= seen) draw(seen + firstLines);
+  }
 
   useEffect(() => {
     if (held || drawn >= total) return;

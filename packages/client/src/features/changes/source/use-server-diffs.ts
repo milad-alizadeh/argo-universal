@@ -69,6 +69,7 @@ function observeDiff(
         'data',
         'isPending',
         'isFetching',
+        'isFetchingNextPage',
         'hasNextPage',
         'error',
       ],
@@ -80,12 +81,16 @@ function observeDiff(
 
 const noPages: FileDiffPages['pages'] = [];
 
+/*
+ * Loading is a first page or a next one on its way. A Checkout change reads every loaded page again behind the ones
+ * drawn; showing that as loading flashed the list's spinner, and the file's next-page and status rows, after each Tool call.
+ */
 function diffOf(reader: DiffObserver): FileDiffPages {
   const read = reader.getCurrentResult();
 
   return {
     pages: read.data ?? noPages,
-    loading: read.isPending || read.isFetching,
+    loading: read.isPending || read.isFetchingNextPage,
     more: read.hasNextPage,
     loadError: read.error?.message,
   };
@@ -104,7 +109,8 @@ type Readers = Pick<DiffStore, 'read' | 'watch' | 'close'> & {
 function openReaders(
   connection: Connection,
   query: ChangesQuery,
-  notify: () => void,
+  // Told which file's read changed, or nothing when the open files did.
+  changed: (path?: string) => void,
 ): Readers {
   const readers = new Map<string, DiffObserver>();
   const watched = new Map<string, () => void>();
@@ -125,7 +131,10 @@ function openReaders(
 
     if (!reader || watched.has(path)) return;
 
-    watched.set(path, reader.subscribe(notify));
+    watched.set(
+      path,
+      reader.subscribe(() => changed(path)),
+    );
     reader.updateResult();
   };
 
@@ -145,12 +154,56 @@ function openReaders(
       }
 
       for (const path of paths) startWatching(path);
-      notify();
+      changed();
     },
     close() {
       for (const path of watched.keys()) stopWatching(path);
     },
   };
+}
+
+/*
+ * A page asked for while its file's loaded pages are being read again waits, and is asked for once that read ends. A
+ * page asked for when the reader is not due one is dropped, as the list asks again when it draws.
+ */
+interface PageAsker {
+  askFor: ChangesDiffReads['onLoadDiff'];
+  changed: (path?: string) => void;
+}
+
+function pageAsker(
+  query: ChangesQuery,
+  readers: () => ReadonlyMap<string, DiffObserver>,
+): PageAsker {
+  const wanted = new Map<string, number>();
+
+  const askFor = (path: string, pages: number): void => {
+    const reader = readers().get(path);
+    const current = reader?.getCurrentResult();
+
+    if (
+      !query.open ||
+      !reader ||
+      !current?.hasNextPage ||
+      current.error ||
+      current.data?.length !== pages - 1
+    )
+      wanted.delete(path);
+    else if (current.isFetching) wanted.set(path, pages);
+    else {
+      // Kept until the page lands, so a diff refresh that supersedes this read asks for it again once it ends.
+      wanted.set(path, pages);
+      void reader.fetchNextPage({ cancelRefetch: false });
+    }
+  };
+
+  const changed = (path?: string): void => {
+    const pages = path === undefined ? undefined : wanted.get(path);
+
+    if (path !== undefined && pages !== undefined) askFor(path, pages);
+  };
+
+  return { askFor, changed };
 }
 
 function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
@@ -160,7 +213,12 @@ function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
     for (const listener of listeners) listener();
   });
 
-  const { readers, ...reading } = openReaders(connection, query, notify);
+  const asker = pageAsker(query, () => readers);
+
+  const { readers, ...reading } = openReaders(connection, query, (path) => {
+    asker.changed(path);
+    notify();
+  });
 
   let entries: ReadonlyArray<readonly [string, FileDiffPages]> = [];
   let snapshot: ChangesDiffReads['diffs'] = {};
@@ -187,18 +245,7 @@ function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
 
       return snapshot;
     },
-    onLoadDiff(path: string, pages: number): void {
-      const reader = readers.get(path);
-      const current = reader?.getCurrentResult();
-
-      if (
-        query.open &&
-        current?.hasNextPage &&
-        current.data?.length === pages - 1 &&
-        !current.isFetching
-      )
-        void reader?.fetchNextPage({ cancelRefetch: false });
-    },
+    onLoadDiff: asker.askFor,
   };
 }
 

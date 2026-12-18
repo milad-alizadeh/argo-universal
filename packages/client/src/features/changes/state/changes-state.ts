@@ -94,6 +94,31 @@ const fingerprinted = (
     : { ...state, viewed: { ...state.viewed, ...marks } };
 };
 
+// Marks kept from an earlier run are Viewed and folded as marking them is. A mark made in this run wins, and one for another comparison is ignored; a kept mark the file no longer matches is cleared by `refreshed` when the files load.
+export const restored = (
+  state: ChangesState,
+  comparison: ChangesComparison,
+  viewed: Readonly<Record<string, string>>,
+): ChangesState => {
+  if (comparisonKey(comparison) !== comparisonKey(state.comparison))
+    return state;
+
+  const added = Object.keys(viewed).filter(
+    (path) => !Object.hasOwn(state.viewed, path),
+  );
+
+  if (added.length === 0) return state;
+
+  return {
+    ...state,
+    viewed: { ...viewed, ...state.viewed },
+    folded: [
+      ...state.folded,
+      ...added.filter((path) => !state.folded.includes(path)),
+    ],
+  };
+};
+
 const isStale = (state: ChangesState, file: ChangedFile): boolean => {
   const marked = state.viewed[file.path];
 

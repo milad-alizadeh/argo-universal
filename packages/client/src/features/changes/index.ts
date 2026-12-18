@@ -6,6 +6,8 @@ export { useChanges } from './use-changes';
 
 export { initialChangesState } from './state/changes-state';
 
+export { keptViewed } from './state/kept-viewed';
+
 export type { ChangesRevision } from './source/changes-source';
 
 export type { ChangesViewProps } from './view/changes-view-props';

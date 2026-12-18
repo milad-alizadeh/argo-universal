@@ -5,6 +5,7 @@ import {
   type ChangesRevision,
   type ChangesViewProps,
   initialChangesState,
+  keptViewed,
   useChanges,
 } from '#features/changes';
 import {
@@ -100,6 +101,7 @@ function useOpenChanges(
     changes: useChanges(
       { sessionId, open: useShownOpen(session), revision },
       useSessionMemory(changesMemory, sessionId),
+      keptViewed,
     ),
   };
 }
