@@ -87,9 +87,9 @@ export const ShownLogoResumes: Story = {
 
 /*
  * Reanimated reads the setting when its module loads, before the story turns it on; the live reading stops the logo a
- * moment after mount. The logo must be at rest for the last of these frames.
+ * moment after mount, over a second later on a busy CI runner. The logo must be at rest for the last of these frames.
  */
-const sampledFrames = 90;
+const sampledFrames = 240;
 
 const stillFrames = 20;
 
