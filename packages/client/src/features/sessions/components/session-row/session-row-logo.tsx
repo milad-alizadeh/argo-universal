@@ -50,9 +50,12 @@ function useLogoRotation(
   );
   useEffect(() => (): void => cancelAnimation(logoRotation), [logoRotation]);
 
+  // On web the style is recomputed in the render that stops the spin, so it must read at rest there.
   return useAnimatedStyle(
-    () => ({ transform: [{ rotate: `${logoRotation.get()}deg` }] }),
-    [logoRotation],
+    () => ({
+      transform: [{ rotate: `${spins ? logoRotation.get() : 0}deg` }],
+    }),
+    [spins, logoRotation],
   );
 }
 
