@@ -1,4 +1,0 @@
-{"op":"launch","until":{"id":"switch.follow-up-suggestions","value":"true","enabled":true}}
-{"op":"screenshot"}
-{"op":"tap","target":"switch.follow-up-suggestions","until":{"id":"switch.follow-up-suggestions","value":"false"}}
-{"op":"logs"}

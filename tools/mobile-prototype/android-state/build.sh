@@ -14,11 +14,11 @@ build() {
   inputs+=("$rn"/views/textinput/{ReactTextInputTextWatcher,ReactTextChangedEvent,SelectionWatcher,ReactTextSelectionWatcher,ReactTextInputSelectionEvent}.kt)
   local classes="$out/$app-classes"
   mkdir -p "$classes"
-  python3 android-state/keyboard-source.py "$rn/ReactRootView.java" android-state/Keyboard.java.in "$classes/Keyboard.java"
-  python3 android-state/counter-source.py "$rn/views/textinput/ReactEditText.kt" "$classes/NativeCounter.kt"
+  node android-layout/build.mts keyboard "$rn/ReactRootView.java" android-state/Keyboard.java.in "$classes/Keyboard.java"
+  node android-layout/build.mts counter "$rn/views/textinput/ReactEditText.kt" "$classes/NativeCounter.kt"
   inputs+=("$classes/NativeCounter.kt")
   local modal="$rn/views/modal"
-  python3 android-state/modal-source.py "$modal" "$classes/DialogKeys.kt"
+  node android-layout/build.mts modal "$modal" "$classes/DialogKeys.kt"
   inputs+=("$classes/DialogKeys.kt" "$modal/RequestCloseEvent.kt")
   shasum -a 256 "$modal"/ReactModalHost{Manager,View}.kt "$rn/ReactRootView.java" "$classes/Keyboard.java" "${inputs[@]}" android-state/*.kt > "$out/$app.inputs"
   if [[ ! -f "$out/$app.jar" ]] || ! cmp -s "$out/$app.inputs" "$out/$app.sha256"; then
@@ -30,4 +30,3 @@ build() {
   printf 'initial\nblur\nfocus\nbackground\nforeground\n' | "$JAVA_HOME/bin/java" -Djava.awt.headless=true -cp "$out/$app.jar:$studio/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" probe.HostKt
 }
 build argo ../../apps/universal-app
-build arena "${ARENA_ROOT:-/Users/milad/Developer/arena-mobile}"

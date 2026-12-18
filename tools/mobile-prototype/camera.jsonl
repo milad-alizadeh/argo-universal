@@ -1,9 +1,0 @@
-{"id":1,"op":"launch","until":{"id":"button.continue","enabled":true}}
-{"id":2,"op":"tap","target":"button.continue","until":{"id":"message","value":"Camera access is off"}}
-{"id":3,"op":"permission","target":"camera","state":"granted","until":{"id":"camera"}}
-{"id":"reject","op":"fixture","target":"qr","until":{"id":"message","contains":"fixture-invalid"}}
-{"id":"failure","op":"fixture","target":"failed","until":{"id":"message","contains":"fixture-unavailable"}}
-{"id":4,"op":"permission","target":"camera","state":"denied","until":{"id":"button.open-settings"}}
-{"id":5,"op":"screenshot"}
-{"id":6,"op":"permission","target":"camera","state":"undetermined","until":{"id":"button.continue"}}
-{"id":7,"op":"logs"}

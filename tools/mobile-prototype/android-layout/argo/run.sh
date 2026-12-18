@@ -29,24 +29,15 @@ if [[ ${1:-} == --compile ]]; then
   dirname "$main" > "$out/generated"
   modules=../../apps/universal-app/node_modules
   rn="$modules/react-native/ReactAndroid/src/main/java/com/facebook/react"
-  python3 android-layout/activity/back-source.py "$rn" "$out"
-  python3 - "$modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt" "$out/Wrapper.kt" <<'PY'
-from pathlib import Path
-import sys
-src,out=map(Path,sys.argv[1:])
-text=src.read_text()
-start=text.index('  override fun onBackPressed(): Boolean {')
-body=text[start:text.index('\n  }',start)+4]
-assert 'delegate.onBackPressed()' in body
-out.write_text(Path('android-layout/argo/Wrapper.kt.in').read_text().replace('    // BACK',body))
-PY
+  node android-layout/build.mts back "$rn" "$out"
+  node android-layout/build.mts wrapper "$modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt" "$out/Wrapper.kt"
   inputs=("$main" "$modules/expo-splash-screen/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt" "$out"/{Wrapper,BackSpec,ReactDelegate}.kt android-layout/argo/*.kt android-layout/activity/{Defaults,Delegate,ActivityContext}.kt)
   inputs+=(android-state/{Readable,Proguard}.kt android-layout/navigation/UiThreadUtil.kt)
   inputs+=("$rn"/modules/core/{DeviceEventManagerModule,DefaultHardwareBackBtnHandler}.kt "$rn"/bridge/JavaScriptModule.kt "$rn"/module/annotations/ReactModule.kt)
   java=("$out"/{ReactActivity,ActivityBack}.java android-layout/activity/Build.java)
   host=(android-layout/{GuestWindow,LayoutHost,LibraryResources,WindowBounds}.java)
   entry=(android-layout/Internals.kt android-layout/ArgoHost.kt)
-  shasum -a 256 "${inputs[@]}" "${java[@]}" "${host[@]}" "${entry[@]}" android-layout/argo/run.sh > "$out/inputs"
+  shasum -a 256 "${inputs[@]}" "${java[@]}" "${host[@]}" "${entry[@]}" android-layout/argo/run.sh android-layout/build.mts > "$out/inputs"
   if ! cmp -s "$out/inputs" "$out/built" || [[ ! -f "$out/ArgoHost.class" || "$lib" -nt "$out/built" ]]; then
     "$S/plugins/Kotlin/kotlinc/bin/kotlinc" -jvm-target 17 -classpath "$lib:$out/splash.jar:$out/core.jar:$sdk/android.jar" "${inputs[@]}" "${java[@]}" -d "$out/argo.jar"
     "$J/javac" -proc:none -cp "$CP" -d "$out" "${java[@]}" "${host[@]}"

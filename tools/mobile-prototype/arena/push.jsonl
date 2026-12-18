@@ -1,5 +1,0 @@
-{"op":"launch","until":{"id":"button.homescreen-searchboxbutton","enabled":true}}
-{"op":"push","target":"language","until":{"id":"button.backbutton","enabled":true}}
-{"op":"screenshot"}
-{"op":"tap","target":"button.backbutton","until":{"id":"button.homescreen-searchboxbutton","enabled":true}}
-{"op":"logs"}

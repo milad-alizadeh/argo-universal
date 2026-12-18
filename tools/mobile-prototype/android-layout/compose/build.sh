@@ -29,9 +29,9 @@ if [[ -z $core ]]; then
 fi
 [[ -n $core ]] || { echo "No built expo-modules-core $version in the local Gradle cache" >&2; exit 1; }
 mkdir -p "$out/classes"
-if [[ ! -f $out/libs || $(cat "$out/libs") != "${ui[0]} $core" || $core -nt $out/libs || android-layout/compose/libs.py -nt $out/libs || ${ui[0]} -nt $out/libs ]]; then
+if [[ ! -f $out/libs || $(cat "$out/libs") != "${ui[0]} $core" || $core -nt $out/libs || android-layout/build.mts -nt $out/libs || ${ui[0]} -nt $out/libs ]]; then
   rm -rf "$out/jars" "$out/r" "$out/res"
-  python3 android-layout/compose/libs.py "$out" "${ui[0]}" "$core" "$(bash android-layout/screens/build.sh --res)"
+  node android-layout/build.mts libs "$out" "${ui[0]}" "$core" "$(bash android-layout/screens/build.sh --res)"
   "$JAVA_HOME/bin/javac" -nowarn -d "$out/classes" $(find "$out/r" -name R.java)
   echo "${ui[0]} $core" > "$out/libs"
 fi
