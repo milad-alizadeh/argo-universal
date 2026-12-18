@@ -6,7 +6,11 @@ import Animated, {
   useReducedMotion,
 } from 'react-native-reanimated';
 import { Icon, useIconSize } from '#primitives/content/icon';
-import { motionDuration, quarterTurnDegrees } from '../../../motion';
+import {
+  easingCurve,
+  motionDuration,
+  quarterTurnDegrees,
+} from '../../../motion';
 import {
   iosChevronScale,
   nativeChevronBoxShare,
@@ -95,8 +99,8 @@ function Turning({
   );
 }
 
-// Ease-in-out quad, the curve a timing animation takes by default.
-const turnEasing = cubicBezier(0.45, 0, 0.55, 1);
+const { x1, y1, x2, y2 } = easingCurve.easeInOutQuad;
+const turnEasing = cubicBezier(x1, y1, x2, y2);
 
 function useTurn(open: boolean): CSSStyle<ViewStyle> {
   const reducedMotion = useReducedMotion();
