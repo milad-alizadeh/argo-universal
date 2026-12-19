@@ -9,6 +9,44 @@
       "name": "expo",
       "command": "pnpm generate:plugin-kit && EXPO_PUBLIC_STORYBOOK_WS_PORT=$ARGO_PORT_9 ARGO_EXPO_PORT=$PORT pnpm --filter @repo/universal-app dev",
       "app": { "kind": "expo", "root": "apps/universal-app" }
-    }
+    },
+    {
+      "name": "ios-prototype",
+      "env": {
+        "APP_VARIANT": "development",
+        "EXPO_NO_DOTENV": "1",
+        "EXPO_NO_TELEMETRY": "1",
+        "EXPO_PUBLIC_ARGO_PAIR_LINK": "0"
+      },
+      "command": "pnpm generate:plugin-kit && env -u EXPO_PUBLIC_ARGO_SERVER_URL EXPO_NO_DOTENV=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_ARGO_PAIR_LINK=0 APP_VARIANT=development pnpm --filter @repo/universal-app exec expo start --dev-client --localhost --port $PORT",
+      "app": { "kind": "expo", "root": "apps/universal-app" }
+    },
+    {
+      "name": "ios-capture",
+      "env": {
+        "APP_VARIANT": "development",
+        "EXPO_NO_DOTENV": "1",
+        "EXPO_NO_TELEMETRY": "1",
+        "EXPO_PUBLIC_ARGO_PAIR_LINK": "0"
+      },
+      "command": "pnpm generate:plugin-kit && env -u EXPO_PUBLIC_ARGO_SERVER_URL EXPO_NO_DOTENV=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_ARGO_PAIR_LINK=0 EXPO_PUBLIC_STORYBOOK_WS_PORT=$ARGO_PORT_8 APP_VARIANT=development pnpm --filter @repo/universal-app exec expo start --dev-client --max-workers 1 --localhost --port $PORT",
+      "app": { "kind": "expo", "root": "apps/universal-app" }
+    },
+    {
+      "name": "glass-control",
+      "env": {
+        "APP_VARIANT": "development",
+        "EXPO_NO_DOTENV": "1",
+        "EXPO_NO_TELEMETRY": "1",
+        "EXPO_PUBLIC_ARGO_PAIR_LINK": "0"
+      },
+      "command": "pnpm generate:plugin-kit && cd apps/universal-app && env -u EXPO_PUBLIC_ARGO_SERVER_URL EXPO_NO_DOTENV=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_ARGO_PAIR_LINK=0 APP_VARIANT=development node ../../tools/ios-prototype/glass-control.mjs start --dev-client --localhost --port $PORT",
+      "app": { "kind": "expo", "root": "apps/universal-app" }
+    },
+    {
+      "name": "pair-appearance",
+      "command": "bash tools/mobile-prototype/server.sh --appearance"
+    },
+    { "name": "pair-local", "command": "bash tools/mobile-prototype/server.sh" }
   ]
 }

@@ -1,0 +1,80 @@
+package com.facebook.react.views.modal
+
+// Host contracts for the installed dialog key and dispatcher callbacks.
+private class KeyEvent(val action: Int) {
+    companion object {
+        const val ACTION_UP = 1
+        const val KEYCODE_BACK = 4
+        const val KEYCODE_ESCAPE = 111
+    }
+}
+private interface DialogInterface {
+    interface OnKeyListener {
+        fun onKey(dialog: DialogInterface, keyCode: Int, event: KeyEvent): Boolean
+    }
+}
+private abstract class OnBackPressedCallback(val enabled: Boolean) {
+    abstract fun handleOnBackPressed()
+}
+private class Dialog : DialogInterface {
+    lateinit var keys: DialogInterface.OnKeyListener
+    lateinit var back: OnBackPressedCallback
+    val onBackPressedDispatcher get() = this
+    fun addCallback(owner: Dialog, callback: OnBackPressedCallback) {
+        check(owner === this && callback.enabled)
+        back = callback
+    }
+    fun setOnKeyListener(value: DialogInterface.OnKeyListener) { keys = value }
+}
+private interface Activity { fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean }
+private class ReactContext(val currentActivity: Activity? = null)
+private object UIManagerHelper {
+    fun getSurfaceId(context: ReactContext) = 1
+}
+
+private class ReactModalHostView(val id: Int) {
+    val context: Any = ReactContext()
+    val newDialog = Dialog()
+    var onRequestCloseListener: OnRequestCloseListener? = null
+    private var event: RequestCloseEvent? = null
+    fun dispatchEvent(next: RequestCloseEvent) {
+        check(event == null && next.viewTag == id && next.surfaceId == 1)
+        next.getEventData()
+        event = next
+    }
+    // INTERFACE
+    init {
+        val reactContext = context as ReactContext
+        val view = this
+        val dispatcher = this
+        // MANAGER
+        // LISTENERS
+    }
+    fun press(kind: String): String {
+        check(event == null)
+        if (kind == "dispatcher") newDialog.back.handleOnBackPressed()
+        else {
+            val code = when (kind) {
+                "back" -> KeyEvent.KEYCODE_BACK
+                "escape" -> KeyEvent.KEYCODE_ESCAPE
+                else -> error("Unsupported key")
+            }
+            check(!newDialog.keys.onKey(newDialog,code,KeyEvent(0)) && event==null)
+            check(newDialog.keys.onKey(newDialog,code,KeyEvent(KeyEvent.ACTION_UP)))
+        }
+        val result=checkNotNull(event)
+        event=null
+        return "${result.getEventName()} ${result.surfaceId} ${result.viewTag}"
+    }
+}
+
+class DialogKeys {
+    private var view: ReactModalHostView? = null
+    fun handle(command: String): String {
+        val (_, raw, kind) = command.split(" ")
+        val tag=raw.toInt()
+        require(tag>0)
+        val target=view?.takeIf { it.id==tag } ?: ReactModalHostView(tag).also { view=it }
+        return target.press(kind).also { System.err.println("source ReactModalHostView $kind $it") }
+    }
+}

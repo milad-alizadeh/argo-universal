@@ -28,6 +28,9 @@
     ".roo/**",
     ".windsurf/**",
     // Vendored upstream code in upstream style; anti-slop/UPSTREAM.md says how to update it.
-    "tooling/oxlint/anti-slop/**"
+    "tooling/oxlint/anti-slop/**",
+    // A throwaway prototype (tools/mobile-prototype/HANDOFF.md). Its .mjs files were never linted;
+    // this keeps its .mts files the same until the person decides whether the prototype stays.
+    "tools/mobile-prototype/**"
   ]
 }
