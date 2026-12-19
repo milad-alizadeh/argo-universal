@@ -55,13 +55,17 @@ Every instance launched `arena_mobile_app-dev.app` in its own home directory and
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2 | 2 / 2 | 2,228 MiB (2.2 GiB) | 1,083 MiB | 1,688 MiB | 58.8% | 2.9 s | 57.4 s / 57.4 s | 68.0 s | 9.1 -> 18.1 |
 | 5 | 4 / 5* | 5,463 MiB (5.3 GiB) | 1,081 MiB | 4,761 MiB | 137.8% | 3.4 s | 57.2 s / 58.3 s | 69.2 s | 19.3 -> 22.3 |
+| 5 (rerun, Dec 19) | 3 / 5** | 4,658 MiB (4.5 GiB) | 920 MiB | 8,223 MiB | 49.1% | 4.1 s | 39.6 s / 41.0 s | 54.8 s | 17.4 -> 12.5 |
 | 10 | 10 / 10 | 10,998 MiB (10.7 GiB) | 1,094 MiB | 8,329 MiB | 268.2% | 2.7 s | 72.0 s / 73.2 s | 86.3 s | 19.5 -> 40.3 |
-| 15 | Deferred** | est. ~16.5 GiB | ~1,094 MiB | - | - | - | - | - | host load stayed 25 to 38 |
+| 10 (repeat, Dec 19) | 8 / 10*** | 11,051 MiB (10.8 GiB) | 1,100 MiB | 9,470 MiB | 99.7% | 2.0 s | 47.7 s / 48.2 s | 69.5 s | 11.4 -> 15.0 |
+| 15 (Dec 19) | 12 / 15**** | 16,603 MiB (16.2 GiB) | 1,103 MiB | 9,395 MiB | 253.4% | 5.3 s | 115.3 s / 123.4 s | 147.9 s | 16.4 -> 36.7 |
 
 Notes:
-- `*` At N = 5, instance 0 tapped `Search` once right after scrolling while `UIScrollView` deceleration was still settling and timed out waiting for `RCTUITextField`. The harness now waits longer after scrolling and retries the `Search` tap up to 3 times. The N = 5 table row comes from the run before that change. N = 10 ran with the change and passed 10 / 10, but N = 5 has not been re-run.
-- `**` N = 15 was not run because shared-Mac 1-minute load stayed between 25 and 38 from other agents after N = 10, above the `< 20` guardrail.
-- Memory scales linearly at ~1.09 GiB per instance with one shared 60 MiB `composite` process. Ten parallel instances took 10.7 GiB total, less than a single real Simulator (12.2 GiB).
+- `*` At N = 5 (Dec 18), instance 0 tapped `Search` once right after scrolling while `UIScrollView` deceleration was still settling and timed out waiting for `RCTUITextField`. The harness now waits longer after scrolling and retries the `Search` tap up to 3 times.
+- `**` At N = 5 (Dec 19 rerun after Search fix), all 5/5 opened `Search`, but instances 1 and 4 failed with `type failed (typedOk=true)` (input returned `ok` but `jordan` was not yet reflected in controls after 400 ms).
+- `***` At N = 10 (Dec 19 repeat), all 10/10 launched, scrolled, opened Search, typed `jordan`, and captured screenshots; instances 4 and 5 failed at the final step (`Cancel button not found`).
+- `****` At N = 15 (Dec 19, 2 a.m. quiet window), all 15/15 launched and scrolled; 12/15 completed the full flow and 3/15 (instances 4, 7, 13) failed with `Search button not found`. Total footprint was 16.2 GiB (1,103 MiB/instance + 63 MiB compositor), still less than half of 3 real Simulators (33.4 GiB), while simultaneous Metro bundle fetches pushed median time to interactive to 115.3 s.
+- Memory scales linearly at ~1.08 to 1.10 GiB per instance with one shared ~55 to 63 MiB `composite` process. Fifteen parallel instances took 16.2 GiB total, and ten took 10.7 to 10.8 GiB (less than a single real Simulator at 12.2 GiB).
 - Two host bugs in `ios-layout/App.swift` had to be fixed to boot `arena_mobile_app-dev.app`: `delegateType()` now checks `<executable>.debug.dylib` for Xcode `ENABLE_DEBUG_DYLIB=YES` builds, and `runApp(_:)` clears `UIApplication.shared.delegate` around `-[UIApplication _run]` so `didFinishLaunchingWithOptions:` does not run twice and crash Firebase.
 
 ### Decision: Go
