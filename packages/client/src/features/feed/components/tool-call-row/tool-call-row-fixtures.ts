@@ -35,6 +35,16 @@ export const commandWithRawOutput = {
   initialOpen: true,
 } satisfies ToolCallRowProps;
 
+// A Read whose file came only as raw output, as Codex reports it, with no content blocks.
+export const readWithRawOutput = {
+  row: {
+    ...completedRead,
+    content: [],
+    rawOutput: { content: 'hello world\nsecond line\n' },
+  },
+  initialOpen: true,
+} satisfies ToolCallRowProps;
+
 // A Read that failed after it drew content: its body is the content, not the details.
 export const failedRead = {
   row: { ...completedRead, status: 'failed' },

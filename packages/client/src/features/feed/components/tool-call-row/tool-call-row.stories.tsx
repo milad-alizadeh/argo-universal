@@ -7,6 +7,7 @@ import {
   leasedArgoOperation,
   mcpDetails,
   rawToolCall,
+  readWithRawOutput,
   runningToolCall,
   toolCallWithoutOutput,
 } from './tool-call-row-fixtures';
@@ -44,6 +45,9 @@ export const Completed: Story = { args: completedToolCall };
 export const RunningCommand: Story = {
   args: { ...commandWithoutOutput, initialOpen: true },
 };
+
+// A Read whose file came only as raw output: the file itself, under its name.
+export const RawFile: Story = { args: readWithRawOutput };
 
 // An MCP call with no content blocks: its arguments and result as labelled fields.
 export const RawInputAndOutput: Story = { args: rawToolCall };

@@ -65,7 +65,7 @@ interface ToolTextProps {
   fileName?: string;
 }
 
-function ToolText({ text, fileName }: ToolTextProps): React.JSX.Element {
+export function ToolText({ text, fileName }: ToolTextProps): React.JSX.Element {
   // The file's name titles the block and, by its extension, decides the highlighting.
   return (
     <FeedCodeBlock
