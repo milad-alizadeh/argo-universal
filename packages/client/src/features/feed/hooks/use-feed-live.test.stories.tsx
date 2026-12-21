@@ -281,3 +281,28 @@ export const LoadsOlderHistoryIntoTheSameWindow: Story = {
     });
   },
 };
+
+// A short Feed sits at its start, so the list asks for older rows on every change; with none to read, "Loading earlier" never shows.
+export const AsksForOlderRowsWithNoneLeftAndNeverShowsLoading: Story = {
+  play: async ({ mount }) => {
+    const fixture = feedLiveFixture();
+    const loadingDrawn: boolean[] = [];
+    const hold = fixture.hold;
+    fixture.hold = (feed): void => {
+      loadingDrawn.push(feed.loadingOlder);
+      hold(feed);
+    };
+
+    await mount(<FeedLivePreview fixture={fixture} />);
+    await waitFor(() => expect(fixture.held()?.revision).toBe(newest.revision));
+    await expect(fixture.held()?.hasOlder).toBe(false);
+
+    await fixture.held()?.loadOlder();
+    await nextFrames();
+
+    // Whether the pending read reaches a draw depends on how React Query batches its notices, so the read itself is what must not start.
+    await expect(fixture.queryClient.getMutationCache().getAll()).toEqual([]);
+    await expect(loadingDrawn).not.toContain(true);
+    await expect(fixture.server.pageReads).toEqual([]);
+  },
+};
