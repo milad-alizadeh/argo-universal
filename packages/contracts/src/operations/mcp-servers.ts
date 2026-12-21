@@ -5,10 +5,11 @@ import { McpServerProject, McpSignInRow } from './mcp-sign-ins';
 
 /*
  * One MCP server the Server owns (ADR-0065). `env` names the environment variables a command is given; a value is
- * never read back, because it lives in the OS secret store (ADR-0051).
+ * never read back, because it lives in the OS secret store (ADR-0051). The OAuth client this Server Device registered
+ * is the Server's own business and stays there (#2622).
  */
 export const McpServer = z.strictObject({
-  ...mcpServerColumns.omit({ args: true, env: true }).shape,
+  ...mcpServerColumns.omit({ args: true, env: true, oauthClient: true }).shape,
   args: z.array(z.string()),
   env: z.array(z.string()),
 });

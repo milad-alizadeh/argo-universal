@@ -6,6 +6,8 @@ export {
 
 export type { McpNetwork } from './mcp-client';
 
+export { connectMcpServer } from './mcp-connect';
+
 export { McpSecrets } from './mcp-secrets';
 
 export {

@@ -1,0 +1,241 @@
+import { randomUUID } from 'node:crypto';
+import type { McpServer, McpSignIn } from '@repo/contracts/operations';
+import type { Database } from '@repo/db';
+import type { KeptToken } from '../plugins';
+import type { WriterActorRef } from '../storage';
+import type { ManagedMcpServers } from './managed-mcp';
+import {
+  authorizeUrl,
+  discoverAuthorizationServer,
+  exchangeCode,
+  registerClient,
+  verifiedIdentity,
+  type AuthorizationMetadata,
+} from './mcp-oauth';
+import { McpOAuthExchange, redirectUri } from './mcp-oauth-exchange';
+import {
+  KeepMcpOAuthClientJob,
+  KeepMcpOAuthSignInJob,
+  readMcpOAuthClient,
+  type McpOAuthClient,
+} from './mcp-oauth-store';
+import { readMcpSignIns, requireMcpSignIn } from './mcp-sign-ins';
+import { requireMcpServer, writeMcpJob } from './mcp-store';
+
+export type McpConnectDeps = {
+  database: () => Database;
+  databaseWriter: WriterActorRef;
+  mcpServers: ManagedMcpServers;
+};
+
+export type McpConnectRequest = {
+  serverId: string;
+  label: string;
+  signInId?: string;
+};
+
+/*
+ * One browser sign-in to a managed MCP server, which Argo owns from end to end (ADR-0065): it discovers how the server
+ * signs people in, registers its own public client on this Server Device, opens the owner's browser, takes the code
+ * back on the loopback callback and keeps the tokens in the OS secret store. The sign-in it answers with grants no
+ * Project anything; a Project selects it afterwards.
+ */
+export async function connectMcpServer(
+  deps: McpConnectDeps,
+  request: McpConnectRequest,
+): Promise<string> {
+  const { mcpServers } = deps;
+  const fetch = mcpServers.network.fetch ?? globalThis.fetch;
+  const server = requireMcpServer(deps.database(), request.serverId);
+  const metadata = await discoverAuthorizationServer(fetch, endpointOf(server));
+  const client = await clientFor(deps, server.id, metadata);
+
+  const token = await authorized({
+    fetch,
+    metadata,
+    client,
+    open: mcpServers.network.openBrowser,
+    limitMs: mcpServers.network.consentLimitMs,
+  });
+
+  return keeping(deps, request, {
+    token,
+    identity: await verifiedIdentity(fetch, metadata, token.access),
+  });
+}
+
+type Authorizing = {
+  fetch: typeof globalThis.fetch;
+  metadata: AuthorizationMetadata;
+  client: McpOAuthClient;
+  // How the owner's browser is opened; the real opener when a test does not play it (#2622).
+  open?: (url: string) => Promise<void>;
+  limitMs?: number;
+};
+
+/*
+ * The browser half: the loopback callback is bound before the browser opens, so the redirect can never arrive before
+ * Argo is listening, and the port is let go however the sign-in ends.
+ */
+async function authorized({
+  fetch,
+  metadata,
+  client,
+  open,
+  limitMs,
+}: Authorizing): Promise<KeptToken> {
+  const exchange = new McpOAuthExchange(open, limitMs);
+
+  try {
+    const started = await exchange.start();
+
+    const finished = await exchange.finish(
+      authorizeUrl(metadata, { ...started, clientId: client.clientId }),
+    );
+
+    return await exchangeCode(fetch, metadata, {
+      ...finished,
+      clientId: client.clientId,
+      redirectUri: started.redirectUri,
+    });
+  } finally {
+    await exchange.close();
+  }
+}
+
+type Authorization = { token: KeptToken; identity: string | null };
+
+// What the authorization became: the sign-in it belongs to, holding the tokens Argo now keeps for it.
+async function keeping(
+  deps: McpConnectDeps,
+  request: McpConnectRequest,
+  { token, identity }: Authorization,
+): Promise<string> {
+  const kept = signInFor(deps.database(), request, identity);
+
+  await writeMcpJob(
+    deps.databaseWriter,
+    new KeepMcpOAuthSignInJob(
+      {
+        id: kept.id,
+        serverId: request.serverId,
+        label: kept.label,
+        identity,
+      },
+      kept.existing,
+    ),
+  );
+
+  await deps.mcpServers.tokens.keep(kept.id, token);
+  // The server's connections are dropped, so the next call opens one under the token this sign-in holds now.
+  deps.mcpServers.forget(request.serverId);
+
+  return kept.id;
+}
+
+const endpointOf = (server: McpServer): string => {
+  if (server.kind === 'https' && server.url !== null) return server.url;
+
+  throw new Error(
+    `MCP server ${server.name} has no HTTPS endpoint to sign in to.`,
+  );
+};
+
+/*
+ * The client this Server Device registered for this server, or a new one registered now. One registered against
+ * another authorization server than the one answering today is registered again: it would not be accepted there.
+ */
+async function clientFor(
+  { database, databaseWriter, mcpServers }: McpConnectDeps,
+  serverId: string,
+  metadata: AuthorizationMetadata,
+): Promise<McpOAuthClient> {
+  const kept = readMcpOAuthClient(database(), serverId);
+
+  if (
+    kept &&
+    kept.issuer === metadata.issuer &&
+    kept.tokenEndpoint === metadata.token_endpoint
+  )
+    return kept;
+
+  const clientId = await registerClient(
+    mcpServers.network.fetch ?? globalThis.fetch,
+    metadata,
+    redirectUri,
+  );
+
+  const client = {
+    clientId,
+    issuer: metadata.issuer,
+    tokenEndpoint: metadata.token_endpoint,
+  };
+
+  await writeMcpJob(
+    databaseWriter,
+    new KeepMcpOAuthClientJob(serverId, client),
+  );
+
+  return client;
+}
+
+type KeptSignIn = { id: string; label: string; existing: boolean };
+
+/*
+ * Which sign-in this authorization is: ADR-0065's identity rule, decided here alone.
+ *
+ * A verified identity that matches a sign-in the server already has restores that sign-in, keeping its label and every
+ * Project selection of it. A verified identity that contradicts the sign-in the person asked to connect again is
+ * refused rather than taken over. When the authorization server confirms no stable identity, as Sentry's does not, a
+ * fresh authorization becomes a new sign-in, and only a sign-in the person named by id is connected again in place.
+ */
+function signInFor(
+  database: Database,
+  { serverId, label, signInId }: McpConnectRequest,
+  identity: string | null,
+): KeptSignIn {
+  const same = identityHeldBy(database, serverId, identity);
+
+  if (signInId !== undefined)
+    return named(requireMcpSignIn(database, serverId, signInId), {
+      identity,
+      same,
+    });
+
+  return same
+    ? { id: same.id, label: same.label, existing: true }
+    : { id: randomUUID(), label, existing: false };
+}
+
+// The sign-in this server already records the verified identity against, if one does.
+const identityHeldBy = (
+  database: Database,
+  serverId: string,
+  identity: string | null,
+): McpSignIn | undefined =>
+  identity === null
+    ? undefined
+    : readMcpSignIns(database, serverId).find(
+        (signIn) => signIn.identity === identity,
+      );
+
+type Verified = { identity: string | null; same: McpSignIn | undefined };
+
+/*
+ * The sign-in the person asked to connect again. Two verified facts refuse it: this account is not the one the sign-in
+ * records, or this account is already a sign-in of its own. Either way Argo refuses rather than giving one identity two
+ * sign-ins, or one sign-in two identities.
+ */
+const named = (signIn: McpSignIn, { identity, same }: Verified): KeptSignIn => {
+  const otherAccount =
+    identity !== null &&
+    signIn.identity !== null &&
+    signIn.identity !== identity;
+
+  if (otherAccount || (same !== undefined && same.id !== signIn.id))
+    throw new Error(
+      'That sign-in belongs to someone else at this server; connect this account as its own sign-in instead.',
+    );
+
+  return { id: signIn.id, label: signIn.label, existing: true };
+};

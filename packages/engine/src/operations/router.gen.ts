@@ -1094,6 +1094,30 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      listWellKnown: authenticatedAppProcedure
+        .input(operations['mcp.listWellKnown'].params)
+        .output(operations['mcp.listWellKnown'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.listWellKnown',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      connect: authenticatedAppProcedure
+        .input(operations['mcp.connect'].params)
+        .output(operations['mcp.connect'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.connect',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
     }),
     server: router({
       listPaired: publicProcedure

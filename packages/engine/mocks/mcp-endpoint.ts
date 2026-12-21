@@ -49,6 +49,11 @@ type EndpointOptions = {
   answer?: (call: McpEndpointCall) => CallToolResult;
   // The only credential the endpoint accepts; any other is refused as the vendor refuses an invalid token.
   requireToken?: string;
+  /*
+   * Paths the endpoint answers itself before its MCP transport sees them, as a vendor serving its own OAuth endpoints
+   * beside its MCP endpoint does (#2622). It answers true for a path it took.
+   */
+  routes?: (incoming: IncomingMessage, outgoing: ServerResponse) => boolean;
 };
 
 const answered = (call: McpEndpointCall): CallToolResult => ({
@@ -72,28 +77,37 @@ export async function mcpEndpoint(
   const requests: McpEndpointFixture['requests'] = [];
 
   const port = await httpsServer((incoming, outgoing) => {
+    // A path the vendor's own OAuth endpoints answer is not a request to its MCP endpoint, and is not recorded as one.
+    if (options.routes?.(incoming, outgoing)) return;
+
     requests.push({ authorization: incoming.headers.authorization });
-
-    if (options.redirectTo !== undefined) {
-      outgoing.writeHead(307, { location: options.redirectTo });
-      outgoing.end();
-
-      return;
-    }
-
-    if (refused(options, incoming.headers.authorization)) {
-      outgoing.writeHead(401, { 'content-type': 'application/json' });
-      outgoing.end(JSON.stringify({ error: 'invalid_token' }));
-
-      return;
-    }
-
-    void readBody(incoming).then((body) =>
-      answerRequest({ incoming, outgoing, body, calls, options }),
-    );
+    served({ incoming, outgoing, calls, options });
   });
 
   return { url: `https://localhost:${port}/mcp`, calls, requests };
+}
+
+type Serving = Omit<Answering, 'body'>;
+
+// What the endpoint itself answers: a vendor that moved, a credential it refuses, or the MCP transport.
+function served({ incoming, outgoing, calls, options }: Serving): void {
+  if (options.redirectTo !== undefined) {
+    outgoing.writeHead(307, { location: options.redirectTo });
+    outgoing.end();
+
+    return;
+  }
+
+  if (refused(options, incoming.headers.authorization)) {
+    outgoing.writeHead(401, { 'content-type': 'application/json' });
+    outgoing.end(JSON.stringify({ error: 'invalid_token' }));
+
+    return;
+  }
+
+  void readBody(incoming).then((body) =>
+    answerRequest({ incoming, outgoing, body, calls, options }),
+  );
 }
 
 const refused = (

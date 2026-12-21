@@ -28,6 +28,12 @@ export const mcpServer = snakeCase.table('mcp_server', {
   env: text({ mode: 'json' })
     .notNull()
     .default(sql`'[]'`),
+  /*
+   * The public OAuth client this Server Device registered with the server's authorization server, and where that
+   * authorization server answers (#2622). It carries no secret, so it is configuration rather than a Secret
+   * (ADR-0051); the tokens it obtains are Secrets and live in the OS secret store. Null until a Connect registers one.
+   */
+  oauthClient: text({ mode: 'json' }),
   createdAt: timestamp(),
 });
 

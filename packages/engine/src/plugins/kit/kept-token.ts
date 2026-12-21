@@ -32,13 +32,13 @@ export const expiresAtMsOf = (
   expiresIn === undefined ? undefined : Date.now() + expiresIn * msPerSecond;
 
 // A token that never runs out is kept as the bare string, as it was before refresh tokens; anything more as JSON.
-const secretOf = (token: KeptToken): string =>
+export const secretOf = (token: KeptToken): string =>
   token.refresh === undefined && token.expiresAtMs === undefined
     ? token.access
     : JSON.stringify(token);
 
 // A secret written as JSON; anything else, a secret from before refresh tokens included, is the bare access token.
-function tokenFromSecret(secret: string): KeptToken {
+export function tokenFromSecret(secret: string): KeptToken {
   try {
     const parsed = KeptToken.safeParse(JSON.parse(secret));
 
@@ -57,7 +57,10 @@ const runOut = (expiresAtMs: number | undefined): boolean =>
   expiresAtMs !== undefined && Date.now() >= expiresAtMs - marginMs;
 
 // The refresh token, when the access token has run out and there is one to spend.
-const dueRefresh = ({ refresh, expiresAtMs }: KeptToken): string | null =>
+export const dueRefresh = ({
+  refresh,
+  expiresAtMs,
+}: KeptToken): string | null =>
   refresh !== undefined && runOut(expiresAtMs) ? refresh : null;
 
 type Secrets = Pick<Argo['secrets'], 'get' | 'set' | 'delete'>;

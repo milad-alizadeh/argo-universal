@@ -9,8 +9,16 @@ import { productName } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 import type { EnabledMcpServer } from './mcp-store';
 
-// How the Server reaches an MCP endpoint; tests give it a fetch that trusts their fixture certificate.
-export type McpNetwork = { fetch?: typeof globalThis.fetch };
+/*
+ * How the Server reaches an MCP endpoint and the authorization server beside it, and how it opens the owner's browser
+ * for a Connect (#2622). Tests give it a fetch that trusts their fixture certificate and a browser they play themselves.
+ */
+export type McpNetwork = {
+  fetch?: typeof globalThis.fetch;
+  openBrowser?: (url: string) => Promise<void>;
+  // How long the person has in the browser before the sign-in is given up and the callback port let go.
+  consentLimitMs?: number;
+};
 
 /*
  * The Secret to present, read again for every request the endpoint is sent, so the sign-in the Project selected

@@ -27,7 +27,13 @@ const Names = z.array(z.string());
 
 type ServerColumns = typeof mcpServer.$inferSelect;
 
-const serverOf = ({ args, env, ...row }: ServerColumns): McpServer => ({
+// The OAuth client this Server Device registered is the Server's own and is read where a sign-in needs it (#2622).
+const serverOf = ({
+  args,
+  env,
+  oauthClient: _oauthClient,
+  ...row
+}: ServerColumns): McpServer => ({
   ...row,
   args: Names.parse(args),
   env: Names.parse(env),

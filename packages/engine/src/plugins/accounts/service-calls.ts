@@ -1,8 +1,8 @@
-import { CapabilityRefusal } from '../access/capability-refusal';
 import type { PluginRequest, PluginValue } from '../protocol/runtime';
 import type { PluginCall } from '../services/plugin-calls';
 import { allowAccountHeader } from '../services/plugin-fetch';
 import type { PluginAccounts } from './plugin-accounts';
+import { serverDeviceOnly } from './server-device';
 
 type AccountRequest = Extract<PluginRequest, { api: 'accounts' }>;
 
@@ -58,8 +58,7 @@ export async function oauthCall(
   call.resources.assertOpen();
   const input = request.call;
 
-  if (!mayRun(call, input))
-    throw new CapabilityRefusal('OAuth must run on the Server Device');
+  serverDeviceOnly(mayRun(call, input));
 
   return runOAuth(call, input);
 }

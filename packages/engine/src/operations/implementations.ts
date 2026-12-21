@@ -2,6 +2,7 @@ import type { SessionListCompactOutput } from '@repo/contracts';
 import type { operations, OperationId } from '@repo/contracts/operations';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import type { z } from 'zod';
+import type { RpcIdentity } from '../rpc';
 import type { NativeStartRequest, SessionOperationCall } from '../sessions';
 import { createAgentAccessOperations } from './agent-access';
 import { createAgentAccountOperations } from './agent-account';
@@ -10,6 +11,7 @@ import { createAppOperations } from './app';
 import { createChartOperations } from './chart';
 import { createConversationOperations } from './conversation';
 import { createDiagramOperations } from './diagram';
+import { createMcpOAuthOperations } from './mcp-oauth';
 import { createMcpServerOperations } from './mcp-servers';
 import { createMcpSignInOperations } from './mcp-sign-ins';
 import type { NativeStartId, StartedWork } from './native-start';
@@ -61,11 +63,19 @@ export const answer = <Result>(result: Result): RunAnswer<Result> => ({
 
 export type PlainOperationId = Exclude<OperationId, NativeStartId>;
 
+/*
+ * What an Operation may be given beside its params: the Connection that is waiting on it, and the Device that
+ * Connection proved. `mcp.connect` reads the Device, because a browser sign-in is refused anywhere but the Server
+ * Device; only an App may run a person-only Operation, so only an App's run ever carries one.
+ */
 export type PlainImplementations = {
   [Id in PlainOperationId]: (
     params: ParamsById[Id],
-    ...connection: Id extends 'session.queue' | 'conversation.start'
-      ? [connectionSignal?: AbortSignal]
+    ...connection: Id extends
+      | 'session.queue'
+      | 'conversation.start'
+      | 'mcp.connect'
+      ? [connectionSignal?: AbortSignal, identity?: RpcIdentity]
       : []
   ) => Promise<ResultsById[Id]>;
 };
@@ -108,6 +118,7 @@ export function createImplementations(
     ...createChartOperations(deps.chartPreview),
     ...createMcpServerOperations(deps),
     ...createMcpSignInOperations(deps),
+    ...createMcpOAuthOperations(deps),
     ...createNotificationOperations(deps.notifications),
     ...sessionImplementations(deps.sessions),
     ...createPluginOperations(deps.plugins, deps.sessions),
