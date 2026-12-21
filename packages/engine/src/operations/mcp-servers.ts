@@ -5,12 +5,12 @@ import type {
   McpServer,
   McpServerDefinition,
 } from '@repo/contracts/operations';
-import type { Database } from '@repo/db';
 import {
   isArgoMcpServer,
   productCompatibility,
   productName,
 } from '@repo/contracts/product-identity';
+import type { Database } from '@repo/db';
 import {
   AddMcpServerJob,
   readMcpSignIns,
@@ -71,10 +71,12 @@ function serverOperations({
      */
     'mcp.update': async ({ id, ...change }) => {
       const existing = requireMcpServer(database, id);
+
       const definition = requireServerDefinition({
         ...definitionOf(existing),
         ...change,
       });
+
       requireFreeName(readMcpServers(database), definition.name, id);
 
       const replaced = reachedElsewhere(existing, definition);
@@ -268,21 +270,14 @@ function requireFreeName(servers: McpServer[], name: string, id: string): void {
  * part of what a local command's approval shows, so changing them is the same kind of change, and so is changing
  * which kind of server this is at all.
  */
-const reachedElsewhere = (
-  before: McpServer,
-  after: McpServerWrite,
-): boolean => destinationOf(before) !== destinationOf(after);
+const reachedElsewhere = (before: McpServer, after: McpServerWrite): boolean =>
+  destinationOf(before) !== destinationOf(after);
 
 // Everything about a server but its name: where it is, and what the person approved to reach it there.
 const destinationOf = (server: McpServerWrite): string =>
   server.kind === 'https'
     ? JSON.stringify(['https', server.url])
-    : JSON.stringify([
-        'command',
-        server.command,
-        server.args,
-        server.env,
-      ]);
+    : JSON.stringify(['command', server.command, server.args, server.env]);
 
 function requireProjectServer(
   servers: McpProjectServer[],

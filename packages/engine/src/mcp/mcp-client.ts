@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { mcpRejections } from './mcp-rejections';
 import type { EnabledHttpsMcpServer } from './mcp-store';
 
-const accepted = mcpRejections('MCP server answers');
+const { accepted } = mcpRejections('MCP server answers');
 
 /*
  * How the Server reaches an MCP endpoint and the authorization server beside it, and how it opens the owner's browser
@@ -61,13 +61,10 @@ export async function openMcpEndpoint(
 ): Promise<McpEndpoint> {
   const client = new Client(clientInfo);
 
-  const transport = new StreamableHTTPClientTransport(
-    new URL(server.url),
-    {
-      redirectPolicy: 'same-origin',
-      fetch: authorizing(network.fetch ?? globalThis.fetch, credential),
-    },
-  );
+  const transport = new StreamableHTTPClientTransport(new URL(server.url), {
+    redirectPolicy: 'same-origin',
+    fetch: authorizing(network.fetch ?? globalThis.fetch, credential),
+  });
 
   await client.connect(transport);
 

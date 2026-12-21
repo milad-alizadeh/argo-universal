@@ -19,8 +19,9 @@ import {
   readMcpOAuthClient,
   type McpOAuthClient,
 } from './mcp-oauth-store';
+import { writeMcpJob } from './mcp-server-jobs';
 import { readMcpSignIns, requireMcpSignIn } from './mcp-sign-ins';
-import { requireMcpServer, writeMcpJob } from './mcp-store';
+import { requireMcpServer } from './mcp-store';
 
 export type McpConnectDeps = {
   database: () => Database;
@@ -176,7 +177,11 @@ async function clientFor(
   )
     return kept;
 
-  const clientId = await registerClient(mcpServers.fetch(), metadata, redirectUri);
+  const clientId = await registerClient(
+    mcpServers.fetch(),
+    metadata,
+    redirectUri,
+  );
 
   const client = {
     clientId,

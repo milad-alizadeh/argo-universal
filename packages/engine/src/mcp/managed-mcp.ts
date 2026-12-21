@@ -1,9 +1,7 @@
-import { join } from 'node:path';
-import {
-  mcpBrokerCommand,
-  type McpBrokerCall,
-  type McpBrokerResult,
-  type McpBrokerTools,
+import type {
+  McpBrokerCall,
+  McpBrokerResult,
+  McpBrokerTools,
 } from '@repo/contracts/mcp/broker';
 import type {
   McpProjectServer,
@@ -12,13 +10,19 @@ import type {
   McpServerRow,
   McpServerSignIns,
 } from '@repo/contracts/operations';
-import { productCompatibility } from '@repo/contracts/product-identity';
 import type { Database } from '@repo/db';
+import type { KeptToken } from '../plugins';
 import {
   openMcpEndpoint,
   type McpEndpoint,
   type McpNetwork,
 } from './mcp-client';
+import {
+  mcpBrokerEntry,
+  unsupportedByAgent,
+  type ManagedMcpEntry,
+  type ManagedMcpRequest,
+} from './mcp-opening';
 import { openMcpProcess } from './mcp-process';
 import { reasonOf } from './mcp-reason';
 import type { McpSecrets } from './mcp-secrets';
@@ -36,40 +40,9 @@ import {
   type McpReads,
 } from './mcp-store';
 import { mcpTokens, type McpTokens } from './mcp-tokens';
-import type { KeptToken } from '../plugins';
 
 // Who is asking: the Session whose token the broker presented, and so which Project's grants apply.
 export type McpCaller = { sessionId: string; projectId: string };
-
-/*
- * What the ACP resources hand over for one Session's opening. `brokerToken` is the Session's broker-scoped token,
- * which reaches the brokered MCP procedures and no Operation, so Agent access off can broker without handing the
- * Agent anything that access governs; `takesMcpServers` is false for an Agent whose adapter drops the list
- * altogether, which is then reported rather than given servers it cannot start.
- */
-export type ManagedMcpRequest = {
-  sessionId: string;
-  projectId: string;
-  agentId: string;
-  // The Session's Checkout, which its local MCP processes run in (ADR-0065).
-  cwd: string;
-  environment: { home: string; cliDirectory: string };
-  brokerToken: () => string;
-  takesMcpServers: boolean;
-};
-
-/*
- * One stdio MCP server entry, as the ACP resources pass it to the Agent. The shape is ACP's own stdio server; the
- * ACP translator owns that type, so this module names it for itself (Spec 0011).
- */
-export type ManagedMcpEntry = {
-  name: string;
-  command: string;
-  args: string[];
-  env: { name: string; value: string }[];
-};
-
-const { environment } = productCompatibility;
 
 export class ManagedMcpServers {
   private readonly endpoints = new Set<HeldEndpoint>();
@@ -138,7 +111,8 @@ export class ManagedMcpServers {
     this.checkouts.set(request.sessionId, request.cwd);
 
     if (!request.takesMcpServers) {
-      for (const server of enabled) this.unsupported(server, request.agentId);
+      for (const server of enabled)
+        this.failures.set(server.id, unsupportedByAgent(request.agentId));
 
       return [];
     }
@@ -148,28 +122,8 @@ export class ManagedMcpServers {
       new Map(enabled.map(({ id, signInId }) => [id, signInId])),
     );
 
-    return enabled.map((server) => this.entry(server, request));
+    return enabled.map((server) => mcpBrokerEntry(server, request));
   };
-  private entry(
-    server: EnabledMcpServer,
-    { environment: access, brokerToken }: ManagedMcpRequest,
-  ): ManagedMcpEntry {
-    return {
-      name: server.name,
-      command: join(access.cliDirectory, productCompatibility.command),
-      args: [mcpBrokerCommand, server.id],
-      env: [
-        { name: environment.home, value: access.home },
-        { name: environment.token, value: brokerToken() },
-      ],
-    };
-  }
-  private unsupported(server: EnabledMcpServer, agentId: string): void {
-    this.failures.set(
-      server.id,
-      `${agentId} cannot use an MCP server ${productCompatibility.mcpServer} manages.`,
-    );
-  }
   // The last failure Argo could confirm for a server, which Settings reports beside it.
   public readonly failure = (serverId: string): string | null =>
     this.failures.get(serverId) ?? null;

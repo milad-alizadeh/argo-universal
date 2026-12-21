@@ -1,9 +1,9 @@
 import { productName } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 import { expiresAtMsOf, KeptToken, type Refreshed } from '../plugins';
-import { bodyOf, mcpRejections } from './mcp-rejections';
+import { mcpRejections } from './mcp-rejections';
 
-const accepted = mcpRejections('MCP authorization server answers');
+const { body } = mcpRejections('MCP authorization server answers');
 
 /*
  * What Argo needs from one MCP server's authorization server. Sentry serves this on the MCP endpoint's own origin
@@ -41,8 +41,9 @@ export async function discoverAuthorizationServer(
       `${new URL(endpoint).host} does not say how to sign in (${reply.status}).`,
     );
 
-  return accepted(
-    AuthorizationMetadata.safeParse(await bodyOf(reply)),
+  return body(
+    AuthorizationMetadata,
+    reply,
     `${new URL(endpoint).host} does not say how to sign in in a way ${productName} understands.`,
   );
 }
@@ -93,9 +94,12 @@ export async function registerClient(
       `${new URL(metadata.issuer).host} refused to register ${productName} (${reply.status}).`,
     );
 
-  return accepted(
-    Registered.safeParse(await bodyOf(reply)),
-    `${new URL(metadata.issuer).host} registered ${productName} without saying which client it is.`,
+  return (
+    await body(
+      Registered,
+      reply,
+      `${new URL(metadata.issuer).host} registered ${productName} without saying which client it is.`,
+    )
   ).client_id;
 }
 
@@ -174,8 +178,9 @@ export async function exchangeCode(
     );
 
   return keptFrom(
-    accepted(
-      TokenAnswer.safeParse(await bodyOf(reply)),
+    await body(
+      TokenAnswer,
+      reply,
       `${new URL(metadata.issuer).host} answered the sign-in without a token ${productName} can present.`,
     ),
   );
@@ -209,8 +214,9 @@ export async function refreshAccess(
 
   if (reply.ok)
     return keptFrom(
-      accepted(
-        TokenAnswer.safeParse(await bodyOf(reply)),
+      await body(
+        TokenAnswer,
+        reply,
         `${new URL(client.tokenEndpoint).host} answered the refresh without a token ${productName} can present.`,
       ),
     );
@@ -254,5 +260,5 @@ export async function verifiedIdentity(
 
   if (reply?.ok !== true) throw new Error(unnameable);
 
-  return accepted(Identity.safeParse(await bodyOf(reply)), unnameable).sub;
+  return (await body(Identity, reply, unnameable)).sub;
 }

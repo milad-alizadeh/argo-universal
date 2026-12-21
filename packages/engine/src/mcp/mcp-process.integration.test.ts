@@ -19,6 +19,12 @@ import { mcpSecretService } from './mcp-secrets';
 
 type AcpHost = Awaited<ReturnType<typeof startAcpEngine>>;
 
+// The one variable name the fixture command reports, which a Secret is kept and cleared under.
+const fixtureValue = 'FIXTURE_VALUE';
+
+// What the person sets behind that name, which only the process may ever see.
+const vendorKey = 'the-vendor-key';
+
 const commandEntry = fileURLToPath(
   new URL('../../mocks/mcp-command-fixture.mjs', import.meta.url),
 );
@@ -159,11 +165,11 @@ it("starts a Session's own process in its Checkout with the configured environme
  */
 it('hands the Agent a broker entry carrying none of the command’s configured environment', async () => {
   const { host, openings } = await recordedHost();
-  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+  const serverId = await addCommandServer(host, { env: [fixtureValue] });
 
   await host.caller.mcp.setSecret({
     id: serverId,
-    name: 'FIXTURE_VALUE',
+    name: fixtureValue,
     value: 'given',
   });
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
@@ -184,7 +190,7 @@ it('hands the Agent a broker entry carrying none of the command’s configured e
 
   // Not the value, and not the name it is kept under either: the entry says nothing about what the command is given.
   expect(JSON.stringify(entry)).not.toContain('given');
-  expect(JSON.stringify(entry)).not.toContain('FIXTURE_VALUE');
+  expect(JSON.stringify(entry)).not.toContain(fixtureValue);
   expect(JSON.stringify(entry)).not.toContain(commandEntry);
   await closeTestSession(host, created);
 }, 30_000);
@@ -193,12 +199,12 @@ it('gives the process the environment values the person set for it', async () =>
   const { host, openings } = await recordedHost();
 
   const serverId = await addCommandServer(host, {
-    env: ['FIXTURE_VALUE', 'FIXTURE_OTHER'],
+    env: [fixtureValue, 'FIXTURE_OTHER'],
   });
 
   await host.caller.mcp.setSecret({
     id: serverId,
-    name: 'FIXTURE_VALUE',
+    name: fixtureValue,
     value: 'given',
   });
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
@@ -229,7 +235,7 @@ it('keeps Argo’s own token and home out of the process, having had both itself
   });
 
   const { host, openings } = await recordedHost();
-  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+  const serverId = await addCommandServer(host, { env: [fixtureValue] });
 
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
@@ -345,12 +351,12 @@ it('leaves the Session and its other servers usable when a command cannot start'
 
 it('drops the grants, the Secrets and the running process when the command changes', async () => {
   const { host, openings, secrets } = await recordedHost();
-  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+  const serverId = await addCommandServer(host, { env: [fixtureValue] });
   const account = `${serverId}/FIXTURE_VALUE`;
 
   await host.caller.mcp.setSecret({
     id: serverId,
-    name: 'FIXTURE_VALUE',
+    name: fixtureValue,
     value: 'given',
   });
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
@@ -443,13 +449,13 @@ it('gives the command a Secret the person set, and answers nobody its value', as
   const { host, openings, secrets } = await recordedHost();
 
   const serverId = await addCommandServer(host, {
-    env: ['FIXTURE_VALUE', 'FIXTURE_OTHER'],
+    env: [fixtureValue, 'FIXTURE_OTHER'],
   });
 
   const answered = await host.caller.mcp.setSecret({
     id: serverId,
-    name: 'FIXTURE_VALUE',
-    value: 'the-vendor-key',
+    name: fixtureValue,
+    value: vendorKey,
   });
 
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
@@ -458,21 +464,21 @@ it('gives the command a Secret the person set, and answers nobody its value', as
   const caller = await brokerCaller(host, openingAt(openings, 0));
 
   expect(await reportFrom(caller, serverId)).toMatchObject({
-    value: 'the-vendor-key',
+    value: vendorKey,
     other: null,
   });
 
   // It is kept where Secrets live, under this server's own name for it, and said nowhere else.
   expect(await secrets.get(mcpSecretService, `${serverId}/FIXTURE_VALUE`)).toBe(
-    'the-vendor-key',
+    vendorKey,
   );
-  expect(JSON.stringify(answered)).not.toContain('the-vendor-key');
+  expect(JSON.stringify(answered)).not.toContain(vendorKey);
   expect(
-    JSON.stringify(await host.caller.mcp.listForProject({ projectId: 'project-1' })),
-  ).not.toContain('the-vendor-key');
-  expect(JSON.stringify(openingAt(openings, 0))).not.toContain(
-    'the-vendor-key',
-  );
+    JSON.stringify(
+      await host.caller.mcp.listForProject({ projectId: 'project-1' }),
+    ),
+  ).not.toContain(vendorKey);
+  expect(JSON.stringify(openingAt(openings, 0))).not.toContain(vendorKey);
   await closeTestSession(host, created);
 }, 30_000);
 
@@ -482,12 +488,12 @@ it('gives the command a Secret the person set, and answers nobody its value', as
  */
 it('clears a Secret the person set, and starts the next process without it', async () => {
   const { host, openings, secrets } = await recordedHost();
-  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+  const serverId = await addCommandServer(host, { env: [fixtureValue] });
 
   await host.caller.mcp.setSecret({
     id: serverId,
-    name: 'FIXTURE_VALUE',
-    value: 'the-vendor-key',
+    name: fixtureValue,
+    value: vendorKey,
   });
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
@@ -495,10 +501,10 @@ it('clears a Secret the person set, and starts the next process without it', asy
   const caller = await brokerCaller(host, openingAt(openings, 0));
 
   expect(await reportFrom(caller, serverId)).toMatchObject({
-    value: 'the-vendor-key',
+    value: vendorKey,
   });
 
-  await host.caller.mcp.setSecret({ id: serverId, name: 'FIXTURE_VALUE' });
+  await host.caller.mcp.setSecret({ id: serverId, name: fixtureValue });
 
   expect(await reportFrom(caller, serverId)).toMatchObject({ value: null });
   expect(
@@ -510,7 +516,7 @@ it('clears a Secret the person set, and starts the next process without it', asy
 // A value kept under a name the command is never given would sit on this computer unread and unaccounted for.
 it('refuses a name the server was not configured with', async () => {
   const { host, secrets } = await recordedHost();
-  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+  const serverId = await addCommandServer(host, { env: [fixtureValue] });
 
   await expect(
     host.caller.mcp.setSecret({

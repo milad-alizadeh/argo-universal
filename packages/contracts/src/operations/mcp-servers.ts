@@ -14,13 +14,18 @@ const serverIdentity = mcpServerColumns.pick({
 }).shape;
 
 // How Argo reaches it, and what each way needs: an endpoint to broker, or the command to run with its environment.
-const httpsServer = { kind: z.literal('https'), url: z.url() } as const;
+const httpsServer = {
+  ...serverIdentity,
+  kind: z.literal('https'),
+  url: z.url(),
+} as const;
 
 /*
  * `env` names the environment variables the command is given; a value is never read back, because it lives in the OS
  * secret store (ADR-0051).
  */
 const commandServer = {
+  ...serverIdentity,
   kind: z.literal('command'),
   command: z.string().min(1),
   args: z.array(z.string()),
@@ -32,20 +37,10 @@ const commandServer = {
  * no reader has to re-derive "an HTTPS server with a URL" or "a command with a command" and throw when it is not
  * (Prickles T1: model invalid states out of existence).
  */
-const serverOfEitherKind = <Extra extends z.ZodRawShape>(
-  extra: Extra,
-): z.ZodDiscriminatedUnion<
-  [
-    z.ZodObject<typeof serverIdentity & typeof httpsServer & Extra>,
-    z.ZodObject<typeof serverIdentity & typeof commandServer & Extra>,
-  ]
-> =>
-  z.discriminatedUnion('kind', [
-    z.strictObject({ ...serverIdentity, ...httpsServer, ...extra }),
-    z.strictObject({ ...serverIdentity, ...commandServer, ...extra }),
-  ]);
-
-export const McpServer = serverOfEitherKind({});
+export const McpServer = z.discriminatedUnion('kind', [
+  z.strictObject(httpsServer),
+  z.strictObject(commandServer),
+]);
 
 export type McpServer = z.infer<typeof McpServer>;
 
@@ -54,26 +49,36 @@ export type HttpsMcpServer = Extract<McpServer, { kind: 'https' }>;
 
 export type CommandMcpServer = Extract<McpServer, { kind: 'command' }>;
 
-// A configured server as Settings reads it: its sign-ins, where it is enabled, and the last failure Argo could confirm.
-export const McpServerRow = serverOfEitherKind({
+// What Settings reads beside each server: its sign-ins, where it is enabled, and the last failure Argo could confirm.
+const settingsReads = {
   signIns: z.array(McpSignInRow),
   projects: z.array(McpServerProject),
   failure: z.string().nullable(),
-});
+} as const;
+
+export const McpServerRow = z.discriminatedUnion('kind', [
+  z.strictObject({ ...httpsServer, ...settingsReads }),
+  z.strictObject({ ...commandServer, ...settingsReads }),
+]);
 
 export type McpServerRow = z.infer<typeof McpServerRow>;
 
 /*
- * A configured server as one Project reads it: whether that Project enabled it, and which sign-in it selected. The
+ * What one Project reads beside each server: whether that Project enabled it, and which sign-in it selected. The
  * label travels with the server so the App draws the two together (#2619).
  */
-export const McpProjectServer = serverOfEitherKind({
+const projectReads = {
   signIns: z.array(McpSignInRow),
   enabled: z.boolean(),
   signInId: z.string().nullable(),
   signInLabel: z.string().nullable(),
   failure: z.string().nullable(),
-});
+} as const;
+
+export const McpProjectServer = z.discriminatedUnion('kind', [
+  z.strictObject({ ...httpsServer, ...projectReads }),
+  z.strictObject({ ...commandServer, ...projectReads }),
+]);
 
 export type McpProjectServer = z.infer<typeof McpProjectServer>;
 

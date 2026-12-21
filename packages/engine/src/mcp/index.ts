@@ -1,8 +1,6 @@
-export {
-  ManagedMcpServers,
-  type ManagedMcpEntry,
-  type ManagedMcpRequest,
-} from './managed-mcp';
+export { ManagedMcpServers } from './managed-mcp';
+
+export type { ManagedMcpEntry, ManagedMcpRequest } from './mcp-opening';
 
 export type { McpNetwork } from './mcp-client';
 
@@ -22,16 +20,19 @@ export {
 export { createMcpBrokerRouter } from './router';
 
 export {
+  readGrantedMcpServer,
+  readMcpServers,
+  findMcpServer,
+  requireMcpServer,
+} from './mcp-store';
+
+export {
   AddMcpServerJob,
   ChangeMcpServerJob,
   DisableMcpServerJob,
   EnableMcpServerJob,
-  readGrantedMcpServer,
-  readMcpServers,
   RemoveMcpServerJob,
-  findMcpServer,
-  requireMcpServer,
   SelectMcpSignInJob,
   writeMcpJob,
   type McpServerWrite,
-} from './mcp-store';
+} from './mcp-server-jobs';
