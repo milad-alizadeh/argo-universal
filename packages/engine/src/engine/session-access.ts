@@ -5,12 +5,13 @@ import {
   type SessionProcessAccess,
   type UsageLimitsStorage,
 } from '../agents';
-import { ManagedMcpServers } from '../mcp';
+import { ManagedMcpServers, McpSecrets } from '../mcp';
 import {
   argoToolsGraceMs,
   SessionTokens,
   sessionLaunchPolicy,
 } from '../operations';
+import { osSecretStore } from '../plugins';
 import { readTodoList } from '../todo-list';
 import type { EngineInput, EngineContext } from './setup.machine';
 
@@ -22,13 +23,23 @@ type AccessServices = Pick<
 export function sessionAccessServices(
   input: Pick<
     EngineInput,
-    'acp' | 'home' | 'cliEntry' | 'argoToolsGraceMs' | 'mcpNetwork'
+    | 'acp'
+    | 'home'
+    | 'cliEntry'
+    | 'argoToolsGraceMs'
+    | 'mcpNetwork'
+    | 'secretStore'
   >,
   database: () => Database,
   write: UsageLimitsStorage['write'],
 ): AccessServices {
   const sessionTokens = tokensFor(input);
-  const mcpServers = new ManagedMcpServers(database, input.mcpNetwork ?? {});
+
+  const mcpServers = new ManagedMcpServers(
+    database,
+    new McpSecrets(input.secretStore ?? osSecretStore),
+    input.mcpNetwork ?? {},
+  );
 
   const sessionAccess =
     input.acp?.sessionAccess ??

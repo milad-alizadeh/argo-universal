@@ -39,6 +39,7 @@ type AcpScenario = ScriptedScenario & { autoExit?: boolean } & Partial<
       | 'terminalSpawner'
       | 'simulatorPorts'
       | 'mcpNetwork'
+      | 'secretStore'
     >
   > &
   Pick<
@@ -166,6 +167,8 @@ const engineOptions = (
   };
 
   if (scenario.fetchAgents) options.fetchAgents = scenario.fetchAgents;
+
+  if (scenario.secretStore) options.secretStore = scenario.secretStore;
 
   return options;
 };

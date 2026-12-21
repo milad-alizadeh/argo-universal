@@ -5,7 +5,12 @@ import type {
   McpServerRow,
 } from '@repo/contracts/operations';
 import type { Database } from '@repo/db';
-import { mcpServer, project, projectMcpServer } from '@repo/db/schema';
+import {
+  mcpServer,
+  mcpSignIn,
+  project,
+  projectMcpServer,
+} from '@repo/db/schema';
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import {
@@ -14,6 +19,7 @@ import {
   type WriterActorRef,
   type WriterJob,
 } from '../storage';
+import { readMcpSignIns } from './mcp-sign-ins';
 
 // JSON columns are text the Server validates on read (`packages/db/src/schema.ts`).
 const Names = z.array(z.string());
@@ -62,9 +68,11 @@ function readMcpServerProjects(
       projectId: projectMcpServer.projectId,
       projectName: project.name,
       signInId: projectMcpServer.signInId,
+      signInLabel: mcpSignIn.label,
     })
     .from(projectMcpServer)
     .innerJoin(project, eq(project.id, projectMcpServer.projectId))
+    .leftJoin(mcpSignIn, eq(mcpSignIn.id, projectMcpServer.signInId))
     .where(eq(projectMcpServer.serverId, serverId))
     .orderBy(asc(project.name))
     .all();
@@ -78,6 +86,7 @@ export const withProjects = (
   server: McpServer,
 ): McpServerRow => ({
   ...server,
+  signIns: readMcpSignIns(database, server.id),
   projects: readMcpServerProjects(database, server.id),
   failure: failure(server.id),
 });
@@ -90,19 +99,30 @@ export function readProjectMcpServers(
 ): McpProjectServer[] {
   const enabled = new Map(
     database
-      .select()
+      .select({
+        serverId: projectMcpServer.serverId,
+        signInId: projectMcpServer.signInId,
+        signInLabel: mcpSignIn.label,
+      })
       .from(projectMcpServer)
+      .leftJoin(mcpSignIn, eq(mcpSignIn.id, projectMcpServer.signInId))
       .where(eq(projectMcpServer.projectId, projectId))
       .all()
-      .map((row) => [row.serverId, row.signInId] as const),
+      .map(({ serverId, ...selection }) => [serverId, selection] as const),
   );
 
-  return readMcpServers(database).map((server) => ({
-    ...server,
-    enabled: enabled.has(server.id),
-    signInId: enabled.get(server.id) ?? null,
-    failure: failure(server.id),
-  }));
+  return readMcpServers(database).map((server) => {
+    const selection = enabled.get(server.id);
+
+    return {
+      ...server,
+      signIns: readMcpSignIns(database, server.id),
+      enabled: selection !== undefined,
+      signInId: selection?.signInId ?? null,
+      signInLabel: selection?.signInLabel ?? null,
+      failure: failure(server.id),
+    };
+  });
 }
 
 // What a Session's broker may reach: the servers its Project has enabled, with the sign-in that Project selected.
@@ -181,8 +201,9 @@ const columnsOf = (
 });
 
 /*
- * A changed endpoint or command inherits no Project grant (ADR-0065): the rows go with the change, in one
- * transaction, so no Session can call the new destination under the old grant.
+ * A changed endpoint or command inherits neither Project grant nor Secret (ADR-0065): the grant rows and the
+ * sign-ins go with the change, in one transaction, so no Session can call the new destination under the old grant
+ * or with the old identity. The Secrets themselves are deleted from the OS secret store beside this write.
  */
 export class ChangeMcpServerJob implements WriterJob {
   public constructor(
@@ -200,11 +221,14 @@ export class ChangeMcpServerJob implements WriterJob {
       .where(eq(mcpServer.id, this.id))
       .run();
 
-    if (this.dropsGrants)
-      transaction
-        .delete(projectMcpServer)
-        .where(eq(projectMcpServer.serverId, this.id))
-        .run();
+    if (!this.dropsGrants) return;
+
+    transaction
+      .delete(projectMcpServer)
+      .where(eq(projectMcpServer.serverId, this.id))
+      .run();
+
+    transaction.delete(mcpSignIn).where(eq(mcpSignIn.serverId, this.id)).run();
   }
 }
 

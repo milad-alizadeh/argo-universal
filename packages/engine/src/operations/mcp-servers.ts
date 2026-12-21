@@ -7,6 +7,7 @@ import {
 } from '@repo/contracts/product-identity';
 import {
   AddMcpServerJob,
+  readMcpSignIns,
   ChangeMcpServerJob,
   DisableMcpServerJob,
   EnableMcpServerJob,
@@ -56,23 +57,30 @@ function serverOperations({
 
       return mcpServers.row(id);
     },
+    /*
+     * A server pointed somewhere else inherits neither Project grant nor Secret (ADR-0065): the sign-ins go with the
+     * grants in one transaction, and their Secrets leave the OS secret store with them.
+     */
     'mcp.update': async ({ id, ...change }) => {
       const existing = requireMcpServer(database, id);
       const definition = checked({ ...existing, ...change });
+      const dropsGrants = reachedElsewhere(existing, definition);
+      const dropped = dropsGrants ? readMcpSignIns(database, id) : [];
 
-      const job = new ChangeMcpServerJob(
-        id,
-        definition,
-        reachedElsewhere(existing, definition),
+      await writeMcpJob(
+        databaseWriter,
+        new ChangeMcpServerJob(id, definition, dropsGrants),
       );
 
-      await writeMcpJob(databaseWriter, job);
+      await mcpServers.secrets.forget(dropped.map(({ id: signIn }) => signIn));
       mcpServers.forget(id);
 
       return mcpServers.row(id);
     },
     'mcp.remove': async ({ id }) => {
+      const dropped = readMcpSignIns(database, id);
       await writeMcpJob(databaseWriter, new RemoveMcpServerJob(id));
+      await mcpServers.secrets.forget(dropped.map(({ id: signIn }) => signIn));
       mcpServers.forget(id);
 
       return {};

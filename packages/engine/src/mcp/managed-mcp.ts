@@ -16,6 +16,8 @@ import {
   type McpEndpoint,
   type McpNetwork,
 } from './mcp-client';
+import type { McpSecrets } from './mcp-secrets';
+import { readMcpSignIns } from './mcp-sign-ins';
 import {
   readEnabledMcpServers,
   readGrantedMcpServer,
@@ -60,6 +62,7 @@ export class ManagedMcpServers {
   private readonly failures = new Map<string, string>();
   public constructor(
     private readonly database: () => Database,
+    public readonly secrets: McpSecrets,
     private readonly network: McpNetwork = {},
   ) {}
   /*
@@ -146,15 +149,23 @@ export class ManagedMcpServers {
    * blocks the next call at once; requests already sent may have taken effect (ADR-0065).
    */
   private require(caller: McpCaller, serverId: string): EnabledMcpServer {
-    const server = readGrantedMcpServer(
-      this.database(),
-      caller.projectId,
-      serverId,
-    );
+    const database = this.database();
+    const server = readGrantedMcpServer(database, caller.projectId, serverId);
 
-    if (server) return server;
-    this.endpoints.delete(serverId);
-    throw new Error(`This Project cannot use MCP server ${serverId}`);
+    if (!server) {
+      this.forget(serverId);
+      throw new Error(`This Project cannot use MCP server ${serverId}`);
+    }
+
+    if (
+      server.signInId === null &&
+      readMcpSignIns(database, serverId).length > 0
+    )
+      throw new Error(
+        `MCP server ${server.name} needs a sign-in this Project selects.`,
+      );
+
+    return server;
   }
   private async reach<T>(
     server: EnabledMcpServer,
@@ -166,28 +177,57 @@ export class ManagedMcpServers {
 
       return answer;
     } catch (cause) {
-      this.endpoints.delete(server.id);
+      this.endpoints.delete(connectionKey(server));
       const failure = `MCP server ${server.name} failed: ${reasonOf(cause)}`;
       this.failures.set(server.id, failure);
       throw new Error(failure, { cause });
     }
   }
+  /*
+   * One connection per server and sign-in: two Projects may select different identities for the same server, and
+   * neither may ever be answered over the other's connection (ADR-0065).
+   */
   private endpoint(server: EnabledMcpServer): Promise<McpEndpoint> {
-    const held = this.endpoints.get(server.id);
+    const key = connectionKey(server);
+    const held = this.endpoints.get(key);
 
     if (held) return held;
 
-    const opening = openMcpEndpoint(server, this.network);
-    this.endpoints.set(server.id, opening);
+    const opening = openMcpEndpoint(server, this.network, () =>
+      this.credential(server),
+    );
+
+    this.endpoints.set(key, opening);
 
     return opening;
   }
-  // A changed endpoint or a removed server drops the connection Argo held to it; the next call opens the new one.
+  /*
+   * Read for every request the endpoint is sent, so the token the Project's sign-in holds now is the one presented.
+   * A sign-in with nothing kept fails this server alone, leaving the Session and its other tools usable (ADR-0065).
+   */
+  private async credential(server: EnabledMcpServer): Promise<string | null> {
+    if (server.signInId === null) return null;
+
+    const token = await this.secrets.read(server.signInId);
+
+    if (token !== null) return token;
+
+    throw new Error(
+      `MCP server ${server.name} has no saved token for the sign-in this Project selected.`,
+    );
+  }
+  /*
+   * A changed endpoint, a removed server or a Project's new choice of sign-in drops every connection Argo held to
+   * that server, whichever sign-in it was opened under; the next call opens the one that is current.
+   */
   public readonly forget = (serverId: string): void => {
-    const held = this.endpoints.get(serverId);
-    this.endpoints.delete(serverId);
     this.failures.delete(serverId);
-    void held?.then((endpoint) => endpoint.close()).catch(() => {});
+
+    for (const [key, held] of this.endpoints)
+      if (serverOfKey(key) === serverId) {
+        this.endpoints.delete(key);
+        void held.then((endpoint) => endpoint.close()).catch(() => {});
+      }
   };
   public async close(): Promise<void> {
     const held = [...this.endpoints.values()];
@@ -199,6 +239,11 @@ export class ManagedMcpServers {
     );
   }
 }
+
+const connectionKey = ({ id, signInId }: EnabledMcpServer): string =>
+  `${id}\u0000${signInId ?? ''}`;
+
+const serverOfKey = (key: string): string => key.split('\u0000')[0] ?? key;
 
 // What the person is told went wrong, kept to one line.
 function reasonOf(cause: unknown): string {

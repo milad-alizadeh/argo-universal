@@ -38,6 +38,8 @@ export type McpEndpointFixture = {
   url: string;
   // Every tool call the endpoint answered, so a test can prove what reached it and what did not.
   calls: McpEndpointCall[];
+  // Every request the endpoint was sent at all, so a test can prove an origin received nothing.
+  requests: { authorization: string | undefined }[];
 };
 
 type EndpointOptions = {
@@ -45,6 +47,8 @@ type EndpointOptions = {
   redirectTo?: string;
   // What one tool call answers; a thrown error becomes the vendor's own failure.
   answer?: (call: McpEndpointCall) => CallToolResult;
+  // The only credential the endpoint accepts; any other is refused as the vendor refuses an invalid token.
+  requireToken?: string;
 };
 
 const answered = (call: McpEndpointCall): CallToolResult => ({
@@ -65,11 +69,21 @@ export async function mcpEndpoint(
   options: EndpointOptions = {},
 ): Promise<McpEndpointFixture> {
   const calls: McpEndpointCall[] = [];
+  const requests: McpEndpointFixture['requests'] = [];
 
   const port = await httpsServer((incoming, outgoing) => {
+    requests.push({ authorization: incoming.headers.authorization });
+
     if (options.redirectTo !== undefined) {
       outgoing.writeHead(307, { location: options.redirectTo });
       outgoing.end();
+
+      return;
+    }
+
+    if (refused(options, incoming.headers.authorization)) {
+      outgoing.writeHead(401, { 'content-type': 'application/json' });
+      outgoing.end(JSON.stringify({ error: 'invalid_token' }));
 
       return;
     }
@@ -79,8 +93,14 @@ export async function mcpEndpoint(
     );
   });
 
-  return { url: `https://localhost:${port}/mcp`, calls };
+  return { url: `https://localhost:${port}/mcp`, calls, requests };
 }
+
+const refused = (
+  { requireToken }: EndpointOptions,
+  authorization: string | undefined,
+): boolean =>
+  requireToken !== undefined && authorization !== `Bearer ${requireToken}`;
 
 type Answering = {
   incoming: IncomingMessage;
