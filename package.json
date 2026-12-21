@@ -9,7 +9,7 @@
     "check-types": "turbo run check-types",
     "db:generate": "pnpm --filter @repo/db db:generate",
     "docs:build": "pnpm generate:plugin-kit && pnpm --filter @repo/contracts generate:plugin-reference",
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --continue=always",
     "dev:storybook": "pnpm generate:plugin-kit && pnpm --filter @repo/storybook storybook",
     "dev:storybook:all": "pnpm generate:plugin-kit && EXPO_PUBLIC_STORYBOOK_ANDROID_WS_HOST=10.0.2.2 node tools/start-storybook-previews.mts",
     "format": "oxfmt",
