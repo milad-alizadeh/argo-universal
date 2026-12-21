@@ -16,6 +16,7 @@ export const stored = SessionRecord.parse({
   changesDeletions: null,
   failure: null,
   vendorSessionId: null,
+  accountHome: null,
   parentSessionId: null,
   startedBySessionId: null,
   checkoutPath: '/project',

@@ -63,7 +63,6 @@ export const modelRequestEvents = [
   { type: 'session.close' },
   { type: 'session.restart', restart: 'clear' },
   { type: 'acp.failed', error: new Error('connection failed') },
-  { type: 'acp.retired' },
 ] satisfies AcpModelEvent[];
 
 export const modelAcpOpened = (
@@ -75,22 +74,7 @@ export const modelAcpOpened = (
   output: { lease, configOptions: initial.context.configOptions },
 });
 
-// The Session's Agent session loaded on a new Agent process after an account change retired its own.
-export const modelAcpMoved = (
-  initial: AcpModelSnapshot,
-  lease: AcpSessionLease,
-): AcpModelEvent => ({
-  type: 'xstate.done.actor.moveAcp',
-  actorId: 'moveAcp',
-  output: { lease, configOptions: initial.context.configOptions },
-});
-
 export const modelCloseEvents = [
-  {
-    type: 'xstate.error.actor.moveAcp',
-    actorId: 'moveAcp',
-    error: new Error('move failed'),
-  },
   {
     type: 'xstate.done.actor.publishInterruptedTurn',
     actorId: 'publishInterruptedTurn',

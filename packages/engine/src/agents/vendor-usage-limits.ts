@@ -196,6 +196,10 @@ const RefusalData = z.object({
 // A failed ACP request's error, as far as its Usage limits go.
 export type RequestRefusal = { data?: unknown };
 
+// Whether a failed request was refused because the account's usage is spent.
+export const vendorUsageRefusal = (refusal: RequestRefusal): boolean =>
+  RefusalData.safeParse(refusal.data).success;
+
 // The Usage limits one failed request's error reports, if any.
 export const vendorRefusalUsageLimits = (
   refusal: RequestRefusal,

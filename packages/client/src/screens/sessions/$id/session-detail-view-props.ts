@@ -235,6 +235,7 @@ const openSessionProps = (
   inspectorPanels: open.inspectorPanels,
   onDropFiles: (dropped) => void open.commands.attachDroppedFiles(dropped),
   archived: open.snapshot.archivedAt !== null,
+  earlierAccount: open.snapshot.account ?? undefined,
 });
 
 // What the Session view draws for the Feed's progress: failed, still opening, or open.

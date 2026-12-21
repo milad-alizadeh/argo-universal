@@ -47,17 +47,6 @@ export const SignedIn: Story = {
   args: { account: { ...signedInAccount, ...accountActions } },
 };
 
-// An account in its own directory, which Sign in with another account can replace.
-export const SignedInOwnDirectory: Story = {
-  args: {
-    account: {
-      ...signedInAccount,
-      ...accountActions,
-      account: { ...signedInAccount.account, sharesCliSignIn: false },
-    },
-  },
-};
-
 export const SignedOut: Story = {
   args: { account: { ...signedOutAccount, ...accountActions, signIn } },
 };

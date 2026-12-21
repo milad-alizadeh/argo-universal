@@ -1,11 +1,16 @@
 import type { SessionGetInput, SessionGetOutput } from '@repo/contracts';
 import { readSessionChanges } from '../session-changes';
 import type { HandlerSources } from '../session-sources';
+import {
+  readEarlierAccount,
+  sessionAccountHome,
+  withEarlierAccount,
+} from './earlier-account';
 import { SessionSnapshotReader } from './reader';
 
 type SnapshotSources = HandlerSources<
   'database' | 'findFeed' | 'findWriter' | 'baseBranch',
-  'session'
+  'session' | 'runtimeDirectory'
 >;
 
 export function createSessionSnapshotReader(
@@ -22,10 +27,16 @@ async function readCurrentSnapshot(
   reader: SessionSnapshotReader,
   sessionId: string,
 ): Promise<SessionGetOutput> {
-  const snapshot = reader.read(
-    sessionId,
-    sources.open.session(sessionId),
-  ).snapshot;
+  const actor = sources.open.session(sessionId);
+  const read = reader.read(sessionId, actor).snapshot;
+
+  const snapshot = withEarlierAccount(
+    read,
+    await readEarlierAccount(sources.open.runtimeDirectory, {
+      agent: read.agent,
+      accountHome: sessionAccountHome(sources, sessionId, actor),
+    }),
+  );
 
   if (sources.findFeed(sessionId)) return snapshot;
 

@@ -10,6 +10,12 @@ export type AgentLaunch = {
   cwd: string;
   env: Readonly<Record<string, string>>;
   authContext: string;
+  // The account directory the process runs on, or `default` for the Agent's own (ADR-0080).
+  accountHome?: string;
+  // Names both accounts once the Agent is signed in to another than this process's, for a refused Turn.
+  accountChange?: () => Promise<string | undefined>;
+  // Whether the process runs on the account directory new Sessions use; its Usage limits count only then.
+  onCurrentAccount?: () => boolean;
   sessionAccess?: {
     token: string;
     home: string;
@@ -30,6 +36,10 @@ export type DeferredAgentLaunch = {
   projectId: string;
   agentId: string;
   version: string;
+  // The account directory the process will run on; Sessions of different accounts never share a process.
+  accountHome?: string;
+  // Whether that directory is the one new Sessions use, so a sign-in goes to its process.
+  onCurrentAccount?: () => boolean;
   resolve: (signal: AbortSignal) => Promise<AgentLaunch>;
 };
 

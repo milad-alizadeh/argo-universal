@@ -33,6 +33,7 @@ import type {
   AcpConnectionLease,
   AcpSessionLease,
 } from '../resources/resource-types';
+import { explainAccountRefusal } from './account-refusal';
 import {
   createAsyncTaskReader,
   type AsyncTaskNotification,
@@ -188,8 +189,6 @@ export class AcpConnection {
   private authentication?: ConnectionAuthentication;
   // The account generation this process started under; its readings belong to no later one.
   private usageGeneration = 0;
-  // Set once the account this process started under is replaced; no later Turn starts on it.
-  private retiring = false;
   public constructor(
     private readonly input: AcpResourceInput,
     private readonly hooks: ConnectionHooks,
@@ -361,7 +360,8 @@ export class AcpConnection {
   private publishReadings(readings: UsageLimit[]): void {
     const launch = this.initialized?.launch;
 
-    if (!launch) return;
+    // A process on an earlier account reads that account's limits, never the current one's (ADR-0080).
+    if (!launch || launch.onCurrentAccount?.() === false) return;
 
     this.hooks.usageLimits.publish(
       { agent: launch.agentId },
@@ -656,8 +656,7 @@ export class AcpConnection {
       initialization,
       steering: supportsSteering(initialization),
       close: this.leaseClose(opening),
-      retired: () => this.retiring,
-      rejectRequest: this.leaseRejection(opening.session),
+      rejectRequest: this.leaseRejection(opening.session, launch),
       released: opening.session.released.promise,
     };
   }
@@ -668,17 +667,21 @@ export class AcpConnection {
    */
   private leaseRejection(
     session: AgentSession,
+    launch: AgentLaunch,
   ): (cause: unknown) => Promise<never> {
-    return (cause) => this.rejectRequest(session, cause);
+    return (cause) => this.rejectRequest(session, launch, cause);
   }
   private async rejectRequest(
     session: AgentSession,
+    launch: AgentLaunch,
     cause: unknown,
   ): Promise<never> {
     this.publishRefusedLimits(cause);
 
     if (this.connectionClosed()) await session.released.promise;
-    throw cause;
+    throw cause instanceof Error
+      ? await explainAccountRefusal(launch, cause)
+      : cause;
   }
   private leaseClose({ opened, session }: LeaseOpening): () => Promise<void> {
     let closing: Promise<void> | undefined;
@@ -786,13 +789,6 @@ export class AcpConnection {
   private abandon(error: Error): void {
     this.connection?.close(error);
     void this.shutdown().catch(console.error);
-  }
-  // Tells each Session on this process to move to a new one once no Turn runs on it.
-  public retire(): void {
-    this.retiring = true;
-
-    for (const session of this.agentSessions.values())
-      session.destination.retired?.();
   }
   public get inUse(): boolean {
     return (

@@ -42,11 +42,19 @@ export {
   requireInstalledAgent,
   type InstalledAgent,
   type InstalledAgents,
+  type SessionAccount,
+  defaultAccountHome,
 } from './servers/installed-agents';
+
+export {
+  accountDirectoryOf,
+  currentAccountHome,
+  onCurrentAccount,
+} from './account/account-home';
 
 export { readAgentServers } from './servers/agent-servers-sql';
 
-export { accountUsageOf } from './vendor';
+export { accountNameOf, accountUsageOf, vendorRegistryIds } from './vendor';
 
 export {
   readSuggestionModel,
