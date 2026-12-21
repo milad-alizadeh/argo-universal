@@ -30,15 +30,17 @@ import {
 export type McpCaller = { sessionId: string; projectId: string };
 
 /*
- * What the ACP resources hand over for one Session's opening. `environment` is the same grant the Argo MCP server
- * is given, so each broker proves its own Session; `takesMcpServers` is false for an Agent whose adapter drops the
- * list altogether, which is then reported rather than given servers it cannot start.
+ * What the ACP resources hand over for one Session's opening. `brokerToken` is the Session's broker-scoped token,
+ * which reaches the brokered MCP procedures and no Operation, so Agent access off can broker without handing the
+ * Agent anything that access governs; `takesMcpServers` is false for an Agent whose adapter drops the list
+ * altogether, which is then reported rather than given servers it cannot start.
  */
 export type ManagedMcpRequest = {
   sessionId: string;
   projectId: string;
   agentId: string;
-  environment: { token: string; home: string; cliDirectory: string };
+  environment: { home: string; cliDirectory: string };
+  brokerToken: () => string;
   takesMcpServers: boolean;
 };
 
@@ -65,7 +67,7 @@ export class ManagedMcpServers {
   /*
    * One stdio entry per enabled server, named as the person named it, so the Agent sees each configured server by
    * name beside the distinct Argo MCP server (ADR-0065). The entry carries no credential: only where this Server is
-   * and the Session's own token, which the broker presents to reach the server the Project enabled.
+   * and the Session's broker token, which the broker presents to reach the server the Project enabled.
    */
   public readonly entries = (request: ManagedMcpRequest): ManagedMcpEntry[] => {
     const enabled = readEnabledMcpServers(this.database(), request.projectId);
@@ -80,7 +82,7 @@ export class ManagedMcpServers {
   };
   private entry(
     server: EnabledMcpServer,
-    { environment: access }: ManagedMcpRequest,
+    { environment: access, brokerToken }: ManagedMcpRequest,
   ): ManagedMcpEntry {
     return {
       name: server.name,
@@ -88,7 +90,7 @@ export class ManagedMcpServers {
       args: [mcpBrokerCommand, server.id],
       env: [
         { name: environment.home, value: access.home },
-        { name: environment.token, value: access.token },
+        { name: environment.token, value: brokerToken() },
       ],
     };
   }

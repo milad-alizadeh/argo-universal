@@ -73,6 +73,29 @@ function clientEnvironment(
   return env;
 }
 
+// One managed server's broker, started as Argo starts it: the command line and environment from the Session's own entry.
+export async function connectBroker(server: {
+  args: string[];
+  env: { name: string; value: string }[];
+}): Promise<Client> {
+  const client = new Client({ name: 'argo-test', version: '1.0.0' });
+
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [entry, ...server.args],
+    env: Object.fromEntries(
+      server.env.map(({ name, value }) => [name, value] as const),
+    ),
+    stderr: 'pipe',
+  });
+
+  recordStderr(client, transport);
+  onTestFinished(() => client.close());
+  await client.connect(transport);
+
+  return client;
+}
+
 export function callMcp(
   client: Client,
   arguments_: Record<string, Json>,

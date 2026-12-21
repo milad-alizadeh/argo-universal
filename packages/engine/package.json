@@ -94,6 +94,7 @@
     "./mocks/data-fixture": "./mocks/data-fixture.ts",
     "./pairing-vector": "./src/pairing/noise-vector-fixtures.ts",
     "./mocks/acp-engine": "./mocks/acp-engine.ts",
+    "./mocks/mcp-endpoint": "./mocks/mcp-endpoint.ts",
     "./mocks/acp-feed": "./mocks/acp-feed.ts",
     "./mocks/conversation-work": "./mocks/conversation-work.ts",
     "./voice-prompt": "./src/feed/conversation-markers.ts"

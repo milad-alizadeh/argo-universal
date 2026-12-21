@@ -80,6 +80,12 @@ export type ArgoToolsState = 'loaded' | 'waiting' | 'missing';
 export type AccessGrant = {
   release: () => void;
   argoTools?: () => ArgoToolsState;
+  /*
+   * The token this Session's managed MCP brokers present, issued on the first ask and released with the grant. It
+   * is not the Session's token: a broker reaches the brokered MCP procedures and no Operation (ADR-0065), so an
+   * Agent that reads it out of its own MCP configuration gains nothing Agent access governs.
+   */
+  brokerToken: () => string;
 };
 
 export type SessionProcessAccess = AccessGrant & {

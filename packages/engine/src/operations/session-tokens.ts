@@ -12,6 +12,16 @@ export type SessionCaller = {
 
 export type UserCaller = { kind: 'user' };
 
+/*
+ * Which Session one of its MCP brokers belongs to. A broker token reaches the brokered MCP procedures and nothing
+ * else: Agent access off still brokers (ADR-0065), so the entries carry this rather than the Session's own token,
+ * which every Operation accepts.
+ */
+export type BrokerCaller = { sessionId: string; projectId: string };
+
+// A broker token and the Session grant's hold on it.
+export type BrokerGrant = { token: string; release: () => void };
+
 // The App calls Operations from its own procedures, with neither a token nor a Tool call.
 export type AppCaller = {
   kind: 'app';
@@ -28,7 +38,10 @@ export type TokenCaller = Exclude<OperationCaller, AppCaller>;
 
 const tokenBytes = 32;
 
-type TokenGrant = Required<AccessGrant> & { token: string };
+// A Session's own token grant; the broker token is issued apart from it, under its own scope.
+type TokenGrant = Required<Omit<AccessGrant, 'brokerToken'>> & {
+  token: string;
+};
 
 // `argo mcp` starts in two to eight seconds through tsx; an Agent past this has dropped it rather than being slow.
 export const argoToolsGraceMs = 20_000;
@@ -37,6 +50,7 @@ type TokenClock = { now: () => number; argoToolsGraceMs: number };
 
 export class SessionTokens {
   private readonly callers = new Map<string, SessionCaller>();
+  private readonly brokers = new Map<string, BrokerCaller>();
   private readonly issuedAt = new Map<string, number>();
   private readonly withTools = new Set<string>();
   public constructor(
@@ -52,6 +66,13 @@ export class SessionTokens {
       release: (): void => this.forget(token),
       argoTools: (): ArgoToolsState => this.argoTools(token),
     };
+  }
+  // One token for every managed MCP broker a Session starts, scoped to the brokered procedures alone.
+  public issueBroker(sessionId: string, projectId: string): BrokerGrant {
+    const token = randomBytes(tokenBytes).toString('hex');
+    this.brokers.set(token, { sessionId, projectId });
+
+    return { token, release: (): void => void this.brokers.delete(token) };
   }
   private forget(token: string): void {
     this.callers.delete(token);
@@ -75,7 +96,17 @@ export class SessionTokens {
   }
   // Whether this is a token a live Session holds, which only a process on this computer was given (#1696).
   public recognises(token: string): boolean {
-    return this.callers.has(token);
+    return this.callers.has(token) || this.brokers.has(token);
+  }
+  // Only a live Session's broker token brokers; a Session token, the user's control token and anything else do not.
+  public requireBroker(token: string | undefined): BrokerCaller {
+    const caller = token === undefined ? undefined : this.brokers.get(token);
+
+    if (caller) return caller;
+    throw new TRPCError({
+      code: 'UNAUTHORIZED',
+      message: `An ${productName} MCP broker token is required`,
+    });
   }
   public require(token: string | undefined): SessionCaller {
     const caller = token === undefined ? undefined : this.callers.get(token);
