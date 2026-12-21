@@ -140,6 +140,7 @@ it('reports a server against an Installed Agent that cannot take MCP servers', a
       sessionId: 'session-1',
       projectId: 'project-1',
       agentId: 'pi',
+      cwd: host.home,
       environment: { token: 'token', home: host.home, cliDirectory: host.home },
       takesMcpServers: false,
     }),

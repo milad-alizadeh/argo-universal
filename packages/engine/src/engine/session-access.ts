@@ -22,13 +22,23 @@ type AccessServices = Pick<
 export function sessionAccessServices(
   input: Pick<
     EngineInput,
-    'acp' | 'home' | 'cliEntry' | 'argoToolsGraceMs' | 'mcpNetwork'
+    | 'acp'
+    | 'home'
+    | 'cliEntry'
+    | 'argoToolsGraceMs'
+    | 'mcpNetwork'
+    | 'secretStore'
   >,
   database: () => Database,
   write: UsageLimitsStorage['write'],
 ): AccessServices {
   const sessionTokens = tokensFor(input);
-  const mcpServers = new ManagedMcpServers(database, input.mcpNetwork ?? {});
+
+  const mcpServers = new ManagedMcpServers(
+    database,
+    input.mcpNetwork ?? {},
+    input.secretStore,
+  );
 
   const sessionAccess =
     input.acp?.sessionAccess ??
@@ -92,11 +102,31 @@ function managedPolicy({
 
     if (!access) return;
 
-    return argoTools
-      ? withTodoList(access, readTodoList(database()).enabled)
-      : withoutArgoTools(access);
+    return endingWithMcp(
+      argoTools
+        ? withTodoList(access, readTodoList(database()).enabled)
+        : withoutArgoTools(access),
+      sessionId,
+      mcpServers,
+    );
   };
 }
+
+/*
+ * The Session's local MCP processes end with its access: `resource-policy.ts` releases the grant when the private
+ * connection retires or its opening is withdrawn, and that is the one lifecycle a managed process follows (ADR-0065).
+ */
+const endingWithMcp = (
+  access: SessionProcessAccess,
+  sessionId: string,
+  mcpServers: ManagedMcpServers,
+): SessionProcessAccess => ({
+  ...access,
+  release: () => {
+    access.release();
+    mcpServers.releaseSession(sessionId);
+  },
+});
 
 const withTodoList = (
   access: SessionProcessAccess,

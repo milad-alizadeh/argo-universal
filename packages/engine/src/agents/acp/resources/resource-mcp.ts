@@ -130,6 +130,7 @@ function managed({
     sessionId: input.sessionId,
     projectId: input.launch.projectId,
     agentId: input.launch.agentId,
+    cwd: input.opening.params.cwd,
     environment: entry.access.environment,
     takesMcpServers: connection.takesMcpServers(),
   });

@@ -59,21 +59,23 @@ function serverOperations({
     'mcp.update': async ({ id, ...change }) => {
       const existing = requireMcpServer(database, id);
       const definition = checked({ ...existing, ...change });
+      const replaced = reachedElsewhere(existing, definition);
 
-      const job = new ChangeMcpServerJob(
-        id,
-        definition,
-        reachedElsewhere(existing, definition),
+      await writeMcpJob(
+        databaseWriter,
+        new ChangeMcpServerJob(id, definition, replaced),
       );
-
-      await writeMcpJob(databaseWriter, job);
       mcpServers.forget(id);
+
+      if (replaced) await mcpServers.forgetSecrets(existing);
 
       return mcpServers.row(id);
     },
     'mcp.remove': async ({ id }) => {
+      const existing = requireMcpServer(database, id);
       await writeMcpJob(databaseWriter, new RemoveMcpServerJob(id));
       mcpServers.forget(id);
+      await mcpServers.forgetSecrets(existing);
 
       return {};
     },
@@ -133,11 +135,16 @@ function checked(definition: McpServerWrite): McpServerWrite {
   return definition;
 }
 
-// A server the person pointed somewhere else is a different server: it inherits no Project grant (ADR-0065).
+/*
+ * A server the person pointed somewhere else is a different server: it inherits neither a Project grant nor a
+ * Secret, so every Project must approve the new endpoint or command for itself (ADR-0065). The variable names are
+ * part of what a local command's approval shows, so changing them is the same kind of change.
+ */
 const reachedElsewhere = (before: McpServer, after: McpServerWrite): boolean =>
   before.url !== (after.url ?? null) ||
   before.command !== (after.command ?? null) ||
-  JSON.stringify(before.args) !== JSON.stringify(after.args ?? []);
+  JSON.stringify(before.args) !== JSON.stringify(after.args ?? []) ||
+  JSON.stringify(before.env) !== JSON.stringify(after.env ?? []);
 
 function requireProjectServer(
   servers: McpProjectServer[],

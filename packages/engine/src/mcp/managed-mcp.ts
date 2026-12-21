@@ -7,15 +7,20 @@ import {
 } from '@repo/contracts/mcp/broker';
 import type {
   McpProjectServer,
+  McpServer,
   McpServerRow,
 } from '@repo/contracts/operations';
 import { productCompatibility } from '@repo/contracts/product-identity';
 import type { Database } from '@repo/db';
+import type { SecretStore } from '../plugins/services/secret-store';
+import { osSecretStore } from '../plugins/services/secret-store';
 import {
   openMcpEndpoint,
   type McpEndpoint,
   type McpNetwork,
 } from './mcp-client';
+import { openMcpProcess } from './mcp-process';
+import { forgetMcpEnvironment, readMcpEnvironment } from './mcp-secrets';
 import {
   readEnabledMcpServers,
   readGrantedMcpServer,
@@ -38,6 +43,8 @@ export type ManagedMcpRequest = {
   sessionId: string;
   projectId: string;
   agentId: string;
+  // The Session's Checkout, which its local MCP processes run in (ADR-0065).
+  cwd: string;
   environment: { token: string; home: string; cliDirectory: string };
   takesMcpServers: boolean;
 };
@@ -56,11 +63,14 @@ export type ManagedMcpEntry = {
 const { environment } = productCompatibility;
 
 export class ManagedMcpServers {
-  private readonly endpoints = new Map<string, Promise<McpEndpoint>>();
+  private readonly endpoints = new Set<HeldEndpoint>();
   private readonly failures = new Map<string, string>();
+  // Where each open Session runs, read when one of its local MCP processes is started on demand.
+  private readonly checkouts = new Map<string, string>();
   public constructor(
     private readonly database: () => Database,
     private readonly network: McpNetwork = {},
+    private readonly secrets: SecretStore = osSecretStore,
   ) {}
   /*
    * One stdio entry per enabled server, named as the person named it, so the Agent sees each configured server by
@@ -69,6 +79,7 @@ export class ManagedMcpServers {
    */
   public readonly entries = (request: ManagedMcpRequest): ManagedMcpEntry[] => {
     const enabled = readEnabledMcpServers(this.database(), request.projectId);
+    this.checkouts.set(request.sessionId, request.cwd);
 
     if (!request.takesMcpServers) {
       for (const server of enabled) this.unsupported(server, request.agentId);
@@ -128,7 +139,7 @@ export class ManagedMcpServers {
 
     return {
       name: server.name,
-      ...(await this.reach(server, (endpoint) => endpoint.tools())),
+      ...(await this.reach(server, caller, (endpoint) => endpoint.tools())),
     };
   }
   public call(
@@ -137,13 +148,14 @@ export class ManagedMcpServers {
   ): Promise<McpBrokerResult> {
     const server = this.require(caller, request.server);
 
-    return this.reach(server, (endpoint) =>
+    return this.reach(server, caller, (endpoint) =>
       endpoint.call(request.tool, request.arguments),
     );
   }
   /*
    * Read for every call, so disabling or removing the server, or calling it from a Project that never enabled it,
-   * blocks the next call at once; requests already sent may have taken effect (ADR-0065).
+   * blocks the next call at once; requests already sent may have taken effect (ADR-0065). What Argo held for this
+   * caller goes with the refusal, leaving another Project's own process alone.
    */
   private require(caller: McpCaller, serverId: string): EnabledMcpServer {
     const server = readGrantedMcpServer(
@@ -153,52 +165,118 @@ export class ManagedMcpServers {
     );
 
     if (server) return server;
-    this.endpoints.delete(serverId);
+    this.dropWhere(
+      (held) =>
+        held.serverId === serverId &&
+        (held.sessionId === undefined || held.sessionId === caller.sessionId),
+    );
     throw new Error(`This Project cannot use MCP server ${serverId}`);
   }
   private async reach<T>(
     server: EnabledMcpServer,
+    caller: McpCaller,
     ask: (endpoint: McpEndpoint) => Promise<T>,
   ): Promise<T> {
+    const held = this.endpoint(server, caller);
+
     try {
-      const answer = await ask(await this.endpoint(server));
+      const answer = await ask(await held.endpoint);
       this.failures.delete(server.id);
 
       return answer;
     } catch (cause) {
-      this.endpoints.delete(server.id);
+      this.drop(held);
       const failure = `MCP server ${server.name} failed: ${reasonOf(cause)}`;
       this.failures.set(server.id, failure);
       throw new Error(failure, { cause });
     }
   }
-  private endpoint(server: EnabledMcpServer): Promise<McpEndpoint> {
-    const held = this.endpoints.get(server.id);
+  /*
+   * One held endpoint per server, except a local command, which is one process per Session, so two Projects running
+   * the same command share no process state (ADR-0065).
+   */
+  private endpoint(server: EnabledMcpServer, caller: McpCaller): HeldEndpoint {
+    const sessionId = server.kind === 'command' ? caller.sessionId : undefined;
 
-    if (held) return held;
+    const found = [...this.endpoints].find(
+      (item) => item.serverId === server.id && item.sessionId === sessionId,
+    );
 
-    const opening = openMcpEndpoint(server, this.network);
-    this.endpoints.set(server.id, opening);
+    if (found) return found;
 
-    return opening;
+    const held: HeldEndpoint = {
+      serverId: server.id,
+      sessionId,
+      endpoint: this.open(server, caller),
+    };
+
+    this.endpoints.add(held);
+
+    return held;
   }
-  // A changed endpoint or a removed server drops the connection Argo held to it; the next call opens the new one.
+  // An HTTPS server is reached over the network; a local command is started on demand in the Session's Checkout.
+  private async open(
+    server: EnabledMcpServer,
+    caller: McpCaller,
+  ): Promise<McpEndpoint> {
+    if (server.kind !== 'command') return openMcpEndpoint(server, this.network);
+
+    return openMcpProcess(server, {
+      cwd: this.checkoutOf(caller),
+      env: await readMcpEnvironment(this.secrets, server),
+    });
+  }
+  private checkoutOf({ sessionId }: McpCaller): string {
+    const checkout = this.checkouts.get(sessionId);
+
+    if (checkout !== undefined) return checkout;
+    throw new Error(`Session ${sessionId} has no open Checkout`);
+  }
+  /*
+   * A changed endpoint or command, or a removed server, drops every connection and process Argo held for it; the
+   * next call opens the new one, which the Project must have enabled again first.
+   */
   public readonly forget = (serverId: string): void => {
-    const held = this.endpoints.get(serverId);
-    this.endpoints.delete(serverId);
     this.failures.delete(serverId);
-    void held?.then((endpoint) => endpoint.close()).catch(() => {});
+    this.dropWhere((held) => held.serverId === serverId);
   };
+  // The Secrets behind a replaced or removed server's variable names, which its replacement does not inherit.
+  public readonly forgetSecrets = (
+    server: Pick<McpServer, 'id' | 'env'>,
+  ): Promise<void> => forgetMcpEnvironment(this.secrets, server);
+  /*
+   * The end of a Session's access, which `resource-policy.ts` releases with its token: the Agent can make no new
+   * brokered call, and the Session's own local MCP processes are stopped with their process groups (ADR-0065).
+   */
+  public readonly releaseSession = (sessionId: string): void => {
+    this.checkouts.delete(sessionId);
+    this.dropWhere((held) => held.sessionId === sessionId);
+  };
+  private dropWhere(matches: (held: HeldEndpoint) => boolean): void {
+    for (const held of [...this.endpoints].filter(matches)) this.drop(held);
+  }
+  private drop(held: HeldEndpoint): void {
+    this.endpoints.delete(held);
+    void held.endpoint.then((endpoint) => endpoint.close()).catch(() => {});
+  }
   public async close(): Promise<void> {
-    const held = [...this.endpoints.values()];
+    const held = [...this.endpoints];
     this.endpoints.clear();
+    this.checkouts.clear();
     await Promise.all(
-      held.map((endpoint) =>
+      held.map(({ endpoint }) =>
         endpoint.then((open) => open.close()).catch(() => {}),
       ),
     );
   }
 }
+
+// One endpoint Argo holds: the server it reaches and, for a local command, the Session whose process it is.
+type HeldEndpoint = {
+  serverId: string;
+  sessionId: string | undefined;
+  endpoint: Promise<McpEndpoint>;
+};
 
 // What the person is told went wrong, kept to one line.
 function reasonOf(cause: unknown): string {
