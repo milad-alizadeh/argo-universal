@@ -49,11 +49,10 @@ function serverOperations({
     'mcp.list': async () => mcpServers.list(),
     'mcp.add': async (definition) => {
       const id = randomUUID();
+      const added = checked(definition);
+      requireFreeName(mcpServers.list(), added.name, id);
 
-      await writeMcpJob(
-        databaseWriter,
-        new AddMcpServerJob(id, checked(definition)),
-      );
+      await writeMcpJob(databaseWriter, new AddMcpServerJob(id, added));
 
       return mcpServers.row(id);
     },
@@ -64,6 +63,8 @@ function serverOperations({
     'mcp.update': async ({ id, ...change }) => {
       const existing = requireMcpServer(database, id);
       const definition = checked({ ...existing, ...change });
+      requireFreeName(mcpServers.list(), definition.name, id);
+
       const dropsGrants = reachedElsewhere(existing, definition);
       const dropped = dropsGrants ? readMcpSignIns(database, id) : [];
 
@@ -132,13 +133,39 @@ function checked(definition: McpServerWrite): McpServerWrite {
       `${productName}'s own MCP server is named ${productCompatibility.mcpServer}; choose another name.`,
     );
 
-  if (definition.kind === 'https' && !definition.url)
-    throw new Error('An HTTPS MCP server needs its endpoint.');
+  if (definition.kind === 'https') requireHttpsEndpoint(definition.url);
 
   if (definition.kind === 'command' && !definition.command)
     throw new Error('A local MCP server needs its command.');
 
   return definition;
+}
+
+/*
+ * ADR-0065 keeps a remote server's Secrets on the Server, so Argo brokers over HTTPS only: a plain `http://`
+ * endpoint would carry the vendor's own credential, and every call Argo makes for a Session, in clear.
+ */
+function requireHttpsEndpoint(url: string | null | undefined): void {
+  if (!url) throw new Error('An HTTPS MCP server needs its endpoint.');
+
+  if (endpointProtocol(url) !== 'https:')
+    throw new Error(
+      `${productName} brokers an MCP endpoint over HTTPS only; ${url} is not.`,
+    );
+}
+
+function endpointProtocol(url: string): string | undefined {
+  try {
+    return new URL(url).protocol;
+  } catch {
+    return undefined;
+  }
+}
+
+// A name is what the Agent sees, so two managed servers cannot share one; the person is told which, not SQLite.
+function requireFreeName(servers: McpServer[], name: string, id: string): void {
+  if (servers.some((server) => server.name === name && server.id !== id))
+    throw new Error(`An MCP server named ${name} exists; choose another name.`);
 }
 
 // A server the person pointed somewhere else is a different server: it inherits no Project grant (ADR-0065).

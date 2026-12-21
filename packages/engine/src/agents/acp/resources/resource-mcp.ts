@@ -131,6 +131,7 @@ function managed({
     projectId: input.launch.projectId,
     agentId: input.launch.agentId,
     environment: entry.access.environment,
+    brokerToken: entry.access.brokerToken,
     takesMcpServers: connection.takesMcpServers(),
   });
 }

@@ -3,13 +3,16 @@ import type {
   NewSessionRequest,
   ResumeSessionRequest,
 } from '@agentclientprotocol/sdk/unstable';
+import { sessionMcpServerName } from '@repo/contracts/product-identity';
 import { assert, expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import { closeTestSession } from '#mocks/close-session';
 import { fixtureMcpFetch, mcpEndpoint } from '#mocks/mcp-endpoint';
+import { operationCaller, runOperation } from '#mocks/operations';
 import { plain } from '#mocks/plain-feed';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
+import { vendorRegistryIds } from '../agents';
 
 type AcpHost = Awaited<ReturnType<typeof startAcpEngine>>;
 
@@ -25,6 +28,22 @@ const argoServers = (request: Opening): string[] =>
   (request.mcpServers ?? [])
     .map(({ name }) => name)
     .filter((name) => name.startsWith('argo-'));
+
+const tokenOf = (server: McpServerStdio): string => {
+  const token = server.env.find(({ name }) => name === 'ARGO_TOKEN');
+
+  assert(token);
+
+  return token.value;
+};
+
+function brokerIn(request: Opening, name: string): McpServerStdio {
+  const server = named(request, name);
+
+  assert(server);
+
+  return server;
+}
 
 function requestAt<T extends Opening>(requests: T[], index: number): T {
   const request = requests.at(index);
@@ -94,6 +113,9 @@ it('makes a server enabled after a Session opened available when it resumes', as
   expect(named(requestAt(resumes, 0), 'notes')).toMatchObject({
     args: ['mcp-broker', serverId],
   });
+  expect(argoServers(requestAt(resumes, 0))).toEqual([
+    sessionMcpServerName(created.sessionId),
+  ]);
 }, 30_000);
 
 it('brokers a Project’s servers with Agent access off and gives the Agent no Argo tools', async () => {
@@ -111,7 +133,7 @@ it('brokers a Project’s servers with Agent access off and gives the Agent no A
   const created = await host.caller.session.new(emptySessionInput);
   const opening = requestAt(openings, 0);
 
-  expect(named(opening, 'notes')).toMatchObject({
+  expect(brokerIn(opening, 'notes')).toMatchObject({
     args: ['mcp-broker', serverId],
     env: [
       { name: 'ARGO_HOME', value: host.home },
@@ -123,26 +145,61 @@ it('brokers a Project’s servers with Agent access off and gives the Agent no A
   expect(
     requireScriptedProcessAt(host.agent.processes).launch.sessionAccess,
   ).toBeUndefined();
+
+  /*
+   * The one token Agent access off hands out is the broker's, and it runs no Operation: the Agent cannot read it
+   * out of its own MCP configuration and reach what Agent access governs (ADR-0065).
+   */
+  const broker = await operationCaller(
+    host,
+    tokenOf(brokerIn(opening, 'notes')),
+  );
+
+  await expect(
+    runOperation(broker.operations, { id: 'project.list', params: {} }),
+  ).rejects.toMatchObject({ data: { code: 'UNAUTHORIZED' } });
+  await expect(
+    runOperation(broker.operations, {
+      id: 'agent.setAccess',
+      params: { enabled: true },
+    }),
+  ).rejects.toMatchObject({ data: { code: 'UNAUTHORIZED' } });
+  expect(await host.caller.agent.getAccess()).toEqual({ enabled: false });
   await closeTestSession(host, created);
 }, 30_000);
 
+/*
+ * pi takes no MCP servers from its Client (ADR-0053), so a Session on it opens without the Project's enabled
+ * servers and they are reported against that Agent instead. The Session itself still opens and works.
+ */
 it('reports a server against an Installed Agent that cannot take MCP servers', async () => {
-  const host = await startAcpEngine({
-    steps: [],
-    mcpNetwork: { fetch: await fixtureMcpFetch() },
-  });
+  const openings: NewSessionRequest[] = [];
+  const agent = vendorRegistryIds.pi;
+
+  const host = await startAcpEngine(
+    {
+      steps: [],
+      mcpNetwork: { fetch: await fixtureMcpFetch() },
+      responses: { 'session/new': [{ requests: openings }] },
+    },
+    undefined,
+    agent,
+  );
 
   const serverId = await enabledServer(host);
-  const { mcpServers } = host.engine.getSnapshot().context;
 
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    agent,
+  });
+
+  const opening = requestAt(openings, 0);
+
+  expect(named(opening, 'notes')).toBeUndefined();
   expect(
-    mcpServers.entries({
-      sessionId: 'session-1',
-      projectId: 'project-1',
-      agentId: 'pi',
-      environment: { token: 'token', home: host.home, cliDirectory: host.home },
-      takesMcpServers: false,
-    }),
-  ).toEqual([]);
-  expect(mcpServers.failure(serverId)).toContain('pi cannot use');
+    await host.caller.mcp.listForProject({ projectId: 'project-1' }),
+  ).toMatchObject([
+    { id: serverId, enabled: true, failure: expect.stringContaining(agent) },
+  ]);
+  await closeTestSession(host, created);
 }, 30_000);

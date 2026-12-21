@@ -1,6 +1,7 @@
 import type {
   IncomingHttpHeaders,
   IncomingMessage,
+  OutgoingHttpHeaders,
   ServerResponse,
 } from 'node:http';
 import { request } from 'node:https';
@@ -16,6 +17,9 @@ import { McpBrokerCall } from '@repo/contracts/mcp/broker';
 import { z } from 'zod';
 import { fixtureTls } from './fixture-tls';
 import { httpsServer } from './probe-plugin';
+
+// What every fixture endpoint tells its Client about itself, so a test can prove the broker forwards it.
+export const endpointInstructions = 'Answer with the text you were given.';
 
 // One tool every fixture endpoint serves, which echoes what it was called with.
 export const echoTool: Tool = {
@@ -34,12 +38,20 @@ type McpEndpointCall = {
   authorization: string | undefined;
 };
 
+// One HTTP request the endpoint received, whether or not it became a tool call.
+type McpEndpointRequest = {
+  method: string;
+  authorization: string | undefined;
+};
+
 export type McpEndpointFixture = {
   url: string;
   // Every tool call the endpoint answered, so a test can prove what reached it and what did not.
   calls: McpEndpointCall[];
-  // Every request the endpoint was sent at all, so a test can prove an origin received nothing.
-  requests: { authorization: string | undefined }[];
+  // Every request that reached it at all, so a test can prove an endpoint was never spoken to.
+  requests: McpEndpointRequest[];
+  // Turns the endpoint away, as a vendor that is down does, until a test lets it answer again.
+  refuse: (refusing: boolean) => void;
 };
 
 type EndpointOptions = {
@@ -69,21 +81,20 @@ export async function mcpEndpoint(
   options: EndpointOptions = {},
 ): Promise<McpEndpointFixture> {
   const calls: McpEndpointCall[] = [];
-  const requests: McpEndpointFixture['requests'] = [];
+  const requests: McpEndpointRequest[] = [];
+  let refusing = false;
 
   const port = await httpsServer((incoming, outgoing) => {
-    requests.push({ authorization: incoming.headers.authorization });
+    requests.push({
+      method: incoming.method ?? '',
+      authorization: incoming.headers.authorization,
+    });
 
-    if (options.redirectTo !== undefined) {
-      outgoing.writeHead(307, { location: options.redirectTo });
-      outgoing.end();
+    const away = turnedAway({ options, refusing, incoming });
 
-      return;
-    }
-
-    if (refused(options, incoming.headers.authorization)) {
-      outgoing.writeHead(401, { 'content-type': 'application/json' });
-      outgoing.end(JSON.stringify({ error: 'invalid_token' }));
+    if (away) {
+      outgoing.writeHead(away.status, away.headers);
+      outgoing.end(away.body);
 
       return;
     }
@@ -93,7 +104,50 @@ export async function mcpEndpoint(
     );
   });
 
-  return { url: `https://localhost:${port}/mcp`, calls, requests };
+  return {
+    url: `https://localhost:${port}/mcp`,
+    calls,
+    requests,
+    refuse: (next) => {
+      refusing = next;
+    },
+  };
+}
+
+type TurningAway = {
+  options: EndpointOptions;
+  refusing: boolean;
+  incoming: IncomingMessage;
+};
+
+type TurnedAway = {
+  status: number;
+  headers?: OutgoingHttpHeaders;
+  body?: string;
+};
+
+/*
+ * Everything the endpoint answers without its MCP server hearing a word: a vendor that moved, a vendor that is down,
+ * and a credential the vendor does not accept.
+ */
+function turnedAway({
+  options,
+  refusing,
+  incoming,
+}: TurningAway): TurnedAway | undefined {
+  if (options.redirectTo !== undefined)
+    return { status: 307, headers: { location: options.redirectTo } };
+
+  if (refusing) return { status: 503 };
+
+  if (refused(options, incoming.headers.authorization))
+    return {
+      status: 401,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ error: 'invalid_token' }),
+    };
+
+  return undefined;
 }
 
 const refused = (
@@ -120,7 +174,7 @@ async function answerRequest({
 }: Answering): Promise<void> {
   const server = new Server(
     { name: 'fixture', version: '1.0.0' },
-    { capabilities: { tools: {} } },
+    { capabilities: { tools: {} }, instructions: endpointInstructions },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, () => ({
@@ -164,16 +218,29 @@ async function readBody(incoming: IncomingMessage): Promise<RequestBody> {
 }
 
 /*
- * A fetch the MCP client reaches a fixture endpoint through, trusting the throwaway certificate and following no
- * redirect, so the client's own `same-origin` policy is what decides whether a redirect is refused.
+ * A fetch the MCP client reaches a fixture endpoint through, trusting the throwaway certificate and otherwise
+ * behaving as `fetch` does: it follows a redirect unless the caller asked it not to, so the MCP client's own
+ * `same-origin` policy is the only thing that can refuse a cross-origin one.
  */
 export async function fixtureMcpFetch(): Promise<typeof globalThis.fetch> {
   const { cert } = await fixtureTls();
+  const send = sendThrough(cert);
 
   return (input, init) =>
+    followRedirects(send, { url: urlOf(input), init, followed: 0 });
+}
+
+type SendRequest = (
+  url: string,
+  init: RequestInit | undefined,
+) => Promise<Response>;
+
+const sendThrough =
+  (cert: string): SendRequest =>
+  (url, init) =>
     new Promise<Response>((resolve, reject) => {
       const outgoing = request(
-        new URL(urlOf(input)),
+        new URL(url),
         {
           method: init?.method ?? 'GET',
           headers: headersOf(init),
@@ -188,6 +255,41 @@ export async function fixtureMcpFetch(): Promise<typeof globalThis.fetch> {
       if (typeof init?.body === 'string') outgoing.write(init.body);
       outgoing.end();
     });
+
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+
+// What `fetch` leaves to the caller: `manual` and `error` hand the redirect response back instead of following it.
+const keptManual = (init: RequestInit | undefined): boolean =>
+  init?.redirect === 'manual' || init?.redirect === 'error';
+
+const maxRedirects = 5;
+
+type Following = {
+  url: string;
+  init: RequestInit | undefined;
+  followed: number;
+};
+
+async function followRedirects(
+  send: SendRequest,
+  { url, init, followed }: Following,
+): Promise<Response> {
+  const response = await send(url, init);
+  const location = response.headers.get('location');
+
+  if (
+    keptManual(init) ||
+    location === null ||
+    !redirectStatuses.has(response.status) ||
+    followed === maxRedirects
+  )
+    return response;
+
+  return followRedirects(send, {
+    url: new URL(location, url).href,
+    init,
+    followed: followed + 1,
+  });
 }
 
 const urlOf = (input: Parameters<typeof globalThis.fetch>[0]): string =>
