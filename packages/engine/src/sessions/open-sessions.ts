@@ -136,6 +136,10 @@ export class OpenSessions {
   public get acpResources(): AcpResources {
     return this.actor.getSnapshot().context.acpResources;
   }
+  // Where the Engine keeps its own files, such as each Agent's account directories.
+  public get runtimeDirectory(): string {
+    return this.actor.getSnapshot().context.runtimeDirectory;
+  }
   // The Session's row as the Writer will leave it: its queued jobs replayed over the stored row.
   public queued(sessionId: string): QueuedSession {
     return this.readQueued(sessionId);

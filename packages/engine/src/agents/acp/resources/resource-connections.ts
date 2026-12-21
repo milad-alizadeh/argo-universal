@@ -38,7 +38,17 @@ export class AcpConnections {
   ): Entry | undefined {
     return (
       pendingAuthentication(this.connections, agent, projectId) ??
-      this.entries.get(JSON.stringify([agent, projectId]))
+      this.latestShared(agent, projectId)
+    );
+  }
+  // Each account has its own shared connection; a sign-in goes to the one on the account new Sessions use.
+  private latestShared(agent: string, projectId: string): Entry | undefined {
+    return [...this.entries.values()].findLast(
+      (entry) =>
+        entry.kind === 'shared' &&
+        entry.agentId === agent &&
+        entry.projectId === projectId &&
+        entry.onCurrentAccount?.() !== false,
     );
   }
   public readonly isStopped = (): boolean => this.stopped;
@@ -126,25 +136,12 @@ export class AcpConnections {
   }
   private drop(key: string, entry: Entry): void {
     this.entries.delete(key);
-    this.dropEntry(entry);
-  }
-  private dropEntry(entry: Entry): void {
     entry.dropped = true;
     this.retireIdle(entry);
   }
   public dropAgentConnections = (agentId: string): void => {
     for (const [key, entry] of this.entries)
       if (entry.agentId === agentId) this.drop(key, entry);
-  };
-  // The Agent's account was replaced: no Session opens on its processes, and their Sessions move off them.
-  public retireAgentConnections = (agentId: string): void => {
-    this.dropAgentConnections(agentId);
-
-    for (const entry of this.connections)
-      if (entry.agentId === agentId) {
-        entry.connection.retire();
-        this.dropEntry(entry);
-      }
   };
   public isDirectoryInUse = (directory: string): boolean =>
     [...this.connections].some((entry) => entry.directory === directory);

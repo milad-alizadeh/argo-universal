@@ -34,7 +34,6 @@ import {
   closeAcp,
   commitPrompt,
   openAcp,
-  moveAcp,
   promptAcp,
   publishTurn,
   type AcpOperationInput,
@@ -217,7 +216,7 @@ type CommitStatus = 'committed' | 'retrying' | 'failed';
 
 type RememberedLease = Pick<
   SessionContext,
-  'acpLease' | 'vendorSessionId' | 'configOptions' | 'usage'
+  'acpLease' | 'vendorSessionId' | 'accountHome' | 'configOptions' | 'usage'
 >;
 
 const leaseValues = (
@@ -226,6 +225,8 @@ const leaseValues = (
 ): RememberedLease => ({
   acpLease: lease,
   vendorSessionId: lease.sessionId,
+  // The launch keeps the Session's account, or a newer sign-in to that same account.
+  accountHome: lease.launch.accountHome ?? context.accountHome,
   configOptions,
   usage: context.usage
     ? acpContextUsage(context.usage, lease.initialization)
@@ -411,9 +412,6 @@ const sessionSetup = setup({
     >(({ input, sendBack }) => input.bind(sendBack)),
     openAcp: fromPromise<OpenedAcpSession, SessionContext>(({ input }) =>
       openAcp(input),
-    ),
-    moveAcp: fromPromise<OpenedAcpSession, SessionContext>(({ input }) =>
-      moveAcp(input),
     ),
     restoreAcpConfiguration: fromPromise<ConfigurationStep, SessionContext>(
       ({ input, signal }) => sessionConfiguration.restore(input, signal),
@@ -728,6 +726,7 @@ const sessionSetup = setup({
         id: context.sessionId,
         set: {
           vendorSessionId: context.vendorSessionId,
+          accountHome: context.accountHome,
           configValues: context.configValues,
         },
       }),
@@ -760,12 +759,9 @@ const sessionSetup = setup({
         failure: `${context.failure}\nThe Session was not discarded: ${String('error' in event ? event.error : event)}`,
       }),
     ),
-    /*
-     * The Agent must be ready before the Session row is written. A new Session is inserted once;
-     * a move to another Agent process restores it again.
-     */
+    // The Agent must be ready before the Session row is written.
     storeSession: enqueueActions(({ context, enqueue }): void => {
-      if (context.input.kind !== 'new' || context.stored) return;
+      if (context.input.kind !== 'new') return;
 
       const committed = Promise.withResolvers<CommitStatus>();
 
@@ -1085,9 +1081,6 @@ const sessionSetup = setup({
     lostConnectionWhilePublishing: stateIn({
       open: { acp: { publishing: 'disconnected' } },
     }),
-    // An account change retired the Agent process: no Turn starts on it, the Session moves first.
-    onRetiredConnection: ({ context }): boolean =>
-      context.acpLease?.retired() === true,
     endsStaleProcess: ({ context }): boolean =>
       endsStaleProcess(context.acpTurnOutcome, context.acpLease),
   },
@@ -1126,12 +1119,6 @@ const sessionEntryOutcome = {
       }),
     },
   },
-} as const;
-
-const heldPrompt = {
-  guard: ({ context }: { context: SessionContext }): boolean =>
-    context.queueSteering === null,
-  actions: ['rememberSubmission', 'releaseHeldConfig'],
 } as const;
 
 const acpOpeningFailure = {
@@ -1463,7 +1450,6 @@ export const sessionMachine = sessionSetup.createMachine({
             idle: {
               tags: ['ready'],
               always: [
-                { guard: 'onRetiredConnection', target: 'moving' },
                 { guard: 'hasAcpConfig', target: configuringState },
                 { guard: 'hasHeldSubmission', actions: 'releaseHeldConfig' },
                 { guard: 'hasQueuedSubmission', target: 'preparingQueue' },
@@ -1478,33 +1464,11 @@ export const sessionMachine = sessionSetup.createMachine({
                   target: 'closing',
                   actions: 'restartAgentSession',
                 },
-                'session.prompt': heldPrompt,
-                'acp.retired': {
-                  guard: 'onRetiredConnection',
-                  target: 'moving',
+                'session.prompt': {
+                  guard: ({ context }): boolean =>
+                    context.queueSteering === null,
+                  actions: ['rememberSubmission', 'releaseHeldConfig'],
                 },
-              },
-            },
-            // Loads the Agent session on a new Agent process; a Prompt sent meanwhile waits for it.
-            moving: {
-              tags: ['starting'],
-              invoke: {
-                id: 'moveAcp',
-                src: 'moveAcp',
-                input: ({ context }): SessionContext => context,
-                onDone: {
-                  target: 'restoring',
-                  actions: {
-                    type: 'rememberAcpLease',
-                    params: ({ event }): OpenedAcpSession => event.output,
-                  },
-                },
-                onError: acpOpeningFailure,
-              },
-              on: {
-                'session.close': { target: 'closing' },
-                'session.prompt': heldPrompt,
-                'acp.update': { guard: 'isReplayedHistory' },
               },
             },
             selectingQueue: {

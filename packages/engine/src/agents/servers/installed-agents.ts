@@ -11,7 +11,16 @@ import { readProjectPath } from '../../projects';
 import {
   accountHomeEnvironment,
   beginAnotherAccount,
+  accountDirectoryOf,
+  currentAccountHome,
+  defaultAccountHome,
+  onCurrentAccount,
 } from '../account/account-home';
+import {
+  accountHomeOfTranscript,
+  linkAccountStore,
+  splitSharedTranscripts,
+} from '../account/account-stores';
 import type { AcpResources } from '../acp';
 import type { AgentLaunch, DeferredAgentLaunch } from '../agent-launch';
 import { definedEnvironment } from '../launch/agent-environment';
@@ -19,8 +28,11 @@ import { getEntryCommand, getRegistryEntry } from '../launch/get-command';
 import type { InstallPorts } from '../launch/ports';
 import type { CommandInput, RegistryCommand } from '../launch/types';
 import type { RegistryActor } from '../registry/registry-machine';
-import { vendorAutoCompactEnvironment } from '../vendor';
+import { accountNameOf, vendorAutoCompactEnvironment } from '../vendor';
 import { readAgentServer } from './agent-servers-sql';
+
+// The account directory a Session is pinned to, or the Agent's own default; else its transcript, to find one.
+export type SessionAccount = { home?: string; transcript?: string };
 
 // A Registry Agent the user installed on this Server: its agent_servers row.
 export type InstalledAgent = { id: string; env: AgentServerEnvironment };
@@ -43,6 +55,8 @@ export type InstalledAgents = {
     options: {
       signal: AbortSignal;
       onInstalling?: (progress?: number) => void;
+      // The Session's account, so its process runs on the account it started on (ADR-0080).
+      account?: SessionAccount;
     },
   ) => Promise<DeferredAgentLaunch>;
   // The Agent's own launch, read at once for its account: no Project, so it runs in the Server's home folder.
@@ -62,9 +76,47 @@ export type InstalledAgentsInput = {
   ports: InstallPorts;
 };
 
+// Splits an Agent's shared transcript folders once, before its first process starts (ADR-0080).
+const splitOnce = ({
+  home,
+}: Pick<InstalledAgentsInput, 'home'>): ((agent: string) => Promise<void>) => {
+  const splits = new Map<string, Promise<void>>();
+
+  return (agent) => {
+    const split = splits.get(agent) ?? splitSharedTranscripts(home, agent);
+
+    splits.set(agent, split);
+
+    return split;
+  };
+};
+
+/*
+ * Readies the account directory a process will use: the shared folders split, and its transcript folder
+ * linked to its account's own store.
+ */
+const readyAccountHome = async (
+  input: AgentsInput,
+  agent: string,
+  accountHome: string,
+): Promise<void> => {
+  await input.split(agent);
+
+  if (accountHome !== defaultAccountHome)
+    await linkAccountStore(input.home, agent, accountHome);
+};
+
 export const createInstalledAgents = (
-  input: InstalledAgentsInput,
-): InstalledAgents => ({
+  base: InstalledAgentsInput,
+): InstalledAgents => createAgents({ ...base, split: splitOnce(base) });
+
+// What the launches below read, with the split each awaits.
+type AgentsInput = InstalledAgentsInput & {
+  // Splits an Agent's shared transcript folders, once per Engine.
+  split: (agent: string) => Promise<void>;
+};
+
+const createAgents = (input: AgentsInput): InstalledAgents => ({
   installedAgent: (id) => {
     const agent = readAgentServer(input.database, id);
 
@@ -79,11 +131,16 @@ export const createInstalledAgents = (
 });
 
 const launchForAccount = async (
-  input: InstalledAgentsInput,
+  input: AgentsInput,
   agent: InstalledAgent,
   signal: AbortSignal,
 ): Promise<AgentLaunch> => {
   const entry = await getRegistryEntry({ ...input, id: agent.id, signal });
+  await readyAccountHome(
+    input,
+    agent.id,
+    currentAccountHome(input.home, agent.id),
+  );
 
   // `projectId` names no Project: the launch starts no Session.
   return resolveLaunch(
@@ -117,11 +174,65 @@ type LaunchSubject = {
   projectId: string;
   signal: AbortSignal;
   onInstalling?: (progress?: number) => void;
+  account?: SessionAccount;
 };
+
+/*
+ * The account directory a launch uses: the Session's own, else the one whose store holds its transcript,
+ * else the one new Sessions use. A Session never moves to another account by itself (ADR-0080).
+ */
+const launchAccountHome = async (
+  input: InstalledAgentsInput,
+  { agent, account }: LaunchSubject,
+): Promise<string> => {
+  const current = currentAccountHome(input.home, agent.id);
+
+  // Signed in to the same account again, the Session uses the newer sign-in: it is still its own account.
+  if (account?.home)
+    return (await onCurrentAccount(input.home, agent.id, account.home))
+      ? current
+      : account.home;
+
+  const found =
+    account?.transcript &&
+    (await accountHomeOfTranscript(input.home, agent.id, account.transcript));
+
+  return found || current;
+};
+
+const accountEnvironment = (
+  input: InstalledAgentsInput,
+  agent: string,
+  accountHome: string,
+): Record<string, string> =>
+  accountHome === defaultAccountHome
+    ? {}
+    : accountHomeEnvironment(input.home, agent, accountHome);
+
+/*
+ * Names the process's account and the one the Agent is now signed in to, when they differ: the Session
+ * stays on its own account, so signing in to another does not lift a refusal (ADR-0080).
+ */
+const accountChange =
+  (input: InstalledAgentsInput, agent: string, accountHome: string) =>
+  async (): Promise<string | undefined> => {
+    if (await onCurrentAccount(input.home, agent, accountHome))
+      return undefined;
+
+    const [own, signedIn] = await Promise.all([
+      accountNameOf(agent, accountDirectoryOf(accountHome)),
+      accountNameOf(
+        agent,
+        accountDirectoryOf(currentAccountHome(input.home, agent)),
+      ),
+    ]);
+
+    return `This Session stays on the account it started on, ${own ?? 'an earlier account'}. The Agent is now signed in to ${signedIn ?? 'another account'}, which new Sessions use. To continue here, sign in to ${own ?? 'that account'} again or wait until its limit resets.`;
+  };
 
 // The Registry version is read now; the command is resolved only when ACP resources start a connection.
 const launchInstalledAgent = async (
-  input: InstalledAgentsInput,
+  input: AgentsInput,
   subject: LaunchSubject,
 ): Promise<DeferredAgentLaunch> => {
   const { agent, projectId, signal } = subject;
@@ -132,12 +243,24 @@ const launchInstalledAgent = async (
     ? readProjectPath(input.database, projectId)
     : input.home;
 
+  // The split runs first, so a Session made before it finds its account's store.
+  await input.split(agent.id);
+  const accountHome = await launchAccountHome(input, subject);
+  await readyAccountHome(input, agent.id, accountHome);
+
   return {
     agentId: agent.id,
     projectId,
     version: entry.version,
+    accountHome,
+    onCurrentAccount: () =>
+      currentAccountHome(input.home, agent.id) === accountHome,
     resolve: (resolving) =>
-      resolveLaunch(input, { ...subject, signal: resolving }, { entry, cwd }),
+      resolveLaunch(
+        input,
+        { ...subject, signal: resolving, account: { home: accountHome } },
+        { entry, cwd },
+      ),
   };
 };
 
@@ -153,6 +276,10 @@ const resolveLaunch = async (
 
   const launch = agentLaunch(command, subject);
 
+  // The account launch and a sign-in name no Session, so they use the account new Sessions use.
+  const accountHome =
+    subject.account?.home ?? currentAccountHome(input.home, subject.agent.id);
+
   return {
     ...launch,
     cwd,
@@ -163,8 +290,12 @@ const resolveLaunch = async (
         readAutoCompact(input.database).tokens,
       ),
       ...launch.env,
-      ...accountHomeEnvironment(input.home, subject.agent.id),
+      ...accountEnvironment(input, subject.agent.id, accountHome),
     },
+    accountHome,
+    accountChange: accountChange(input, subject.agent.id, accountHome),
+    onCurrentAccount: () =>
+      currentAccountHome(input.home, subject.agent.id) === accountHome,
   };
 };
 
@@ -176,11 +307,7 @@ const prepareAnotherAccount = async (
 
   if (!agent) throw notInstalledError(`Agent "${id}" is not installed.`);
 
-  // The account launch runs in the Server's home folder, so its login shell names the directory new processes used.
-  await beginAnotherAccount(input.home, id, {
-    ...definedEnvironment(await shellEnvironment(input.home)),
-    ...agent.env,
-  });
+  await beginAnotherAccount(input.home, id);
 };
 
 // The Project's main Checkout is the Agent's folder and the source of its login-shell env (ADR-0004).

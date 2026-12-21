@@ -55,7 +55,7 @@ class EngineAcpResources implements AcpResources {
       stored: (agent) => this.usageLimits.owner(agent),
       record: (agent, owner) => this.usageLimits.recordOwner(agent, owner),
       forget: (agent) => this.usageLimits.forget(agent),
-      replaced: (agent) => this.connections.retireAgentConnections(agent),
+      replaced: (agent) => this.connections.dropAgentConnections(agent),
       reread: (agent) => void this.accountUsage.reread(agent),
       describe: (agent) => ({
         ...accountCliOf(agent),

@@ -8,7 +8,6 @@ import type {
 export type AcpLifetimeEvent =
   | { type: 'acp.update'; notification: SessionNotification }
   | { type: 'acp.failed'; error: unknown }
-  | { type: 'acp.retired' }
   | AcpRequestEvent;
 
 export const createLifetimeDestination = (
@@ -19,7 +18,6 @@ export const createLifetimeDestination = (
     send({ type: 'acp.update', notification });
   },
   failed: (error) => send({ type: 'acp.failed', error }),
-  retired: () => send({ type: 'acp.retired' }),
   requestPermission: requests.requestPermission(send),
   createElicitation: requests.createElicitation(send),
 });

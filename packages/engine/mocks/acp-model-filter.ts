@@ -21,10 +21,6 @@ const invoking = new Map(
     'xstate.error.actor.saveArchive': 'archiving',
     'xstate.done.actor.openAcp': 'opening',
     'xstate.error.actor.openAcp': 'opening',
-    'xstate.done.actor.moveAcp': 'moving',
-    'xstate.error.actor.moveAcp': 'moving',
-    // Only an idle Session moves when its connection is retired.
-    'acp.retired': 'idle',
     'xstate.done.actor.restoreAcpConfiguration': 'restoring',
     'xstate.error.actor.restoreAcpConfiguration': 'restoring',
     'xstate.done.actor.configureAcp': 'configuring',
