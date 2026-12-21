@@ -61,6 +61,19 @@ function heldWalk(states: AcpModelSnapshot[], initial: AcpModelSnapshot): Sent {
   );
 }
 
+// An idle Session whose Agent process an account change retired moves before any Turn.
+function retiredWalk(initial: AcpModelSnapshot): Sent {
+  const lease = initial.context.acpLease;
+
+  if (!lease) throw new Error('The initial Session has no lease');
+
+  return synthetic(
+    initial,
+    { open: { acp: 'idle' } },
+    { ...initial.context, acpLease: { ...lease, retired: () => true } },
+  );
+}
+
 export function automaticWalks(
   paths: Paths,
   initial: AcpModelSnapshot,
@@ -73,5 +86,6 @@ export function automaticWalks(
     archiveWalk(initial),
     heldWalk(states, initial),
     queueAutomaticWalk(initial),
+    retiredWalk(initial),
   ];
 }

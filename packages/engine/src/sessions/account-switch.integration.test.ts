@@ -8,6 +8,7 @@ import type { ScriptedScenario } from '@repo/mocks/agent/scripted-scenario';
 import { expect, it, vi } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
+import { sessionProcessesOf } from '#mocks/scripted-agent';
 import { withoutSessionAccess } from '#mocks/session-access';
 
 const prompt = (text: string): SessionPromptInput['prompt'] => [
@@ -36,12 +37,20 @@ const send = async (host: Host, text: string): Promise<void> => {
   });
 };
 
-// The account an Agent's pooled connections started under is replaced, as a switch or a new sign-in does.
-const switchAccount = (host: Host): void =>
-  host.engine.getSnapshot().context.acpResources.dropAgentConnections('mock');
+// The Agent's account is replaced, as Sign in with another account does; reading the new one may fail here.
+const switchAccount = (host: Host): void => {
+  void host.engine
+    .getSnapshot()
+    .context.acpResources.accounts.switched('mock')
+    .catch(() => {});
+};
+
+// The Agent processes Sessions run on; an account read starts its own, with no Project.
+const sessions = (host: Host): Host['agent']['processes'] =>
+  sessionProcessesOf(host.agent.processes);
 
 const lastProcess = (host: Host): Host['agent']['processes'][number] => {
-  const process = host.agent.processes.at(-1);
+  const process = sessions(host).at(-1);
 
   if (!process) throw new Error('No Agent process started');
 
@@ -59,14 +68,14 @@ it.each([
     await send(host, 'Before');
     await waitForAcpSessionIdle(host, 'session-1');
     const previous = lastProcess(host);
-    const started = host.agent.processes.length;
+    const started = sessions(host).length;
 
     switchAccount(host);
 
     await vi.waitFor(() => expect(previous.terminations).toBe(1));
     await send(host, 'After');
     await vi.waitFor(() => expect(requests.prompts).toHaveLength(2));
-    expect(host.agent.processes).toHaveLength(started + 1);
+    expect(sessions(host)).toHaveLength(started + 1);
     expect(requests.resumes.at(-1)).toMatchObject({
       sessionId: requests.prompts[0]?.sessionId,
     });
@@ -98,7 +107,7 @@ it.each([
     await send(host, 'Running');
     await vi.waitFor(() => expect(requests.prompts).toHaveLength(1));
     const previous = lastProcess(host);
-    const started = host.agent.processes.length;
+    const started = sessions(host).length;
 
     switchAccount(host);
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -108,6 +117,6 @@ it.each([
     await vi.waitFor(() => expect(previous.terminations).toBe(1));
     await send(host, 'After');
     await vi.waitFor(() => expect(requests.prompts).toHaveLength(2));
-    expect(host.agent.processes).toHaveLength(started + 1);
+    expect(sessions(host)).toHaveLength(started + 1);
   },
 );
