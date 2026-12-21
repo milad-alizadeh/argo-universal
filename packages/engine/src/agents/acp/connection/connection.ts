@@ -8,6 +8,8 @@ import type {
   SessionNotification,
   Stream,
 } from '@agentclientprotocol/sdk/unstable';
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
+import type { UsageLimit } from '@repo/contracts';
 import { createRejectionCounter } from '@repo/machine-log';
 import type { AgentLaunch } from '../..';
 import type { AgentAccounts } from '../../account/agent-accounts';
@@ -15,7 +17,7 @@ import type { AuthChanges } from '../../auth/auth-changes';
 import { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits } from '../../usage-limits';
 import type { AccountUsageRefresh } from '../../usage-limits/account-refresh';
-import { vendorUsageLimits } from '../../vendor';
+import { vendorRefusalUsageLimits, vendorUsageLimits } from '../../vendor';
 import type { AuthConnection, AuthStatus } from '../account-auth';
 import { authenticationMethods } from '../auth-methods';
 import {
@@ -186,6 +188,8 @@ export class AcpConnection {
   private authentication?: ConnectionAuthentication;
   // The account generation this process started under; its readings belong to no later one.
   private usageGeneration = 0;
+  // Set once the account this process started under is replaced; no later Turn starts on it.
+  private retiring = false;
   public constructor(
     private readonly input: AcpResourceInput,
     private readonly hooks: ConnectionHooks,
@@ -339,15 +343,25 @@ export class AcpConnection {
   }
   // Usage limits belong to the Agent's account, so an update from any of the connection's sessions counts.
   private publishUsageLimits(notification: SessionNotification): void {
+    this.publishReadings(
+      vendorUsageLimits(
+        notification.update._meta,
+        new Date(),
+        this.usageLimitRejections,
+      ),
+    );
+  }
+  // A request the account's limit refused reports that limit spent, as an update would.
+  private publishRefusedLimits(cause: unknown): void {
+    if (!(cause instanceof RequestError)) return;
+    this.publishReadings(
+      vendorRefusalUsageLimits(cause, new Date(), this.usageLimitRejections),
+    );
+  }
+  private publishReadings(readings: UsageLimit[]): void {
     const launch = this.initialized?.launch;
 
     if (!launch) return;
-
-    const readings = vendorUsageLimits(
-      notification.update._meta,
-      new Date(),
-      this.usageLimitRejections,
-    );
 
     this.hooks.usageLimits.publish(
       { agent: launch.agentId },
@@ -642,6 +656,7 @@ export class AcpConnection {
       initialization,
       steering: supportsSteering(initialization),
       close: this.leaseClose(opening),
+      retired: () => this.retiring,
       rejectRequest: this.leaseRejection(opening.session),
       released: opening.session.released.promise,
     };
@@ -660,6 +675,8 @@ export class AcpConnection {
     session: AgentSession,
     cause: unknown,
   ): Promise<never> {
+    this.publishRefusedLimits(cause);
+
     if (this.connectionClosed()) await session.released.promise;
     throw cause;
   }
@@ -769,6 +786,13 @@ export class AcpConnection {
   private abandon(error: Error): void {
     this.connection?.close(error);
     void this.shutdown().catch(console.error);
+  }
+  // Tells each Session on this process to move to a new one once no Turn runs on it.
+  public retire(): void {
+    this.retiring = true;
+
+    for (const session of this.agentSessions.values())
+      session.destination.retired?.();
   }
   public get inUse(): boolean {
     return (

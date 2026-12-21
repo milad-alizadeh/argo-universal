@@ -186,3 +186,29 @@ export const vendorUsageLimits = (
 
   return info ? rateLimitReadings(info, observedAt.toISOString()) : [];
 };
+
+// claude-agent-acp ends a Turn its account's limit refused with that rate limit under the error's `data`.
+const RefusalData = z.object({
+  errorKind: z.literal('rate_limit'),
+  rateLimit: z.unknown(),
+});
+
+// A failed ACP request's error, as far as its Usage limits go.
+export type RequestRefusal = { data?: unknown };
+
+// The Usage limits one failed request's error reports, if any.
+export const vendorRefusalUsageLimits = (
+  refusal: RequestRefusal,
+  observedAt: Date,
+  rejections: UsageLimitRejections,
+): UsageLimit[] => {
+  const data = RefusalData.safeParse(refusal.data);
+
+  return data.success
+    ? vendorUsageLimits(
+        { [rateLimitKey]: data.data.rateLimit },
+        observedAt,
+        rejections,
+      )
+    : [];
+};

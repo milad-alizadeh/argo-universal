@@ -18,7 +18,7 @@ export const agentAccountOperations = {
     label: 'Sign in with another account',
     icon: 'agent',
     description:
-      'New account. New Sessions use the account signed in next. A Session already running keeps its account. Does not sign out the command line program. Fails when that would stop a running Session.',
+      'New account. Every Session uses the account signed in next from its next Turn; a Turn already running finishes on its account. Does not sign out the command line program. Fails when that would stop a running Session.',
     params: AgentAccountSubject,
     result: AgentAccount,
     tier: 'act',

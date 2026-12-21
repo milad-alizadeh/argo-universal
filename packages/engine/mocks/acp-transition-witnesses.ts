@@ -1,6 +1,7 @@
 import { pathStates, type Sent } from '@repo/vitest/model-audit';
 import { getNextSnapshot, type EventFromLogic } from 'xstate';
 import { sessionMachine } from '../src/sessions';
+import { moveTransitionWitnesses } from './acp-move-witnesses';
 import { queueTransitionWitnesses } from './acp-queue-witnesses';
 import type {
   AcpModelSnapshot,
@@ -154,6 +155,7 @@ export function extraTransitionWitnesses(
     ...cancellationWitnesses(states),
     ...closeWitnesses(states),
     ...queueTransitionWitnesses(initial),
+    ...moveTransitionWitnesses(initial),
   ];
 }
 

@@ -9,6 +9,7 @@ import {
   modelConfigurationUpdate,
   modelAgentMessage,
   modelRequestEvents,
+  modelAcpMoved,
   modelAcpOpened,
   modelCloseEvents,
 } from './acp-model-request-events';
@@ -54,6 +55,7 @@ const turnEvents = (
   modelAgentMessage(lease),
   ...cloneModelEvents(modelRequestEvents),
   modelAcpOpened(initial, lease),
+  modelAcpMoved(initial, lease),
   ...cloneModelEvents(modelCloseEvents),
 ];
 

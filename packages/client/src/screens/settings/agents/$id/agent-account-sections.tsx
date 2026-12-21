@@ -37,7 +37,7 @@ const signedInFooter = ({
 }: SectionsProps): string =>
   account.sharesCliSignIn
     ? `This is the account ${agentName} uses on ${serverName}. To switch, sign out and sign in with the other account.`
-    : `This is the account ${agentName} uses for new Sessions on ${serverName}. A Session already running keeps the account it started with.`;
+    : `This is the account ${agentName} uses on ${serverName}. A Turn already running finishes on the account it started with.`;
 
 const identityRows = ({ account }: AgentAccount): React.JSX.Element[] =>
   [

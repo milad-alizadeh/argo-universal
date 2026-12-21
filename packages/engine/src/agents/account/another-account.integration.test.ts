@@ -96,7 +96,7 @@ it('shares the transcripts of the directory the person set before the first swit
   ]);
 });
 
-it('leaves a running Session on its directory when the next process uses another', async () => {
+it('moves a Session started before the switch to the next account before its next Turn', async () => {
   const host = await startAcpEngine(accountScenario, undefined, agent);
   const first = await host.caller.session.new(sessionInput);
   const running = sessionProcessesOf(host.agent.processes);
@@ -110,26 +110,17 @@ it('leaves a running Session on its directory when the next process uses another
 
   await host.caller.session.prompt({
     sessionId: first.sessionId,
-    prompt: [{ type: 'text', text: 'Stay on this account' }],
+    prompt: [{ type: 'text', text: 'Run on the next account' }],
   });
   await host.caller.session.new(sessionInput);
 
-  const sessions = sessionProcessesOf(host.agent.processes);
+  const [previous, ...later] = sessionProcessesOf(host.agent.processes);
+  const directory = later[0]?.launch.env[directoryVariable] ?? '';
 
-  const kept = sessions.find(
-    (process) => !process.launch.env[directoryVariable],
+  await vi.waitFor(() => expect(previous?.terminations).toBe(1));
+  expect(later.map((process) => process.launch.env[directoryVariable])).toEqual(
+    [directory, directory],
   );
-
-  const moved = sessions.find(
-    (process) => process.launch.env[directoryVariable],
-  );
-
-  expect(sessions).toHaveLength(2);
-  expect(kept?.terminations).toBe(0);
-  expect(moved?.launch.projectId).toBe(sessionInput.projectId);
-
-  const directory = moved?.launch.env[directoryVariable] ?? '';
-
   expect(
     directory.startsWith(
       join(host.home, 'agents', 'account-homes', agent) + sep,
