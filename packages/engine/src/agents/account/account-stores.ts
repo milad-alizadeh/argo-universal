@@ -41,11 +41,8 @@ const splitRecord = 'split.json';
 // The name a directory's own transcript folder keeps after the split copied it into the stores.
 const keptName = (folder: string): string => `${folder}.before-split`;
 
-const accountStore = (
-  home: string,
-  agent: string,
-  accountId: string,
-): string => join(homesRoot(home, agent), storesFolder, accountId);
+const accountStore = (home: string, agent: string, accountId: string): string =>
+  join(homesRoot(home, agent), storesFolder, accountId);
 
 // Points `folder` at `target` in one step: a new link renamed over the old one, or over an empty folder.
 const pointAt = async (folder: string, target: string): Promise<void> => {
