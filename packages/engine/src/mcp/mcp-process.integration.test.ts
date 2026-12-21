@@ -1,0 +1,289 @@
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type {
+  McpServerStdio,
+  NewSessionRequest,
+} from '@agentclientprotocol/sdk/unstable';
+import { pollUntil, stopLimitMs } from '@repo/process';
+import { assert, expect, it } from 'vitest';
+import { z } from 'zod';
+import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
+import { closeTestSession } from '#mocks/close-session';
+import { MemorySecretStore } from '#mocks/memory-secret-store';
+import { operationCaller } from '#mocks/operations';
+import { addOtherProject } from '#mocks/session-access';
+import { processIsRunning } from '#mocks/shell-process';
+import { mcpSecretService } from './mcp-secrets';
+
+type AcpHost = Awaited<ReturnType<typeof startAcpEngine>>;
+
+const commandEntry = fileURLToPath(
+  new URL('../../mocks/mcp-command-fixture.mjs', import.meta.url),
+);
+
+// What the fixture's one tool answers, so a test can tell one process from another.
+const Report = z.strictObject({
+  cwd: z.string(),
+  pid: z.number(),
+  descendant: z.number(),
+  value: z.string().nullable(),
+  other: z.string().nullable(),
+  calls: z.number(),
+});
+
+type Report = z.infer<typeof Report>;
+
+type Recorded = {
+  host: AcpHost;
+  openings: NewSessionRequest[];
+  secrets: MemorySecretStore;
+};
+
+async function recordedHost(): Promise<Recorded> {
+  const openings: NewSessionRequest[] = [];
+  const secrets = new MemorySecretStore();
+
+  const host = await startAcpEngine({
+    steps: [],
+    secretStore: secrets,
+    responses: { 'session/new': [{ requests: openings }] },
+  });
+
+  return { host, openings, secrets };
+}
+
+function openingAt(
+  openings: NewSessionRequest[],
+  index: number,
+): NewSessionRequest {
+  const request = openings.at(index);
+
+  assert(request);
+
+  return request;
+}
+
+function serverNamed(request: NewSessionRequest, name: string): McpServerStdio {
+  const server = (request.mcpServers ?? []).find(
+    (item): item is McpServerStdio => 'command' in item && item.name === name,
+  );
+
+  assert(server);
+
+  return server;
+}
+
+// The Session's own token, as its broker process presents it over the control connection.
+const brokerCaller = (
+  host: AcpHost,
+  request: NewSessionRequest,
+  name = 'local',
+): ReturnType<typeof operationCaller> => {
+  const token = serverNamed(request, name).env.find(
+    ({ name: variable }) => variable === 'ARGO_TOKEN',
+  );
+
+  assert(token);
+
+  return operationCaller(host, token.value);
+};
+
+const addCommandServer = async (
+  host: AcpHost,
+  options: { name?: string; env?: string[]; command?: string } = {},
+): Promise<string> => {
+  const added = await host.caller.mcp.add({
+    name: options.name ?? 'local',
+    kind: 'command',
+    command: options.command ?? process.execPath,
+    args: options.command ? [] : [commandEntry],
+    env: options.env ?? [],
+  });
+
+  return added.id;
+};
+
+const reportFrom = async (
+  caller: Awaited<ReturnType<typeof operationCaller>>,
+  serverId: string,
+): Promise<Report> => {
+  const result = await caller.mcp.callTool.mutate({
+    server: serverId,
+    tool: 'report',
+  });
+
+  const [block] = z
+    .strictObject({
+      content: z.array(
+        z.strictObject({ type: z.literal('text'), text: z.string() }),
+      ),
+    })
+    .parse(result).content;
+
+  assert(block);
+
+  return Report.parse(JSON.parse(block.text));
+};
+
+it("starts a Session's own process in its Checkout with the configured environment", async () => {
+  const { host, openings } = await recordedHost();
+  const serverId = await addCommandServer(host);
+
+  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const opening = openingAt(openings, 0);
+  const caller = await brokerCaller(host, opening);
+
+  const tools = await caller.mcp.tools.query({ server: serverId });
+
+  expect(tools).toMatchObject({
+    name: 'local',
+    tools: [expect.objectContaining({ name: 'report' })],
+  });
+  expect(await reportFrom(caller, serverId)).toMatchObject({
+    cwd: realpathSync(opening.cwd),
+  });
+  await closeTestSession(host, created);
+}, 30_000);
+
+it('gives the process the environment values the person set for it', async () => {
+  const { host, openings, secrets } = await recordedHost();
+
+  const serverId = await addCommandServer(host, {
+    env: ['FIXTURE_VALUE', 'FIXTURE_OTHER'],
+  });
+
+  await secrets.set(mcpSecretService, `${serverId}/FIXTURE_VALUE`, 'given');
+  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+
+  // A name with no Secret is left out, so a command that needs no credentials runs with no MCP sign-in at all.
+  expect(await reportFrom(caller, serverId)).toMatchObject({
+    value: 'given',
+    other: null,
+  });
+  await closeTestSession(host, created);
+}, 30_000);
+
+it('runs a separate process, with its own state, for each Project using the same command', async () => {
+  const { host, openings } = await recordedHost();
+  const serverId = await addCommandServer(host);
+  const otherProject = await addOtherProject(host);
+
+  for (const projectId of ['project-1', otherProject])
+    await host.caller.mcp.enable({ projectId, serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+
+  const elsewhere = await host.caller.session.new({
+    ...emptySessionInput,
+    projectId: otherProject,
+  });
+
+  const here = await brokerCaller(host, openingAt(openings, 0));
+  const there = await brokerCaller(host, openingAt(openings, 1));
+
+  await reportFrom(here, serverId);
+  const second = await reportFrom(here, serverId);
+  const other = await reportFrom(there, serverId);
+
+  expect(second.calls).toEqual(2);
+  expect(other.calls).toEqual(1);
+  expect(other.pid).not.toEqual(second.pid);
+  expect(other.cwd).not.toEqual(second.cwd);
+  await closeTestSession(host, created);
+  await closeTestSession(host, elsewhere);
+}, 30_000);
+
+it("stops the Session's process and its descendants when its access ends", async () => {
+  const { host, openings } = await recordedHost();
+  const serverId = await addCommandServer(host);
+
+  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+  const running = await reportFrom(caller, serverId);
+
+  expect(processIsRunning(running.pid)).toBe(true);
+  await closeTestSession(host, created);
+
+  await pollUntil(
+    () =>
+      [running.pid, running.descendant].every(
+        (pid) => !processIsRunning(pid),
+      ) || undefined,
+    'the Session’s MCP process and its descendant to be gone',
+    stopLimitMs,
+  );
+  await expect(
+    caller.mcp.callTool.mutate({ server: serverId, tool: 'report' }),
+  ).rejects.toThrow('token is required');
+}, 30_000);
+
+it('leaves the Session and its other servers usable when a command cannot start', async () => {
+  const { host, openings } = await recordedHost();
+  const serverId = await addCommandServer(host);
+
+  const brokenId = await addCommandServer(host, {
+    name: 'broken',
+    command: '/nonexistent/argo-mcp-server',
+  });
+
+  for (const id of [serverId, brokenId])
+    await host.caller.mcp.enable({ projectId: 'project-1', serverId: id });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+
+  await expect(caller.mcp.tools.query({ server: brokenId })).rejects.toThrow(
+    'MCP server broken failed',
+  );
+  expect(await reportFrom(caller, serverId)).toMatchObject({ calls: 1 });
+
+  const listed = await host.caller.mcp.listForProject({
+    projectId: 'project-1',
+  });
+
+  expect(listed.map(({ id, failure }) => [id, failure])).toEqual(
+    expect.arrayContaining([
+      [serverId, null],
+      [brokenId, expect.stringContaining('ENOENT')],
+    ]),
+  );
+  await closeTestSession(host, created);
+}, 30_000);
+
+it('drops the grants, the Secrets and the running process when the command changes', async () => {
+  const { host, openings, secrets } = await recordedHost();
+  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+  const account = `${serverId}/FIXTURE_VALUE`;
+
+  await secrets.set(mcpSecretService, account, 'given');
+  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+  const running = await reportFrom(caller, serverId);
+
+  const changed = await host.caller.mcp.update({
+    id: serverId,
+    command: process.execPath,
+    args: [commandEntry, 'again'],
+  });
+
+  expect(changed.projects).toEqual([]);
+  expect(await secrets.get(mcpSecretService, account)).toBeNull();
+  await pollUntil(
+    () => !processIsRunning(running.pid) || undefined,
+    'the replaced server’s process to be gone',
+    stopLimitMs,
+  );
+  await expect(
+    caller.mcp.callTool.mutate({ server: serverId, tool: 'report' }),
+  ).rejects.toThrow('cannot use MCP server');
+  await closeTestSession(host, created);
+}, 30_000);

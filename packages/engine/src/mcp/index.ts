@@ -26,6 +26,7 @@ export {
   ChangeMcpServerJob,
   DisableMcpServerJob,
   EnableMcpServerJob,
+  readMcpServers,
   RemoveMcpServerJob,
   requireMcpServer,
   writeMcpJob,

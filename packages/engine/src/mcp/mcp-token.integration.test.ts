@@ -160,7 +160,7 @@ it('stops an authenticated request that redirects to another origin, which recei
     'not followed',
   );
   expect(elsewhere.requests).toEqual([]);
-  expect(moved.requests).toEqual([{ authorization: bearer }]);
+  expect(moved.requests).toEqual([{ method: 'POST', authorization: bearer }]);
   await closeTestSession(host, created);
 }, 30_000);
 

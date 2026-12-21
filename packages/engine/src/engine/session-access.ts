@@ -97,39 +97,38 @@ function managedPolicy({
 
     if (!argoTools && !brokers) return;
 
-    const access = endingWith(
-      mcpServers,
-      sessionId,
-      launch(sessionId, projectId),
-    );
+    const access = launch(sessionId, projectId);
 
     if (!access) return;
 
-    return argoTools
-      ? withTodoList(access, readTodoList(database()).enabled)
-      : withoutArgoTools(access);
+    return endingWithMcp(
+      argoTools
+        ? withTodoList(access, readTodoList(database()).enabled)
+        : withoutArgoTools(access),
+      sessionId,
+      mcpServers,
+    );
   };
 }
 
 /*
- * A Session's brokered identities last as long as its access: retiring its connection forgets which sign-in each of
- * its servers was opened under, so its next opening records them again (#2621).
+ * Both halves of a Session's MCP access end with the Session, and `resource-policy.ts` releases the grant at that one
+ * moment — when the private connection retires or its opening is withdrawn. Its local MCP processes are stopped with
+ * their process groups (ADR-0065), and the sign-in each of its servers was opened under is forgotten, so its next
+ * opening records the identities it is given then (#2621).
  */
-function endingWith(
-  mcpServers: ManagedMcpServers,
+const endingWithMcp = (
+  access: SessionProcessAccess,
   sessionId: string,
-  access: SessionProcessAccess | undefined,
-): SessionProcessAccess | undefined {
-  if (!access) return;
-
-  return {
-    ...access,
-    release: (): void => {
-      access.release();
-      mcpServers.endSession(sessionId);
-    },
-  };
-}
+  mcpServers: ManagedMcpServers,
+): SessionProcessAccess => ({
+  ...access,
+  release: () => {
+    access.release();
+    mcpServers.endSession(sessionId);
+    mcpServers.releaseSession(sessionId);
+  },
+});
 
 const withTodoList = (
   access: SessionProcessAccess,

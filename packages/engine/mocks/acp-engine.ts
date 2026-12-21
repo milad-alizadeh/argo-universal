@@ -168,6 +168,7 @@ const engineOptions = (
 
   if (scenario.fetchAgents) options.fetchAgents = scenario.fetchAgents;
 
+  // Only a test that reads or seeds Secrets supplies a store; the others keep the fixture's own.
   if (scenario.secretStore) options.secretStore = scenario.secretStore;
 
   return options;
