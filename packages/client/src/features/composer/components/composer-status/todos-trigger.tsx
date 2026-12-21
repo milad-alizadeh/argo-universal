@@ -74,15 +74,19 @@ const todosPress = (
 });
 
 /*
- * The chevron opens the steps as the row's words do. It carries no role of its own, so the screen reader hears the
- * one Todos button and the web draws no second `<button>` on the row.
+ * The chevron opens the steps as the row's words do. It is the Todos button's second hand rather than a control of
+ * its own: no role, hidden from assistive tech and no keyboard stop, so the screen reader hears one Todos button and
+ * Tab goes from it to whatever rides the row.
  */
 function TodosDisclosure(props: TodosTriggerProps): JSX.Element {
   return (
     <Pressable
+      testID="composer-todos-chevron"
       accessibilityElementsHidden
       aria-hidden
       importantForAccessibility="no-hide-descendants"
+      focusable={false}
+      tabIndex={-1}
       hitSlop={6}
       disabled={props.disabled}
       onPress={props.toggle}
@@ -105,10 +109,10 @@ function TodosRowWords({ entries, trailing }: TodosTriggerProps): JSX.Element {
   const current = entries.find((entry) => entry.status === 'in_progress');
 
   return (
-    <View className="min-w-0 flex-1 flex-row flex-nowrap items-center gap-1.5">
+    <>
       <TodosRowProgress entries={entries} />
       {current && !trailing && <TodosRowStep content={current.content} />}
-    </View>
+    </>
   );
 }
 

@@ -5,6 +5,7 @@ import { composerProps } from '../../../../../mocks/composer-mock';
 import type { Story } from '../../../../../mocks/composer/composer-story-context.test.mocks';
 import { meta as composerTestMeta } from '../../../../../mocks/composer/composer-story-context.test.mocks';
 import { todoStepsId } from '../../../../../mocks/composer/composer-test-contract.test.mocks';
+import { todosChevronId } from '../../../../../mocks/composer/composer-test-contract.test.mocks';
 import { expandedAttribute } from '../../../../../mocks/composer/composer-test-contract.test.mocks';
 import { planTitle } from '../../../../../mocks/composer/composer-test-contract.test.mocks';
 import { runningTodoStepLabel } from '../../../../../mocks/composer/composer-test-contract.test.mocks';
@@ -81,5 +82,21 @@ export const TodosOpenAndClose: Story = {
     await userEvent.click(toggle);
     await expect(toggle).toHaveAttribute(expandedAttribute, 'false');
     await waitFor(() => expect(canvas.getByText(planTitle)).not.toBeVisible());
+  },
+};
+
+// The chevron at the row's end opens the steps as the row's words do, though it is no control of its own.
+export const TodosOpenFromTheChevron: Story = {
+  render: (args) => (
+    <Composer {...composerProps({ ...args, sessionStarted: true })} />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('wide');
+    const toggle = canvas.getByRole('button', { name: 'Todos' });
+
+    await expect(toggle).toHaveAttribute(expandedAttribute, 'false');
+    await userEvent.click(canvas.getByTestId(todosChevronId));
+    await expect(toggle).toHaveAttribute(expandedAttribute, 'true');
+    await waitFor(() => expect(canvas.getByText(planTitle)).toBeVisible());
   },
 };

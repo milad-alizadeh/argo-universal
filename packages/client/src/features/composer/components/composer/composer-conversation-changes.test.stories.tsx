@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import { expect, fn } from 'storybook/test';
 import { ChangesEntry } from '#features/changes';
 import { composerProps } from '../../../../../mocks/composer-mock';
+import { todosRowId } from '../../../../../mocks/composer/composer-test-contract.test.mocks';
 import { Composer } from './composer';
 import {
   conversationChangesSummary,
@@ -55,8 +56,6 @@ const changesName = {
 };
 
 const trayId = 'composer-tray';
-
-const todosRowId = 'composer-todos-row';
 
 /*
  * Changes belongs to the tray, not to a surface of its own above it, whether or not there are Todos to ride. The
