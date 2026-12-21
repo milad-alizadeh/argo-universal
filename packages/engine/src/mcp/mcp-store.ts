@@ -1,4 +1,6 @@
 import type {
+  CommandMcpServer,
+  HttpsMcpServer,
   McpProjectServer,
   McpServer,
   McpServerProject,
@@ -27,17 +29,39 @@ const Names = z.array(z.string());
 
 type ServerColumns = typeof mcpServer.$inferSelect;
 
-// The OAuth client this Server Device registered is the Server's own and is read where a sign-in needs it (#2622).
-const serverOf = ({
+/*
+ * One row read as the server it is. The table holds both kinds in one shape, with a nullable column for each, so
+ * this is the one place that decides which kind a row is: every reader downstream is handed a server whose kind
+ * already says which fields it has (`contracts/operations/mcp-servers.ts`). The OAuth client this Server Device
+ * registered is the Server's own and is read where a sign-in needs it (#2622).
+ */
+function serverOf({
   args,
   env,
+  kind,
+  url,
+  command,
   oauthClient: _oauthClient,
-  ...row
-}: ServerColumns): McpServer => ({
-  ...row,
-  args: Names.parse(args),
-  env: Names.parse(env),
-});
+  ...identity
+}: ServerColumns): McpServer {
+  if (kind === 'https') {
+    if (url === null)
+      throw new Error(`MCP server ${identity.name} has no HTTPS endpoint`);
+
+    return { ...identity, kind, url };
+  }
+
+  if (command === null)
+    throw new Error(`MCP server ${identity.name} has no local command`);
+
+  return {
+    ...identity,
+    kind,
+    command,
+    args: Names.parse(args),
+    env: Names.parse(env),
+  };
+}
 
 export function readMcpServers(database: Database): McpServer[] {
   return database
@@ -159,8 +183,17 @@ export function hasEnabledMcpServer(
   );
 }
 
-// What a Session's broker may reach: the servers its Project has enabled, with the sign-in that Project selected.
-export type EnabledMcpServer = McpServer & { signInId: string | null };
+/*
+ * What a Session's broker may reach: the servers its Project has enabled, with the sign-in that Project selected.
+ * It stays a union by kind, so whoever opens one is handed the fields that kind has and no others.
+ */
+type Selected = { signInId: string | null };
+
+export type EnabledHttpsMcpServer = HttpsMcpServer & Selected;
+
+export type EnabledCommandMcpServer = CommandMcpServer & Selected;
+
+export type EnabledMcpServer = EnabledHttpsMcpServer | EnabledCommandMcpServer;
 
 export function readEnabledMcpServers(
   database: Database,
@@ -201,8 +234,10 @@ export function readGrantedMcpServer(
   return row && { ...serverOf(row.server), signInId: row.signInId };
 }
 
-export type McpServerWrite = Pick<McpServer, 'kind' | 'name'> &
-  Partial<Pick<McpServer, 'url' | 'command' | 'args' | 'env'>>;
+// A server as it is written: everything but the id and when it was added, which Argo gives it.
+export type McpServerWrite =
+  | Omit<HttpsMcpServer, 'id' | 'createdAt'>
+  | Omit<CommandMcpServer, 'id' | 'createdAt'>;
 
 export class AddMcpServerJob implements WriterJob {
   public constructor(
@@ -220,19 +255,30 @@ export class AddMcpServerJob implements WriterJob {
   }
 }
 
+// The columns both kinds share one table in: the ones this kind does not have are written as nothing.
 const columnsOf = (
   definition: McpServerWrite,
 ): Pick<
   ServerColumns,
   'name' | 'kind' | 'url' | 'command' | 'args' | 'env'
-> => ({
-  name: definition.name,
-  kind: definition.kind,
-  url: definition.url ?? null,
-  command: definition.command ?? null,
-  args: definition.args ?? [],
-  env: definition.env ?? [],
-});
+> =>
+  definition.kind === 'https'
+    ? {
+        name: definition.name,
+        kind: definition.kind,
+        url: definition.url,
+        command: null,
+        args: [],
+        env: [],
+      }
+    : {
+        name: definition.name,
+        kind: definition.kind,
+        url: null,
+        command: definition.command,
+        args: definition.args,
+        env: definition.env,
+      };
 
 /*
  * A changed endpoint or command inherits neither Project grant nor Secret (ADR-0065): the grant rows and the

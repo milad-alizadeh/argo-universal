@@ -8,7 +8,7 @@ import {
 import { productName } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 import { mcpRejections } from './mcp-rejections';
-import type { EnabledMcpServer } from './mcp-store';
+import type { EnabledHttpsMcpServer } from './mcp-store';
 
 const accepted = mcpRejections('MCP server answers');
 
@@ -55,14 +55,14 @@ export const clientInfo = { name: productName, version: '1.0.0' };
  * own policy, which strips credentials and follows (`plugins/services/plugin-fetch.ts`).
  */
 export async function openMcpEndpoint(
-  server: EnabledMcpServer,
+  server: EnabledHttpsMcpServer,
   network: McpNetwork,
   credential: McpCredential,
 ): Promise<McpEndpoint> {
   const client = new Client(clientInfo);
 
   const transport = new StreamableHTTPClientTransport(
-    new URL(httpsUrl(server)),
+    new URL(server.url),
     {
       redirectPolicy: 'same-origin',
       fetch: authorizing(network.fetch ?? globalThis.fetch, credential),
@@ -121,10 +121,3 @@ const authorizing =
 
     return fetch(input, { ...init, headers });
   };
-
-function httpsUrl({ kind, url, name }: EnabledMcpServer): string {
-  if (kind !== 'https' || url === null)
-    throw new Error(`MCP server ${name} has no HTTPS endpoint`);
-
-  return url;
-}

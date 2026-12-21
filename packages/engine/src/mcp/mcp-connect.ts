@@ -146,8 +146,12 @@ async function keeping(
   return kept.id;
 }
 
+/*
+ * Only an HTTPS server has an authorization server beside it to sign in to; a local command has no endpoint and
+ * nothing to connect in the browser.
+ */
 const endpointOf = (server: McpServer): string => {
-  if (server.kind === 'https' && server.url !== null) return server.url;
+  if (server.kind === 'https') return server.url;
 
   throw new Error(
     `MCP server ${server.name} has no HTTPS endpoint to sign in to.`,

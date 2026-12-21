@@ -178,7 +178,8 @@ function metadataAnswer(
   }
 
   if (options.announcesNothingUsable === true) {
-    json(response, ok, { issuer: base });
+    const unusable: UnusableMetadata = { issuer: base };
+    json(response, ok, unusable);
 
     return;
   }
@@ -432,7 +433,16 @@ function identityAnswer({ request, response, seen, options }: Answering): void {
   json(response, ok, identity);
 }
 
-type Answer = Metadata | RegisteredClient | Grant | Refusal | Identity;
+// Metadata that answers and says nothing Argo can sign in with, which a schema refuses rather than reads.
+type UnusableMetadata = Pick<Metadata, 'issuer'>;
+
+type Answer =
+  | Metadata
+  | UnusableMetadata
+  | RegisteredClient
+  | Grant
+  | Refusal
+  | Identity;
 
 function json(response: ServerResponse, status: number, body: Answer): void {
   response.writeHead(status, { 'content-type': 'application/json' });

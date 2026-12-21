@@ -4,21 +4,58 @@ import { productName } from '../product-identity';
 import { McpServerProject, McpSignInRow } from './mcp-sign-ins';
 
 /*
- * One MCP server the Server owns (ADR-0065). `env` names the environment variables a command is given; a value is
- * never read back, because it lives in the OS secret store (ADR-0051). The OAuth client this Server Device registered
- * is the Server's own business and stays there (#2622).
+ * What every MCP server has, whichever way Argo reaches it (ADR-0065). The OAuth client this Server Device
+ * registered is the Server's own business and stays there (#2622).
  */
-export const McpServer = z.strictObject({
-  ...mcpServerColumns.omit({ args: true, env: true, oauthClient: true }).shape,
+const serverIdentity = mcpServerColumns.pick({
+  id: true,
+  name: true,
+  createdAt: true,
+}).shape;
+
+// How Argo reaches it, and what each way needs: an endpoint to broker, or the command to run with its environment.
+const httpsServer = { kind: z.literal('https'), url: z.url() } as const;
+
+/*
+ * `env` names the environment variables the command is given; a value is never read back, because it lives in the OS
+ * secret store (ADR-0051).
+ */
+const commandServer = {
+  kind: z.literal('command'),
+  command: z.string().min(1),
   args: z.array(z.string()),
   env: z.array(z.string()),
-});
+} as const;
+
+/*
+ * One MCP server, as a discriminated union of the two ways Argo reaches one. The kind decides which fields exist, so
+ * no reader has to re-derive "an HTTPS server with a URL" or "a command with a command" and throw when it is not
+ * (Prickles T1: model invalid states out of existence).
+ */
+const serverOfEitherKind = <Extra extends z.ZodRawShape>(
+  extra: Extra,
+): z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<typeof serverIdentity & typeof httpsServer & Extra>,
+    z.ZodObject<typeof serverIdentity & typeof commandServer & Extra>,
+  ]
+> =>
+  z.discriminatedUnion('kind', [
+    z.strictObject({ ...serverIdentity, ...httpsServer, ...extra }),
+    z.strictObject({ ...serverIdentity, ...commandServer, ...extra }),
+  ]);
+
+export const McpServer = serverOfEitherKind({});
 
 export type McpServer = z.infer<typeof McpServer>;
 
+// One MCP server reached over HTTPS, and one started as a local command, where only that kind will do.
+export type HttpsMcpServer = Extract<McpServer, { kind: 'https' }>;
+
+export type CommandMcpServer = Extract<McpServer, { kind: 'command' }>;
+
 // A configured server as Settings reads it: its sign-ins, where it is enabled, and the last failure Argo could confirm.
-export const McpServerRow = z.strictObject({
-  ...McpServer.shape,
+export const McpServerRow = serverOfEitherKind({
   signIns: z.array(McpSignInRow),
   projects: z.array(McpServerProject),
   failure: z.string().nullable(),
@@ -30,8 +67,7 @@ export type McpServerRow = z.infer<typeof McpServerRow>;
  * A configured server as one Project reads it: whether that Project enabled it, and which sign-in it selected. The
  * label travels with the server so the App draws the two together (#2619).
  */
-export const McpProjectServer = z.strictObject({
-  ...McpServer.shape,
+export const McpProjectServer = serverOfEitherKind({
   signIns: z.array(McpSignInRow),
   enabled: z.boolean(),
   signInId: z.string().nullable(),
@@ -41,12 +77,21 @@ export const McpProjectServer = z.strictObject({
 
 export type McpProjectServer = z.infer<typeof McpProjectServer>;
 
-const ServerDefinition = McpServer.omit({ id: true, createdAt: true }).partial({
-  url: true,
-  command: true,
-  args: true,
-  env: true,
+/*
+ * What the person types to add or change a server. It is looser than the server itself on purpose: a change names
+ * the fields it changes, and `mcp.update` lays them over what is there. `checked` in `operations/mcp-servers.ts` is
+ * the one place that reads such a definition and answers a server of one kind or refuses in the person's words.
+ */
+const ServerDefinition = z.strictObject({
+  name: mcpServerColumns.shape.name,
+  kind: mcpServerColumns.shape.kind,
+  url: z.string().min(1).nullish(),
+  command: z.string().min(1).nullish(),
+  args: z.array(z.string()).optional(),
+  env: z.array(z.string()).optional(),
 });
+
+export type McpServerDefinition = z.infer<typeof ServerDefinition>;
 
 // Every MCP Operation shares these search words; each adds its own verb.
 const mcpWords = ['mcp', 'server'] as const;
@@ -81,7 +126,7 @@ export const mcpServerOperations = {
     icon: 'mcp',
     description:
       'Add an MCP server. It stays off in every Project until one enables it.',
-    params: ServerDefinition.strict(),
+    params: ServerDefinition,
     result: McpServerRow,
     tier: 'act',
     policy: personOnly,

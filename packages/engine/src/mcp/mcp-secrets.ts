@@ -1,4 +1,4 @@
-import type { McpServer } from '@repo/contracts/operations';
+import type { CommandMcpServer, McpServer } from '@repo/contracts/operations';
 import { coreSecretService, type SecretStore } from '../plugins';
 
 /*
@@ -52,7 +52,7 @@ export class McpSecrets {
    * rather than given an empty value, so a command that needs no credentials runs with none (ADR-0065).
    */
   public async readEnvironment(
-    server: Pick<McpServer, 'id' | 'env'>,
+    server: Pick<CommandMcpServer, 'id' | 'env'>,
   ): Promise<{ name: string; value: string }[]> {
     const read = server.env.map(async (name) => ({
       name,
@@ -68,7 +68,7 @@ export class McpSecrets {
   }
   // A server pointed at another command inherits no Secret (ADR-0065): the values it was approved with go with it.
   public async forgetEnvironment(
-    server: Pick<McpServer, 'id' | 'env'>,
+    server: Pick<CommandMcpServer, 'id' | 'env'>,
   ): Promise<void> {
     for (const name of server.env)
       await this.store.delete(

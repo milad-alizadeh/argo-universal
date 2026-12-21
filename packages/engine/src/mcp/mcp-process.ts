@@ -10,7 +10,7 @@ import { productCompatibility } from '@repo/contracts/product-identity';
 import { stopProcessGroup, supportsProcessGroups } from '@repo/process/group';
 import { shellEnvironment } from '@repo/process/login-environment';
 import { clientEndpoint, clientInfo, type McpEndpoint } from './mcp-client';
-import type { EnabledMcpServer } from './mcp-store';
+import type { EnabledCommandMcpServer } from './mcp-store';
 
 // The command as it was approved: no shell stands between Argo and it, so no argument can become shell syntax.
 type LocalCommand = { command: string; args: string[] };
@@ -129,13 +129,13 @@ async function processEnvironment(
 }
 
 export async function openMcpProcess(
-  server: EnabledMcpServer,
+  server: EnabledCommandMcpServer,
   place: McpProcessPlace,
 ): Promise<McpEndpoint> {
   const client = new Client(clientInfo);
 
   const transport = new McpProcessTransport(
-    localCommand(server),
+    server,
     place,
     await processEnvironment(place),
   );
@@ -148,16 +148,4 @@ export async function openMcpProcess(
   }
 
   return clientEndpoint(client, () => transport.close());
-}
-
-function localCommand({
-  kind,
-  command,
-  args,
-  name,
-}: EnabledMcpServer): LocalCommand {
-  if (kind !== 'command' || command === null)
-    throw new Error(`MCP server ${name} has no local command`);
-
-  return { command, args };
 }

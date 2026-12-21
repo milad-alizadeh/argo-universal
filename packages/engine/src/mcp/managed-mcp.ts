@@ -382,10 +382,14 @@ export class ManagedMcpServers {
     name: string,
     value: string | null,
   ): Promise<void> => this.secrets.keepEnvironment(server, name, value);
-  // The Secrets behind a replaced or removed server's variable names, which its replacement does not inherit.
-  public readonly forgetSecrets = (
-    server: Pick<McpServer, 'id' | 'env'>,
-  ): Promise<void> => this.secrets.forgetEnvironment(server);
+  /*
+   * The Secrets behind a replaced or removed server's variable names, which its replacement does not inherit. Only a
+   * local command has such names, so an HTTPS server has nothing to forget.
+   */
+  public readonly forgetSecrets = (server: McpServer): Promise<void> =>
+    server.kind === 'command'
+      ? this.secrets.forgetEnvironment(server)
+      : Promise.resolve();
   /*
    * The end of a Session's access, which `resource-policy.ts` releases with its token: the Agent can make no new
    * brokered call, and the Session's own local MCP processes are stopped with their process groups (ADR-0065). What

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { McpProjectServer, McpServer } from '@repo/contracts/operations';
+import type {
+  CommandMcpServer,
+  McpProjectServer,
+  McpServer,
+  McpServerDefinition,
+} from '@repo/contracts/operations';
 import type { Database } from '@repo/db';
 import {
   isArgoMcpServer,
@@ -66,7 +71,7 @@ function serverOperations({
      */
     'mcp.update': async ({ id, ...change }) => {
       const existing = requireMcpServer(database, id);
-      const definition = checked({ ...existing, ...change });
+      const definition = checked({ ...definitionOf(existing), ...change });
       requireFreeName(readMcpServers(database), definition.name, id);
 
       const replaced = reachedElsewhere(existing, definition);
@@ -157,8 +162,11 @@ function projectOperations({
  * The variable names are part of what the person approved for a local command (ADR-0065), so a Secret is kept under
  * one of them or not at all. An HTTPS server declares none, which is why naming one for it is refused here too.
  */
-function requireDeclaredName(server: McpServer, name: string): void {
-  if (server.env.includes(name)) return;
+function requireDeclaredName(
+  server: McpServer,
+  name: string,
+): asserts server is CommandMcpServer {
+  if (server.kind === 'command' && server.env.includes(name)) return;
 
   throw new Error(
     `MCP server ${server.name} is not configured with an environment variable named ${name}.`,
@@ -180,34 +188,59 @@ function requireNothingToSelect(database: Database, server: McpServer): void {
 }
 
 /*
- * Argo's own MCP server stays distinct, so no managed entry may take its name (ADR-0065), an HTTPS server needs an
- * endpoint to broker, and a local command needs the command to run.
+ * The one place a definition the person typed becomes a server of one kind, so everything downstream is handed a
+ * server whose kind already says which fields it has. Argo's own MCP server stays distinct, so no managed entry may
+ * take its name (ADR-0065), an HTTPS server needs an endpoint to broker, and a local command needs the command to
+ * run; each refusal is in the person's words rather than a schema's.
  */
-function checked(definition: McpServerWrite): McpServerWrite {
-  if (isArgoMcpServer(definition.name))
+function checked(definition: McpServerDefinition): McpServerWrite {
+  const { name, kind } = definition;
+
+  if (isArgoMcpServer(name))
     throw new Error(
       `${productName}'s own MCP server is named ${productCompatibility.mcpServer}; choose another name.`,
     );
 
-  if (definition.kind === 'https') requireHttpsEndpoint(definition.url);
+  if (kind === 'https')
+    return { name, kind, url: httpsEndpoint(definition.url) };
 
-  if (definition.kind === 'command' && !definition.command)
+  if (!definition.command)
     throw new Error('A local MCP server needs its command.');
 
-  return definition;
+  return {
+    name,
+    kind,
+    command: definition.command,
+    args: definition.args ?? [],
+    env: definition.env ?? [],
+  };
 }
+
+// A server read back, as a definition a change is laid over.
+const definitionOf = (server: McpServer): McpServerDefinition =>
+  server.kind === 'https'
+    ? { name: server.name, kind: server.kind, url: server.url }
+    : {
+        name: server.name,
+        kind: server.kind,
+        command: server.command,
+        args: server.args,
+        env: server.env,
+      };
 
 /*
  * ADR-0065 keeps a remote server's Secrets on the Server, so Argo brokers over HTTPS only: a plain `http://`
  * endpoint would carry the vendor's own credential, and every call Argo makes for a Session, in clear.
  */
-function requireHttpsEndpoint(url: string | null | undefined): void {
+function httpsEndpoint(url: string | null | undefined): string {
   if (!url) throw new Error('An HTTPS MCP server needs its endpoint.');
 
   if (endpointProtocol(url) !== 'https:')
     throw new Error(
       `${productName} brokers an MCP endpoint over HTTPS only; ${url} is not.`,
     );
+
+  return url;
 }
 
 function endpointProtocol(url: string): string | undefined {
@@ -227,13 +260,24 @@ function requireFreeName(servers: McpServer[], name: string, id: string): void {
 /*
  * A server the person pointed somewhere else is a different server: it inherits neither a Project grant nor a
  * Secret, so every Project must approve the new endpoint or command for itself (ADR-0065). The variable names are
- * part of what a local command's approval shows, so changing them is the same kind of change.
+ * part of what a local command's approval shows, so changing them is the same kind of change, and so is changing
+ * which kind of server this is at all.
  */
-const reachedElsewhere = (before: McpServer, after: McpServerWrite): boolean =>
-  before.url !== (after.url ?? null) ||
-  before.command !== (after.command ?? null) ||
-  JSON.stringify(before.args) !== JSON.stringify(after.args ?? []) ||
-  JSON.stringify(before.env) !== JSON.stringify(after.env ?? []);
+const reachedElsewhere = (
+  before: McpServer,
+  after: McpServerWrite,
+): boolean => destinationOf(before) !== destinationOf(after);
+
+// Everything about a server but its name: where it is, and what the person approved to reach it there.
+const destinationOf = (server: McpServerWrite): string =>
+  server.kind === 'https'
+    ? JSON.stringify(['https', server.url])
+    : JSON.stringify([
+        'command',
+        server.command,
+        server.args,
+        server.env,
+      ]);
 
 function requireProjectServer(
   servers: McpProjectServer[],

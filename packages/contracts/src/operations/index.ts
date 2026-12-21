@@ -71,6 +71,9 @@ export {
   McpServer,
   McpServerRow,
   mcpServerOperations,
+  type CommandMcpServer,
+  type HttpsMcpServer,
+  type McpServerDefinition,
 } from './mcp-servers';
 
 export {
