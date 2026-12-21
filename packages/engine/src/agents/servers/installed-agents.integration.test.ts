@@ -1,6 +1,7 @@
 import type { ACPAgent } from '@repo/contracts';
 import { fixtureRegistryIds } from '@repo/mocks/agent/app-fixtures';
 import { expect, it } from 'vitest';
+import { agentEnvironment } from '../launch/agent-environment';
 import { startAcpEngine } from '#mocks/acp-engine';
 import { installEntry } from '#mocks/installation';
 import {
@@ -70,4 +71,35 @@ it('launches an Installed Agent from its Registry entry, with its row env last',
     executable: expect.stringContaining(`/registry/${id}/v_1.2.3_`),
     env: { VALUE: 'saved', ANTHROPIC_API_KEY: 'saved', DISTRIBUTION: 'kept' },
   });
+});
+
+const launchedClaude = async (
+  saved: Record<string, string>,
+): Promise<NodeJS.ProcessEnv> => {
+  const id = String(fixtureRegistryIds[0]);
+  const { host } = await startLaunchHost(binaryEntry(id));
+  host.database.$client
+    .prepare('UPDATE agent_servers SET env = ? WHERE id = ?')
+    .run(JSON.stringify(saved), id);
+
+  const deferred = await installedAgentsOf(host).launch(
+    requireInstalled(host, id),
+    'project-1',
+    { signal: new AbortController().signal },
+  );
+  const launch = await deferred.resolve(new AbortController().signal);
+
+  launch.release?.();
+
+  return agentEnvironment(launch);
+};
+
+it('launches Claude Code with its Artifact tools turned on', async () => {
+  expect((await launchedClaude({})).CLAUDE_CODE_ARTIFACT).toBe('1');
+});
+
+it('keeps a Claude Artifact choice saved in the launch environment', async () => {
+  expect(
+    (await launchedClaude({ CLAUDE_CODE_ARTIFACT: '0' })).CLAUDE_CODE_ARTIFACT,
+  ).toBe('0');
 });

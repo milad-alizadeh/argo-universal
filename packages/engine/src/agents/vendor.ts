@@ -22,8 +22,10 @@ export const vendorRegistryIds = {
 
 // Everything Argo sets for one Agent rather than learning from it over ACP. An Agent with no entry gets none of it.
 type VendorDefaults = {
-  // Added to every launch environment, under the user's saved one.
+  // Added to every launch environment, over the user's saved one.
   launchEnvironment?: Readonly<Record<string, string>>;
+  // Added to every launch environment, under the user's saved one, so the user can change it.
+  defaultEnvironment?: Readonly<Record<string, string>>;
   // Terminal sign-in output that means success before the program exits, by method (Zed `conversation_view.rs`).
   terminalSuccess?: Readonly<Record<string, readonly string[]>>;
   // The Agent's own command line program, which shares its sign-in.
@@ -50,6 +52,8 @@ const vendors = new Map<string, VendorDefaults>([
     vendorRegistryIds.claude,
     {
       launchEnvironment: { ANTHROPIC_API_KEY: '' },
+      // Claude Code leaves its Artifact tools off when an SDK host starts it (`sdk_default_off`).
+      defaultEnvironment: { CLAUDE_CODE_ARTIFACT: '1' },
       terminalSuccess: {
         'claude-login': ['Login successful', 'Type your message'],
       },
@@ -118,6 +122,11 @@ export const vendorEnvironment = (
   launch: Pick<AgentLaunch, 'registryId'>,
 ): Readonly<Record<string, string>> =>
   defaultsOf(launch.registryId).launchEnvironment ?? {};
+
+export const vendorDefaultEnvironment = (
+  launch: Pick<AgentLaunch, 'registryId'>,
+): Readonly<Record<string, string>> =>
+  defaultsOf(launch.registryId).defaultEnvironment ?? {};
 
 // What a launch adds for the Auto-compact count: the Agent's own setting when it has one; Argo compacts the rest at a Turn's end.
 export const vendorAutoCompactEnvironment = (
