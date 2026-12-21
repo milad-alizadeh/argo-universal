@@ -11,6 +11,7 @@ import { createChartOperations } from './chart';
 import { createConversationOperations } from './conversation';
 import { createDiagramOperations } from './diagram';
 import { createMcpServerOperations } from './mcp-servers';
+import { createMcpSignInOperations } from './mcp-sign-ins';
 import type { NativeStartId, StartedWork } from './native-start';
 import { createNotificationOperations } from './notifications';
 import type { OperationsDeps } from './operations';
@@ -106,6 +107,7 @@ export function createImplementations(
     ...createDiagramOperations(),
     ...createChartOperations(deps.chartPreview),
     ...createMcpServerOperations(deps),
+    ...createMcpSignInOperations(deps),
     ...createNotificationOperations(deps.notifications),
     ...sessionImplementations(deps.sessions),
     ...createPluginOperations(deps.plugins, deps.sessions),

@@ -6,6 +6,15 @@ export {
 
 export type { McpNetwork } from './mcp-client';
 
+export { McpSecrets } from './mcp-secrets';
+
+export {
+  AddMcpSignInJob,
+  readMcpSignIns,
+  requireLabelledMcpSignIn,
+  requireMcpSignIn,
+} from './mcp-sign-ins';
+
 export { createMcpBrokerRouter } from './router';
 
 export {

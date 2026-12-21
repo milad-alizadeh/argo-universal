@@ -27,6 +27,8 @@ export { BaseBranchPort } from './slots/base-branch-port';
 export { HeldSecrets } from './services/held-secrets';
 
 export {
+  coreSecretService,
+  osSecretStore,
   pluginSettingsSecretService,
   type SecretStore,
 } from './services/secret-store';

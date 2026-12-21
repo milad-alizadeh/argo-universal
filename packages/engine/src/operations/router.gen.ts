@@ -1034,6 +1034,30 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      addSignIn: authenticatedAppProcedure
+        .input(operations['mcp.addSignIn'].params)
+        .output(operations['mcp.addSignIn'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.addSignIn',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      selectSignIn: authenticatedAppProcedure
+        .input(operations['mcp.selectSignIn'].params)
+        .output(operations['mcp.selectSignIn'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.selectSignIn',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
     }),
     server: router({
       listPaired: publicProcedure

@@ -5,12 +5,13 @@ import {
   type SessionProcessAccess,
   type UsageLimitsStorage,
 } from '../agents';
-import { ManagedMcpServers } from '../mcp';
+import { ManagedMcpServers, McpSecrets } from '../mcp';
 import {
   argoToolsGraceMs,
   SessionTokens,
   sessionLaunchPolicy,
 } from '../operations';
+import { osSecretStore } from '../plugins';
 import { readTodoList } from '../todo-list';
 import type { EngineInput, EngineContext } from './setup.machine';
 
@@ -36,8 +37,8 @@ export function sessionAccessServices(
 
   const mcpServers = new ManagedMcpServers(
     database,
+    new McpSecrets(input.secretStore ?? osSecretStore),
     input.mcpNetwork ?? {},
-    input.secretStore,
   );
 
   const sessionAccess =

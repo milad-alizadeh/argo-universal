@@ -12,6 +12,13 @@ import type { EnabledMcpServer } from './mcp-store';
 // How the Server reaches an MCP endpoint; tests give it a fetch that trusts their fixture certificate.
 export type McpNetwork = { fetch?: typeof globalThis.fetch };
 
+/*
+ * The Secret to present, read again for every request the endpoint is sent, so the sign-in the Project selected
+ * decides each authorized call and a replaced or removed token reaches the next one (ADR-0065). `null` is an
+ * unauthenticated server, which is sent no credential at all.
+ */
+export type McpCredential = () => Promise<string | null>;
+
 type McpEndpointTools = Omit<McpBrokerTools, 'name'>;
 
 export type McpEndpoint = {
@@ -39,6 +46,7 @@ export const clientInfo = { name: productName, version: '1.0.0' };
 export async function openMcpEndpoint(
   server: EnabledMcpServer,
   network: McpNetwork,
+  credential: McpCredential,
 ): Promise<McpEndpoint> {
   const client = new Client(clientInfo);
 
@@ -46,7 +54,7 @@ export async function openMcpEndpoint(
     new URL(httpsUrl(server)),
     {
       redirectPolicy: 'same-origin',
-      ...(network.fetch && { fetch: network.fetch }),
+      fetch: authorizing(network.fetch ?? globalThis.fetch, credential),
     },
   );
 
@@ -76,6 +84,26 @@ export function clientEndpoint(
     close,
   };
 }
+
+/*
+ * The Secret never leaves the Server: it is set on the request the Server itself makes, and the transport's
+ * `same-origin` policy means an authenticated request that redirects elsewhere fails rather than carrying it there.
+ */
+const authorizing =
+  (
+    fetch: typeof globalThis.fetch,
+    credential: McpCredential,
+  ): typeof globalThis.fetch =>
+  async (input, init) => {
+    const token = await credential();
+
+    if (token === null) return fetch(input, init);
+
+    const headers = new Headers(init?.headers);
+    headers.set('authorization', `Bearer ${token}`);
+
+    return fetch(input, { ...init, headers });
+  };
 
 function httpsUrl({ kind, url, name }: EnabledMcpServer): string {
   if (kind !== 'https' || url === null)

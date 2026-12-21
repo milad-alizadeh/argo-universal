@@ -1,38 +1,59 @@
 import type { McpServer } from '@repo/contracts/operations';
-import type { SecretStore } from '../plugins/services/secret-store';
-
-// Where the values behind a managed MCP server's environment variable names are kept (ADR-0051's `argo.core.<feature>`).
-export const mcpSecretService = 'argo.core.mcp-servers';
-
-const secretAccount = (serverId: string, name: string): string =>
-  `${serverId}/${name}`;
+import { coreSecretService, type SecretStore } from '../plugins';
 
 /*
- * What a local MCP command is given for the variable names it was approved with. A name with no Secret is left out
- * rather than given an empty value, so a command that needs no credentials runs with no MCP sign-in (ADR-0065).
+ * Where a managed MCP server's Secrets live: Core's own namespace in the OS secret store (ADR-0051). Nothing reads a
+ * value back to an App or an Agent; the Server presents it on the call, or hands it to the process, itself.
  */
-export async function readMcpEnvironment(
-  secrets: SecretStore,
-  server: Pick<McpServer, 'id' | 'env'>,
-): Promise<{ name: string; value: string }[]> {
-  const read = server.env.map(async (name) => ({
-    name,
-    value: await secrets.get(mcpSecretService, secretAccount(server.id, name)),
-  }));
+export const mcpSecretService = coreSecretService('mcp-servers');
 
-  return (await Promise.all(read)).flatMap(({ name, value }) =>
-    value === null ? [] : [{ name, value }],
-  );
-}
+/*
+ * Two kinds of Secret share that namespace, and cannot collide: a sign-in's token is kept under the sign-in's own id,
+ * and the value behind one of a local command's environment variable names under `<serverId>/<name>`.
+ */
+const environmentAccount = (serverId: string, name: string): string =>
+  `${serverId}/${name}`;
 
-// A server pointed at another command inherits no Secret (ADR-0065): the values it was approved with go with it.
-export async function forgetMcpEnvironment(
-  secrets: SecretStore,
-  server: Pick<McpServer, 'id' | 'env'>,
-): Promise<void> {
-  await Promise.all(
-    server.env.map((name) =>
-      secrets.delete(mcpSecretService, secretAccount(server.id, name)),
-    ),
-  );
+export class McpSecrets {
+  public constructor(private readonly store: SecretStore) {}
+  public keep(signInId: string, token: string): Promise<void> {
+    return this.store.set(mcpSecretService, signInId, token);
+  }
+  public read(signInId: string): Promise<string | null> {
+    return this.store.get(mcpSecretService, signInId);
+  }
+  // A sign-in that goes, or a server pointed somewhere else, takes its Secrets with it (ADR-0065).
+  public async forget(signInIds: readonly string[]): Promise<void> {
+    for (const signInId of signInIds)
+      await this.store.delete(mcpSecretService, signInId);
+  }
+  /*
+   * What a local MCP command is given for the variable names it was approved with. A name with no Secret is left out
+   * rather than given an empty value, so a command that needs no credentials runs with none (ADR-0065).
+   */
+  public async readEnvironment(
+    server: Pick<McpServer, 'id' | 'env'>,
+  ): Promise<{ name: string; value: string }[]> {
+    const read = server.env.map(async (name) => ({
+      name,
+      value: await this.store.get(
+        mcpSecretService,
+        environmentAccount(server.id, name),
+      ),
+    }));
+
+    return (await Promise.all(read)).flatMap(({ name, value }) =>
+      value === null ? [] : [{ name, value }],
+    );
+  }
+  // A server pointed at another command inherits no Secret (ADR-0065): the values it was approved with go with it.
+  public async forgetEnvironment(
+    server: Pick<McpServer, 'id' | 'env'>,
+  ): Promise<void> {
+    for (const name of server.env)
+      await this.store.delete(
+        mcpSecretService,
+        environmentAccount(server.id, name),
+      );
+  }
 }
