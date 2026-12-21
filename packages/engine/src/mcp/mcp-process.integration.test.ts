@@ -287,3 +287,58 @@ it('drops the grants, the Secrets and the running process when the command chang
   ).rejects.toThrow('cannot use MCP server');
   await closeTestSession(host, created);
 }, 30_000);
+
+/*
+ * A refusal drops only the calling Session's own process. Another Project working on the same command keeps the
+ * process it already started, with the state that process holds: the fixture's pid and its per-process call count
+ * both carry on, which a restarted process could not report (#2620).
+ */
+it("leaves another Project's process running when a refused call drops the caller's own", async () => {
+  const { host, openings } = await recordedHost();
+  const serverId = await addCommandServer(host);
+  const otherProject = await addOtherProject(host);
+
+  for (const projectId of ['project-1', otherProject])
+    await host.caller.mcp.enable({ projectId, serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+
+  const elsewhere = await host.caller.session.new({
+    ...emptySessionInput,
+    projectId: otherProject,
+  });
+
+  const refused = await brokerCaller(host, openingAt(openings, 0));
+  const surviving = await brokerCaller(host, openingAt(openings, 1));
+
+  const started = await reportFrom(refused, serverId);
+  const kept = await reportFrom(surviving, serverId);
+
+  expect(kept.pid).not.toEqual(started.pid);
+
+  await host.caller.mcp.disable({ projectId: 'project-1', serverId });
+
+  await expect(
+    refused.mcp.callTool.mutate({ server: serverId, tool: 'report' }),
+  ).rejects.toThrow('cannot use MCP server');
+
+  // The refused Project's own process goes with its grant, so nothing of it is left running.
+  await pollUntil(
+    () =>
+      [started.pid, started.descendant].every(
+        (pid) => !processIsRunning(pid),
+      ) || undefined,
+    'the refused Project’s MCP process and its descendant to be gone',
+    stopLimitMs,
+  );
+
+  // The other Project is answered by the same process it started, whose count continues rather than resetting.
+  const again = await reportFrom(surviving, serverId);
+
+  expect(again.pid).toEqual(kept.pid);
+  expect(again.descendant).toEqual(kept.descendant);
+  expect([kept.calls, again.calls]).toEqual([1, 2]);
+  expect(processIsRunning(kept.pid)).toBe(true);
+  await closeTestSession(host, created);
+  await closeTestSession(host, elsewhere);
+}, 30_000);
