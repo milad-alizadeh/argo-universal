@@ -1,4 +1,4 @@
-import { messageText, type FeedStreamEvent } from '../feed';
+import { isTranscriptRow, messageText, type FeedStreamEvent } from '../feed';
 import type { SessionHappening } from './session-link';
 
 type Row = Extract<FeedStreamEvent, { type: 'row.upsert' }>['row'];
@@ -19,12 +19,6 @@ const tracked = (row: Row): Tracked | undefined => {
     ? { kind: 'person', text: messageText(row.content), turnId }
     : undefined;
 };
-
-// What the person and the voice say, written by the Conversation. The Agent may still be mid-message under them.
-const spokenRows: ReadonlySet<string> = new Set([
-  'person_transcript',
-  'voice_transcript',
-]);
 
 const happeningOf = (
   id: string,
@@ -96,9 +90,7 @@ export class FeedHappenings {
   private upsert(row: Row): SessionHappening[] {
     const seen = tracked(row);
 
-    const earlier = spokenRows.has(row.sessionUpdate)
-      ? []
-      : this.othersThan(row.id);
+    const earlier = isTranscriptRow(row) ? [] : this.othersThan(row.id);
 
     if (
       row.sessionUpdate === 'prompt_message' &&

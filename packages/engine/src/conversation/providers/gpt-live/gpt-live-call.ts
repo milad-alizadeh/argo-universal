@@ -1,4 +1,5 @@
 import type { WebSocket } from 'ws';
+import { fitting } from '../../pieces';
 import type {
   VoiceDelivery,
   ConversationProviderCall,
@@ -35,21 +36,25 @@ const channelOf = (delivery: VoiceDelivery): string =>
 // The most bytes one context append carries; Codex sends longer text in pieces (methods_frameless_bidi.rs, CONTEXT_APPEND_MAX_BYTES).
 const appendMaxBytes = 500;
 
-// Text in pieces of at most `appendMaxBytes` UTF-8 bytes, never splitting a character.
+/*
+ * Text in pieces of at most `appendMaxBytes` UTF-8 bytes that join back to the whole. A piece ends after a space when
+ * that keeps most of it, so a word is not cut, and never splits a character.
+ */
 function piecesOf(text: string): LinkContent[] {
-  const pieces: LinkContent[] = [];
-  let piece = '';
+  const pieces: string[] = [];
+  let rest = text;
 
-  for (const character of text) {
-    if (Buffer.byteLength(piece + character) > appendMaxBytes) {
-      pieces.push([{ type: 'input_text', text: piece }]);
-      piece = '';
-    }
-
-    piece += character;
+  while (Buffer.byteLength(rest) > appendMaxBytes) {
+    const fit = fitting(rest, appendMaxBytes);
+    const space = fit.lastIndexOf(' ');
+    const piece = space >= fit.length / 2 ? fit.slice(0, space + 1) : fit;
+    pieces.push(piece);
+    rest = rest.slice(piece.length);
   }
 
-  return [...pieces, [{ type: 'input_text', text: piece }]];
+  return [...pieces, rest].map((piece) => [
+    { type: 'input_text', text: piece },
+  ]);
 }
 
 // A close on the call's expiry is the call reaching its longest, whatever the service called it.

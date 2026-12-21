@@ -29,7 +29,7 @@ export type ConversationAgentReply = {
     message: string;
     release: Promise<void>;
     // Resolved once the first half is sent.
-    paused?: { resolve: () => void };
+    onPaused: { resolve: () => void };
   };
 };
 
@@ -132,9 +132,7 @@ const pausedSteps = (
   return [
     idlessChunk(paused.message.slice(0, middle)),
     { type: 'yield' },
-    paused.paused
-      ? { type: 'gate', waitFor: paused.release, entered: paused.paused }
-      : { type: 'gate', waitFor: paused.release },
+    { type: 'gate', waitFor: paused.release, entered: paused.onPaused },
     idlessChunk(paused.message.slice(middle)),
     { type: 'yield' },
   ];

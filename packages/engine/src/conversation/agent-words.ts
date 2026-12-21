@@ -61,14 +61,14 @@ export class AgentWords {
     delivery: VoiceDelivery,
     kind: 'tell' | 'urgent' | 'permission' = 'tell',
   ): void {
-    const told = forVoice(text);
+    const spoken = forVoice(text);
 
-    if (told.length === 0) return;
+    if (spoken.length === 0) return;
 
     this.speak(
       kind === 'urgent'
-        ? { kind: 'tell', text: told, delivery, urgent: true }
-        : { kind, text: told, delivery },
+        ? { kind: 'tell', text: spoken, delivery, urgent: true }
+        : { kind, text: spoken, delivery },
     );
   }
 
@@ -94,16 +94,20 @@ export class AgentWords {
       followsResult = false,
     }: { turnId?: string; followsResult?: boolean },
   ): void {
-    const told = forVoice(text);
+    const spoken = forVoice(text);
 
-    if (told.length === 0) return;
+    if (spoken.length === 0) return;
 
     const markQuestion = (): void => {
       this.awaitingAnswer =
         questionMark.test(text) || (followsResult && this.awaitingAnswer);
     };
 
-    const result: VoiceSay = { kind: 'result', text: told, delivery: 'speak' };
+    const result: VoiceSay = {
+      kind: 'result',
+      text: spoken,
+      delivery: 'speak',
+    };
 
     if (turnId) result.turnId = turnId;
 

@@ -27,53 +27,73 @@ const spoken = (work: ConversationWork): string[] =>
 const agentRows = async (work: ConversationWork): Promise<string[]> =>
   (await messageRows(work)).filter((row) => row.startsWith('agent_message'));
 
-describe('an answer the voice speaks over while it streams', () => {
-  it.each([
+const speakers = [
+  {
+    who: 'the voice',
+    speaks: (work: ConversationWork): void =>
+      work.provider.call.voiceSays('Let me check on that.', 'v1'),
+    row: 'voice_transcript: Let me check on that.',
+  },
+  {
+    who: 'the person',
+    speaks: (work: ConversationWork): void =>
+      work.provider.call.personSays('And the other one?', 'p1'),
+    row: 'person_transcript: And the other one?',
+  },
+];
+
+// Streams the answer, has someone speak halfway through, and lets it finish.
+async function spokenOver({
+  speaks,
+  row,
+}: (typeof speakers)[number]): Promise<ConversationWork> {
+  const release = Promise.withResolvers<void>();
+  const onPaused = Promise.withResolvers<void>();
+
+  const work = await startConversationWork([
     {
-      who: 'the voice',
-      speaks: (work: ConversationWork): void =>
-        work.provider.call.voiceSays('Let me check on that.', 'v1'),
-      row: 'voice_transcript: Let me check on that.',
+      prompt: job,
+      pausedMidway: {
+        message: `[COMPLETE] ${answer}`,
+        release: release.promise,
+        onPaused,
+      },
     },
-    {
-      who: 'the person',
-      speaks: (work: ConversationWork): void =>
-        work.provider.call.personSays('And the other one?', 'p1'),
-      row: 'person_transcript: And the other one?',
-    },
-  ])(
-    'stays one Agent message and is handed whole when $who speaks',
-    async ({ speaks, row }) => {
-      const release = Promise.withResolvers<void>();
-      const paused = Promise.withResolvers<void>();
+  ]);
 
-      const work = await startConversationWork([
-        {
-          prompt: job,
-          pausedMidway: {
-            message: `[COMPLETE] ${answer}`,
-            release: release.promise,
-            paused,
-          },
-        },
-      ]);
+  try {
+    await work.start();
+    work.provider.call.requestWork('r1', job);
+    await onPaused.promise;
+    // Long enough for the Engine to take the first half, well short of the wait before a message counts as quiet.
+    await new Promise((resolve) => setTimeout(resolve, 100));
 
-      try {
-        await work.start();
-        work.provider.call.requestWork('r1', job);
-        await paused.promise;
-        // Long enough for the Engine to take the first half, well short of the wait before a message counts as quiet.
-        await new Promise((resolve) => setTimeout(resolve, 100));
+    speaks(work);
+    await expect.poll(async () => messageRows(work)).toContain(row);
+  } finally {
+    release.resolve();
+  }
 
-        speaks(work);
-        await expect.poll(async () => messageRows(work)).toContain(row);
-      } finally {
-        release.resolve();
-      }
+  await expect.poll(work.turnEnds).toHaveLength(2);
 
-      await expect.poll(work.turnEnds).toHaveLength(2);
+  return work;
+}
+
+describe('an answer someone speaks over while it streams', () => {
+  it.each(speakers)(
+    'stays one Agent message when $who speaks',
+    async (speaker) => {
+      const work = await spokenOver(speaker);
 
       expect(await agentRows(work)).toEqual([`agent_message: ${answer}`]);
+    },
+  );
+
+  it.each(speakers)(
+    'is handed to the voice whole when $who speaks',
+    async (speaker) => {
+      const work = await spokenOver(speaker);
+
       // What the voice is told waits for the person's silence after they speak (#2811).
       await expect
         .poll(() => spoken(work), { timeout: heldSpeechTiming.quietMs + 2000 })

@@ -4,7 +4,7 @@ const pieceBytes = 500;
 const byteLength = (text: string): number => Buffer.byteLength(text, 'utf8');
 
 // The longest start of `text` that fits `limit` bytes without cutting a character.
-function fitting(text: string, limit: number): string {
+export function fitting(text: string, limit: number): string {
   let end = 0;
 
   for (const character of text) {

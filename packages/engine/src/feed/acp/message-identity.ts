@@ -1,3 +1,4 @@
+import { isTranscriptRow } from '../transcript-row';
 import type { ContentAssemblyInput } from './assembly';
 import { createScopedFeedRowId } from './identity';
 
@@ -38,23 +39,16 @@ const canContinueLocalMessage = (
   );
 };
 
-// The rows the Conversation writes for what the person and the voice say; the Agent never writes them.
-const transcriptKinds: ReadonlySet<string> = new Set([
-  'person_transcript',
-  'voice_transcript',
-]);
-
 /*
  * A transcript row lands in the Feed while the Agent may be mid-message. The Agent did not move on, so a message that
  * was the newest row before it stays the newest for its next idless chunk.
  */
 export const streamsPastTranscript = (
   streams: MessageStreams,
-  sessionUpdate: string,
+  row: { sessionUpdate: string },
   placed: { before: number; after: number },
 ): MessageStreams => {
-  if (!transcriptKinds.has(sessionUpdate) || placed.after === placed.before)
-    return streams;
+  if (!isTranscriptRow(row) || placed.after === placed.before) return streams;
 
   return Object.fromEntries(
     Object.entries(streams).map(([kind, stream]) => [
