@@ -18,7 +18,6 @@ Commands:
   run <id> [--params '<json>'] [--wait]  Run an Operation
   wait <id>                   Wait for native Session work
   mcp                         Serve ${productName} tools over MCP on stdio
-  mcp-broker <id>             Serve one ${productName}-managed MCP server on stdio
   server [--watch]            Start the Server
   plugin <validate|test> <dir>  Validate or test a Plugin`;
 
@@ -34,6 +33,7 @@ const commands = new Map<string, Command>([
   ['run', runOperation],
   ['wait', waitOperation],
   ['mcp', runMcp],
+  // Argo launches the broker itself, one per managed MCP server a Session opens, so help does not offer it.
   [mcpBrokerCommand, runMcpBroker],
 ]);
 
