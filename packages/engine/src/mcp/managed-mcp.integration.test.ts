@@ -28,6 +28,8 @@ const vendorRefusal = 'the vendor refused it';
 // What a Project that never enabled a server is told when one of its brokers asks for it.
 const notGranted = 'cannot use MCP server';
 
+const brokerRequired = 'broker token is required';
+
 async function mcpHost(agent?: string): Promise<Recorded> {
   const openings: NewSessionRequest[] = [];
 
@@ -188,6 +190,38 @@ it('refuses every Operation to the token a broker holds', async () => {
   expect(await runOperation(session.operations, projectList)).toEqual(
     expect.arrayContaining([expect.objectContaining({ id: project })]),
   );
+  await closeTestSession(host, created);
+}, 30_000);
+
+/*
+ * The other half of the same scope: a Session's own token runs Operations, so it must reach no managed server. Only
+ * the broker token Argo put in the broker's entry brokers, and nothing it is refused reaches the vendor.
+ */
+it('brokers nothing for the Session’s own token', async () => {
+  const { host, openings } = await mcpHost();
+  const endpoint = await mcpEndpoint();
+
+  const added = await addServer(host, 'notes', endpoint.url);
+  await enabledFor(host, project, added.id);
+
+  const created = await host.caller.session.new(emptySessionInput);
+
+  const session = await operationCaller(
+    host,
+    tokenOf(argoServerOf(openingAt(openings, 0))),
+  );
+
+  await expect(session.mcp.tools.query({ server: added.id })).rejects.toThrow(
+    brokerRequired,
+  );
+  await expect(
+    session.mcp.callTool.mutate({
+      server: added.id,
+      tool: 'echo',
+      arguments: { text: 'as the Session' },
+    }),
+  ).rejects.toThrow(brokerRequired);
+  expect(endpoint.requests).toEqual([]);
   await closeTestSession(host, created);
 }, 30_000);
 
@@ -415,7 +449,7 @@ it('brokers nothing for the person’s control token', async () => {
   const user = await operationCaller(host);
 
   await expect(user.mcp.tools.query({ server: added.id })).rejects.toThrow(
-    'broker token is required',
+    brokerRequired,
   );
   await expect(
     user.mcp.callTool.mutate({
@@ -423,7 +457,7 @@ it('brokers nothing for the person’s control token', async () => {
       tool: 'echo',
       arguments: { text: 'as the person' },
     }),
-  ).rejects.toThrow('broker token is required');
+  ).rejects.toThrow(brokerRequired);
   expect(endpoint.requests).toEqual([]);
 }, 30_000);
 
@@ -469,9 +503,17 @@ it('refuses a second server that takes a configured server’s name', async () =
   await expect(
     host.caller.mcp.update({ id: second.id, name: 'notes' }),
   ).rejects.toThrow('An MCP server named notes exists');
-  expect(await host.caller.mcp.list()).toMatchObject([
-    { id: added.id, name: 'notes' },
+  /*
+   * Two servers added in the same millisecond share a `createdAt`, and the name breaks that tie, so which one
+   * `mcp.list` answers first is not this test's subject: it asserts the configured servers as a set.
+   */
+  expect(
+    (await host.caller.mcp.list())
+      .map(({ id, name }) => ({ id, name }))
+      .sort((left, right) => left.name.localeCompare(right.name)),
+  ).toEqual([
     { id: second.id, name: 'ledger' },
+    { id: added.id, name: 'notes' },
   ]);
 }, 30_000);
 

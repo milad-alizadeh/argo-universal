@@ -94,7 +94,12 @@ export class SessionTokens {
     if (token !== undefined && this.callers.has(token))
       this.withTools.add(token);
   }
-  // Whether this is a token a live Session holds, which only a process on this computer was given (#1696).
+  /*
+   * Whether this is a token a live Session holds, which only a process on this computer was given (#1696). A broker
+   * token counts, so it proves the Server Device at the loopback plain-HTTP door exactly as a Session token does:
+   * read `brokerToken` as "reaches no Operation", never as "cannot reach the Server". It widens #1696's reach to
+   * Sessions with Agent access off, whose Agent can read what any procedure there serves on the Connection alone.
+   */
   public recognises(token: string): boolean {
     return this.callers.has(token) || this.brokers.has(token);
   }

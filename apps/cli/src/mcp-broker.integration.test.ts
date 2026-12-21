@@ -11,7 +11,7 @@ import {
 } from '@repo/engine/mocks/mcp-endpoint';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
-import { connectBroker } from '../mocks/mcp-client';
+import { brokerRefusal, connectBroker } from '../mocks/mcp-client';
 import { publishCliAddress } from '../mocks/operations-cli';
 
 type AcpHost = Awaited<ReturnType<typeof startAcpEngine>>;
@@ -152,12 +152,9 @@ it('serves nothing for a server the Session’s Project has not enabled', async 
     url: endpoint.url,
   });
 
-  const client = await connectBroker({
-    ...entry,
-    args: ['mcp-broker', other.id],
-  }).catch((cause: unknown) => cause);
-
-  expect(client).toBeInstanceOf(Error);
+  expect(
+    await brokerRefusal({ ...entry, args: ['mcp-broker', other.id] }),
+  ).toContain(`cannot use MCP server ${other.id}`);
   expect(
     await host.caller.mcp.listForProject({ projectId: 'project-1' }),
   ).toContainEqual(expect.objectContaining({ id: other.id, enabled: false }));
@@ -167,10 +164,10 @@ it('serves nothing for a server the Session’s Project has not enabled', async 
 it('serves nothing without the token Argo put in the entry', async () => {
   const { entry } = await brokeredSession();
 
-  const client = await connectBroker({
-    ...entry,
-    env: entry.env.filter(({ name }) => name !== 'ARGO_TOKEN'),
-  }).catch((cause: unknown) => cause);
-
-  expect(client).toBeInstanceOf(Error);
+  expect(
+    await brokerRefusal({
+      ...entry,
+      env: entry.env.filter(({ name }) => name !== 'ARGO_TOKEN'),
+    }),
+  ).toContain('MCP broker token is required');
 }, 60_000);
