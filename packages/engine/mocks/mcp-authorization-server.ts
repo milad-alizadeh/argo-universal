@@ -11,7 +11,7 @@ type Body = z.infer<typeof Body>;
 /*
  * A controlled OAuth authorization server, served on the MCP endpoint's own origin as Sentry serves its own: dynamic
  * registration, consent that redirects to Argo's loopback callback, the code exchange and refresh. Nothing here talks
- * to a real service; a test plays the browser itself through `consentInBrowser`.
+ * to a real service; a test plays the browser itself through `mcp-consent-browser.ts`.
  */
 export type AuthorizationSeen = {
   // Every dynamic client registration, as the body the Server sent.
@@ -38,6 +38,12 @@ export type AuthorizationServerOptions = {
   refusesRefresh?: boolean;
   // Consent the person declined, which comes back to the callback as an error rather than a code.
   declinesConsent?: boolean;
+  // A server that does not say how to sign in at all: its metadata path answers 404, as a plain MCP endpoint does.
+  announcesSignIn?: boolean;
+  // A server that signs people in but registers no clients of its own, so its metadata declares no registration.
+  registersClients?: boolean;
+  // A code exchange the server refuses, as a misregistered client or a spent code is refused (RFC 6749 section 5.2).
+  refusesExchange?: boolean;
 };
 
 export type AuthorizationServerFixture = {
@@ -66,10 +72,13 @@ const badRequest = 400;
 
 const unauthorized = 401;
 
+const notFound = 404;
+
 type Issued = { challenge: string; redirectUri: string };
 
 type ServerState = {
-  clients: Set<string>;
+  // Each registered client, with the redirect URIs it registered: a real server accepts no other (RFC 6749 4.1.2.1).
+  clients: Map<string, string[]>;
   codes: Map<string, Issued>;
   tokens: string[];
   lifetimes: number[];
@@ -109,7 +118,7 @@ export function authorizationServer(
   };
 
   const state: ServerState = {
-    clients: new Set<string>(),
+    clients: new Map<string, string[]>(),
     codes: new Map<string, Issued>(),
     tokens: [...(options.accessTokens ?? ['access-1'])],
     lifetimes: [...(options.expiresInSeconds ?? [])],
@@ -138,7 +147,7 @@ type Metadata = {
   issuer: string;
   authorization_endpoint: string;
   token_endpoint: string;
-  registration_endpoint: string;
+  registration_endpoint?: string;
   grant_types_supported: string[];
   response_types_supported: string[];
   code_challenge_methods_supported: string[];
@@ -157,16 +166,24 @@ function metadataAnswer(
 ): void {
   const base = baseOf(request);
 
+  if (options.announcesSignIn === false) {
+    json(response, notFound, { error: 'not_found' });
+
+    return;
+  }
+
   const served: Metadata = {
     issuer: base,
     authorization_endpoint: `${base}${authorizePath}`,
     token_endpoint: `${base}${tokenPath}`,
-    registration_endpoint: `${base}${registerPath}`,
     grant_types_supported: ['authorization_code', 'refresh_token'],
     response_types_supported: ['code'],
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['client_secret_basic', 'none'],
   };
+
+  if (options.registersClients !== false)
+    served.registration_endpoint = `${base}${registerPath}`;
 
   if (options.identities !== undefined)
     served.userinfo_endpoint = `${base}${identityPath}`;
@@ -193,7 +210,7 @@ async function registerAnswer({
   const body = Body.parse(JSON.parse((await readText(request)) || '{}'));
   seen.registrations.push(body);
   const clientId = `client-${state.clients.size + 1}`;
-  state.clients.add(clientId);
+  state.clients.set(clientId, redirectsOf(body));
 
   const registered: RegisteredClient = {
     client_id: clientId,
@@ -207,6 +224,12 @@ async function registerAnswer({
 
   json(response, created, registered);
 }
+
+const Redirects = z.array(z.string());
+
+// The redirect URIs this registration asked for, which is the only set its consent may come back to.
+const redirectsOf = (body: Body): string[] =>
+  Redirects.safeParse(body['redirect_uris']).data ?? [];
 
 /*
  * Consent: the request is checked as a real authorization endpoint checks it, then the browser is sent back to the
@@ -262,12 +285,22 @@ function backTo(
   return back.href;
 }
 
-// What a real authorization endpoint refuses: an unknown client, a response type it does not serve, or weak PKCE.
+/*
+ * What a real authorization endpoint refuses: an unknown client, a redirect the client never registered, a missing
+ * `state` the client could not match a callback by, a response type it does not serve, or weak PKCE.
+ */
 function unacceptable(
   query: URLSearchParams,
   state: ServerState,
 ): string | null {
-  if (!state.clients.has(query.get('client_id') ?? '')) return 'invalid_client';
+  const registered = state.clients.get(query.get('client_id') ?? '');
+
+  if (!registered) return 'invalid_client';
+
+  if (!registered.includes(query.get('redirect_uri') ?? ''))
+    return 'invalid_request';
+
+  if (!query.get('state')) return 'invalid_request';
 
   if (query.get('response_type') !== 'code') return 'unsupported_response_type';
 
@@ -285,21 +318,35 @@ async function tokenAnswer(answering: Answering): Promise<void> {
   const { request, response, state, seen, options } = answering;
   const form = Object.fromEntries(new URLSearchParams(await readText(request)));
   seen.tokenRequests.push(form);
+  const grant = granting(form, state, options);
 
-  if (form['grant_type'] === 'refresh_token') {
-    if (options.refusesRefresh || form['refresh_token'] !== state.refresh) {
-      json(response, badRequest, { error: 'invalid_grant' });
-
-      return;
-    }
-
-    json(response, ok, granted(state));
+  // A refused grant is a 400 with the code that says why, as RFC 6749 section 5.2 requires of both grants.
+  if ('error' in grant) {
+    json(response, badRequest, grant);
 
     return;
   }
 
-  json(response, ok, exchanged(form, state));
+  json(response, ok, grant);
 }
+
+/*
+ * Which grant was asked for, and what it buys. A refresh the server did not issue last, or will not accept again, buys
+ * nothing; a code exchange is checked as RFC 7636 asks.
+ */
+const granting = (
+  form: Record<string, string>,
+  state: ServerState,
+  options: AuthorizationServerOptions,
+): Grant | Refusal => {
+  if (form['grant_type'] !== 'refresh_token')
+    return exchanged(form, state, options);
+
+  return options.refusesRefresh === true ||
+    form['refresh_token'] !== state.refresh
+    ? { error: 'invalid_grant' }
+    : granted(state);
+};
 
 type Grant = {
   access_token: string;
@@ -313,8 +360,11 @@ type Refusal = { error: string };
 function exchanged(
   form: Record<string, string>,
   state: ServerState,
+  options: AuthorizationServerOptions,
 ): Grant | Refusal {
   const issued = state.codes.get(form['code'] ?? '');
+
+  if (options.refusesExchange === true) return { error: 'invalid_grant' };
 
   if (!issued || !state.clients.has(form['client_id'] ?? ''))
     return { error: 'invalid_grant' };
@@ -385,18 +435,3 @@ async function readText(request: IncomingMessage): Promise<string> {
 
   return Buffer.concat(chunks).toString('utf8');
 }
-
-/*
- * The owner's browser, as a test plays it: it opens the consent URL, and follows the redirect back to Argo's loopback
- * callback over plain HTTP, which is the listener the Server bound on the Server Device.
- */
-export const consentInBrowser =
-  (fetch: typeof globalThis.fetch): ((url: string) => Promise<void>) =>
-  async (url) => {
-    const consent = await fetch(url, { redirect: 'manual' });
-    const back = consent.headers.get('location');
-
-    if (back === null)
-      throw new Error(`Fixture consent answered ${consent.status}`);
-    await globalThis.fetch(back);
-  };

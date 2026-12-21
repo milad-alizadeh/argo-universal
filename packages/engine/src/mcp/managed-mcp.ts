@@ -21,6 +21,7 @@ import {
 } from './mcp-client';
 import { openMcpProcess } from './mcp-process';
 import type { McpSecrets } from './mcp-secrets';
+import { McpSignInGuard } from './mcp-sign-in-guard';
 import { readMcpSignIns } from './mcp-sign-ins';
 import {
   hasEnabledMcpServer,
@@ -80,6 +81,8 @@ export class ManagedMcpServers {
   private readonly opened = new Map<string, Map<string, string | null>>();
   // The tokens Argo keeps for its own sign-ins, refreshed here rather than by whoever is calling (ADR-0065).
   public readonly tokens: McpTokens;
+  // One browser sign-in at a time, because they share one loopback callback (`mcp-sign-in-guard.ts`).
+  public readonly signInGuard = new McpSignInGuard();
   // Where each open Session runs, read when one of its local MCP processes is started on demand.
   private readonly checkouts = new Map<string, string>();
   public constructor(

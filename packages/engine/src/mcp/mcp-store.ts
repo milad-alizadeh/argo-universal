@@ -48,7 +48,10 @@ export function readMcpServers(database: Database): McpServer[] {
     .map(serverOf);
 }
 
-function findMcpServer(database: Database, id: string): McpServer | undefined {
+export function findMcpServer(
+  database: Database,
+  id: string,
+): McpServer | undefined {
   const row = database
     .select()
     .from(mcpServer)

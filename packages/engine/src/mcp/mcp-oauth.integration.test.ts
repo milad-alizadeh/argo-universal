@@ -8,10 +8,10 @@ import { closeTestSession } from '#mocks/close-session';
 import { connectAsDevice } from '#mocks/engine-channel';
 import {
   authorizationServer,
-  consentInBrowser,
   type AuthorizationSeen,
   type AuthorizationServerOptions,
 } from '#mocks/mcp-authorization-server';
+import { consentInBrowser } from '#mocks/mcp-consent-browser';
 import {
   fixtureMcpFetch,
   mcpEndpoint,
@@ -20,6 +20,7 @@ import {
 import { brokerCaller, openingAt } from '#mocks/mcp-identities';
 import { MemorySecretStore } from '#mocks/memory-secret-store';
 import { serialiseOnOAuthPort } from '#mocks/oauth-port-lock';
+import { OAuthListener } from '../plugins';
 import { mcpSecretService } from './mcp-secrets';
 
 serialiseOnOAuthPort();
@@ -38,8 +39,14 @@ type OAuthHost = {
 
 type HostOptions = AuthorizationServerOptions & {
   requireToken?: string;
-  // A browser that never comes back, and how long the sign-in waits for it.
-  openBrowser?: (url: string) => Promise<void>;
+  /*
+   * The owner's browser, as this test plays it: it is given the consent URL and the fixture browser that would follow
+   * it, so a test can let it hang, or send it somewhere the server refuses.
+   */
+  openBrowser?: (
+    url: string,
+    browser: (url: string) => Promise<void>,
+  ) => Promise<void>;
   consentLimitMs?: number;
 };
 
@@ -59,13 +66,16 @@ async function oauthHost({
   });
 
   const openings: NewSessionRequest[] = [];
+  const browser = consentInBrowser(fetch);
 
   const host = await startAcpEngine({
     steps: [],
     responses: { 'session/new': [{ requests: openings }] },
     mcpNetwork: {
       fetch,
-      openBrowser: openBrowser ?? consentInBrowser(fetch),
+      openBrowser: openBrowser
+        ? (url): Promise<void> => openBrowser(url, browser)
+        : browser,
       consentLimitMs,
     },
     secretStore,
@@ -453,7 +463,7 @@ it('gives up a sign-in the person declined and frees the callback port again', a
 
   await expect(
     host.caller.mcp.connect({ serverId, label: personal }),
-  ).rejects.toThrow('was not completed');
+  ).rejects.toThrow('was declined in the browser');
 
   expect([...secretStore.entries]).toEqual([]);
   expect((await host.caller.mcp.list())[0]?.signIns).toEqual([]);
@@ -535,4 +545,186 @@ it('refuses to connect one account as a second sign-in of the same server', asyn
     { id: connected.signInId, identity: 'user-1', kind: 'oauth' },
     { id: pasted.id, identity: null, kind: 'token' },
   ]);
+}, 30_000);
+
+/*
+ * A browser that opens and never comes back, with the URL it was sent to: the sign-in is then waiting on the callback
+ * and holding the port, which is where a Connect that is given up, or a second one, finds it.
+ */
+type WaitingBrowser = {
+  // Resolves with the consent URL the browser was sent to, so a test knows the callback is bound and waiting.
+  opened: Promise<string>;
+  // Every URL a browser was opened with, so a test can prove a refused Connect opened none.
+  opens: string[];
+  openBrowser: (url: string) => Promise<void>;
+};
+
+const browserThatWaits = (): WaitingBrowser => {
+  const opened = Promise.withResolvers<string>();
+  const opens: string[] = [];
+
+  return {
+    opened: opened.promise,
+    opens,
+    openBrowser: (url) => {
+      opens.push(url);
+      opened.resolve(url);
+
+      return new Promise<void>(() => {});
+    },
+  };
+};
+
+// A listener that answers no callback: it is bound to hold or test the port, never to finish a sign-in.
+const noSignIn = (): undefined => {};
+
+// The very listener a Plugin's own sign-in binds the one callback port with.
+const pluginsOwnListener = (): OAuthListener =>
+  new OAuthListener(noSignIn, () => {});
+
+// Whether the callback port is free now, proved by binding it as a Plugin sign-in would.
+async function pluginSignInCanBind(): Promise<boolean> {
+  const listener = pluginsOwnListener();
+  const bound = await listener.listen();
+  listener.close();
+  await listener.closed();
+
+  return bound;
+}
+
+it('lets the callback port go the moment a Connect is given up, so a Plugin sign-in can bind it', async () => {
+  const { opened, openBrowser } = browserThatWaits();
+
+  const { host, secretStore, serverId } = await oauthHost({
+    openBrowser,
+    // The person has the whole five minutes left in the browser, which is what a given-up Connect must not wait out.
+    consentLimitMs: 300_000,
+  });
+
+  const givenUp = new AbortController();
+  const screen = host.createCaller({ signal: givenUp.signal });
+
+  const connecting = screen.mcp.connect({ serverId, label: personal });
+  await opened;
+  givenUp.abort();
+
+  await expect(connecting).rejects.toThrow(
+    'The sign-in was given up before it was finished in the browser.',
+  );
+  expect([...secretStore.entries]).toEqual([]);
+  expect((await host.caller.mcp.list())[0]?.signIns).toEqual([]);
+  expect(await pluginSignInCanBind()).toBe(true);
+}, 30_000);
+
+it('refuses a second Connect while one is already waiting in the browser', async () => {
+  const { opened, opens, openBrowser } = browserThatWaits();
+
+  const { host, serverId, seen } = await oauthHost({
+    openBrowser,
+    consentLimitMs: 300_000,
+  });
+
+  const givenUp = new AbortController();
+  const screen = host.createCaller({ signal: givenUp.signal });
+  const waiting = screen.mcp.connect({ serverId, label: personal });
+
+  try {
+    await opened;
+
+    await expect(
+      host.caller.mcp.connect({ serverId, label: 'Work' }),
+    ).rejects.toThrow('A sign-in is already waiting in the browser');
+
+    // The second Connect opened no browser of its own and registered no second client; the first is still waiting.
+    expect(opens).toHaveLength(1);
+    expect(seen.registrations).toHaveLength(1);
+  } finally {
+    givenUp.abort();
+    await expect(waiting).rejects.toThrow('given up');
+  }
+}, 30_000);
+
+it('says a sign-in is in the way when the callback port is already taken, rather than naming a port to free', async () => {
+  const { host, serverId } = await oauthHost();
+
+  const taken = pluginsOwnListener();
+
+  expect(await taken.listen()).toBe(true);
+
+  try {
+    await expect(
+      host.caller.mcp.connect({ serverId, label: personal }),
+    ).rejects.toThrow(
+      /Another sign-in is already waiting.*port 51789 is in use/u,
+    );
+  } finally {
+    taken.close();
+    await taken.closed();
+  }
+}, 30_000);
+
+it('names the status and error code when the server refuses the sign-in page', async () => {
+  const { host, secretStore, serverId } = await oauthHost({
+    // A client the server does not have, as a misregistered client is: its consent page is refused, not shown.
+    openBrowser: (url, browser) =>
+      browser(url.replace('client_id=client-1', 'client_id=client-9')),
+  });
+
+  await expect(
+    host.caller.mcp.connect({ serverId, label: personal }),
+  ).rejects.toThrow(
+    /could not be started: .* answered 400 \(invalid_client\)/u,
+  );
+
+  expect([...secretStore.entries]).toEqual([]);
+}, 30_000);
+
+it('says the server refused the sign-in, with the status it refused it with', async () => {
+  const { host, secretStore, serverId } = await oauthHost({
+    refusesExchange: true,
+  });
+
+  await expect(
+    host.caller.mcp.connect({ serverId, label: personal }),
+  ).rejects.toThrow('refused the sign-in (400)');
+
+  expect([...secretStore.entries]).toEqual([]);
+  expect((await host.caller.mcp.list())[0]?.signIns).toEqual([]);
+}, 30_000);
+
+it('says a server does not say how to sign in when it serves no metadata', async () => {
+  const { host, seen, serverId } = await oauthHost({ announcesSignIn: false });
+
+  await expect(
+    host.caller.mcp.connect({ serverId, label: personal }),
+  ).rejects.toThrow(/does not say how to sign in \(404\)/u);
+
+  expect(seen.registrations).toEqual([]);
+  expect(seen.authorize).toEqual([]);
+}, 30_000);
+
+it('says a server does not register clients when its metadata declares no registration', async () => {
+  const { host, seen, serverId } = await oauthHost({ registersClients: false });
+
+  await expect(
+    host.caller.mcp.connect({ serverId, label: personal }),
+  ).rejects.toThrow('does not register clients');
+
+  expect(seen.registrations).toEqual([]);
+  expect(seen.authorize).toEqual([]);
+}, 30_000);
+
+it('tells a paired Device where to sign in even for a server this Server does not have', async () => {
+  const { host, seen } = await oauthHost();
+  const { ticket } = host.pairing.mint();
+  const phone = await connectAsDevice(host, { ticket, name: 'Milad iPhone' });
+
+  await expect(
+    phone.caller.mcp.connect.mutate({
+      serverId: 'no-such-server',
+      label: personal,
+    }),
+  ).rejects.toThrow('on the Server Device');
+
+  expect(seen.registrations).toEqual([]);
 }, 30_000);

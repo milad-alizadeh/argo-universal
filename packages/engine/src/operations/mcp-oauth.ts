@@ -1,5 +1,5 @@
 import { wellKnownMcpServers } from '@repo/contracts/operations';
-import { connectMcpServer, requireMcpServer } from '../mcp';
+import { connectMcpServer, findMcpServer } from '../mcp';
 import { serverDeviceOnly } from '../plugins';
 import type { RpcIdentity } from '../rpc';
 import type { OperationImplementations, OperationsDeps } from './operations';
@@ -23,7 +23,7 @@ export function createMcpOAuthOperations(
      * rather than shown a browser whose callback could never reach this computer (ADR-0065). It answers once the
      * person has finished in the browser, with the sign-in it signed in as.
      */
-    'mcp.connect': async (request, _signal, identity) => {
+    'mcp.connect': async (request, connectionSignal, identity) => {
       finishesOnTheServerDevice(deps, request.serverId, identity);
 
       const signInId = await connectMcpServer(
@@ -33,6 +33,7 @@ export function createMcpOAuthOperations(
           mcpServers: deps.mcpServers,
         },
         request,
+        connectionSignal,
       );
 
       return { ...(await deps.mcpServers.signIns(request.serverId)), signInId };
@@ -45,7 +46,17 @@ const finishesOnTheServerDevice = (
   serverId: string,
   identity: RpcIdentity | undefined,
 ): void =>
-  serverDeviceOnly(
-    identity?.serverDevice === true,
-    `Sign in to ${requireMcpServer(deps.database, serverId).name} on the Server Device: the browser and its callback run on the computer this Server runs on.`,
+  /*
+   * The gate is read first, and the reason only when it refuses, so a paired Device is told where to sign in whatever
+   * server it named: an id this Server does not have is still refused as a paired Device, not as a missing server.
+   */
+  serverDeviceOnly(identity?.serverDevice === true, () =>
+    signInOnTheServerDevice(findMcpServer(deps.database, serverId)?.name),
   );
+
+// The server is named when this Server has it; a paired Device that named one it does not is refused the same way.
+const signInOnTheServerDevice = (name: string | undefined): string =>
+  `Sign in${named(name)} on the Server Device: the browser and its callback run on the computer this Server runs on.`;
+
+const named = (name: string | undefined): string =>
+  name === undefined ? '' : ` to ${name}`;

@@ -7,9 +7,12 @@ import { CapabilityRefusal } from '../access/capability-refusal';
  */
 const serverDeviceRefusal = 'OAuth must run on the Server Device';
 
+// A reason a caller would have to read something to write is given as a thunk, so only a refusal pays for reading it.
 export function serverDeviceOnly(
   serverDevice: boolean,
-  reason: string = serverDeviceRefusal,
+  reason: string | (() => string) = serverDeviceRefusal,
 ): void {
-  if (!serverDevice) throw new CapabilityRefusal(reason);
+  if (serverDevice) return;
+
+  throw new CapabilityRefusal(typeof reason === 'string' ? reason : reason());
 }

@@ -50,6 +50,8 @@ export {
   KeptToken,
   secretOf as keptSecretOf,
   tokenFromSecret,
+  tokenLender,
+  type Secrets as KeptSecrets,
   type Refreshed,
 } from './kit/kept-token';
 

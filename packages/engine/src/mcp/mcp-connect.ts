@@ -43,6 +43,7 @@ export type McpConnectRequest = {
 export async function connectMcpServer(
   deps: McpConnectDeps,
   request: McpConnectRequest,
+  cancelled?: AbortSignal,
 ): Promise<string> {
   const { mcpServers } = deps;
   const fetch = mcpServers.network.fetch ?? globalThis.fetch;
@@ -50,13 +51,20 @@ export async function connectMcpServer(
   const metadata = await discoverAuthorizationServer(fetch, endpointOf(server));
   const client = await clientFor(deps, server.id, metadata);
 
-  const token = await authorized({
-    fetch,
-    metadata,
-    client,
-    open: mcpServers.network.openBrowser,
-    limitMs: mcpServers.network.consentLimitMs,
-  });
+  /*
+   * Only one sign-in may wait in the browser at a time: they all come back to the one loopback callback, so a second
+   * Connect would collide with the first rather than open a browser of its own (#2622).
+   */
+  const token = await mcpServers.signInGuard.whileSigningIn(() =>
+    authorized({
+      fetch,
+      metadata,
+      client,
+      open: mcpServers.network.openBrowser,
+      limitMs: mcpServers.network.consentLimitMs,
+      cancelled,
+    }),
+  );
 
   return keeping(deps, request, {
     token,
@@ -71,6 +79,8 @@ type Authorizing = {
   // How the owner's browser is opened; the real opener when a test does not play it (#2622).
   open?: (url: string) => Promise<void>;
   limitMs?: number;
+  // The Connection waiting on the Connect, so a Connect the person gave up lets the callback go at once.
+  cancelled?: AbortSignal;
 };
 
 /*
@@ -83,8 +93,9 @@ async function authorized({
   client,
   open,
   limitMs,
+  cancelled,
 }: Authorizing): Promise<KeptToken> {
-  const exchange = new McpOAuthExchange(open, limitMs);
+  const exchange = new McpOAuthExchange({ open, limitMs, cancelled });
 
   try {
     const started = await exchange.start();
