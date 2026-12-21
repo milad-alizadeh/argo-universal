@@ -16,3 +16,12 @@ ADR-0079 made a switch Sign out, then Sign in. Sign out is ACP `logout`, which c
 
 - **Sign out, then sign in, in the same directory.** Rejected: logout clears the store the running process reads.
 - **Leave a second account to a directory the person sets.** Rejected: that is already possible, and it is not a switch in the Manage menu.
+
+## Amendment, 2026-12-21: a Session moves to the new account before its next Turn
+
+Keeping a Session on its process kept it on the previous account for as long as it lived. After a switch from an account whose 5-hour window was spent, every Session started before the switch failed each later Turn with "You've hit your 5-hour limit" while the Usage detail showed the new account as available; only a reload moved each one.
+
+- A Turn already running when the account changes still finishes on the process and the account it started with, so the switch interrupts no work.
+- No Turn starts on a process started under the previous account. A Session idle at the switch, or once its running Turn ends, closes its Agent session there and loads it on a new process, which uses the account signed in next. The shared transcripts above are what let that new process resume it.
+- A process started under the previous account stops once no Session uses it, so none outlives the switch.
+- This replaces "A Session already running keeps the process and the account it started with" above. The rest stands.

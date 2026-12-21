@@ -138,8 +138,19 @@ export const openAcp = async (
 ): Promise<OpenedAcpSession> => {
   await restoreOwnedCheckout(context.input.database, context);
 
-  const lease = await context.acpLifetime.open(context);
+  return openedAcp(context, await context.acpLifetime.open(context));
+};
 
+// A Session whose connection was retired by an account change loads its Agent session on a new one.
+export const moveAcp = async (
+  context: SessionContext,
+): Promise<OpenedAcpSession> =>
+  openedAcp(context, await context.acpLifetime.move(context));
+
+const openedAcp = (
+  context: SessionContext,
+  lease: AcpSessionLease,
+): OpenedAcpSession => {
   return {
     lease,
     configOptions: readAcpConfiguration(

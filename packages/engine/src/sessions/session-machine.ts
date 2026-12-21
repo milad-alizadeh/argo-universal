@@ -34,6 +34,7 @@ import {
   closeAcp,
   commitPrompt,
   openAcp,
+  moveAcp,
   promptAcp,
   publishTurn,
   type AcpOperationInput,
@@ -411,6 +412,9 @@ const sessionSetup = setup({
     openAcp: fromPromise<OpenedAcpSession, SessionContext>(({ input }) =>
       openAcp(input),
     ),
+    moveAcp: fromPromise<OpenedAcpSession, SessionContext>(({ input }) =>
+      moveAcp(input),
+    ),
     restoreAcpConfiguration: fromPromise<ConfigurationStep, SessionContext>(
       ({ input, signal }) => sessionConfiguration.restore(input, signal),
     ),
@@ -757,8 +761,9 @@ const sessionSetup = setup({
       }),
     ),
     // The Agent must be ready before the Session row is written.
+    // A new Session is inserted once; a move to another connection restores it again.
     storeSession: enqueueActions(({ context, enqueue }): void => {
-      if (context.input.kind !== 'new') return;
+      if (context.input.kind !== 'new' || context.stored) return;
 
       const committed = Promise.withResolvers<CommitStatus>();
 
@@ -1078,6 +1083,9 @@ const sessionSetup = setup({
     lostConnectionWhilePublishing: stateIn({
       open: { acp: { publishing: 'disconnected' } },
     }),
+    // An account change retired the connection: no Turn starts on it, the Session moves first.
+    onRetiredConnection: ({ context }): boolean =>
+      context.acpLease?.retired() === true,
     endsStaleProcess: ({ context }): boolean =>
       endsStaleProcess(context.acpTurnOutcome, context.acpLease),
   },
@@ -1116,6 +1124,12 @@ const sessionEntryOutcome = {
       }),
     },
   },
+} as const;
+
+const promptWhileIdle = {
+  guard: ({ context }: { context: SessionContext }): boolean =>
+    context.queueSteering === null,
+  actions: ['rememberSubmission', 'releaseHeldConfig'],
 } as const;
 
 const acpOpeningFailure = {
@@ -1447,6 +1461,7 @@ export const sessionMachine = sessionSetup.createMachine({
             idle: {
               tags: ['ready'],
               always: [
+                { guard: 'onRetiredConnection', target: 'moving' },
                 { guard: 'hasAcpConfig', target: configuringState },
                 { guard: 'hasHeldSubmission', actions: 'releaseHeldConfig' },
                 { guard: 'hasQueuedSubmission', target: 'preparingQueue' },
@@ -1461,11 +1476,33 @@ export const sessionMachine = sessionSetup.createMachine({
                   target: 'closing',
                   actions: 'restartAgentSession',
                 },
-                'session.prompt': {
-                  guard: ({ context }): boolean =>
-                    context.queueSteering === null,
-                  actions: ['rememberSubmission', 'releaseHeldConfig'],
+                'session.prompt': promptWhileIdle,
+                'acp.retired': {
+                  guard: 'onRetiredConnection',
+                  target: 'moving',
                 },
+              },
+            },
+            // Loads the Agent session on a new connection; a Prompt sent meanwhile waits for it.
+            moving: {
+              tags: ['starting'],
+              invoke: {
+                id: 'moveAcp',
+                src: 'moveAcp',
+                input: ({ context }): SessionContext => context,
+                onDone: {
+                  target: 'restoring',
+                  actions: {
+                    type: 'rememberAcpLease',
+                    params: ({ event }): OpenedAcpSession => event.output,
+                  },
+                },
+                onError: acpOpeningFailure,
+              },
+              on: {
+                'session.close': { target: 'closing' },
+                'session.prompt': promptWhileIdle,
+                'acp.update': { guard: 'isReplayedHistory' },
               },
             },
             selectingQueue: {

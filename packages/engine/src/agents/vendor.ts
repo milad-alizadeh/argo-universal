@@ -160,7 +160,10 @@ export const defaultSuggestionModel = (
 ): SuggestionModelChoice =>
   defaultsOf(registryId).suggestionModel ?? { type: 'session' };
 
-export { vendorUsageLimits } from './vendor-usage-limits';
+export {
+  vendorRefusalUsageLimits,
+  vendorUsageLimits,
+} from './vendor-usage-limits';
 
 type AccountReader = AccountUsageReader & {
   supports: (env: AgentLaunch['env']) => boolean;

@@ -1,6 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import type { AgentUsageLimits } from '@repo/contracts';
 import { initTestRepository } from '@repo/mocks/git/test-repository';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -101,6 +102,38 @@ const usageScenario = {
   steps: [],
   responses: { 'session/prompt': [fiveHourPrompt] },
 };
+
+// The error claude-agent-acp ends a Turn with once the account's 5-hour window is spent.
+const fiveHourSpent = new RequestError(-32003, "You've hit your 5-hour limit", {
+  errorKind: 'rate_limit',
+  rateLimit: {
+    status: 'rejected',
+    rateLimitType: 'five_hour',
+    resetsAt: 1_795_000_000,
+    utilization: 1,
+  },
+});
+
+it('keeps the 5-hour limit a Turn refused for the rate limit reports as spent', async () => {
+  const host = await startAcpEngine({
+    steps: [],
+    responses: { 'session/prompt': [{ error: fiveHourSpent }] },
+  });
+
+  await promptUsage(host, emptySessionInput.projectId);
+
+  await expect
+    .poll(() => host.caller.agents.usageLimits(subject))
+    .toEqual({
+      limits: [
+        {
+          ...fiveHour,
+          capacity: 'exhausted',
+          measure: { kind: 'fraction', used: 1 },
+        },
+      ],
+    });
+});
 
 it("keeps the Usage limits an Agent's update reports for the Agent", async () => {
   const host = await startAcpEngine(usageScenario);

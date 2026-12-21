@@ -129,9 +129,17 @@ export class AcpConnections {
     entry.dropped = true;
     this.retireIdle(entry);
   }
+  // The Agent's account was replaced: no new Session opens on its connections, and their Sessions move off them.
   public dropAgentConnections = (agentId: string): void => {
     for (const [key, entry] of this.entries)
-      if (entry.agentId === agentId) this.drop(key, entry);
+      if (entry.agentId === agentId) this.entries.delete(key);
+
+    for (const entry of this.connections)
+      if (entry.agentId === agentId) {
+        entry.dropped = true;
+        entry.connection.retire();
+        this.retireIdle(entry);
+      }
   };
   public isDirectoryInUse = (directory: string): boolean =>
     [...this.connections].some((entry) => entry.directory === directory);
