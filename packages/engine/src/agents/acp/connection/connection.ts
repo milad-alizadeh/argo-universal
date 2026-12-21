@@ -17,10 +17,7 @@ import type { AuthChanges } from '../../auth/auth-changes';
 import { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits } from '../../usage-limits';
 import type { AccountUsageRefresh } from '../../usage-limits/account-refresh';
-import {
-  vendorRefusalUsageLimits,
-  vendorUsageLimits,
-} from '../../vendor';
+import { vendorRefusalUsageLimits, vendorUsageLimits } from '../../vendor';
 import type { AuthConnection, AuthStatus } from '../account-auth';
 import { authenticationMethods } from '../auth-methods';
 import {
@@ -358,11 +355,7 @@ export class AcpConnection {
   private publishRefusedLimits(cause: unknown): void {
     if (!(cause instanceof RequestError)) return;
     this.publishReadings(
-      vendorRefusalUsageLimits(
-        cause.data,
-        new Date(),
-        this.usageLimitRejections,
-      ),
+      vendorRefusalUsageLimits(cause, new Date(), this.usageLimitRejections),
     );
   }
   private publishReadings(readings: UsageLimit[]): void {

@@ -38,7 +38,7 @@ export type AcpSessionDestination = {
   // A JetBrains AIR async task update from the Agent, which no ACP update carries (ADR-0016).
   asyncTask?: (update: AsyncTaskUpdate) => void;
   failed: (cause: unknown) => void;
-  // The connection was launched under an account since replaced: the Session moves to a new one before its next Turn.
+  // The Agent process was launched under an account since replaced: the Session moves to a new one before its next Turn.
   retired?: () => void;
   requestPermission: ClientRequestHandlersByMethod['session/request_permission'];
   createElicitation: ClientRequestHandlersByMethod['elicitation/create'];
@@ -60,7 +60,7 @@ export type AcpSessionLease = {
   // The Argo instructions for an Agent that takes them only in a Prompt, until it accepts one.
   promptInstructions?: PromptInstructions;
   close: () => Promise<void>;
-  // Whether the connection was launched under an account since replaced, so no Turn may start on it.
+  // Whether the Agent process was launched under an account since replaced, so no Turn may start on it.
   retired: () => boolean;
   // Rethrows a request's failure once a connection closure behind it has reached the Session.
   rejectRequest: (cause: unknown) => Promise<never>;

@@ -75,7 +75,7 @@ export const modelAcpOpened = (
   output: { lease, configOptions: initial.context.configOptions },
 });
 
-// The Session's Agent session loaded on a new connection after an account change retired its own.
+// The Session's Agent session loaded on a new Agent process after an account change retired its own.
 export const modelAcpMoved = (
   initial: AcpModelSnapshot,
   lease: AcpSessionLease,

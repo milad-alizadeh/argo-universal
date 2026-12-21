@@ -29,14 +29,16 @@ const answered = (requests: Requests): ScriptedScenario => ({
   },
 });
 
-const send = (host: Host, text: string): Promise<unknown> =>
-  host.caller.session.prompt({ sessionId: 'session-1', prompt: prompt(text) });
+const send = async (host: Host, text: string): Promise<void> => {
+  await host.caller.session.prompt({
+    sessionId: 'session-1',
+    prompt: prompt(text),
+  });
+};
 
 // The account an Agent's pooled connections started under is replaced, as a switch or a new sign-in does.
 const switchAccount = (host: Host): void =>
-  host.engine
-    .getSnapshot()
-    .context.acpResources.dropAgentConnections('mock');
+  host.engine.getSnapshot().context.acpResources.dropAgentConnections('mock');
 
 const lastProcess = (host: Host): Host['agent']['processes'][number] => {
   const process = host.agent.processes.at(-1);

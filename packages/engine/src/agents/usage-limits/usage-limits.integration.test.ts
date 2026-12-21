@@ -114,7 +114,7 @@ const fiveHourSpent = new RequestError(-32003, "You've hit your 5-hour limit", {
   },
 });
 
-it('keeps the 5-hour limit a Turn refused for the rate limit reports as spent', async () => {
+it('reports the 5-hour limit as spent when a Turn is refused for it', async () => {
   const host = await startAcpEngine({
     steps: [],
     responses: { 'session/prompt': [{ error: fiveHourSpent }] },

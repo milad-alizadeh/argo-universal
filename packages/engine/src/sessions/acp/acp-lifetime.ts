@@ -114,7 +114,7 @@ export class AcpSessionLifetime {
 
     return this.opening;
   }
-  // Closes the Agent session on a retired connection and loads it on a new one, keeping the Session open.
+  // Closes the Agent session on a retired Agent process and loads it on a new one, keeping the Session open.
   public move(session: SessionData): Promise<AcpSessionLease> {
     const previous = this.opening;
     this.opening = this.moveOwned(session, previous);

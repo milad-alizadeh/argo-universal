@@ -1,3 +1,4 @@
+import type { RequestError } from '@agentclientprotocol/sdk/unstable';
 import type { UsageLimit } from '@repo/contracts';
 import { z } from 'zod';
 import {
@@ -193,17 +194,17 @@ const RefusalData = z.object({
   rateLimit: z.unknown(),
 });
 
-// The Usage limits one failed request's error data reports, if any.
+// The Usage limits one failed request's error reports, if any.
 export const vendorRefusalUsageLimits = (
-  data: unknown,
+  refusal: RequestError,
   observedAt: Date,
   rejections: UsageLimitRejections,
 ): UsageLimit[] => {
-  const refusal = RefusalData.safeParse(data);
+  const data = RefusalData.safeParse(refusal.data);
 
-  return refusal.success
+  return data.success
     ? vendorUsageLimits(
-        { [rateLimitKey]: refusal.data.rateLimit },
+        { [rateLimitKey]: data.data.rateLimit },
         observedAt,
         rejections,
       )

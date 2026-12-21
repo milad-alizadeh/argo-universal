@@ -760,8 +760,10 @@ const sessionSetup = setup({
         failure: `${context.failure}\nThe Session was not discarded: ${String('error' in event ? event.error : event)}`,
       }),
     ),
-    // The Agent must be ready before the Session row is written.
-    // A new Session is inserted once; a move to another connection restores it again.
+    /*
+     * The Agent must be ready before the Session row is written. A new Session is inserted once;
+     * a move to another Agent process restores it again.
+     */
     storeSession: enqueueActions(({ context, enqueue }): void => {
       if (context.input.kind !== 'new' || context.stored) return;
 
@@ -1083,7 +1085,7 @@ const sessionSetup = setup({
     lostConnectionWhilePublishing: stateIn({
       open: { acp: { publishing: 'disconnected' } },
     }),
-    // An account change retired the connection: no Turn starts on it, the Session moves first.
+    // An account change retired the Agent process: no Turn starts on it, the Session moves first.
     onRetiredConnection: ({ context }): boolean =>
       context.acpLease?.retired() === true,
     endsStaleProcess: ({ context }): boolean =>
@@ -1126,7 +1128,7 @@ const sessionEntryOutcome = {
   },
 } as const;
 
-const promptWhileIdle = {
+const heldPrompt = {
   guard: ({ context }: { context: SessionContext }): boolean =>
     context.queueSteering === null,
   actions: ['rememberSubmission', 'releaseHeldConfig'],
@@ -1476,14 +1478,14 @@ export const sessionMachine = sessionSetup.createMachine({
                   target: 'closing',
                   actions: 'restartAgentSession',
                 },
-                'session.prompt': promptWhileIdle,
+                'session.prompt': heldPrompt,
                 'acp.retired': {
                   guard: 'onRetiredConnection',
                   target: 'moving',
                 },
               },
             },
-            // Loads the Agent session on a new connection; a Prompt sent meanwhile waits for it.
+            // Loads the Agent session on a new Agent process; a Prompt sent meanwhile waits for it.
             moving: {
               tags: ['starting'],
               invoke: {
@@ -1501,7 +1503,7 @@ export const sessionMachine = sessionSetup.createMachine({
               },
               on: {
                 'session.close': { target: 'closing' },
-                'session.prompt': promptWhileIdle,
+                'session.prompt': heldPrompt,
                 'acp.update': { guard: 'isReplayedHistory' },
               },
             },

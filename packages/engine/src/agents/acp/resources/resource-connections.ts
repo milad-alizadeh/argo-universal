@@ -126,19 +126,21 @@ export class AcpConnections {
   }
   private drop(key: string, entry: Entry): void {
     this.entries.delete(key);
+    this.dropEntry(entry);
+  }
+  private dropEntry(entry: Entry): void {
     entry.dropped = true;
     this.retireIdle(entry);
   }
-  // The Agent's account was replaced: no new Session opens on its connections, and their Sessions move off them.
+  // The Agent's account was replaced: no new Session opens on its processes, and their Sessions move off them.
   public dropAgentConnections = (agentId: string): void => {
     for (const [key, entry] of this.entries)
       if (entry.agentId === agentId) this.entries.delete(key);
 
     for (const entry of this.connections)
       if (entry.agentId === agentId) {
-        entry.dropped = true;
         entry.connection.retire();
-        this.retireIdle(entry);
+        this.dropEntry(entry);
       }
   };
   public isDirectoryInUse = (directory: string): boolean =>

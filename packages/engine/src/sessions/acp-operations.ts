@@ -141,7 +141,7 @@ export const openAcp = async (
   return openedAcp(context, await context.acpLifetime.open(context));
 };
 
-// A Session whose connection was retired by an account change loads its Agent session on a new one.
+// A Session whose Agent process was retired by an account change loads its Agent session on a new one.
 export const moveAcp = async (
   context: SessionContext,
 ): Promise<OpenedAcpSession> =>
