@@ -27,7 +27,11 @@ export type ControlClient = {
   instructions: () => Promise<PluginInstruction[]>;
   run: (request: RunRequest) => Promise<OperationRunResponse>;
   wait: (id: string, timeoutMs?: number) => Promise<OperationExecution>;
-  // What one managed MCP server's broker asks for (ADR-0065); the Session's own token proves which Project may.
+  /*
+   * What one managed MCP server's broker asks for (ADR-0065). Only the broker-scoped token Argo put in the broker's
+   * entry reaches these, and the Session it was issued to decides which Project's grants apply; the Session's own
+   * token brokers nothing (`mcp/router.ts`).
+   */
   mcpTools: (server: string) => Promise<McpBrokerTools>;
   mcpCall: (request: McpBrokerCall) => Promise<McpBrokerResult>;
 };

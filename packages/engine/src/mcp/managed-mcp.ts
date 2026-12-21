@@ -20,6 +20,7 @@ import {
   type McpNetwork,
 } from './mcp-client';
 import { openMcpProcess } from './mcp-process';
+import { reasonOf } from './mcp-reason';
 import type { McpSecrets } from './mcp-secrets';
 import { McpSignInGuard } from './mcp-sign-in-guard';
 import {
@@ -35,6 +36,7 @@ import {
   type McpReads,
 } from './mcp-store';
 import { mcpTokens, type McpTokens } from './mcp-tokens';
+import type { KeptToken } from '../plugins';
 
 // Who is asking: the Session whose token the broker presented, and so which Project's grants apply.
 export type McpCaller = { sessionId: string; projectId: string };
@@ -79,18 +81,52 @@ export class ManagedMcpServers {
    */
   private readonly opened = new Map<string, Map<string, string | null>>();
   // The tokens Argo keeps for its own sign-ins, refreshed here rather than by whoever is calling (ADR-0065).
-  public readonly tokens: McpTokens;
+  private readonly tokens: McpTokens;
   // One browser sign-in at a time, because they share one loopback callback (`mcp-sign-in-guard.ts`).
-  public readonly signInGuard = new McpSignInGuard();
+  private readonly signInGuard = new McpSignInGuard();
   // Where each open Session runs, read when one of its local MCP processes is started on demand.
   private readonly checkouts = new Map<string, string>();
   public constructor(
     private readonly database: () => Database,
-    public readonly secrets: McpSecrets,
-    public readonly network: McpNetwork = {},
+    private readonly secrets: McpSecrets,
+    private readonly network: McpNetwork = {},
   ) {
     this.tokens = mcpTokens({ database, secrets, network });
   }
+  // How this Server reaches a vendor and its authorization server; a test gives one that trusts its fixture.
+  public readonly fetch = (): typeof globalThis.fetch =>
+    this.network.fetch ?? globalThis.fetch;
+  /*
+   * How the owner's browser is opened for a Connect and how long they have in it. Both are the Server's own, so a
+   * sign-in reads them here rather than carrying a copy of the network around (#2622).
+   */
+  public readonly browsing = (): Pick<
+    McpNetwork,
+    'openBrowser' | 'consentLimitMs'
+  > => ({
+    openBrowser: this.network.openBrowser,
+    consentLimitMs: this.network.consentLimitMs,
+  });
+  /*
+   * One browser sign-in at a time: they all come back to the one loopback callback, so a second Connect is refused
+   * outright rather than opening a browser of its own (#2622).
+   */
+  public readonly whileSigningIn = <T>(run: () => Promise<T>): Promise<T> =>
+    this.signInGuard.whileSigningIn(run);
+  // The tokens one sign-in holds, kept where Secrets live and answered to nobody (ADR-0051).
+  public readonly keepSignInToken = (
+    signInId: string,
+    token: KeptToken,
+  ): Promise<void> => this.tokens.keep(signInId, token);
+  // A sign-in that goes takes its token off this computer with it (ADR-0065).
+  public readonly forgetSignIns = (
+    signInIds: readonly string[],
+  ): Promise<void> => this.secrets.forget(signInIds);
+  // A pasted token, which is a sign-in's Secret like any other.
+  public readonly keepPastedToken = (
+    signInId: string,
+    token: string,
+  ): Promise<void> => this.secrets.keep(signInId, token);
   /*
    * One stdio entry per enabled server, named as the person named it, so the Agent sees each configured server by
    * name beside the distinct Argo MCP server (ADR-0065). The entry carries no credential: only where this Server is
@@ -389,10 +425,3 @@ type HeldEndpoint = {
   signInId: string | null;
   endpoint: Promise<McpEndpoint>;
 };
-
-// What the person is told went wrong, kept to one line.
-function reasonOf(cause: unknown): string {
-  const message = cause instanceof Error ? cause.message : String(cause);
-
-  return message.split('\n')[0] ?? message;
-}

@@ -77,7 +77,7 @@ function serverOperations({
         new ChangeMcpServerJob(id, definition, replaced),
       );
 
-      await mcpServers.secrets.forget(dropped.map(({ id: signIn }) => signIn));
+      await mcpServers.forgetSignIns(dropped.map(({ id: signIn }) => signIn));
       mcpServers.forget(id);
 
       if (replaced) await mcpServers.forgetSecrets(existing);
@@ -101,7 +101,7 @@ function serverOperations({
       const existing = requireMcpServer(database, id);
       const dropped = readMcpSignIns(database, id);
       await writeMcpJob(databaseWriter, new RemoveMcpServerJob(id));
-      await mcpServers.secrets.forget(dropped.map(({ id: signIn }) => signIn));
+      await mcpServers.forgetSignIns(dropped.map(({ id: signIn }) => signIn));
       mcpServers.forget(id);
       await mcpServers.forgetSecrets(existing);
 

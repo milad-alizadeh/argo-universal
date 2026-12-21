@@ -64,8 +64,6 @@ const registration = (redirectUri: string): ClientRegistration => ({
 
 const Registered = z.object({ client_id: z.string().min(1) });
 
-const created = 201;
-
 export async function registerClient(
   fetch: Fetch,
   metadata: AuthorizationMetadata,
@@ -84,7 +82,7 @@ export async function registerClient(
     body: JSON.stringify(registration(redirectUri)),
   });
 
-  if (reply.status !== created && !reply.ok)
+  if (!reply.ok)
     throw new Error(
       `${new URL(metadata.issuer).host} refused to register ${productName} (${reply.status}).`,
     );

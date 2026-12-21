@@ -47,7 +47,7 @@ function signInOperations({
     'mcp.addSignIn': async ({ serverId, label, token }) => {
       const id = randomUUID();
       requireMcpServer(database, serverId);
-      await mcpServers.secrets.keep(id, token);
+      await mcpServers.keepPastedToken(id, token);
       await writeMcpJob(
         databaseWriter,
         new AddMcpSignInJob({ id, serverId, label }),
@@ -105,7 +105,7 @@ function revocationOperations({
      */
     'mcp.disconnectSignIn': async ({ serverId, signInId }) => {
       requireMcpSignIn(database, serverId, signInId);
-      await mcpServers.secrets.forget([signInId]);
+      await mcpServers.forgetSignIns([signInId]);
       mcpServers.forget(serverId);
 
       return mcpServers.signIns(serverId);
@@ -128,7 +128,7 @@ function revocationOperations({
         new RemoveMcpSignInJob({ id: signInId, serverId }, moves),
       );
 
-      await mcpServers.secrets.forget([signInId]);
+      await mcpServers.forgetSignIns([signInId]);
       mcpServers.forget(serverId);
 
       return mcpServers.signIns(serverId);

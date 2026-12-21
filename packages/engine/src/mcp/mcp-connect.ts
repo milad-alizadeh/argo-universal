@@ -46,7 +46,7 @@ export async function connectMcpServer(
   cancelled?: AbortSignal,
 ): Promise<string> {
   const { mcpServers } = deps;
-  const fetch = mcpServers.network.fetch ?? globalThis.fetch;
+  const fetch = mcpServers.fetch();
   const server = requireMcpServer(deps.database(), request.serverId);
   const metadata = await discoverAuthorizationServer(fetch, endpointOf(server));
   const client = await clientFor(deps, server.id, metadata);
@@ -55,13 +55,15 @@ export async function connectMcpServer(
    * Only one sign-in may wait in the browser at a time: they all come back to the one loopback callback, so a second
    * Connect would collide with the first rather than open a browser of its own (#2622).
    */
-  const token = await mcpServers.signInGuard.whileSigningIn(() =>
+  const { openBrowser, consentLimitMs } = mcpServers.browsing();
+
+  const token = await mcpServers.whileSigningIn(() =>
     authorized({
       fetch,
       metadata,
       client,
-      open: mcpServers.network.openBrowser,
-      limitMs: mcpServers.network.consentLimitMs,
+      open: openBrowser,
+      limitMs: consentLimitMs,
       cancelled,
     }),
   );
@@ -137,7 +139,7 @@ async function keeping(
     ),
   );
 
-  await deps.mcpServers.tokens.keep(kept.id, token);
+  await deps.mcpServers.keepSignInToken(kept.id, token);
   // The server's connections are dropped, so the next call opens one under the token this sign-in holds now.
   deps.mcpServers.forget(request.serverId);
 
@@ -170,11 +172,7 @@ async function clientFor(
   )
     return kept;
 
-  const clientId = await registerClient(
-    mcpServers.network.fetch ?? globalThis.fetch,
-    metadata,
-    redirectUri,
-  );
+  const clientId = await registerClient(mcpServers.fetch(), metadata, redirectUri);
 
   const client = {
     clientId,

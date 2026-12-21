@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { OAuthListener, openAuthorizeUrl, redirectUri } from '../plugins';
+import { reasonOf } from './mcp-reason';
 
 export { redirectUri } from '../plugins';
 
@@ -53,13 +54,6 @@ const endingMessage = (ending: Ending): string => {
       return consentUnstarted(ending.reason);
   }
 };
-
-// What the person is told stopped the sign-in from starting, kept to one line.
-function because(cause: unknown): string {
-  const message = cause instanceof Error ? cause.message : String(cause);
-
-  return message.split('\n')[0] ?? message;
-}
 
 const callbackPort = new URL(redirectUri).port;
 
@@ -147,7 +141,7 @@ export class McpOAuthExchange {
 
     try {
       this.open(url).catch((cause: unknown) =>
-        this.arrived.resolve({ kind: 'unstarted', reason: because(cause) }),
+        this.arrived.resolve({ kind: 'unstarted', reason: reasonOf(cause) }),
       );
       const arrival = await this.arrived.promise;
 

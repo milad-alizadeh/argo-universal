@@ -120,7 +120,7 @@ function brokerEntry(request: Opening, name: string): McpServerStdio {
   return server;
 }
 
-// The Session's own token, as the broker process presents it over the control connection.
+// The Session's broker-scoped token, as the broker process presents it over the control connection.
 export function brokerCaller(
   host: AcpHost,
   request: Opening,

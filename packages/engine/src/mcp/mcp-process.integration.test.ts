@@ -77,7 +77,7 @@ function serverNamed(request: NewSessionRequest, name: string): McpServerStdio {
   return server;
 }
 
-// The Session's own token, as its broker process presents it over the control connection.
+// The Session's broker-scoped token, as its broker process presents it over the control connection.
 const brokerCaller = (
   host: AcpHost,
   request: NewSessionRequest,
