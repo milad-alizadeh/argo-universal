@@ -20,6 +20,12 @@ const tracked = (row: Row): Tracked | undefined => {
     : undefined;
 };
 
+// What the person and the voice say, written by the Conversation. The Agent may still be mid-message under them.
+const spokenRows: ReadonlySet<string> = new Set([
+  'person_transcript',
+  'voice_transcript',
+]);
+
 const happeningOf = (
   id: string,
   { kind, text, turnId }: Tracked,
@@ -52,7 +58,8 @@ const grows = (row: Row, seen: Tracked): boolean =>
  * Reads a Session's Feed changes as the words the voice cares about: an Agent message and a Prompt the person typed.
  * Each row is reported once; Tool calls, thoughts and Notices are not reported at all. A Turn's end comes from the
  * Session, not from its Feed. An Agent message is held while it grows and reported once it goes quiet, another row
- * starts or it settles, so a Turn that runs on after its answer does not keep that answer from the voice.
+ * starts or it settles, so a Turn that runs on after its answer does not keep that answer from the voice. A transcript
+ * row is not the Agent moving on, so it releases nothing.
  */
 export class FeedHappenings {
   private readonly rows = new Map<string, Tracked>();
@@ -88,7 +95,10 @@ export class FeedHappenings {
 
   private upsert(row: Row): SessionHappening[] {
     const seen = tracked(row);
-    const earlier = this.othersThan(row.id);
+
+    const earlier = spokenRows.has(row.sessionUpdate)
+      ? []
+      : this.othersThan(row.id);
 
     if (
       row.sessionUpdate === 'prompt_message' &&

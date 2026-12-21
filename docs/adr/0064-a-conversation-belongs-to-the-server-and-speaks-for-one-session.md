@@ -175,6 +175,7 @@ Proposed 2026-12-05, pending Milad's approval. It would change "nothing is dropp
 - **The voice gets at most two pieces of one Agent message.** The second ends with "The rest is in the Feed." when the message was cut. The Feed keeps the whole message.
 - **It still applies to results, progress and typed Prompts alike.**
 - **Not covered:** many short messages in a row still queue. A limit on the queue as a whole is a separate decision.
+- **Handed over once.** Proposed 2026-12-21, pending Milad's approval. Those two pieces go to the voice as one hand-over, and each provider splits it as its link needs. Handed over piece by piece, Grok voice summed up each piece in its own response, and the person heard one answer two or three times in a row.
 
 ## Proposed: the voice hears an Agent message once it stops growing, inside a Turn too
 

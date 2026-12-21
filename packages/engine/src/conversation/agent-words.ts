@@ -1,6 +1,6 @@
 import { readConversationSections, type VoiceMessage } from '../feed';
 import type { VoiceSay } from './conversation-types';
-import { inVoicePieces } from './pieces';
+import { forVoice } from './pieces';
 import type { VoiceDelivery } from './provider';
 import { endingDelivery, endingText, told, type Ended } from './relay-ending';
 import { relayWords } from './relay-words';
@@ -61,12 +61,15 @@ export class AgentWords {
     delivery: VoiceDelivery,
     kind: 'tell' | 'urgent' | 'permission' = 'tell',
   ): void {
-    for (const piece of inVoicePieces(text))
-      this.speak(
-        kind === 'urgent'
-          ? { kind: 'tell', text: piece, delivery, urgent: true }
-          : { kind, text: piece, delivery },
-      );
+    const told = forVoice(text);
+
+    if (told.length === 0) return;
+
+    this.speak(
+      kind === 'urgent'
+        ? { kind: 'tell', text: told, delivery, urgent: true }
+        : { kind, text: told, delivery },
+    );
   }
 
   public turnEnded(ended: Ended): void {
@@ -91,25 +94,21 @@ export class AgentWords {
       followsResult = false,
     }: { turnId?: string; followsResult?: boolean },
   ): void {
-    const pieces = inVoicePieces(text);
+    const told = forVoice(text);
+
+    if (told.length === 0) return;
 
     const markQuestion = (): void => {
       this.awaitingAnswer =
         questionMark.test(text) || (followsResult && this.awaitingAnswer);
     };
 
-    for (const [index, piece] of pieces.entries()) {
-      const result: VoiceSay = {
-        kind: 'result',
-        text: piece,
-        delivery: 'speak',
-      };
+    const result: VoiceSay = { kind: 'result', text: told, delivery: 'speak' };
 
-      if (turnId) result.turnId = turnId;
+    if (turnId) result.turnId = turnId;
 
-      if (voicePrompted) result.urgent = true;
-      this.speak(result, index === 0 ? markQuestion : undefined);
-    }
+    if (voicePrompted) result.urgent = true;
+    this.speak(result, markQuestion);
   }
 
   /*

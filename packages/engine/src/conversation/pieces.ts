@@ -56,3 +56,9 @@ export function inVoicePieces(text: string): string[] {
 
   return [...kept, `${last} ${restOnScreen}`];
 }
+
+/*
+ * An Agent message as the voice is handed it: its start, at most two pieces long, in one hand-over. Each provider
+ * splits it as its own link needs. Handed over in pieces, Grok voice summed up each piece in a response of its own.
+ */
+export const forVoice = (text: string): string => inVoicePieces(text).join(' ');

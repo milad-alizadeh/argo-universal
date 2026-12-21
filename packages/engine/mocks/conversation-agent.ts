@@ -24,6 +24,13 @@ export type ConversationAgentReply = {
   asksPermission?: string;
   // Asks the person this question, as an Elicitation, before its messages, and waits for the answer.
   asks?: string;
+  // Streams a message in two halves with no message id, as Cursor does, and pauses between them until released.
+  pausedMidway?: {
+    message: string;
+    release: Promise<void>;
+    // Resolved once the first half is sent.
+    paused?: { resolve: () => void };
+  };
 };
 
 // The text in pieces of `size` characters; whole without a size.
@@ -108,11 +115,37 @@ const permissionRequest = (title: string): ScriptedStep => ({
 export const permissionSteps = (title: string | undefined): ScriptedStep[] =>
   title === undefined ? [] : [askedToolCall(title), permissionRequest(title)];
 
+const idlessChunk = (text: string): ScriptedStep => ({
+  type: 'update',
+  update: {
+    sessionUpdate: 'agent_message_chunk',
+    content: { type: 'text', text },
+  },
+});
+
+const pausedSteps = (
+  paused: ConversationAgentReply['pausedMidway'],
+): ScriptedStep[] => {
+  if (!paused) return [];
+  const middle = Math.floor(paused.message.length / 2);
+
+  return [
+    idlessChunk(paused.message.slice(0, middle)),
+    { type: 'yield' },
+    paused.paused
+      ? { type: 'gate', waitFor: paused.release, entered: paused.paused }
+      : { type: 'gate', waitFor: paused.release },
+    idlessChunk(paused.message.slice(middle)),
+    { type: 'yield' },
+  ];
+};
+
 const stepsOf = (reply: ConversationAgentReply): ScriptedStep[] => [
   ...permissionSteps(reply.asksPermission),
   ...questionSteps(reply.asks),
   ...toolSteps(reply.toolOutput),
   ...messageSteps(reply.messages ?? [], reply.chunkSize),
+  ...pausedSteps(reply.pausedMidway),
   ...endingSteps(reply),
 ];
 
