@@ -1,6 +1,9 @@
 import { productName } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 import { expiresAtMsOf, KeptToken, type Refreshed } from '../plugins';
+import { bodyOf, mcpRejections } from './mcp-rejections';
+
+const accepted = mcpRejections('MCP authorization server answers');
 
 /*
  * What Argo needs from one MCP server's authorization server. Sentry serves this on the MCP endpoint's own origin
@@ -38,7 +41,10 @@ export async function discoverAuthorizationServer(
       `${new URL(endpoint).host} does not say how to sign in (${reply.status}).`,
     );
 
-  return AuthorizationMetadata.parse(await reply.json());
+  return accepted(
+    AuthorizationMetadata.safeParse(await bodyOf(reply)),
+    `${new URL(endpoint).host} does not say how to sign in in a way ${productName} understands.`,
+  );
 }
 
 /*
@@ -87,7 +93,10 @@ export async function registerClient(
       `${new URL(metadata.issuer).host} refused to register ${productName} (${reply.status}).`,
     );
 
-  return Registered.parse(await reply.json()).client_id;
+  return accepted(
+    Registered.safeParse(await bodyOf(reply)),
+    `${new URL(metadata.issuer).host} registered ${productName} without saying which client it is.`,
+  ).client_id;
 }
 
 export type Authorizing = {
@@ -164,7 +173,12 @@ export async function exchangeCode(
       `${new URL(metadata.issuer).host} refused the sign-in (${reply.status}).`,
     );
 
-  return keptFrom(TokenAnswer.parse(await reply.json()));
+  return keptFrom(
+    accepted(
+      TokenAnswer.safeParse(await bodyOf(reply)),
+      `${new URL(metadata.issuer).host} answered the sign-in without a token ${productName} can present.`,
+    ),
+  );
 }
 
 const badRequest = 400;
@@ -193,7 +207,13 @@ export async function refreshAccess(
 
   if (!reply) return null;
 
-  if (reply.ok) return keptFrom(TokenAnswer.parse(await reply.json()));
+  if (reply.ok)
+    return keptFrom(
+      accepted(
+        TokenAnswer.safeParse(await bodyOf(reply)),
+        `${new URL(client.tokenEndpoint).host} answered the refresh without a token ${productName} can present.`,
+      ),
+    );
 
   return refuses(reply.status) ? 'refused' : null;
 }
@@ -230,14 +250,9 @@ export async function verifiedIdentity(
     headers: { authorization: `Bearer ${access}`, accept: 'application/json' },
   }).catch(() => null);
 
-  const sub =
-    reply?.ok === true
-      ? Identity.safeParse(await reply.json()).data?.sub
-      : undefined;
+  const unnameable = `${new URL(metadata.issuer).host} would not say which account this sign-in is for, so ${productName} cannot tell it from another.`;
 
-  if (sub !== undefined) return sub;
+  if (reply?.ok !== true) throw new Error(unnameable);
 
-  throw new Error(
-    `${new URL(metadata.issuer).host} would not say which account this sign-in is for, so ${productName} cannot tell it from another.`,
-  );
+  return accepted(Identity.safeParse(await bodyOf(reply)), unnameable).sub;
 }

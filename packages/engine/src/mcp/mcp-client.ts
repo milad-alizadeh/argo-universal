@@ -7,7 +7,10 @@ import {
 } from '@repo/contracts/mcp/broker';
 import { productName } from '@repo/contracts/product-identity';
 import { z } from 'zod';
+import { mcpRejections } from './mcp-rejections';
 import type { EnabledMcpServer } from './mcp-store';
+
+const accepted = mcpRejections('MCP server answers');
 
 /*
  * How the Server reaches an MCP endpoint and the authorization server beside it, and how it opens the owner's browser
@@ -81,13 +84,19 @@ export function clientEndpoint(
 ): McpEndpoint {
   return {
     tools: async () =>
-      toolList.parse({
-        instructions: client.getInstructions() ?? null,
-        tools: (await client.listTools()).tools,
-      }),
+      accepted(
+        toolList.safeParse({
+          instructions: client.getInstructions() ?? null,
+          tools: (await client.listTools()).tools,
+        }),
+        `this MCP server answered a tool list ${productName} cannot read.`,
+      ),
     call: async (tool, args) =>
-      McpBrokerResult.parse(
-        await client.callTool({ name: tool, arguments: args }),
+      accepted(
+        McpBrokerResult.safeParse(
+          await client.callTool({ name: tool, arguments: args }),
+        ),
+        `this MCP server answered the tool call in a shape ${productName} cannot read.`,
       ),
     close,
   };

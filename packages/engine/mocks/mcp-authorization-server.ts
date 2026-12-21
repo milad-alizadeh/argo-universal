@@ -44,6 +44,11 @@ export type AuthorizationServerOptions = {
   registersClients?: boolean;
   // A code exchange the server refuses, as a misregistered client or a spent code is refused (RFC 6749 section 5.2).
   refusesExchange?: boolean;
+  /*
+   * Metadata that answers, and says nothing Argo can sign in with: no token endpoint at all. Outside data a
+   * schema refuses, which the adapter reports and counts rather than letting a `ZodError` reach the person.
+   */
+  announcesNothingUsable?: boolean;
 };
 
 export type AuthorizationServerFixture = {
@@ -168,6 +173,12 @@ function metadataAnswer(
 
   if (options.announcesSignIn === false) {
     json(response, notFound, { error: 'not_found' });
+
+    return;
+  }
+
+  if (options.announcesNothingUsable === true) {
+    json(response, ok, { issuer: base });
 
     return;
   }

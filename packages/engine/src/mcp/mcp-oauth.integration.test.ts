@@ -759,3 +759,24 @@ it('tells a paired Device where to sign in even for a server this Server does no
 
   expect(seen.registrations).toEqual([]);
 }, 30_000);
+
+/*
+ * An authorization server's own metadata is outside data (`CODING_STANDARDS.md`, Adapters): one that answers but
+ * says nothing Argo can sign in with is refused in words the person can act on and counted, rather than reaching
+ * them as a `ZodError` over the wire. RFC 8414 defines many more fields than Argo reads, so the extra ones are no
+ * reason to refuse it.
+ */
+it('refuses metadata it cannot read in words, having registered and kept nothing', async () => {
+  const { host, seen, secretStore, serverId } = await oauthHost({
+    announcesNothingUsable: true,
+  });
+
+  await expect(
+    host.caller.mcp.connect({ serverId, label: personal }),
+  ).rejects.toThrow('does not say how to sign in in a way Argo understands');
+
+  expect(seen.registrations).toEqual([]);
+  expect(seen.authorize).toEqual([]);
+  expect([...secretStore.entries]).toEqual([]);
+  expect((await host.caller.mcp.list())[0]?.signIns).toEqual([]);
+}, 30_000);
