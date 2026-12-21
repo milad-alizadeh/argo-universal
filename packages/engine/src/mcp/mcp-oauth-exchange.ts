@@ -1,10 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import {
-  OAuthListener,
-  openAuthorizeUrl,
-  portTakenMessage,
-  redirectUri,
-} from '../plugins';
+import { OAuthListener, openAuthorizeUrl, redirectUri } from '../plugins';
 
 export { redirectUri } from '../plugins';
 
@@ -23,9 +18,73 @@ export type StartedExchange = {
 
 export type FinishedExchange = { code: string; verifier: string };
 
-const consentDeclined = 'The sign-in was not completed in the browser.';
+/*
+ * How a sign-in ended when it ended without a code. Each is a different thing to tell the owner, and telling them apart
+ * is the difference between trying again and changing something: the person said no, the person never came back, the
+ * Connect itself was given up, or the sign-in never started at all and the reason says why (#2622).
+ */
+type Ending =
+  | { kind: 'declined' }
+  | { kind: 'timedOut' }
+  | { kind: 'abandoned' }
+  | { kind: 'unstarted'; reason: string };
+
+type Arrival = { kind: 'code'; code: string } | Ending;
+
+const consentDeclined = 'The sign-in was declined in the browser.';
 
 const consentTimedOut = 'The sign-in in the browser was not finished in time.';
+
+const consentAbandoned =
+  'The sign-in was given up before it was finished in the browser.';
+
+const consentUnstarted = (reason: string): string =>
+  `The sign-in in the browser could not be started: ${reason}`;
+
+const endingMessage = (ending: Ending): string => {
+  switch (ending.kind) {
+    case 'declined':
+      return consentDeclined;
+    case 'timedOut':
+      return consentTimedOut;
+    case 'abandoned':
+      return consentAbandoned;
+    default:
+      return consentUnstarted(ending.reason);
+  }
+};
+
+// What the person is told stopped the sign-in from starting, kept to one line.
+function because(cause: unknown): string {
+  const message = cause instanceof Error ? cause.message : String(cause);
+
+  return message.split('\n')[0] ?? message;
+}
+
+const callbackPort = new URL(redirectUri).port;
+
+/*
+ * The one loopback callback is one port for the whole computer, and a Plugin's sign-in binds the same one, so a Connect
+ * that cannot bind it is told what is actually in the way rather than asked to free a port Argo may be holding itself.
+ */
+export const callbackBusyMessage = `Another sign-in is already waiting in the browser, or port ${callbackPort} is in use by something else. Finish or cancel that sign-in, then try again.`;
+
+// Two Connects cannot share the one callback, so the second is refused outright rather than queued behind a browser tab.
+export const signInInProgressMessage =
+  'A sign-in is already waiting in the browser. Finish or cancel it, then connect again.';
+
+export type ExchangeOptions = {
+  // How the owner's browser is opened; the real opener when a test does not play it (#2622).
+  open?: (url: string) => Promise<void>;
+  limitMs?: number;
+  log?: (line: string) => void;
+  /*
+   * The Connection waiting on the Connect. A person who closes the App, or the Connect's own screen, gives the sign-in
+   * up: the callback is let go at once rather than held for the rest of the five minutes, where it would turn the next
+   * Connect, and any Plugin sign-in, away (#2622).
+   */
+  cancelled?: AbortSignal;
+};
 
 /*
  * One browser sign-in Argo runs for itself, on the Server Device: it binds the same loopback callback a Plugin's
@@ -35,27 +94,37 @@ const consentTimedOut = 'The sign-in in the browser was not finished in time.';
 export class McpOAuthExchange {
   private readonly verifier = randomBytes(entropyBytes).toString('base64url');
   private readonly state = randomBytes(entropyBytes).toString('base64url');
-  private readonly arrived = Promise.withResolvers<string | null>();
+  private readonly arrived = Promise.withResolvers<Arrival>();
   private readonly listener: OAuthListener;
-  public constructor(
-    private readonly open: (url: string) => Promise<void> = openAuthorizeUrl,
-    private readonly limitMs = exchangeLimitMs,
-    private readonly log: (line: string) => void = noLog,
-  ) {
-    this.listener = new OAuthListener(
-      (state) => this.callback(state),
-      this.log,
-    );
+  private readonly open: (url: string) => Promise<void>;
+  private readonly limitMs: number;
+  private readonly cancelled: AbortSignal | undefined;
+  private readonly abandon = (): void =>
+    this.arrived.resolve({ kind: 'abandoned' });
+  public constructor({
+    open = openAuthorizeUrl,
+    limitMs = exchangeLimitMs,
+    log = noLog,
+    cancelled,
+  }: ExchangeOptions = {}) {
+    this.open = open;
+    this.limitMs = limitMs;
+    this.cancelled = cancelled;
+    this.listener = new OAuthListener((state) => this.callback(state), log);
+    cancelled?.addEventListener('abort', this.abandon, { once: true });
   }
   // Only the `state` this exchange issued is answered; any other is a callback the listener refuses as unknown.
   private callback(state: string): ((code: string | null) => void) | undefined {
     if (state !== this.state) return undefined;
 
-    return (code: string | null): void => this.arrived.resolve(code);
+    return (code: string | null): void =>
+      this.arrived.resolve(
+        code === null ? { kind: 'declined' } : { kind: 'code', code },
+      );
   }
   // Binds the callback first, so the browser can never come back before Argo is listening for it.
   public async start(): Promise<StartedExchange> {
-    if (!(await this.listener.listen())) throw new Error(portTakenMessage);
+    if (!(await this.listener.listen())) throw new Error(callbackBusyMessage);
 
     return {
       state: this.state,
@@ -66,30 +135,32 @@ export class McpOAuthExchange {
     };
   }
   /*
-   * Opens the browser and waits for the callback. A browser that could not be opened, a declined consent and a person
-   * who never finished each end the sign-in rather than leaving the port bound.
+   * Opens the browser and waits for the callback. A sign-in that never started, a declined consent, a person who never
+   * finished and a Connect that was given up each end the sign-in, each saying which it was, rather than leaving the
+   * port bound.
    */
   public async finish(url: string): Promise<FinishedExchange> {
-    let expired = false;
-
-    const timer = setTimeout(() => {
-      expired = true;
-      this.arrived.resolve(null);
-    }, this.limitMs);
+    const timer = setTimeout(
+      () => this.arrived.resolve({ kind: 'timedOut' }),
+      this.limitMs,
+    );
 
     try {
-      this.open(url).catch(() => this.arrived.resolve(null));
-      const code = await this.arrived.promise;
+      this.open(url).catch((cause: unknown) =>
+        this.arrived.resolve({ kind: 'unstarted', reason: because(cause) }),
+      );
+      const arrival = await this.arrived.promise;
 
-      if (code === null)
-        throw new Error(expired ? consentTimedOut : consentDeclined);
+      if (arrival.kind === 'code')
+        return { code: arrival.code, verifier: this.verifier };
 
-      return { code, verifier: this.verifier };
+      throw new Error(endingMessage(arrival));
     } finally {
       clearTimeout(timer);
     }
   }
   public close(): Promise<void> {
+    this.cancelled?.removeEventListener('abort', this.abandon);
     this.listener.close();
 
     return this.listener.closed();

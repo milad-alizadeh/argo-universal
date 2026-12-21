@@ -28,6 +28,7 @@ export {
   EnableMcpServerJob,
   readMcpServers,
   RemoveMcpServerJob,
+  findMcpServer,
   requireMcpServer,
   writeMcpJob,
   type McpServerWrite,
