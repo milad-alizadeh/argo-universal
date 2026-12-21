@@ -43,7 +43,6 @@ export {
   type InstalledAgent,
   type InstalledAgents,
   type SessionAccount,
-  defaultAccountHome,
 } from './servers/installed-agents';
 
 export {

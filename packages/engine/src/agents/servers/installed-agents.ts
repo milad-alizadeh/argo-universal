@@ -32,8 +32,6 @@ import { accountNameOf, vendorAutoCompactEnvironment } from '../vendor';
 import { readAgentServer } from './agent-servers-sql';
 
 // The account directory a Session is pinned to, or the Agent's own default; else its transcript, to find one.
-export { defaultAccountHome } from '../account/account-home';
-
 export type SessionAccount = { home?: string; transcript?: string };
 
 // A Registry Agent the user installed on this Server: its agent_servers row.

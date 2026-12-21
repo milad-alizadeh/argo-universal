@@ -8,7 +8,7 @@ export interface SessionAccountPillProps {
   account: EarlierAccount;
 }
 
-export const sessionAccountText = ({ name }: EarlierAccount): string =>
+const sessionAccountText = ({ name }: EarlierAccount): string =>
   name ? `On ${name}` : 'On an earlier account';
 
 /*

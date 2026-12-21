@@ -41,7 +41,7 @@ const splitRecord = 'split.json';
 // The name a directory's own transcript folder keeps after the split copied it into the stores.
 const keptName = (folder: string): string => `${folder}.before-split`;
 
-export const accountStore = (
+const accountStore = (
   home: string,
   agent: string,
   accountId: string,
