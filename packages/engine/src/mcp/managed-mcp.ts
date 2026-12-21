@@ -112,10 +112,6 @@ export class ManagedMcpServers {
 
     return enabled.map((server) => this.entry(server, request));
   };
-  // A Session whose access has ended takes its identities with it; its next opening records them again.
-  public readonly endSession = (sessionId: string): void => {
-    this.opened.delete(sessionId);
-  };
   private entry(
     server: EnabledMcpServer,
     { environment: access, brokerToken }: ManagedMcpRequest,
@@ -350,10 +346,13 @@ export class ManagedMcpServers {
   ): Promise<void> => this.secrets.forgetEnvironment(server);
   /*
    * The end of a Session's access, which `resource-policy.ts` releases with its token: the Agent can make no new
-   * brokered call, and the Session's own local MCP processes are stopped with their process groups (ADR-0065).
+   * brokered call, and the Session's own local MCP processes are stopped with their process groups (ADR-0065). What
+   * the Session holds goes with it — its Checkout and the sign-in each of its servers was opened under — so a Server
+   * that has run for weeks keeps nothing for a Session that has ended; a next opening records both again anyway.
    */
   public readonly releaseSession = (sessionId: string): void => {
     this.checkouts.delete(sessionId);
+    this.opened.delete(sessionId);
     this.dropWhere((held) => held.sessionId === sessionId);
   };
   private dropWhere(matches: (held: HeldEndpoint) => boolean): void {
@@ -367,6 +366,7 @@ export class ManagedMcpServers {
     const held = [...this.endpoints];
     this.endpoints.clear();
     this.checkouts.clear();
+    this.opened.clear();
     await Promise.all(
       held.map(({ endpoint }) =>
         endpoint.then((open) => open.close()).catch(() => {}),

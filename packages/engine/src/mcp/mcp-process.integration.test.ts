@@ -1,11 +1,13 @@
 import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type {
   McpServerStdio,
   NewSessionRequest,
 } from '@agentclientprotocol/sdk/unstable';
 import { pollUntil, stopLimitMs } from '@repo/process';
-import { assert, expect, it } from 'vitest';
+import { shellEnvironment } from '@repo/process/login-environment';
+import { assert, expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { closeTestSession } from '#mocks/close-session';
@@ -28,6 +30,8 @@ const Report = z.strictObject({
   descendant: z.number(),
   value: z.string().nullable(),
   other: z.string().nullable(),
+  token: z.string().nullable(),
+  home: z.string().nullable(),
   calls: z.number(),
 });
 
@@ -147,6 +151,40 @@ it("starts a Session's own process in its Checkout with the configured environme
   await closeTestSession(host, created);
 }, 30_000);
 
+/*
+ * What the Agent is handed for a local command, exactly: where this Server is and the Session's own broker token,
+ * and nothing else. The variable names are part of the command the person approved and their values are Secrets
+ * this Server keeps, so neither may ride along in the entry — the Agent reaches the server through the broker or
+ * not at all (#2620, ADR-0065).
+ */
+it('hands the Agent a broker entry carrying none of the command’s configured environment', async () => {
+  const { host, openings, secrets } = await recordedHost();
+  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+
+  await secrets.set(mcpSecretService, `${serverId}/FIXTURE_VALUE`, 'given');
+  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const opening = openingAt(openings, 0);
+  const entry = serverNamed(opening, 'local');
+
+  expect(entry).toEqual({
+    name: 'local',
+    command: join(host.home, 'cli', 'bin', 'argo'),
+    args: ['mcp-broker', serverId],
+    env: [
+      { name: 'ARGO_HOME', value: host.home },
+      { name: 'ARGO_TOKEN', value: expect.any(String) },
+    ],
+  });
+
+  // Not the value, and not the name it is kept under either: the entry says nothing about what the command is given.
+  expect(JSON.stringify(entry)).not.toContain('given');
+  expect(JSON.stringify(entry)).not.toContain('FIXTURE_VALUE');
+  expect(JSON.stringify(entry)).not.toContain(commandEntry);
+  await closeTestSession(host, created);
+}, 30_000);
+
 it('gives the process the environment values the person set for it', async () => {
   const { host, openings, secrets } = await recordedHost();
 
@@ -164,6 +202,46 @@ it('gives the process the environment values the person set for it', async () =>
   expect(await reportFrom(caller, serverId)).toMatchObject({
     value: 'given',
     other: null,
+  });
+  await closeTestSession(host, created);
+}, 30_000);
+
+/*
+ * A local MCP command is not an Argo caller: whatever the login shell printed, it is given neither the Session's
+ * token nor where this Server keeps its data. The Server is started from an environment that carries both, as a
+ * Server launched from a Session's own terminal is, so their absence in the process is the two deletes rather than
+ * the names never having been there (#2620, and the #1696 loopback door `login-environment` leaves open when a
+ * login shell times out and this process's environment is used instead).
+ */
+it('keeps Argo’s own token and home out of the process, having had both itself', async () => {
+  vi.stubEnv('ARGO_TOKEN', 'the-session-own-token');
+  vi.stubEnv('ARGO_HOME', '/the/session/argo/home');
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const { host, openings } = await recordedHost();
+  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+
+  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const opening = openingAt(openings, 0);
+  const caller = await brokerCaller(host, opening);
+
+  expect(await reportFrom(caller, serverId)).toMatchObject({
+    token: null,
+    home: null,
+    value: null,
+  });
+
+  /*
+   * The same environment the process was laid over, read from the same cache: it carried both names, so the nulls
+   * above are the deletes doing their work and this test can fail.
+   */
+  expect(await shellEnvironment(opening.cwd)).toMatchObject({
+    ARGO_TOKEN: 'the-session-own-token',
+    ARGO_HOME: '/the/session/argo/home',
   });
   await closeTestSession(host, created);
 }, 30_000);

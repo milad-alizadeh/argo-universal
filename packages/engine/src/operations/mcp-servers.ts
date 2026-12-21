@@ -14,6 +14,7 @@ import {
   readMcpServers,
   RemoveMcpServerJob,
   requireMcpServer,
+  requireMcpSignIn,
   writeMcpJob,
   type McpServerWrite,
 } from '../mcp';
@@ -102,11 +103,19 @@ type ProjectOperations = Pick<
 function projectOperations({
   mcpServers,
   databaseWriter,
+  database,
 }: OperationsDeps): ProjectOperations {
   return {
     'mcp.listForProject': ({ projectId }) =>
       mcpServers.listForProject(projectId),
+    /*
+     * The server and, when one is named, the sign-in are confirmed as this server's before the write, so a Project
+     * is told which it named wrongly rather than handed SQLite's foreign key (as `mcp.selectSignIn` already does).
+     */
     'mcp.enable': async ({ projectId, serverId, signInId }) => {
+      requireMcpServer(database, serverId);
+
+      if (signInId) requireMcpSignIn(database, serverId, signInId);
       await writeMcpJob(
         databaseWriter,
         new EnableMcpServerJob({ projectId, serverId }, signInId ?? null),

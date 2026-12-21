@@ -113,9 +113,9 @@ function managedPolicy({
 
 /*
  * Both halves of a Session's MCP access end with the Session, and `resource-policy.ts` releases the grant at that one
- * moment — when the private connection retires or its opening is withdrawn. Its local MCP processes are stopped with
- * their process groups (ADR-0065), and the sign-in each of its servers was opened under is forgotten, so its next
- * opening records the identities it is given then (#2621).
+ * moment — when the private connection retires or its opening is withdrawn. `releaseSession` stops its local MCP
+ * processes with their process groups (ADR-0065) and forgets the sign-in each of its servers was opened under, so its
+ * next opening records the identities it is given then (#2621).
  */
 const endingWithMcp = (
   access: SessionProcessAccess,
@@ -125,7 +125,6 @@ const endingWithMcp = (
   ...access,
   release: () => {
     access.release();
-    mcpServers.endSession(sessionId);
     mcpServers.releaseSession(sessionId);
   },
 });

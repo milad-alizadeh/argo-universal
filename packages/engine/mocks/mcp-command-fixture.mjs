@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
  * A local MCP server over stdio, as an installed command would be, for #2620's process tests.
  * It serves one `report` tool answering where it runs, what environment it was given, which descendant it launched
  * and how many times this process has been called, so a test can tell two processes apart and prove state is not shared.
+ * It also reports Argo's own two variables, so a test can prove they never reach a command Argo did not write.
  * The descendant stays in this process's group, so only releasing that group leaves no orphan behind.
  */
 const descendant = spawn(
@@ -30,6 +31,8 @@ const report = () => {
     descendant: descendant.pid,
     value: process.env.FIXTURE_VALUE ?? null,
     other: process.env.FIXTURE_OTHER ?? null,
+    token: process.env.ARGO_TOKEN ?? null,
+    home: process.env.ARGO_HOME ?? null,
     calls,
   };
 };
