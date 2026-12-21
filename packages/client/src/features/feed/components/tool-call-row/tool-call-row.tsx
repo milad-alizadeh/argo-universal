@@ -7,6 +7,7 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { use } from 'react';
 import { View } from 'react-native';
+import { z } from 'zod';
 import { shellRuns } from '#lib/product/shell-code';
 import { useOpenedToolCall } from '../../hooks/full-tool-output-context';
 import { toolCallFacts } from '../../view/feed-row-facts';
@@ -20,7 +21,7 @@ import {
 import { GroupChild } from '../tool-call-group/group-child';
 import { GroupLiveId } from '../tool-call-group/group-live-id';
 import { toolCallIcon } from '../tool-call-icon';
-import { ToolOutput } from '../tool-output';
+import { ToolOutput, ToolText } from '../tool-output';
 import { ToolCallBadge } from './tool-call-badge';
 import { ToolCallDetails } from './tool-call-details';
 
@@ -67,6 +68,27 @@ const rawCommandOutput = (row: ToolCallUpdate): string => {
   return typeof output === 'string' ? output : JSON.stringify(output, null, 2);
 };
 
+const RawReadPayload = z.union([
+  z.object({ content: z.string() }),
+  z.object({ text: z.string() }),
+]);
+
+// What a Read call reported only raw, as the file's text.
+const rawReadText = (row: ToolCallUpdate): string | undefined => {
+  if (row.kind !== 'read' || row.status === 'failed' || row.rawOutput == null)
+    return undefined;
+
+  const output = row.rawOutput;
+
+  if (typeof output === 'string') return output.length > 0 ? output : undefined;
+
+  const parsed = RawReadPayload.safeParse(output);
+
+  if (!parsed.success) return undefined;
+
+  return 'content' in parsed.data ? parsed.data.content : parsed.data.text;
+};
+
 // The command line as a Shell block draws it, with only each command's name in the accent, then what it printed.
 const shellSection = (command: string, output: string): CodeSection => ({
   title: 'Shell',
@@ -74,7 +96,7 @@ const shellSection = (command: string, output: string): CodeSection => ({
   runs: shellRuns(command, output),
 });
 
-// A command shows its command line and raw output; an MCP or Operation call, which reports only raw input and output, its fields and outcome.
+// A command shows its command line and raw output; a Read call shows the file; an MCP or Operation call shows its fields and outcome.
 function RawToolOutput({
   row,
 }: {
@@ -87,6 +109,11 @@ function RawToolOutput({
       <CodeSections sections={[shellSection(command, rawCommandOutput(row))]} />
     );
 
+  const readText = rawReadText(row);
+
+  if (readText !== undefined)
+    return <ToolText text={readText} fileName={toolCallPath(row)} />;
+
   return <ToolCallDetails row={row} />;
 }
 
@@ -96,9 +123,11 @@ const showsRawOutput = (row: ToolCallUpdate): boolean =>
 const hasRawSection = (row: ToolCallUpdate): boolean =>
   row.rawInput != null || row.rawOutput != null;
 
-// Whether the body is the labelled details: no content to draw, nothing withheld, and no command line.
+// Whether the body is the labelled details: no content to draw, no Read file body, and no command line.
 const drawsDetails = (row: ToolCallUpdate): boolean =>
-  row.content.length === 0 && toolCallFacts(row).command === undefined;
+  row.content.length === 0 &&
+  toolCallFacts(row).command === undefined &&
+  rawReadText(row) === undefined;
 
 // A call that returned images draws them as thumbnails on its header; its raw output only repeats their bytes.
 function ToolCallBody({

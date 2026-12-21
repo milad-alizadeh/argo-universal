@@ -10,6 +10,7 @@ import {
   failedRead,
   leasedArgoOperation,
   rawToolCall,
+  readWithRawOutput,
   toolCallWithoutOutput,
 } from './tool-call-row-fixtures';
 
@@ -31,6 +32,19 @@ export const CommandRawOutputShows: Story = {
   play: async ({ canvas }) => {
     await settleLayout('phone');
     await expect(canvas.getByText(/Already up to date/)).toBeVisible();
+  },
+};
+
+// A Read that reported its file only raw draws the file, not the labelled details.
+export const RawReadShowsTheFile: Story = {
+  args: readWithRawOutput,
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+    await expect(canvas.getByText(/second line/)).toBeVisible();
+    await expect(canvas.getByText('hello.txt', { exact: true })).toBeVisible();
+    await expect(
+      canvas.queryByTestId('tool-call-details'),
+    ).not.toBeInTheDocument();
   },
 };
 
