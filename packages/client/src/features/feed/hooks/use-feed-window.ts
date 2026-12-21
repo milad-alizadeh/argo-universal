@@ -5,6 +5,7 @@ import type {
   SessionUpdate,
 } from '@repo/contracts';
 import {
+  type QueryClient,
   type UseQueryResult,
   useMutation,
   skipToken,
@@ -114,21 +115,22 @@ export function useFeedWindow(
   return { cacheId, feed, snapshot, view, query };
 }
 
-type QueryClient = ReturnType<typeof useQueryClient>;
-
-const heldFeed = (
+// Where the page before the Feed's window starts, or null when the Feed holds no older page.
+function olderPageStart(
   queryClient: QueryClient,
   serverId: string,
   cacheId: string,
-): FeedState =>
-  queryClient.getQueryData<FeedState>(feedKey(serverId, cacheId)) ?? emptyFeed;
+): Pick<FeedPageInput, 'cursor' | 'epoch'> | null {
+  const { epoch, hasOlder, startCursor } =
+    queryClient.getQueryData<FeedState>(feedKey(serverId, cacheId)) ??
+    emptyFeed;
 
-// Whether the Feed holds an older page to read.
-const readsOlder = ({ epoch, hasOlder, startCursor }: FeedState): boolean =>
-  epoch !== null && hasOlder && startCursor !== null;
+  if (epoch === null || !hasOlder || startCursor === null) return null;
+
+  return { cursor: startCursor, epoch };
+}
 
 export interface OlderHistory {
-  // An older page is being read.
   loadingOlder: boolean;
   // Reads the page before the window. A short Feed sits at its start, so the list asks on every change; with no older page it starts nothing, and "Loading earlier" never flashes.
   loadOlder: () => Promise<void>;
@@ -144,19 +146,11 @@ export function useOlderHistory(
 
   const { isPending, mutateAsync } = useMutation({
     mutationFn: async (): Promise<void> => {
-      const { epoch, hasOlder, startCursor } = heldFeed(
-        queryClient,
-        serverId,
-        cacheId,
-      );
+      const start = olderPageStart(queryClient, serverId, cacheId);
 
-      if (epoch === null || !hasOlder || startCursor === null) return;
+      if (!start) return;
 
-      const page = await readPage({
-        direction: 'before',
-        cursor: startCursor,
-        epoch,
-      });
+      const page = await readPage({ direction: 'before', ...start });
 
       queryClient.setQueryData<FeedState>(
         feedKey(serverId, cacheId),
@@ -167,8 +161,7 @@ export function useOlderHistory(
 
   // `mutateAsync` stays the same between renders, so `loadOlder` does too, and the Feed is not redrawn on every render of the Session.
   const loadOlder = useCallback(async (): Promise<void> => {
-    if (isPending || !readsOlder(heldFeed(queryClient, serverId, cacheId)))
-      return;
+    if (isPending || !olderPageStart(queryClient, serverId, cacheId)) return;
 
     await mutateAsync().catch(() => {});
   }, [isPending, mutateAsync, queryClient, serverId, cacheId]);
