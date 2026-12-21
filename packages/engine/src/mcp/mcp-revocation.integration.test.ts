@@ -93,13 +93,13 @@ async function twoProjects(): Promise<TwoProjects> {
 
   const otherProject = await addOtherProject(host);
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId: firstProject,
     serverId: server.serverId,
     signInId: requireSignIn(server, 'Personal'),
   });
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId: otherProject,
     serverId: server.serverId,
     signInId: requireSignIn(server, 'Work'),
@@ -212,7 +212,7 @@ it('refuses a call already in flight when its sign-in is disconnected', async ()
   const server = await serverSignedInAs(fixture, { Personal: personal });
   const signInId = requireSignIn(server, 'Personal');
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId: firstProject,
     serverId: server.serverId,
     signInId,

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { McpProjectServer, McpServer } from '@repo/contracts/operations';
+import type { Database } from '@repo/db';
 import {
   isArgoMcpServer,
   productCompatibility,
@@ -113,9 +114,10 @@ function projectOperations({
      * is told which it named wrongly rather than handed SQLite's foreign key (as `mcp.selectSignIn` already does).
      */
     'mcp.enable': async ({ projectId, serverId, signInId }) => {
-      requireMcpServer(database, serverId);
+      const server = requireMcpServer(database, serverId);
 
       if (signInId) requireMcpSignIn(database, serverId, signInId);
+      else requireNothingToSelect(database, server);
       await writeMcpJob(
         databaseWriter,
         new EnableMcpServerJob({ projectId, serverId }, signInId ?? null),
@@ -135,6 +137,20 @@ function projectOperations({
       return {};
     },
   };
+}
+
+/*
+ * A Project enables an unauthenticated server with no sign-in at all, and keeps working that way however many
+ * sign-ins the server gains afterwards (ADR-0065). What it may not do is enable a server that already has sign-ins
+ * without naming one: Argo never falls back to an identity nobody chose, so the row would promise the Agent a
+ * server whose every call Argo would then refuse.
+ */
+function requireNothingToSelect(database: Database, server: McpServer): void {
+  if (readMcpSignIns(database, server.id).length === 0) return;
+
+  throw new Error(
+    `MCP server ${server.name} has sign-ins; name the one this Project uses when you enable it.`,
+  );
 }
 
 /*

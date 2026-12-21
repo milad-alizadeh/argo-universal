@@ -202,7 +202,7 @@ it('presents the token it was given to the server, and hands the Agent process n
     label: personal,
   });
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId,
     serverId,
     signInId,
@@ -254,7 +254,7 @@ it('refreshes a token that has run out and keeps the same sign-in, without askin
     label: personal,
   });
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId,
     serverId,
     signInId,
@@ -318,7 +318,7 @@ it('forgets a token whose refresh the server refuses, and leaves the sign-in to 
     label: personal,
   });
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId,
     serverId,
     signInId,
@@ -356,7 +356,7 @@ it('restores the same sign-in when the server confirms the identity again', asyn
 
   const first = await host.caller.mcp.connect({ serverId, label: personal });
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId,
     serverId,
     signInId: first.signInId,
@@ -409,9 +409,9 @@ it('refuses a sign-in the server confirms belongs to someone else, and changes n
   expect([...secretStore.entries]).toHaveLength(1);
 }, 30_000);
 
-it('makes a fresh sign-in each time when the server confirms no identity, and connects a named one in place', async () => {
+it('makes a fresh sign-in each time when the server confirms no identity', async () => {
   const { host, secretStore, serverId } = await oauthHost({
-    accessTokens: ['access-1', 'access-2', 'access-3'],
+    accessTokens: ['access-1', 'access-2'],
   });
 
   const first = await host.caller.mcp.connect({ serverId, label: personal });
@@ -423,21 +423,52 @@ it('makes a fresh sign-in each time when the server confirms no identity, and co
     { id: first.signInId, label: personal, identity: null },
     { id: work.signInId, label: 'Work', identity: null },
   ]);
-
-  const again = await host.caller.mcp.connect({
-    serverId,
-    label: personal,
-    signInId: first.signInId,
-  });
-
-  expect(again.signInId).toBe(first.signInId);
-  expect(again.signIns).toHaveLength(2);
   expect(keptToken(secretStore, first.signInId)).toMatchObject({
-    access: 'access-3',
+    access: 'access-1',
   });
   expect(keptToken(secretStore, work.signInId)).toMatchObject({
     access: 'access-2',
   });
+}, 30_000);
+
+/*
+ * The same rule when the person names the sign-in to connect again. Argo has verified nothing, so it cannot tell
+ * this browser's account from that sign-in's: rebinding its token in place would hand every Project on it whichever
+ * account the browser happened to be signed in to, still under the label they chose (#2622, #2614 stories 21-22).
+ */
+it('makes a new sign-in rather than rebinding a named one the server confirms nothing about', async () => {
+  const { host, secretStore, serverId } = await oauthHost({
+    accessTokens: ['work-token', 'someone-elses-token'],
+  });
+
+  const work = await host.caller.mcp.connect({ serverId, label: 'Work' });
+
+  await host.caller.mcp.enable({
+    projectId,
+    serverId,
+    signInId: work.signInId,
+  });
+
+  const again = await host.caller.mcp.connect({
+    serverId,
+    label: 'Work',
+    signInId: work.signInId,
+  });
+
+  // Work was left alone, token and all, and the unverifiable authorization is a sign-in of its own.
+  expect(again.signInId).not.toBe(work.signInId);
+  expect(keptToken(secretStore, work.signInId)).toMatchObject({
+    access: 'work-token',
+  });
+  expect(keptToken(secretStore, again.signInId)).toMatchObject({
+    access: 'someone-elses-token',
+  });
+  expect(again.signIns).toHaveLength(2);
+
+  // The Project that chose Work is still on Work, and nothing the new sign-in holds reaches it.
+  expect(again.projects).toMatchObject([
+    { projectId, signInId: work.signInId, signInLabel: 'Work' },
+  ]);
 }, 30_000);
 
 it('tells a paired Device the sign-in has to be finished on the Server Device', async () => {

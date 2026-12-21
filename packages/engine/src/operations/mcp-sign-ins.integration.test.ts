@@ -71,7 +71,11 @@ it('confirms the sole sign-in by its label and shows the label beside the server
     token: pastedToken,
   });
 
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+  await host.caller.mcp.enable({
+    projectId: 'project-1',
+    serverId,
+    signInId: signIn.id,
+  });
 
   expect(
     await host.caller.mcp.selectSignIn({
@@ -165,7 +169,7 @@ it('refuses a sign-in belonging to another server and leaves that server untouch
     token: pastedToken,
   });
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId: 'project-1',
     serverId,
     signInId: own.id,
@@ -257,7 +261,7 @@ async function twoProjectsOnOneServer(): Promise<TwoProjectsOnOneServer> {
     [otherProject, signIns.work],
   ] as const) {
     assert(signInId);
-    await host.caller.mcp.selectSignIn({ projectId, serverId, signInId });
+    await host.caller.mcp.enable({ projectId, serverId, signInId });
   }
 
   assert(signIns.personal && signIns.work && signIns.spare);
@@ -350,4 +354,70 @@ it('refuses a replacement that is the sign-in being removed', async () => {
   expect(
     await host.caller.mcp.listForProject({ projectId: otherProject }),
   ).toMatchObject([{ id: serverId, signInId: signIns.work }]);
+}, 30_000);
+
+/*
+ * ADR-0065 lets an unauthenticated server be enabled with no sign-in, so a Project may enable a server that has
+ * none. Once a server has sign-ins, the Project names the one it uses as it enables the server: Argo never falls
+ * back to an identity nobody chose, so an enabled row with no selection would promise the Agent a server whose
+ * every call Argo then refuses (#2614 story 14).
+ */
+it('refuses to enable a server that already has sign-ins without naming one', async () => {
+  const { host } = await signInHost();
+  const serverId = await addedServer(host);
+
+  const signIn = await host.caller.mcp.addSignIn({
+    serverId,
+    label,
+    token: pastedToken,
+  });
+
+  await expect(
+    host.caller.mcp.enable({ projectId: 'project-1', serverId }),
+  ).rejects.toThrow('name the one this Project uses');
+  expect(
+    await host.caller.mcp.listForProject({ projectId: 'project-1' }),
+  ).toMatchObject([{ id: serverId, enabled: false, signInId: null }]);
+  expect(
+    await host.caller.mcp.enable({
+      projectId: 'project-1',
+      serverId,
+      signInId: signIn.id,
+    }),
+  ).toMatchObject({
+    id: serverId,
+    enabled: true,
+    signInId: signIn.id,
+    signInLabel: label,
+  });
+}, 30_000);
+
+/*
+ * Enabling a server is its own explicit action (#2618): a Project that never enabled it would gain every tool the
+ * server reaches the moment a sign-in was selected for it, so the selection is refused by name and nothing is
+ * written, leaving the server off in that Project.
+ */
+it('refuses to select a sign-in for a Project that has not enabled the server', async () => {
+  const { host } = await signInHost();
+  const serverId = await addedServer(host);
+
+  const signIn = await host.caller.mcp.addSignIn({
+    serverId,
+    label,
+    token: pastedToken,
+  });
+
+  await expect(
+    host.caller.mcp.selectSignIn({
+      projectId: 'project-1',
+      serverId,
+      signInId: signIn.id,
+    }),
+  ).rejects.toThrow('has not enabled MCP server notes');
+  expect(
+    await host.caller.mcp.listForProject({ projectId: 'project-1' }),
+  ).toMatchObject([{ id: serverId, enabled: false, signInId: null }]);
+  expect(await host.caller.mcp.list()).toMatchObject([
+    { id: serverId, projects: [] },
+  ]);
 }, 30_000);

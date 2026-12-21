@@ -197,8 +197,12 @@ type KeptSignIn = { id: string; label: string; existing: boolean };
  *
  * A verified identity that matches a sign-in the server already has restores that sign-in, keeping its label and every
  * Project selection of it. A verified identity that contradicts the sign-in the person asked to connect again is
- * refused rather than taken over. When the authorization server confirms no stable identity, as Sentry's does not, a
- * fresh authorization becomes a new sign-in, and only a sign-in the person named by id is connected again in place.
+ * refused rather than taken over.
+ *
+ * When the authorization server confirms no stable identity, as Sentry's does not, a fresh authorization becomes a new
+ * sign-in — whether or not the person named one to connect again (#2622). Argo has verified nothing, so it cannot tell
+ * this browser's account from the named sign-in's: rebinding that sign-in's token in place would silently hand every
+ * Project on it whichever account the browser happened to be signed in to, under the label they chose.
  */
 function signInFor(
   database: Database,
@@ -207,11 +211,11 @@ function signInFor(
 ): KeptSignIn {
   const same = identityHeldBy(database, serverId, identity);
 
-  if (signInId !== undefined)
-    return named(requireMcpSignIn(database, serverId, signInId), {
-      identity,
-      same,
-    });
+  if (signInId !== undefined) {
+    const asked = requireMcpSignIn(database, serverId, signInId);
+
+    if (identity !== null) return named(asked, { identity, same });
+  }
 
   return same
     ? { id: same.id, label: same.label, existing: true }

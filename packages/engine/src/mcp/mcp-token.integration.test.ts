@@ -59,7 +59,7 @@ async function signedInServer(
     token,
   });
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId: 'project-1',
     serverId: added.id,
     signInId: signIn.id,
@@ -164,21 +164,34 @@ it('stops an authenticated request that redirects to another origin, which recei
   await closeTestSession(host, created);
 }, 30_000);
 
+/*
+ * Argo never falls back to a sign-in the Project did not select, and it refuses the change that would leave the
+ * Project on none rather than letting the refusal wait until a call. Enabling a server that has sign-ins without
+ * naming one is that change: the Project's own selection stands and its Sessions carry on (#2614 story 14).
+ */
 it('never falls back to a sign-in the Project did not select', async () => {
   const { host, openings } = await tokenHost();
   const endpoint = await mcpEndpoint({ requireToken: pastedToken });
-  const { serverId } = await signedInServer(host, endpoint);
+  const { serverId, signInId } = await signedInServer(host, endpoint);
 
-  // The person enables the server again without naming a sign-in, as a fresh Project would.
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+  await expect(
+    host.caller.mcp.enable({ projectId: 'project-1', serverId }),
+  ).rejects.toThrow('name the one this Project uses');
 
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0), 'notes');
 
-  await expect(caller.mcp.tools.query({ server: serverId })).rejects.toThrow(
-    'needs a sign-in this Project selects',
+  expect(
+    await host.caller.mcp.listForProject({ projectId: 'project-1' }),
+  ).toMatchObject([{ id: serverId, enabled: true, signInId }]);
+  expect(await caller.mcp.tools.query({ server: serverId })).toMatchObject({
+    name: 'notes',
+  });
+  // Every request the endpoint saw carried the Project's own sign-in, and none went without a credential.
+  expect(endpoint.requests.map(({ authorization }) => authorization)).toEqual(
+    endpoint.requests.map(() => bearer),
   );
-  expect(endpoint.requests).toEqual([]);
+  expect(endpoint.requests.length).toBeGreaterThan(0);
   await closeTestSession(host, created);
 }, 30_000);
 

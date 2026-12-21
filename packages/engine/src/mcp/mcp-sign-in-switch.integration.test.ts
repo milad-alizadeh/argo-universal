@@ -43,7 +43,7 @@ it('stops a running Session once its Project switches sign-in, and hands the rep
     Work: work,
   });
 
-  await host.caller.mcp.selectSignIn({
+  await host.caller.mcp.enable({
     projectId: firstProject,
     serverId: server.serverId,
     signInId: requireSignIn(server, 'Personal'),
@@ -104,7 +104,7 @@ it('lets two Projects share one sign-in, which adding another sign-in leaves sel
   const signInId = requireSignIn(server, 'Personal');
 
   for (const projectId of [firstProject, other])
-    await host.caller.mcp.selectSignIn({
+    await host.caller.mcp.enable({
       projectId,
       serverId: server.serverId,
       signInId,
@@ -167,7 +167,7 @@ it('answers two Projects on one server over their own identities, never each oth
     [firstProject, 'Personal'],
     [other, 'Work'],
   ] as const)
-    await host.caller.mcp.selectSignIn({
+    await host.caller.mcp.enable({
       projectId,
       serverId: server.serverId,
       signInId: requireSignIn(server, label),
@@ -206,4 +206,61 @@ it('answers two Projects on one server over their own identities, never each oth
   ]);
   await closeTestSession(host, created);
   await closeTestSession(host, elsewhere);
+}, 60_000);
+
+/*
+ * A Project that enabled a server before it had any sign-in keeps working under no credential, however many
+ * sign-ins the server gains afterwards: an addition is aimed at no Project, and "adding another preserves existing
+ * selections" covers the selection of nothing too (#2614 story 14, ADR-0065).
+ *
+ * What the Project is told it has must keep matching what its calls do: the row still reads enabled, the Agent is
+ * still handed the entry, and the call still goes through unauthenticated rather than failing at call time.
+ */
+it('keeps a Project that enabled a server with no sign-in working once the server gains one', async () => {
+  const fixture = await identityHost();
+  const { host, endpoint, openings } = fixture;
+
+  const added = await host.caller.mcp.add({
+    name: 'notes',
+    kind: 'https',
+    url: endpoint.url,
+  });
+
+  await host.caller.mcp.enable({
+    projectId: firstProject,
+    serverId: added.id,
+  });
+
+  const created = await startedSession(host);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+
+  await caller.mcp.callTool.mutate({
+    server: added.id,
+    ...echo('before any sign-in'),
+  });
+
+  await host.caller.mcp.addSignIn({
+    serverId: added.id,
+    label: 'Personal',
+    token: personal,
+  });
+
+  await caller.mcp.callTool.mutate({
+    server: added.id,
+    ...echo('after the first sign-in'),
+  });
+
+  expect(endpoint.calls).toEqual([
+    { ...echo('before any sign-in'), authorization: undefined },
+    { ...echo('after the first sign-in'), authorization: undefined },
+  ]);
+  expect(
+    await host.caller.mcp.listForProject({ projectId: firstProject }),
+  ).toMatchObject([
+    { id: added.id, enabled: true, signInId: null, failure: null },
+  ]);
+  expect(await caller.mcp.tools.query({ server: added.id })).toMatchObject({
+    name: 'notes',
+  });
+  await closeTestSession(host, created);
 }, 60_000);

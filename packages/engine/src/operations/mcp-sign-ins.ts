@@ -3,11 +3,12 @@ import type { McpSignIn } from '@repo/contracts/operations';
 import type { Database } from '@repo/db';
 import {
   AddMcpSignInJob,
-  EnableMcpServerJob,
+  readGrantedMcpServer,
   RemoveMcpSignInJob,
   requireLabelledMcpSignIn,
   requireMcpServer,
   requireMcpSignIn,
+  SelectMcpSignInJob,
   writeMcpJob,
   type SignInReplacement,
 } from '../mcp';
@@ -54,12 +55,17 @@ function signInOperations({
 
       return requireMcpSignIn(database, serverId, id);
     },
+    /*
+     * Which identity a Project already works as, and nothing more: enabling a server is its own explicit action
+     * (#2618), so a Project that never enabled it is refused rather than granted access by naming a sign-in.
+     */
     'mcp.selectSignIn': async ({ projectId, serverId, ...named }) => {
       const signIn = chosen(database, serverId, named);
+      requireEnabledMcpServer(database, projectId, serverId);
 
       await writeMcpJob(
         databaseWriter,
-        new EnableMcpServerJob({ projectId, serverId }, signIn.id),
+        new SelectMcpSignInJob({ projectId, serverId }, signIn.id),
       );
 
       mcpServers.forget(serverId);
@@ -174,6 +180,22 @@ function replacing(
     projectId,
     signInId: chosen,
   }));
+}
+
+/*
+ * The Project is working on this server already, which is what a change of identity changes. A Project that has not
+ * enabled it is told to enable it, by name, rather than finding the server granted to it as a side effect (#2618).
+ */
+function requireEnabledMcpServer(
+  database: Database,
+  projectId: string,
+  serverId: string,
+): void {
+  if (readGrantedMcpServer(database, projectId, serverId)) return;
+
+  throw new Error(
+    `This Project has not enabled MCP server ${requireMcpServer(database, serverId).name}; enable it before selecting a sign-in.`,
+  );
 }
 
 type NamedSignIn = { signInId?: string; label?: string };

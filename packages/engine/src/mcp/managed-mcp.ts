@@ -22,7 +22,6 @@ import {
 import { openMcpProcess } from './mcp-process';
 import type { McpSecrets } from './mcp-secrets';
 import { McpSignInGuard } from './mcp-sign-in-guard';
-import { readMcpSignIns } from './mcp-sign-ins';
 import {
   hasEnabledMcpServer,
   readEnabledMcpServers,
@@ -208,8 +207,11 @@ export class ManagedMcpServers {
    * caller goes with the refusal, leaving another Project's own process alone.
    */
   private require(caller: McpCaller, serverId: string): EnabledMcpServer {
-    const database = this.database();
-    const server = readGrantedMcpServer(database, caller.projectId, serverId);
+    const server = readGrantedMcpServer(
+      this.database(),
+      caller.projectId,
+      serverId,
+    );
 
     if (!server) {
       this.failures.delete(serverId);
@@ -220,14 +222,6 @@ export class ManagedMcpServers {
       );
       throw new Error(`This Project cannot use MCP server ${serverId}`);
     }
-
-    if (
-      server.signInId === null &&
-      readMcpSignIns(database, serverId).length > 0
-    )
-      throw new Error(
-        `MCP server ${server.name} needs a sign-in this Project selects.`,
-      );
 
     this.sameIdentity(caller, server);
 

@@ -299,6 +299,33 @@ export class EnableMcpServerJob implements WriterJob {
   }
 }
 
+/*
+ * One Project's change of identity for a server it has already enabled (#2618): it updates that Project's row and
+ * writes none, so selecting a sign-in can never be how a Project comes to have the server at all. Enabling is its
+ * own explicit action, and `mcp.selectSignIn` refuses a Project that has not taken it.
+ */
+export class SelectMcpSignInJob implements WriterJob {
+  public constructor(
+    private readonly key: ProjectServerKey,
+    private readonly signInId: string,
+  ) {}
+  public describe(): string {
+    return "change a Project's MCP sign-in";
+  }
+  public commit(transaction: StorageTransaction): void {
+    transaction
+      .update(projectMcpServer)
+      .set({ signInId: this.signInId })
+      .where(
+        and(
+          eq(projectMcpServer.projectId, this.key.projectId),
+          eq(projectMcpServer.serverId, this.key.serverId),
+        ),
+      )
+      .run();
+  }
+}
+
 export class DisableMcpServerJob implements WriterJob {
   public constructor(private readonly key: ProjectServerKey) {}
   public describe(): string {
