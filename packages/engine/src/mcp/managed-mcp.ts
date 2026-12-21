@@ -337,6 +337,15 @@ export class ManagedMcpServers {
     this.failures.delete(serverId);
     this.dropWhere((held) => held.serverId === serverId);
   };
+  /*
+   * The value behind one of a local command's variable names, set or cleared by the person (ADR-0065). Every
+   * process Argo holds for that server is dropped with it, so the next one starts with the value as it is now.
+   */
+  public readonly setEnvironmentSecret = (
+    server: Pick<McpServer, 'id'>,
+    name: string,
+    value: string | null,
+  ): Promise<void> => this.secrets.keepEnvironment(server, name, value);
   // The Secrets behind a replaced or removed server's variable names, which its replacement does not inherit.
   public readonly forgetSecrets = (
     server: Pick<McpServer, 'id' | 'env'>,

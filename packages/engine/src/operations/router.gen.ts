@@ -998,6 +998,18 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      setSecret: authenticatedAppProcedure
+        .input(operations['mcp.setSecret'].params)
+        .output(operations['mcp.setSecret'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.setSecret',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       listForProject: authenticatedAppProcedure
         .input(operations['mcp.listForProject'].params)
         .output(operations['mcp.listForProject'].result)

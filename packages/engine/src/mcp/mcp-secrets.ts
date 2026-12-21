@@ -26,6 +26,22 @@ export class McpSecrets {
   public async kept(signInId: string): Promise<boolean> {
     return (await this.store.get(mcpSecretService, signInId)) !== null;
   }
+  /*
+   * The value behind one of a local command's variable names, which only this Server ever reads: it is handed to the
+   * process and never answered back (ADR-0051). Clearing it leaves no empty value behind, so the command runs as one
+   * that was never given it.
+   */
+  public keepEnvironment(
+    server: Pick<McpServer, 'id'>,
+    name: string,
+    value: string | null,
+  ): Promise<void> {
+    const account = environmentAccount(server.id, name);
+
+    return value === null
+      ? this.store.delete(mcpSecretService, account)
+      : this.store.set(mcpSecretService, account, value);
+  }
   // A sign-in that goes, or a server pointed somewhere else, takes its Secrets with it (ADR-0065).
   public async forget(signInIds: readonly string[]): Promise<void> {
     for (const signInId of signInIds)

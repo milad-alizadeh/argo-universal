@@ -158,10 +158,14 @@ it("starts a Session's own process in its Checkout with the configured environme
  * not at all (#2620, ADR-0065).
  */
 it('hands the Agent a broker entry carrying none of the command’s configured environment', async () => {
-  const { host, openings, secrets } = await recordedHost();
+  const { host, openings } = await recordedHost();
   const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
 
-  await secrets.set(mcpSecretService, `${serverId}/FIXTURE_VALUE`, 'given');
+  await host.caller.mcp.setSecret({
+    id: serverId,
+    name: 'FIXTURE_VALUE',
+    value: 'given',
+  });
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
@@ -186,13 +190,17 @@ it('hands the Agent a broker entry carrying none of the command’s configured e
 }, 30_000);
 
 it('gives the process the environment values the person set for it', async () => {
-  const { host, openings, secrets } = await recordedHost();
+  const { host, openings } = await recordedHost();
 
   const serverId = await addCommandServer(host, {
     env: ['FIXTURE_VALUE', 'FIXTURE_OTHER'],
   });
 
-  await secrets.set(mcpSecretService, `${serverId}/FIXTURE_VALUE`, 'given');
+  await host.caller.mcp.setSecret({
+    id: serverId,
+    name: 'FIXTURE_VALUE',
+    value: 'given',
+  });
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
@@ -340,7 +348,11 @@ it('drops the grants, the Secrets and the running process when the command chang
   const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
   const account = `${serverId}/FIXTURE_VALUE`;
 
-  await secrets.set(mcpSecretService, account, 'given');
+  await host.caller.mcp.setSecret({
+    id: serverId,
+    name: 'FIXTURE_VALUE',
+    value: 'given',
+  });
   await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
@@ -419,4 +431,93 @@ it("leaves another Project's process running when a refused call drops the calle
   expect(processIsRunning(kept.pid)).toBe(true);
   await closeTestSession(host, created);
   await closeTestSession(host, elsewhere);
+}, 30_000);
+
+/*
+ * Setting the value behind a variable name is the person's own action (ADR-0065): nothing else could write one, so
+ * a local command that needs a credential could be configured and never given it. The value reaches the process
+ * and nothing else — not the answer, not the entry, and not a Project's or a Session's read of the server (#2620,
+ * ADR-0051).
+ */
+it('gives the command a Secret the person set, and answers nobody its value', async () => {
+  const { host, openings, secrets } = await recordedHost();
+
+  const serverId = await addCommandServer(host, {
+    env: ['FIXTURE_VALUE', 'FIXTURE_OTHER'],
+  });
+
+  const answered = await host.caller.mcp.setSecret({
+    id: serverId,
+    name: 'FIXTURE_VALUE',
+    value: 'the-vendor-key',
+  });
+
+  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+
+  expect(await reportFrom(caller, serverId)).toMatchObject({
+    value: 'the-vendor-key',
+    other: null,
+  });
+
+  // It is kept where Secrets live, under this server's own name for it, and said nowhere else.
+  expect(await secrets.get(mcpSecretService, `${serverId}/FIXTURE_VALUE`)).toBe(
+    'the-vendor-key',
+  );
+  expect(JSON.stringify(answered)).not.toContain('the-vendor-key');
+  expect(
+    JSON.stringify(await host.caller.mcp.listForProject({ projectId: 'project-1' })),
+  ).not.toContain('the-vendor-key');
+  expect(JSON.stringify(openingAt(openings, 0))).not.toContain(
+    'the-vendor-key',
+  );
+  await closeTestSession(host, created);
+}, 30_000);
+
+/*
+ * Clearing it leaves no empty value behind: the command runs as one that was never given it, and the Secret is gone
+ * from this computer rather than kept as an empty string.
+ */
+it('clears a Secret the person set, and starts the next process without it', async () => {
+  const { host, openings, secrets } = await recordedHost();
+  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+
+  await host.caller.mcp.setSecret({
+    id: serverId,
+    name: 'FIXTURE_VALUE',
+    value: 'the-vendor-key',
+  });
+  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+
+  expect(await reportFrom(caller, serverId)).toMatchObject({
+    value: 'the-vendor-key',
+  });
+
+  await host.caller.mcp.setSecret({ id: serverId, name: 'FIXTURE_VALUE' });
+
+  expect(await reportFrom(caller, serverId)).toMatchObject({ value: null });
+  expect(
+    await secrets.get(mcpSecretService, `${serverId}/FIXTURE_VALUE`),
+  ).toBeNull();
+  await closeTestSession(host, created);
+}, 30_000);
+
+// A value kept under a name the command is never given would sit on this computer unread and unaccounted for.
+it('refuses a name the server was not configured with', async () => {
+  const { host, secrets } = await recordedHost();
+  const serverId = await addCommandServer(host, { env: ['FIXTURE_VALUE'] });
+
+  await expect(
+    host.caller.mcp.setSecret({
+      id: serverId,
+      name: 'FIXTURE_OTHER',
+      value: 'nowhere',
+    }),
+  ).rejects.toThrow('not configured with an environment variable named');
+  expect([...secrets.entries]).toEqual([]);
 }, 30_000);

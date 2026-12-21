@@ -27,6 +27,7 @@ type McpImplementations = Pick<
   | 'mcp.add'
   | 'mcp.update'
   | 'mcp.remove'
+  | 'mcp.setSecret'
   | 'mcp.listForProject'
   | 'mcp.enable'
   | 'mcp.disable'
@@ -40,7 +41,7 @@ export function createMcpServerOperations(
 
 type ServerOperations = Pick<
   McpImplementations,
-  'mcp.list' | 'mcp.add' | 'mcp.update' | 'mcp.remove'
+  'mcp.list' | 'mcp.add' | 'mcp.update' | 'mcp.remove' | 'mcp.setSecret'
 >;
 
 function serverOperations({
@@ -80,6 +81,19 @@ function serverOperations({
       mcpServers.forget(id);
 
       if (replaced) await mcpServers.forgetSecrets(existing);
+
+      return mcpServers.row(id);
+    },
+    /*
+     * The value behind one of a local command's variable names (ADR-0065). It goes to the OS secret store and never
+     * into an answer (ADR-0051), and only a name the server was configured with is accepted: a value kept under a
+     * name the command is never given would sit on this computer unread and unaccounted for.
+     */
+    'mcp.setSecret': async ({ id, name, value }) => {
+      const server = requireMcpServer(database, id);
+      requireDeclaredName(server, name);
+      await mcpServers.setEnvironmentSecret(server, name, value ?? null);
+      mcpServers.forget(id);
 
       return mcpServers.row(id);
     },
@@ -137,6 +151,18 @@ function projectOperations({
       return {};
     },
   };
+}
+
+/*
+ * The variable names are part of what the person approved for a local command (ADR-0065), so a Secret is kept under
+ * one of them or not at all. An HTTPS server declares none, which is why naming one for it is refused here too.
+ */
+function requireDeclaredName(server: McpServer, name: string): void {
+  if (server.env.includes(name)) return;
+
+  throw new Error(
+    `MCP server ${server.name} is not configured with an environment variable named ${name}.`,
+  );
 }
 
 /*

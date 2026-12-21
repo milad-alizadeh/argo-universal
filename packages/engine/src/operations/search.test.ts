@@ -32,6 +32,7 @@ const appOnly = new Set([
   'mcp.add',
   'mcp.update',
   'mcp.remove',
+  'mcp.setSecret',
   'mcp.listForProject',
   'mcp.enable',
   'mcp.disable',

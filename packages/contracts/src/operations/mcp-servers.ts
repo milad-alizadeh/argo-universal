@@ -114,6 +114,21 @@ export const mcpServerOperations = {
     policy: personOnly,
     keywords: [...mcpWords, 'remove', 'revoke', 'settings'],
   },
+  'mcp.setSecret': {
+    id: 'mcp.setSecret',
+    label: "Set a local MCP server's Secret",
+    icon: 'mcp',
+    description: `Set the value behind one environment variable a local MCP server was configured with. ${productName} keeps it in this computer's secret store, hands it to the command alone and never reads it back. Leave the value out to clear it.`,
+    params: z.strictObject({
+      ...ServerTarget.shape,
+      name: z.string().min(1),
+      value: z.string().min(1).nullish(),
+    }),
+    result: McpServerRow,
+    tier: 'act',
+    policy: personOnly,
+    keywords: [...mcpWords, 'secret', 'environment', 'variable', 'settings'],
+  },
   'mcp.listForProject': {
     id: 'mcp.listForProject',
     label: "List a Project's MCP servers",
