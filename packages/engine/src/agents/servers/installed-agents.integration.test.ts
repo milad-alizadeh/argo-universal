@@ -1,7 +1,6 @@
 import type { ACPAgent } from '@repo/contracts';
 import { fixtureRegistryIds } from '@repo/mocks/agent/app-fixtures';
 import { expect, it } from 'vitest';
-import { agentEnvironment } from '../launch/agent-environment';
 import { startAcpEngine } from '#mocks/acp-engine';
 import { installEntry } from '#mocks/installation';
 import {
@@ -9,6 +8,7 @@ import {
   requireInstalled,
   startLaunchHost,
 } from '#mocks/installed-agents';
+import { agentEnvironment } from '../launch/agent-environment';
 
 it('answers with the Installed Agent row', async () => {
   const host = await startAcpEngine();
@@ -87,6 +87,7 @@ const launchedClaude = async (
     'project-1',
     { signal: new AbortController().signal },
   );
+
   const launch = await deferred.resolve(new AbortController().signal);
 
   launch.release?.();
