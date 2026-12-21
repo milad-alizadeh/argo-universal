@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { mcpServerColumns } from '../columns';
 import { productName } from '../product-identity';
-import { McpSignIn } from './mcp-sign-ins';
+import { McpServerProject, McpSignInRow } from './mcp-sign-ins';
 
 /*
  * One MCP server the Server owns (ADR-0065). `env` names the environment variables a command is given; a value is
@@ -15,20 +15,10 @@ export const McpServer = z.strictObject({
 
 export type McpServer = z.infer<typeof McpServer>;
 
-// A Project that has explicitly enabled a server, with the sign-in it selected.
-export const McpServerProject = z.strictObject({
-  projectId: z.string(),
-  projectName: z.string(),
-  signInId: z.string().nullable(),
-  signInLabel: z.string().nullable(),
-});
-
-export type McpServerProject = z.infer<typeof McpServerProject>;
-
 // A configured server as Settings reads it: its sign-ins, where it is enabled, and the last failure Argo could confirm.
 export const McpServerRow = z.strictObject({
   ...McpServer.shape,
-  signIns: z.array(McpSignIn),
+  signIns: z.array(McpSignInRow),
   projects: z.array(McpServerProject),
   failure: z.string().nullable(),
 });
@@ -41,7 +31,7 @@ export type McpServerRow = z.infer<typeof McpServerRow>;
  */
 export const McpProjectServer = z.strictObject({
   ...McpServer.shape,
-  signIns: z.array(McpSignIn),
+  signIns: z.array(McpSignInRow),
   enabled: z.boolean(),
   signInId: z.string().nullable(),
   signInLabel: z.string().nullable(),

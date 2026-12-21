@@ -19,7 +19,8 @@ import {
   type WriterActorRef,
   type WriterJob,
 } from '../storage';
-import { readMcpSignIns } from './mcp-sign-ins';
+import type { McpSecrets } from './mcp-secrets';
+import { connectedSignIns, readMcpSignIns } from './mcp-sign-ins';
 
 // JSON columns are text the Server validates on read (`packages/db/src/schema.ts`).
 const Names = z.array(z.string());
@@ -59,7 +60,7 @@ export function requireMcpServer(database: Database, id: string): McpServer {
 }
 
 // Every Project that enabled a server, so a change can name the Projects it affects.
-function readMcpServerProjects(
+export function readMcpServerProjects(
   database: Database,
   serverId: string,
 ): McpServerProject[] {
@@ -80,23 +81,28 @@ function readMcpServerProjects(
 
 type Failures = (serverId: string) => string | null;
 
-export const withProjects = (
-  database: Database,
-  failure: Failures,
+// What one server's rows are read with: the Secrets answer whether each sign-in still holds a token (#2621).
+export type McpReads = {
+  database: Database;
+  secrets: McpSecrets;
+  failure: Failures;
+};
+
+export const withProjects = async (
+  { database, secrets, failure }: McpReads,
   server: McpServer,
-): McpServerRow => ({
+): Promise<McpServerRow> => ({
   ...server,
-  signIns: readMcpSignIns(database, server.id),
+  signIns: await connectedSignIns(secrets, readMcpSignIns(database, server.id)),
   projects: readMcpServerProjects(database, server.id),
   failure: failure(server.id),
 });
 
 // One Project's view: every configured server, and whether this Project enabled it.
 export function readProjectMcpServers(
-  database: Database,
-  failure: Failures,
+  { database, secrets, failure }: McpReads,
   projectId: string,
-): McpProjectServer[] {
+): Promise<McpProjectServer[]> {
   const enabled = new Map(
     database
       .select({
@@ -111,18 +117,37 @@ export function readProjectMcpServers(
       .map(({ serverId, ...selection }) => [serverId, selection] as const),
   );
 
-  return readMcpServers(database).map((server) => {
-    const selection = enabled.get(server.id);
+  return Promise.all(
+    readMcpServers(database).map(async (server) => {
+      const selection = enabled.get(server.id);
 
-    return {
-      ...server,
-      signIns: readMcpSignIns(database, server.id),
-      enabled: selection !== undefined,
-      signInId: selection?.signInId ?? null,
-      signInLabel: selection?.signInLabel ?? null,
-      failure: failure(server.id),
-    };
-  });
+      return {
+        ...server,
+        signIns: await connectedSignIns(
+          secrets,
+          readMcpSignIns(database, server.id),
+        ),
+        enabled: selection !== undefined,
+        signInId: selection?.signInId ?? null,
+        signInLabel: selection?.signInLabel ?? null,
+        failure: failure(server.id),
+      };
+    }),
+  );
+}
+
+// Whether one Project has enabled any managed server at all, which decides whether its Sessions get a broker.
+export function hasEnabledMcpServer(
+  database: Database,
+  projectId: string,
+): boolean {
+  return (
+    database
+      .select({ serverId: projectMcpServer.serverId })
+      .from(projectMcpServer)
+      .where(eq(projectMcpServer.projectId, projectId))
+      .get() !== undefined
+  );
 }
 
 // What a Session's broker may reach: the servers its Project has enabled, with the sign-in that Project selected.

@@ -7,7 +7,9 @@ import {
 } from '@repo/contracts/mcp/broker';
 import type {
   McpProjectServer,
+  McpServerProject,
   McpServerRow,
+  McpServerSignIns,
 } from '@repo/contracts/operations';
 import { productCompatibility } from '@repo/contracts/product-identity';
 import type { Database } from '@repo/db';
@@ -19,13 +21,16 @@ import {
 import type { McpSecrets } from './mcp-secrets';
 import { readMcpSignIns } from './mcp-sign-ins';
 import {
+  hasEnabledMcpServer,
   readEnabledMcpServers,
   readGrantedMcpServer,
   readMcpServers,
+  readMcpServerProjects,
   readProjectMcpServers,
   requireMcpServer,
   withProjects,
   type EnabledMcpServer,
+  type McpReads,
 } from './mcp-store';
 
 // Who is asking: the Session whose token the broker presented, and so which Project's grants apply.
@@ -60,6 +65,12 @@ const { environment } = productCompatibility;
 export class ManagedMcpServers {
   private readonly endpoints = new Map<string, Promise<McpEndpoint>>();
   private readonly failures = new Map<string, string>();
+  /*
+   * The sign-in each open Session was given for each server, so a Project that switches identity stops that
+   * Session's calls rather than carrying them on as someone else (#2621). A Session is told its new identity when
+   * it opens again, which is where this is written.
+   */
+  private readonly opened = new Map<string, Map<string, string | null>>();
   public constructor(
     private readonly database: () => Database,
     public readonly secrets: McpSecrets,
@@ -72,6 +83,7 @@ export class ManagedMcpServers {
    */
   public readonly entries = (request: ManagedMcpRequest): ManagedMcpEntry[] => {
     const enabled = readEnabledMcpServers(this.database(), request.projectId);
+    this.opened.delete(request.sessionId);
 
     if (!request.takesMcpServers) {
       for (const server of enabled) this.unsupported(server, request.agentId);
@@ -79,7 +91,16 @@ export class ManagedMcpServers {
       return [];
     }
 
+    this.opened.set(
+      request.sessionId,
+      new Map(enabled.map(({ id, signInId }) => [id, signInId])),
+    );
+
     return enabled.map((server) => this.entry(server, request));
+  };
+  // A Session whose access has ended takes its identities with it; its next opening records them again.
+  public readonly endSession = (sessionId: string): void => {
+    this.opened.delete(sessionId);
   };
   private entry(
     server: EnabledMcpServer,
@@ -104,23 +125,47 @@ export class ManagedMcpServers {
   // The last failure Argo could confirm for a server, which Settings reports beside it.
   public readonly failure = (serverId: string): string | null =>
     this.failures.get(serverId) ?? null;
-  public list(): McpServerRow[] {
-    const database = this.database();
+  // How every row is read: the database as it is now, and the Secrets that say which sign-ins still hold a token.
+  private reads(): McpReads {
+    return {
+      database: this.database(),
+      secrets: this.secrets,
+      failure: this.failure,
+    };
+  }
+  public list(): Promise<McpServerRow[]> {
+    const reads = this.reads();
 
-    return readMcpServers(database).map((server) =>
-      withProjects(database, this.failure, server),
+    return Promise.all(
+      readMcpServers(reads.database).map((server) =>
+        withProjects(reads, server),
+      ),
     );
   }
-  public listForProject(projectId: string): McpProjectServer[] {
-    return readProjectMcpServers(this.database(), this.failure, projectId);
+  public listForProject(projectId: string): Promise<McpProjectServer[]> {
+    return readProjectMcpServers(this.reads(), projectId);
   }
-  public row(serverId: string): McpServerRow {
-    const database = this.database();
+  // Whether this Project has enabled any managed server, which its Session's own connection depends on.
+  public readonly enabledIn = (projectId: string): boolean =>
+    hasEnabledMcpServer(this.database(), projectId);
+  public row(serverId: string): Promise<McpServerRow> {
+    const reads = this.reads();
 
-    return withProjects(
-      database,
-      this.failure,
-      requireMcpServer(database, serverId),
+    return withProjects(reads, requireMcpServer(reads.database, serverId));
+  }
+  // One server's sign-ins and the Project on each, as a change to them answers (#2621).
+  public async signIns(serverId: string): Promise<McpServerSignIns> {
+    const { signIns, projects } = await this.row(serverId);
+
+    return { serverId, signIns, projects };
+  }
+  // The Projects that selected one sign-in, which removing it asks each of them to replace (#2621).
+  public signInProjects(
+    serverId: string,
+    signInId: string,
+  ): McpServerProject[] {
+    return readMcpServerProjects(this.database(), serverId).filter(
+      (project) => project.signInId === signInId,
     );
   }
   public async tools(
@@ -165,7 +210,24 @@ export class ManagedMcpServers {
         `MCP server ${server.name} needs a sign-in this Project selects.`,
       );
 
+    this.sameIdentity(caller, server);
+
     return server;
+  }
+  /*
+   * A Session calls as the identity it opened with: once its Project selects another, its calls stop here, and the
+   * replacement reaches the Agent at the next Session open or resume (#2621).
+   */
+  private sameIdentity(caller: McpCaller, server: EnabledMcpServer): void {
+    const opened = this.opened.get(caller.sessionId);
+
+    if (!opened?.has(server.id)) return;
+
+    if (opened.get(server.id) === server.signInId) return;
+
+    throw new Error(
+      `MCP server ${server.name} has another sign-in selected now; resume this Session to use it.`,
+    );
   }
   private async reach<T>(
     server: EnabledMcpServer,

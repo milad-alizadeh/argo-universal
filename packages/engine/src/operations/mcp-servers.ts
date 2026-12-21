@@ -46,7 +46,7 @@ function serverOperations({
   database,
 }: OperationsDeps): ServerOperations {
   return {
-    'mcp.list': async () => mcpServers.list(),
+    'mcp.list': () => mcpServers.list(),
     'mcp.add': async (definition) => {
       const id = randomUUID();
 
@@ -98,7 +98,7 @@ function projectOperations({
   databaseWriter,
 }: OperationsDeps): ProjectOperations {
   return {
-    'mcp.listForProject': async ({ projectId }) =>
+    'mcp.listForProject': ({ projectId }) =>
       mcpServers.listForProject(projectId),
     'mcp.enable': async ({ projectId, serverId, signInId }) => {
       await writeMcpJob(
@@ -107,7 +107,7 @@ function projectOperations({
       );
 
       return requireProjectServer(
-        mcpServers.listForProject(projectId),
+        await mcpServers.listForProject(projectId),
         serverId,
       );
     },

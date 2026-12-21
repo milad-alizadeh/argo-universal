@@ -14,6 +14,10 @@ export class McpSecrets {
   public read(signInId: string): Promise<string | null> {
     return this.store.get(mcpSecretService, signInId);
   }
+  // Whether a sign-in still has a token kept for it, which is what a disconnected sign-in no longer has (#2621).
+  public async kept(signInId: string): Promise<boolean> {
+    return (await this.store.get(mcpSecretService, signInId)) !== null;
+  }
   // A sign-in that goes, or a server pointed somewhere else, takes its Secrets with it (ADR-0065).
   public async forget(signInIds: readonly string[]): Promise<void> {
     for (const signInId of signInIds)

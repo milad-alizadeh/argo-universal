@@ -1,0 +1,148 @@
+import type { McpBrokerCall } from '@repo/contracts/mcp/broker';
+import { expect, it } from 'vitest';
+import { emptySessionInput } from '#mocks/acp-engine';
+import { closeTestSession } from '#mocks/close-session';
+import {
+  bearer,
+  brokerCaller,
+  identityHost,
+  openingAt,
+  requireSignIn,
+  resumeSession,
+  serverSignedInAs,
+  startedSession,
+} from '#mocks/mcp-identities';
+import { addOtherProject } from '#mocks/session-access';
+
+const firstProject = 'project-1';
+
+const asPersonal = 'as Personal';
+
+const asWork = 'as Work';
+
+const personal = 'personal-token';
+
+const work = 'work-token';
+
+// One call to the fixture endpoint's echo tool, as the broker passes it on.
+const echo = (text: string): Pick<McpBrokerCall, 'tool' | 'arguments'> => ({
+  tool: 'echo',
+  arguments: { text },
+});
+
+/*
+ * Switching identity must not happen under a running Session: its calls stop rather than carrying on as someone
+ * else, and the Project's new choice reaches the Agent when the Session opens again (#2621, ADR-0065).
+ */
+it('stops a running Session once its Project switches sign-in, and hands the replacement to the resumed Session', async () => {
+  const fixture = await identityHost();
+  const { host, endpoint, openings, resumes } = fixture;
+
+  const server = await serverSignedInAs(fixture, {
+    Personal: personal,
+    Work: work,
+  });
+
+  await host.caller.mcp.selectSignIn({
+    projectId: firstProject,
+    serverId: server.serverId,
+    signInId: requireSignIn(server, 'Personal'),
+  });
+
+  const created = await startedSession(host);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+
+  await caller.mcp.callTool.mutate({
+    server: server.serverId,
+    ...echo(asPersonal),
+  });
+
+  expect(endpoint.calls).toEqual([
+    { ...echo(asPersonal), authorization: bearer(personal) },
+  ]);
+
+  await host.caller.mcp.selectSignIn({
+    projectId: firstProject,
+    serverId: server.serverId,
+    signInId: requireSignIn(server, 'Work'),
+  });
+
+  await expect(
+    caller.mcp.callTool.mutate({
+      server: server.serverId,
+      ...echo('after the switch'),
+    }),
+  ).rejects.toThrow('resume');
+  expect(endpoint.calls).toEqual([
+    { ...echo(asPersonal), authorization: bearer(personal) },
+  ]);
+
+  await resumeSession(host, created);
+  const resumed = await brokerCaller(host, openingAt(resumes, 0));
+
+  await resumed.mcp.callTool.mutate({
+    server: server.serverId,
+    ...echo(asWork),
+  });
+
+  expect(endpoint.calls).toEqual([
+    { ...echo(asPersonal), authorization: bearer(personal) },
+    { ...echo(asWork), authorization: bearer(work) },
+  ]);
+  await closeTestSession(host, created);
+}, 60_000);
+
+/*
+ * Two Projects may work as one identity on purpose, and a sign-in added for a third Project changes neither of
+ * their selections nor what their open Sessions call as (#2621).
+ */
+it('lets two Projects share one sign-in, which adding another sign-in leaves selected', async () => {
+  const fixture = await identityHost();
+  const { host, endpoint, openings } = fixture;
+  const server = await serverSignedInAs(fixture, { Personal: personal });
+  const other = await addOtherProject(host);
+  const signInId = requireSignIn(server, 'Personal');
+
+  for (const projectId of [firstProject, other])
+    await host.caller.mcp.selectSignIn({
+      projectId,
+      serverId: server.serverId,
+      signInId,
+    });
+
+  const created = await startedSession(host);
+
+  const elsewhere = await host.caller.session.new({
+    ...emptySessionInput,
+    projectId: other,
+  });
+
+  const caller = await brokerCaller(host, openingAt(openings, 0));
+  const otherCaller = await brokerCaller(host, openingAt(openings, 1));
+
+  await caller.mcp.callTool.mutate({
+    server: server.serverId,
+    ...echo('from the first Project'),
+  });
+
+  await host.caller.mcp.addSignIn({
+    serverId: server.serverId,
+    label: 'Work',
+    token: work,
+  });
+
+  await otherCaller.mcp.callTool.mutate({
+    server: server.serverId,
+    ...echo('from the other Project'),
+  });
+
+  expect(endpoint.calls).toEqual([
+    { ...echo('from the first Project'), authorization: bearer(personal) },
+    { ...echo('from the other Project'), authorization: bearer(personal) },
+  ]);
+  expect(
+    await host.caller.mcp.listForProject({ projectId: other }),
+  ).toMatchObject([{ id: server.serverId, signInId, signInLabel: 'Personal' }]);
+  await closeTestSession(host, created);
+  await closeTestSession(host, elsewhere);
+}, 60_000);

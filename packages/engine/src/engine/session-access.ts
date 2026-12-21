@@ -93,19 +93,41 @@ function managedPolicy({
   return (sessionId, projectId) => {
     const argoTools = readAgentAccess(database()).enabled;
 
-    const brokers = mcpServers
-      .listForProject(projectId)
-      .some(({ enabled }) => enabled);
+    const brokers = mcpServers.enabledIn(projectId);
 
     if (!argoTools && !brokers) return;
 
-    const access = launch(sessionId, projectId);
+    const access = endingWith(
+      mcpServers,
+      sessionId,
+      launch(sessionId, projectId),
+    );
 
     if (!access) return;
 
     return argoTools
       ? withTodoList(access, readTodoList(database()).enabled)
       : withoutArgoTools(access);
+  };
+}
+
+/*
+ * A Session's brokered identities last as long as its access: retiring its connection forgets which sign-in each of
+ * its servers was opened under, so its next opening records them again (#2621).
+ */
+function endingWith(
+  mcpServers: ManagedMcpServers,
+  sessionId: string,
+  access: SessionProcessAccess | undefined,
+): SessionProcessAccess | undefined {
+  if (!access) return;
+
+  return {
+    ...access,
+    release: (): void => {
+      access.release();
+      mcpServers.endSession(sessionId);
+    },
   };
 }
 

@@ -1,8 +1,9 @@
-import type { McpSignIn } from '@repo/contracts/operations';
+import type { McpSignIn, McpSignInRow } from '@repo/contracts/operations';
 import type { Database } from '@repo/db';
-import { mcpSignIn } from '@repo/db/schema';
+import { mcpSignIn, projectMcpServer } from '@repo/db/schema';
 import { and, asc, eq } from 'drizzle-orm';
 import type { StorageTransaction, WriterJob } from '../storage';
+import type { McpSecrets } from './mcp-secrets';
 
 export function readMcpSignIns(
   database: Database,
@@ -15,6 +16,21 @@ export function readMcpSignIns(
     .orderBy(asc(mcpSignIn.createdAt), asc(mcpSignIn.label))
     .all();
 }
+
+/*
+ * The sign-ins as the App reads them: whether each still has a token kept for it, which is the difference a
+ * disconnected sign-in shows while the Projects that selected it keep their selection (#2621).
+ */
+export const connectedSignIns = (
+  secrets: McpSecrets,
+  signIns: McpSignIn[],
+): Promise<McpSignInRow[]> =>
+  Promise.all(
+    signIns.map(async (signIn) => ({
+      ...signIn,
+      connected: await secrets.kept(signIn.id),
+    })),
+  );
 
 export function requireMcpSignIn(
   database: Database,
@@ -76,3 +92,42 @@ export class AddMcpSignInJob implements WriterJob {
       .run();
   }
 }
+
+/*
+ * Removing a sign-in and re-selecting the Projects that used it is one write: no Session may call as a Project that
+ * has lost its identity and not yet chosen the next one, and a Project on another sign-in is untouched (#2621).
+ */
+export class RemoveMcpSignInJob implements WriterJob {
+  public constructor(
+    private readonly signIn: Pick<McpSignIn, 'id' | 'serverId'>,
+    private readonly replacements: readonly SignInReplacement[],
+  ) {}
+  public describe(): string {
+    return 'remove an MCP sign-in';
+  }
+  public commit(transaction: StorageTransaction): void {
+    for (const { projectId, signInId } of this.replacements)
+      transaction
+        .update(projectMcpServer)
+        .set({ signInId })
+        .where(
+          and(
+            eq(projectMcpServer.projectId, projectId),
+            eq(projectMcpServer.serverId, this.signIn.serverId),
+          ),
+        )
+        .run();
+
+    transaction
+      .delete(mcpSignIn)
+      .where(
+        and(
+          eq(mcpSignIn.id, this.signIn.id),
+          eq(mcpSignIn.serverId, this.signIn.serverId),
+        ),
+      )
+      .run();
+  }
+}
+
+export type SignInReplacement = { projectId: string; signInId: string };

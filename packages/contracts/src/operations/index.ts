@@ -68,14 +68,16 @@ export {
 export {
   McpProjectServer,
   McpServer,
-  McpServerProject,
   McpServerRow,
   mcpServerOperations,
 } from './mcp-servers';
 
 export {
+  McpServerProject,
+  McpServerSignIns,
   McpSignIn,
   McpSignInChoice,
+  McpSignInRow,
   mcpSignInOperations,
 } from './mcp-sign-ins';
 

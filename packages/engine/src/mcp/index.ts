@@ -11,8 +11,10 @@ export { McpSecrets } from './mcp-secrets';
 export {
   AddMcpSignInJob,
   readMcpSignIns,
+  RemoveMcpSignInJob,
   requireLabelledMcpSignIn,
   requireMcpSignIn,
+  type SignInReplacement,
 } from './mcp-sign-ins';
 
 export { createMcpBrokerRouter } from './router';

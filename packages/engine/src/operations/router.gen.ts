@@ -1058,6 +1058,42 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      listSignInProjects: authenticatedAppProcedure
+        .input(operations['mcp.listSignInProjects'].params)
+        .output(operations['mcp.listSignInProjects'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.listSignInProjects',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      disconnectSignIn: authenticatedAppProcedure
+        .input(operations['mcp.disconnectSignIn'].params)
+        .output(operations['mcp.disconnectSignIn'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.disconnectSignIn',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      removeSignIn: authenticatedAppProcedure
+        .input(operations['mcp.removeSignIn'].params)
+        .output(operations['mcp.removeSignIn'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.removeSignIn',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
     }),
     server: router({
       listPaired: publicProcedure

@@ -37,6 +37,9 @@ const appOnly = new Set([
   'mcp.disable',
   'mcp.addSignIn',
   'mcp.selectSignIn',
+  'mcp.listSignInProjects',
+  'mcp.disconnectSignIn',
+  'mcp.removeSignIn',
 ]);
 
 it('lists every Operation but the App-only ones with its description, enabled', () => {
