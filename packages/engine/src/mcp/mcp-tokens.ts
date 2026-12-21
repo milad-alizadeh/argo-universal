@@ -1,3 +1,4 @@
+import type { Database } from '@repo/db';
 import {
   dueRefresh,
   keptSecretOf,
@@ -5,6 +6,9 @@ import {
   type KeptToken,
   type Refreshed,
 } from '../plugins';
+import type { McpNetwork } from './mcp-client';
+import { refreshAccess } from './mcp-oauth';
+import { readSignInOAuthClient } from './mcp-oauth-store';
 import type { McpSecrets } from './mcp-secrets';
 
 /*
@@ -81,3 +85,27 @@ export class McpTokens {
     return fresh.access;
   }
 }
+
+type Refreshing = {
+  database: () => Database;
+  secrets: McpSecrets;
+  network: McpNetwork;
+};
+
+/*
+ * Argo refreshes against the authorization server the Connect registered with, under the public client this Server
+ * Device registered itself. A sign-in with no client behind it, a pasted token among them, is not Argo's to refresh:
+ * its token is lent on until the vendor refuses it.
+ */
+export const mcpTokens = ({
+  database,
+  secrets,
+  network,
+}: Refreshing): McpTokens =>
+  new McpTokens(secrets, (signInId, refresh) => {
+    const client = readSignInOAuthClient(database(), signInId);
+
+    if (!client) return Promise.resolve(null);
+
+    return refreshAccess(network.fetch ?? globalThis.fetch, client, refresh);
+  });

@@ -14,14 +14,11 @@ import type {
 } from '@repo/contracts/operations';
 import { productCompatibility } from '@repo/contracts/product-identity';
 import type { Database } from '@repo/db';
-import type { Refreshed } from '../plugins';
 import {
   openMcpEndpoint,
   type McpEndpoint,
   type McpNetwork,
 } from './mcp-client';
-import { refreshAccess } from './mcp-oauth';
-import { readSignInOAuthClient } from './mcp-oauth-store';
 import { openMcpProcess } from './mcp-process';
 import type { McpSecrets } from './mcp-secrets';
 import { readMcpSignIns } from './mcp-sign-ins';
@@ -37,7 +34,7 @@ import {
   type EnabledMcpServer,
   type McpReads,
 } from './mcp-store';
-import { McpTokens } from './mcp-tokens';
+import { mcpTokens, type McpTokens } from './mcp-tokens';
 
 // Who is asking: the Session whose token the broker presented, and so which Project's grants apply.
 export type McpCaller = { sessionId: string; projectId: string };
@@ -90,24 +87,7 @@ export class ManagedMcpServers {
     public readonly secrets: McpSecrets,
     public readonly network: McpNetwork = {},
   ) {
-    this.tokens = new McpTokens(secrets, (signInId, refresh) =>
-      this.refreshed(signInId, refresh),
-    );
-  }
-  /*
-   * Argo refreshes against the authorization server the Connect registered with, under the client this Server Device
-   * registered itself. A sign-in with no client behind it, a pasted token among them, is not Argo's to refresh.
-   */
-  private refreshed(signInId: string, refresh: string): Promise<Refreshed> {
-    const client = readSignInOAuthClient(this.database(), signInId);
-
-    if (!client) return Promise.resolve(null);
-
-    return refreshAccess(
-      this.network.fetch ?? globalThis.fetch,
-      client,
-      refresh,
-    );
+    this.tokens = mcpTokens({ database, secrets, network });
   }
   /*
    * One stdio entry per enabled server, named as the person named it, so the Agent sees each configured server by
