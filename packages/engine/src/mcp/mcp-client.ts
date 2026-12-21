@@ -36,7 +36,7 @@ const toolList = z.strictObject({
   tools: McpBrokerTools.shape.tools,
 });
 
-const clientInfo = { name: productName, version: '1.0.0' };
+export const clientInfo = { name: productName, version: '1.0.0' };
 
 /*
  * `redirectPolicy: 'same-origin'` is the strict policy ADR-0065 asks for: an authenticated request that redirects to
@@ -60,6 +60,17 @@ export async function openMcpEndpoint(
 
   await client.connect(transport);
 
+  return clientEndpoint(client, () => client.close());
+}
+
+/*
+ * One endpoint over a connected client, whatever transport reached it: what the vendor answers is checked as JSON
+ * before it crosses the control connection to the broker, and `close` is how that transport is given up.
+ */
+export function clientEndpoint(
+  client: Client,
+  close: () => Promise<void>,
+): McpEndpoint {
   return {
     tools: async () =>
       toolList.parse({
@@ -70,7 +81,7 @@ export async function openMcpEndpoint(
       McpBrokerResult.parse(
         await client.callTool({ name: tool, arguments: args }),
       ),
-    close: () => client.close(),
+    close,
   };
 }
 

@@ -15,9 +15,10 @@ export type McpBrokerDeps = {
 
 /*
  * What one managed server's broker calls, over the same control connection `argo mcp` uses. Only a live Session's
- * token reaches it, and the Session it was issued to decides which Project's grants apply; the user's control token
- * is not a Session and brokers nothing. These are not Operations: an Agent reaches them as its own tool calls, and
- * every one is checked against the Session's Project (ADR-0044's exception for what is not the registry's).
+ * broker token reaches it, and the Session it was issued to decides which Project's grants apply; the Session's own
+ * token, the user's control token and anything else broker nothing. These are not Operations: an Agent reaches
+ * them as its own tool calls, and every one is checked against the Session's Project (ADR-0044's exception for
+ * what is not the registry's).
  */
 export const createMcpBrokerRouter = routerFactory((deps: McpBrokerDeps) =>
   router({
@@ -37,4 +38,4 @@ export const createMcpBrokerRouter = routerFactory((deps: McpBrokerDeps) =>
 );
 
 const callerOf = (deps: McpBrokerDeps, token: string | undefined): McpCaller =>
-  deps.sessionTokens.require(token);
+  deps.sessionTokens.requireBroker(token);

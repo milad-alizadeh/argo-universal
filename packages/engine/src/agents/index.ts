@@ -46,7 +46,7 @@ export {
 
 export { readAgentServers } from './servers/agent-servers-sql';
 
-export { accountUsageOf } from './vendor';
+export { accountUsageOf, vendorRegistryIds } from './vendor';
 
 export {
   readSuggestionModel,

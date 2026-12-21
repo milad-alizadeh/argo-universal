@@ -544,7 +544,7 @@ The environment variables an Installed Agent starts with, saved with it on the S
 _Avoid_: Agent settings, env config
 
 **MCP server**:
-A program or service that gives an Agent tools over the Model Context Protocol. The Argo MCP server gives Agents access to Argo Operations. A **managed MCP server** is one the Server owns: the person adds it in Settings, each Project explicitly enables it, and Argo brokers every call so it can stop one at once. An Agent sees each by its own name, beside the distinct Argo MCP server, and keeps its own native configuration.
+A program or service that gives an Agent tools over the Model Context Protocol. The Argo MCP server gives Agents access to Argo Operations. A **managed MCP server** is one the Server owns: the person adds it in Settings, each Project explicitly enables it, and Argo brokers every call so it can stop one at once. An Agent sees each by its own name, beside the distinct Argo MCP server, and keeps its own native configuration. Each broker proves its Session with a **broker token**, which reaches brokered MCP calls alone and no Operation, so a Project brokers with Agent access off.
 _Avoid_: Connector, integration, tool server, context server
 
 **MCP sign-in**:
