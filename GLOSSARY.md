@@ -544,11 +544,12 @@ The environment variables an Installed Agent starts with, saved with it on the S
 _Avoid_: Agent settings, env config
 
 **MCP server**:
-A program or service that gives an Agent tools over the Model Context Protocol. The Argo MCP server gives Agents access to Argo Operations.
+A program or service that gives an Agent tools over the Model Context Protocol. The Argo MCP server gives Agents access to Argo Operations. A **managed MCP server** is one the Server owns: the person adds it in Settings, each Project explicitly enables it, and Argo brokers every call so it can stop one at once. An Agent sees each by its own name, beside the distinct Argo MCP server, and keeps its own native configuration.
 _Avoid_: Connector, integration, tool server, context server
 
 **MCP sign-in**:
-A named identity the person uses with one MCP server, such as Personal or Work in Sentry. It is shared by the Projects that select it.
+A named identity the person uses with one managed MCP server, such as Personal or Work in Sentry. The Server keeps its credential in the OS secret store and never sends it to an Agent. It is shared by the Projects that select it, each explicitly; Argo never falls back to another. An unauthenticated server is enabled without one.
+_Avoid_: MCP account, connection, credential, login
 
 **Stop reason**:
 Why a Turn ended: `end_turn`, `max_tokens`, `max_turn_requests`, `refusal`, `cancelled`, `error`, or `auth_required`.

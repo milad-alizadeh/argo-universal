@@ -30,7 +30,9 @@ class EngineAcpResources implements AcpResources {
   public readonly accounts: AgentAccounts;
   private readonly connections: AcpConnections;
   private readonly accountConnections: AccountConnections;
+  private readonly managedMcp: AcpResourceInput['managedMcp'];
   public constructor(input: AcpResourceInput) {
+    this.managedMcp = input.managedMcp;
     this.usageLimits = new UsageLimits(input.usageStorage);
     this.accountUsage = new AccountUsageRefresh(this.usageLimits, (agent) =>
       this.accounts.check(agent),
@@ -79,7 +81,12 @@ class EngineAcpResources implements AcpResources {
     try {
       const connection = await awaitAcpOpening(entry.connecting, input.signal);
 
-      return await openResourceSession(connection, input, entry);
+      return await openResourceSession({
+        connection,
+        input,
+        entry,
+        managedMcp: this.managedMcp,
+      });
     } finally {
       entry.pending -= 1;
       withdrawResolving(entry, input.signal);

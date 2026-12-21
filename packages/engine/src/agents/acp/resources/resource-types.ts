@@ -13,6 +13,7 @@ import type {
 } from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch, DeferredAgentLaunch } from '../..';
 import type { LaunchLoginTerminal } from '../..';
+import type { ManagedMcpEntry, ManagedMcpRequest } from '../../../mcp';
 import type { AgentAccounts } from '../../account/agent-accounts';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
@@ -83,6 +84,11 @@ export type AccessGrant = {
 
 export type SessionProcessAccess = AccessGrant & {
   environment: NonNullable<AgentLaunch['sessionAccess']>;
+  /*
+   * Whether this Session's Agent gets Argo's own tools, CLI and token. False for a Session kept private only to
+   * broker its Project's managed MCP servers, which Agent access off still allows (ADR-0065); absent means on.
+   */
+  argoAccess?: false;
 };
 
 // A private connection is one Session's own Agent process, holding that Session's access; a shared one serves its Agent and Project.
@@ -114,6 +120,8 @@ export type AcpResourceInput = {
     sessionId: string,
     projectId: string,
   ) => SessionProcessAccess | undefined;
+  // The one function the managed MCP servers expose: the entries one Session's opening carries (#2620 extends it).
+  managedMcp?: (request: ManagedMcpRequest) => ManagedMcpEntry[];
   launchLoginTerminal?: LaunchLoginTerminal;
   launchProcess?: (launch: AgentLaunch) => Promise<AcpProcess>;
   closeTimeoutMs?: number;

@@ -103,6 +103,17 @@ export function takesPromptInstructions(
 }
 
 /*
+ * pi takes neither an ACP system prompt nor the Session's MCP servers (ADR-0053): `pi-launcher.ts` starts it with an
+ * extension that registers Argo's own server and nothing else, so a managed server cannot reach it yet (ADR-0065
+ * defers pi). A Project's enabled servers are reported against that Agent rather than passed to it.
+ */
+export function takesMcpServers(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId !== vendorRegistryIds.pi;
+}
+
+/*
  * Cursor ignores the `subagents` client capability for its Task tool and reports each subagent only as a
  * `task` tool call, which Argo reads as a Subagent (`cursor-task-subagents.ts`).
  */

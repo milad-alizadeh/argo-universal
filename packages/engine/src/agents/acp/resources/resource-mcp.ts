@@ -16,6 +16,7 @@ import {
 } from '@repo/contracts/product-identity';
 import type { AcpConnection } from '../connection/connection';
 import type {
+  AcpResourceInput,
   EntryKind,
   AcpOpenInput,
   PromptInstructions,
@@ -24,13 +25,23 @@ import type {
   AcpSessionLease,
 } from './resource-types';
 
+// One Session's opening: the connection it runs on, what it asks for, the connection's kind, and the managed servers.
+export type ResourceSessionOpening = {
+  connection: AcpConnection;
+  input: AcpOpenInput;
+  entry: EntryKind;
+  managedMcp?: ManagedMcp;
+};
+
 export async function openResourceSession(
-  connection: AcpConnection,
-  input: AcpOpenInput,
-  entry: EntryKind,
+  opening: ResourceSessionOpening,
 ): Promise<AcpSessionLease> {
+  const { connection, input, entry } = opening;
   const route = instructionsRoute(connection);
-  const lease = await connection.open(withSessionMcp(input, entry, route));
+
+  const lease = await connection.open(
+    withSessionMcp(opening, route, managed(opening)),
+  );
 
   const argoTools =
     entry.kind === 'private' ? entry.access.argoTools : undefined;
@@ -98,17 +109,48 @@ const choicesOf = (entry: PrivateEntry): ArgoInstructionChoices => ({
   todoList: entry.access.environment.todoList !== false,
 });
 
+type ManagedMcp = NonNullable<AcpResourceInput['managedMcp']>;
+
+/*
+ * The Project's managed MCP servers, as one list the Agent sees by name (ADR-0065). Each reaches the Agent as a
+ * brokered stdio entry, which every ACP Agent takes: `agentCapabilities.mcpCapabilities` declares only the http,
+ * sse and acp transports, so an Agent that declares none still accepts these. An Agent whose adapter drops
+ * `mcpServers` altogether gets none and is reported instead.
+ */
+function managed({
+  connection,
+  input,
+  entry,
+  managedMcp,
+}: ResourceSessionOpening): McpServer[] {
+  if (!managedMcp || entry.kind === 'shared' || input.sessionId === undefined)
+    return [];
+
+  return managedMcp({
+    sessionId: input.sessionId,
+    projectId: input.launch.projectId,
+    agentId: input.launch.agentId,
+    environment: entry.access.environment,
+    takesMcpServers: connection.takesMcpServers(),
+  });
+}
+
 // A Session with Agent access gets its Argo MCP server and, when the Agent takes them, the Argo instructions in its system prompt (ADR-0053).
 function withSessionMcp(
-  input: AcpOpenInput,
-  entry: EntryKind,
+  { input, entry }: ResourceSessionOpening,
   route: InstructionsRoute,
+  managedServers: McpServer[],
 ): AcpOpenInput {
   if (entry.kind === 'shared') return input;
 
+  const withManaged = appendServers(input.opening, managedServers);
+
+  if (entry.access.argoAccess === false)
+    return { ...input, opening: withManaged };
+
   const choices = choicesOf(entry);
   const server = sessionServer(entry.access, sessionId(input), choices);
-  const opening = allowArgoTools(appendServer(input.opening, server), server);
+  const opening = allowArgoTools(appendServer(withManaged, server), server);
 
   if (route === 'none' || route === 'prompt') return { ...input, opening };
 
@@ -160,13 +202,20 @@ function sessionId(input: AcpOpenInput): string {
   throw new Error(`${productName} MCP access requires a Session id`);
 }
 
-function appendServer(
+const appendServer = (
   opening: AcpSessionOpening,
   server: McpServer,
+): AcpSessionOpening => appendServers(opening, [server]);
+
+function appendServers(
+  opening: AcpSessionOpening,
+  servers: McpServer[],
 ): AcpSessionOpening {
+  if (servers.length === 0) return opening;
+
   const mcpServers: McpServer[] = [
     ...(opening.params.mcpServers ?? []),
-    server,
+    ...servers,
   ];
 
   return withParams(opening, { mcpServers });

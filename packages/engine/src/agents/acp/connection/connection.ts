@@ -5,6 +5,7 @@ import type {
   ClientRequestHandlersByMethod,
   InitializeResponse,
   JsonRpcId,
+  McpCapabilities,
   SessionNotification,
   Stream,
 } from '@agentclientprotocol/sdk/unstable';
@@ -49,6 +50,7 @@ import { routeTerminalRequests } from './terminal-requests';
 import {
   reportsSubagentsAsSpawnCalls,
   reportsSubagentsAsTaskCalls,
+  takesMcpServers,
   takesPromptInstructions,
   takesSessionRules,
   vendorInitialization,
@@ -608,6 +610,17 @@ export class AcpConnection {
   // An Agent that takes the Argo instructions only as one more block of the first prompt.
   public takesPromptInstructions(): boolean {
     return takesPromptInstructions(this.requireReady().launch);
+  }
+  // Whether this Agent takes the MCP servers a Session opens with at all; ACP declares no capability for stdio ones.
+  public takesMcpServers(): boolean {
+    return takesMcpServers(this.requireReady().launch);
+  }
+  // ACP `agentCapabilities.mcpCapabilities`: the http, sse and acp MCP transports this Agent accepts.
+  public mcpCapabilities(): McpCapabilities {
+    return (
+      this.requireReady().initialization.agentCapabilities?.mcpCapabilities ??
+      {}
+    );
   }
   private supportsResume(): boolean {
     return !!sessionCapabilities(this.requireReady().initialization)?.resume;

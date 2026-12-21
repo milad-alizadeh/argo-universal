@@ -10,6 +10,7 @@ import { createAppOperations } from './app';
 import { createChartOperations } from './chart';
 import { createConversationOperations } from './conversation';
 import { createDiagramOperations } from './diagram';
+import { createMcpServerOperations } from './mcp-servers';
 import type { NativeStartId, StartedWork } from './native-start';
 import { createNotificationOperations } from './notifications';
 import type { OperationsDeps } from './operations';
@@ -104,6 +105,7 @@ export function createImplementations(
     'server.listPaired': () => relay.list(),
     ...createDiagramOperations(),
     ...createChartOperations(deps.chartPreview),
+    ...createMcpServerOperations(deps),
     ...createNotificationOperations(deps.notifications),
     ...sessionImplementations(deps.sessions),
     ...createPluginOperations(deps.plugins, deps.sessions),

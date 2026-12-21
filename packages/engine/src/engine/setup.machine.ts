@@ -13,6 +13,7 @@ import {
   type ConversationProvider,
 } from '../conversation';
 import { findMachineActor } from '../lib/machine-actor';
+import type { ManagedMcpServers, McpNetwork } from '../mcp';
 import type { NotificationOptions } from '../notifications';
 import type { OperationWaitClock, SessionTokens } from '../operations';
 import {
@@ -119,6 +120,8 @@ export interface EngineInput extends Pick<
   simulatorPorts?: SimulatorPorts;
   // How the restart pass removes archived Checkouts; tests substitute a slow one.
   recoverCheckouts?: CheckoutRecovery;
+  // How the Server reaches a managed MCP endpoint; tests give it a fetch that trusts their fixture certificate.
+  mcpNetwork?: McpNetwork;
 }
 
 export interface EngineContext extends EngineInput {
@@ -127,6 +130,7 @@ export interface EngineContext extends EngineInput {
   failure: string | null;
   acpResources: AcpResources;
   sessionTokens: SessionTokens;
+  mcpServers: ManagedMcpServers;
   commandAdmission: AbortController;
   // Sessions reach Plugin Hooks through this before the Plugin runtime starts with the HTTP server.
   hookPort: HookPort;

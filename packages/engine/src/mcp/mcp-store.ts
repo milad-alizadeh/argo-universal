@@ -1,0 +1,265 @@
+import type {
+  McpProjectServer,
+  McpServer,
+  McpServerProject,
+  McpServerRow,
+} from '@repo/contracts/operations';
+import type { Database } from '@repo/db';
+import { mcpServer, project, projectMcpServer } from '@repo/db/schema';
+import { and, asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import {
+  writeDatabaseJobAndWaitForCommit,
+  type StorageTransaction,
+  type WriterActorRef,
+  type WriterJob,
+} from '../storage';
+
+// JSON columns are text the Server validates on read (`packages/db/src/schema.ts`).
+const Names = z.array(z.string());
+
+type ServerColumns = typeof mcpServer.$inferSelect;
+
+const serverOf = ({ args, env, ...row }: ServerColumns): McpServer => ({
+  ...row,
+  args: Names.parse(args),
+  env: Names.parse(env),
+});
+
+export function readMcpServers(database: Database): McpServer[] {
+  return database
+    .select()
+    .from(mcpServer)
+    .orderBy(asc(mcpServer.createdAt), asc(mcpServer.name))
+    .all()
+    .map(serverOf);
+}
+
+function findMcpServer(database: Database, id: string): McpServer | undefined {
+  const row = database
+    .select()
+    .from(mcpServer)
+    .where(eq(mcpServer.id, id))
+    .get();
+
+  return row && serverOf(row);
+}
+
+export function requireMcpServer(database: Database, id: string): McpServer {
+  const found = findMcpServer(database, id);
+
+  if (found) return found;
+  throw new Error(`No MCP server with id ${id}`);
+}
+
+// Every Project that enabled a server, so a change can name the Projects it affects.
+function readMcpServerProjects(
+  database: Database,
+  serverId: string,
+): McpServerProject[] {
+  return database
+    .select({
+      projectId: projectMcpServer.projectId,
+      projectName: project.name,
+      signInId: projectMcpServer.signInId,
+    })
+    .from(projectMcpServer)
+    .innerJoin(project, eq(project.id, projectMcpServer.projectId))
+    .where(eq(projectMcpServer.serverId, serverId))
+    .orderBy(asc(project.name))
+    .all();
+}
+
+type Failures = (serverId: string) => string | null;
+
+export const withProjects = (
+  database: Database,
+  failure: Failures,
+  server: McpServer,
+): McpServerRow => ({
+  ...server,
+  projects: readMcpServerProjects(database, server.id),
+  failure: failure(server.id),
+});
+
+// One Project's view: every configured server, and whether this Project enabled it.
+export function readProjectMcpServers(
+  database: Database,
+  failure: Failures,
+  projectId: string,
+): McpProjectServer[] {
+  const enabled = new Map(
+    database
+      .select()
+      .from(projectMcpServer)
+      .where(eq(projectMcpServer.projectId, projectId))
+      .all()
+      .map((row) => [row.serverId, row.signInId] as const),
+  );
+
+  return readMcpServers(database).map((server) => ({
+    ...server,
+    enabled: enabled.has(server.id),
+    signInId: enabled.get(server.id) ?? null,
+    failure: failure(server.id),
+  }));
+}
+
+// What a Session's broker may reach: the servers its Project has enabled, with the sign-in that Project selected.
+export type EnabledMcpServer = McpServer & { signInId: string | null };
+
+export function readEnabledMcpServers(
+  database: Database,
+  projectId: string,
+): EnabledMcpServer[] {
+  return database
+    .select({ server: mcpServer, signInId: projectMcpServer.signInId })
+    .from(projectMcpServer)
+    .innerJoin(mcpServer, eq(mcpServer.id, projectMcpServer.serverId))
+    .where(eq(projectMcpServer.projectId, projectId))
+    .orderBy(asc(mcpServer.name))
+    .all()
+    .map(({ server, signInId }) => ({ ...serverOf(server), signInId }));
+}
+
+/*
+ * The one access check every brokered call makes: the server still exists and the calling Session's Project still
+ * has it enabled. It is read per call, so disabling or removing it blocks the next call at once (ADR-0065).
+ */
+export function readGrantedMcpServer(
+  database: Database,
+  projectId: string,
+  serverId: string,
+): EnabledMcpServer | undefined {
+  const row = database
+    .select({ server: mcpServer, signInId: projectMcpServer.signInId })
+    .from(mcpServer)
+    .innerJoin(
+      projectMcpServer,
+      and(
+        eq(projectMcpServer.serverId, mcpServer.id),
+        eq(projectMcpServer.projectId, projectId),
+      ),
+    )
+    .where(eq(mcpServer.id, serverId))
+    .get();
+
+  return row && { ...serverOf(row.server), signInId: row.signInId };
+}
+
+export type McpServerWrite = Pick<McpServer, 'kind' | 'name'> &
+  Partial<Pick<McpServer, 'url' | 'command' | 'args' | 'env'>>;
+
+export class AddMcpServerJob implements WriterJob {
+  public constructor(
+    private readonly id: string,
+    private readonly definition: McpServerWrite,
+  ) {}
+  public describe(): string {
+    return 'add an MCP server';
+  }
+  public commit(transaction: StorageTransaction): void {
+    transaction
+      .insert(mcpServer)
+      .values({ id: this.id, ...columnsOf(this.definition) })
+      .run();
+  }
+}
+
+const columnsOf = (
+  definition: McpServerWrite,
+): Pick<
+  ServerColumns,
+  'name' | 'kind' | 'url' | 'command' | 'args' | 'env'
+> => ({
+  name: definition.name,
+  kind: definition.kind,
+  url: definition.url ?? null,
+  command: definition.command ?? null,
+  args: definition.args ?? [],
+  env: definition.env ?? [],
+});
+
+/*
+ * A changed endpoint or command inherits no Project grant (ADR-0065): the rows go with the change, in one
+ * transaction, so no Session can call the new destination under the old grant.
+ */
+export class ChangeMcpServerJob implements WriterJob {
+  public constructor(
+    private readonly id: string,
+    private readonly definition: McpServerWrite,
+    private readonly dropsGrants: boolean,
+  ) {}
+  public describe(): string {
+    return 'change an MCP server';
+  }
+  public commit(transaction: StorageTransaction): void {
+    transaction
+      .update(mcpServer)
+      .set(columnsOf(this.definition))
+      .where(eq(mcpServer.id, this.id))
+      .run();
+
+    if (this.dropsGrants)
+      transaction
+        .delete(projectMcpServer)
+        .where(eq(projectMcpServer.serverId, this.id))
+        .run();
+  }
+}
+
+export class RemoveMcpServerJob implements WriterJob {
+  public constructor(private readonly id: string) {}
+  public describe(): string {
+    return 'remove an MCP server';
+  }
+  public commit(transaction: StorageTransaction): void {
+    transaction.delete(mcpServer).where(eq(mcpServer.id, this.id)).run();
+  }
+}
+
+export type ProjectServerKey = { projectId: string; serverId: string };
+
+export class EnableMcpServerJob implements WriterJob {
+  public constructor(
+    private readonly key: ProjectServerKey,
+    private readonly signInId: string | null,
+  ) {}
+  public describe(): string {
+    return 'enable an MCP server for a Project';
+  }
+  public commit(transaction: StorageTransaction): void {
+    const row = { ...this.key, signInId: this.signInId };
+    transaction
+      .insert(projectMcpServer)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [projectMcpServer.projectId, projectMcpServer.serverId],
+        set: { signInId: this.signInId },
+      })
+      .run();
+  }
+}
+
+export class DisableMcpServerJob implements WriterJob {
+  public constructor(private readonly key: ProjectServerKey) {}
+  public describe(): string {
+    return 'disable an MCP server for a Project';
+  }
+  public commit(transaction: StorageTransaction): void {
+    transaction
+      .delete(projectMcpServer)
+      .where(
+        and(
+          eq(projectMcpServer.projectId, this.key.projectId),
+          eq(projectMcpServer.serverId, this.key.serverId),
+        ),
+      )
+      .run();
+  }
+}
+
+export const writeMcpJob = (
+  writer: WriterActorRef,
+  job: WriterJob,
+): Promise<void> => writeDatabaseJobAndWaitForCommit(writer, job);

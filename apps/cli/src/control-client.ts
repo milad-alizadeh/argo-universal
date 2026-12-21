@@ -1,4 +1,9 @@
 import {
+  McpBrokerResult,
+  McpBrokerTools,
+  type McpBrokerCall,
+} from '@repo/contracts/mcp/broker';
+import {
   OperationExecution,
   OperationInputRow,
   OperationRow,
@@ -22,6 +27,9 @@ export type ControlClient = {
   instructions: () => Promise<PluginInstruction[]>;
   run: (request: RunRequest) => Promise<OperationRunResponse>;
   wait: (id: string, timeoutMs?: number) => Promise<OperationExecution>;
+  // What one managed MCP server's broker asks for (ADR-0065); the Session's own token proves which Project may.
+  mcpTools: (server: string) => Promise<McpBrokerTools>;
+  mcpCall: (request: McpBrokerCall) => Promise<McpBrokerResult>;
 };
 
 // What a control command reads and writes: standard output and the Server's control procedures.
@@ -73,6 +81,23 @@ const waitOperation = async (
   );
 };
 
+const readMcpTools = async (server: string): Promise<McpBrokerTools> =>
+  readControlResponse(
+    McpBrokerTools,
+    await (await connectControl()).mcp.tools.query({ server }),
+  );
+
+const callMcpTool = async (
+  request: McpBrokerCall,
+): Promise<McpBrokerResult> => {
+  const control = await connectControl(waitRequestTimeoutMs);
+
+  return readControlResponse(
+    McpBrokerResult,
+    await control.mcp.callTool.mutate(request),
+  );
+};
+
 // Finds the Server and reads the token only when a command first calls it, so a usage error needs no Server.
 export const createControlClient = (): ControlClient => ({
   list: listOperations,
@@ -80,4 +105,6 @@ export const createControlClient = (): ControlClient => ({
   instructions: readInstructions,
   run: runOperation,
   wait: waitOperation,
+  mcpTools: readMcpTools,
+  mcpCall: callMcpTool,
 });

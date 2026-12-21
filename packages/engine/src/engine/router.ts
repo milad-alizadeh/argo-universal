@@ -6,6 +6,7 @@ import { createConversationRouter } from '../conversation';
 import { createDevicesRouter } from '../devices';
 import { createFeedRouter } from '../feed';
 import { createServerLinkPreviewRouter } from '../link-preview';
+import { createMcpBrokerRouter } from '../mcp';
 import { createMediaRouter } from '../media';
 import { createNetworkRouter } from '../network-access';
 import { createNotificationsRouter } from '../notifications';
@@ -105,6 +106,7 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
     run: mergeRouters(createRunRouter(deps), operations.run),
     simulator: mergeRouters(createSimulatorRouter(deps), operations.simulator),
     shell: mergeRouters(createShellRouter(deps), operations.shell),
+    mcp: mergeRouters(createMcpBrokerRouter(deps), operations.mcp),
     notifications: mergeRouters(
       createNotificationsRouter(deps),
       operations.notifications,

@@ -5,6 +5,7 @@ import {
   type SessionProcessAccess,
   type UsageLimitsStorage,
 } from '../agents';
+import { ManagedMcpServers } from '../mcp';
 import {
   argoToolsGraceMs,
   SessionTokens,
@@ -13,28 +14,45 @@ import {
 import { readTodoList } from '../todo-list';
 import type { EngineInput, EngineContext } from './setup.machine';
 
-type AccessServices = Pick<EngineContext, 'acpResources' | 'sessionTokens'>;
+type AccessServices = Pick<
+  EngineContext,
+  'acpResources' | 'sessionTokens' | 'mcpServers'
+>;
 
 export function sessionAccessServices(
-  input: Pick<EngineInput, 'acp' | 'home' | 'cliEntry' | 'argoToolsGraceMs'>,
+  input: Pick<
+    EngineInput,
+    'acp' | 'home' | 'cliEntry' | 'argoToolsGraceMs' | 'mcpNetwork'
+  >,
   database: () => Database,
   write: UsageLimitsStorage['write'],
 ): AccessServices {
   const sessionTokens = tokensFor(input);
+  const mcpServers = new ManagedMcpServers(database, input.mcpNetwork ?? {});
 
   const sessionAccess =
-    input.acp?.sessionAccess ?? managedPolicy(input, sessionTokens, database);
+    input.acp?.sessionAccess ??
+    managedPolicy({ input, tokens: sessionTokens, database, mcpServers });
 
   return {
     sessionTokens,
+    mcpServers,
     acpResources: createAcpResources({
       ...input.acp,
       sessionAccess,
+      managedMcp: mcpServers.entries,
       runtimeDirectory: input.home,
       usageStorage: { database, write },
     }),
   };
 }
+
+type ManagedPolicy = {
+  input: Pick<EngineInput, 'home' | 'cliEntry'>;
+  tokens: SessionTokens;
+  database: () => Database;
+  mcpServers: ManagedMcpServers;
+};
 
 const tokensFor = (
   input: Pick<EngineInput, 'argoToolsGraceMs'>,
@@ -44,20 +62,39 @@ const tokensFor = (
     argoToolsGraceMs: input.argoToolsGraceMs ?? argoToolsGraceMs,
   });
 
-function managedPolicy(
-  input: Pick<EngineInput, 'home' | 'cliEntry'>,
-  tokens: SessionTokens,
-  database: () => Database,
-): NonNullable<NonNullable<EngineInput['acp']>['sessionAccess']> {
+/*
+ * Agent access governs Argo's own tools (ADR-0065), so a Session whose Project has an enabled managed MCP server
+ * still gets a private connection with it off: a broker proves its own Session with its own token, which a
+ * connection shared by several Sessions of the same Agent and Project cannot carry. Those Sessions give up
+ * connection sharing; `withoutArgoTools` keeps Argo's MCP server, CLI and token out of them.
+ */
+function managedPolicy({
+  input,
+  tokens,
+  database,
+  mcpServers,
+}: ManagedPolicy): NonNullable<
+  NonNullable<EngineInput['acp']>['sessionAccess']
+> {
   const launch = sessionLaunchPolicy(input.home, tokens, input.cliEntry);
 
-  // Both settings are read as the Session opens, so a change reaches the next Session.
+  // Every setting is read as the Session opens, so a change reaches the next Session.
   return (sessionId, projectId) => {
-    const access = readAgentAccess(database()).enabled
-      ? launch(sessionId, projectId)
-      : undefined;
+    const argoTools = readAgentAccess(database()).enabled;
 
-    return access && withTodoList(access, readTodoList(database()).enabled);
+    const brokers = mcpServers
+      .listForProject(projectId)
+      .some(({ enabled }) => enabled);
+
+    if (!argoTools && !brokers) return;
+
+    const access = launch(sessionId, projectId);
+
+    if (!access) return;
+
+    return argoTools
+      ? withTodoList(access, readTodoList(database()).enabled)
+      : withoutArgoTools(access);
   };
 }
 
@@ -67,4 +104,12 @@ const withTodoList = (
 ): SessionProcessAccess => ({
   ...access,
   environment: { ...access.environment, todoList },
+});
+
+const withoutArgoTools = ({
+  argoTools: _argoTools,
+  ...access
+}: SessionProcessAccess): SessionProcessAccess => ({
+  ...access,
+  argoAccess: false,
 });

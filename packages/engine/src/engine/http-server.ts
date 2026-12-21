@@ -5,6 +5,7 @@ import type { AppNavigation } from '../app-navigation';
 import type { ConversationsPort } from '../conversation';
 import type { DeviceAdmission } from '../devices/admit-device';
 import type { OpenChannels } from '../devices/open-channels';
+import type { ManagedMcpServers } from '../mcp';
 import type { LocalNetworkAccess } from '../network-access';
 import type { Notifications, NotificationOptions } from '../notifications';
 import {
@@ -47,6 +48,7 @@ export interface HttpServerOptions extends PluginServerOptions {
   home: string;
   userHome?: string;
   sessionTokens: SessionTokens;
+  mcpServers: ManagedMcpServers;
   registry: RegistryActor;
   createId: () => string;
   // What the Server calls the time; a test moves it to let a Pairing Ticket expire.

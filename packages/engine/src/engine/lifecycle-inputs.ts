@@ -191,9 +191,10 @@ export const cleanupInput = ({
   context,
   self,
 }: {
-  context: Pick<EngineContext, 'acpResources'>;
+  context: Pick<EngineContext, 'acpResources' | 'mcpServers'>;
   self: Pick<AnyActorRef, 'system'>;
 }): CloseAcpResourcesInput => ({
   resources: context.acpResources,
+  mcpServers: context.mcpServers,
   sessions: findMachineActor(self.system, openSessionsId, openSessionsMachine),
 });

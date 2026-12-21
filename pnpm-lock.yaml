@@ -1655,6 +1655,9 @@ importers:
       '@jridgewell/trace-mapping':
         specifier: 'catalog:'
         version: 0.3.31
+      '@modelcontextprotocol/sdk':
+        specifier: 'catalog:'
+        version: 1.32.2(supports-color@8.1.1)(zod@4.6.5)
       '@napi-rs/keyring':
         specifier: 'catalog:'
         version: 2.1.2
