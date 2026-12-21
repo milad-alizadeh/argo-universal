@@ -38,6 +38,11 @@ export const planTitle = 'Verify phone and desktop';
 
 export const todoStepsId = 'composer-todo-steps';
 
+export const todosRowId = 'composer-todos-row';
+
+// The chevron is no control of its own, so a story reaches it by id rather than by role.
+export const todosChevronId = 'composer-todos-chevron';
+
 export type PickerCatalog = {
   agent: AgentServer;
   models: SessionConfigSelectOption[];
