@@ -56,6 +56,8 @@ const changesName = {
 
 const trayId = 'composer-tray';
 
+const todosRowId = 'composer-todos-row';
+
 /*
  * Changes belongs to the tray, not to a surface of its own above it, whether or not there are Todos to ride. The
  * tray is the one place the Composer's foot puts what is not the field.
@@ -75,13 +77,21 @@ export const WithTodos = sitsInTheTray(true);
 
 export const WithoutTodos = sitsInTheTray(false);
 
-// With Todos there, Changes rides their row rather than taking one of its own.
+/*
+ * With Todos there, Changes rides their row rather than taking one of its own. It sits beside the Todos button
+ * rather than inside it: both are buttons, and a button holds no button.
+ */
 export const RidesTheTodosRow: Story = {
   play: async ({ canvas }) => {
     const changes = await canvas.findByRole('button', changesName);
     const todos = await canvas.findByRole('button', { name: 'Todos' });
 
-    await expect(todos).toContainElement(changes);
+    await expect(todos).not.toContainElement(changes);
+
+    const row = await canvas.findByTestId(todosRowId);
+
+    await expect(row).toContainElement(changes);
+    await expect(row).toContainElement(todos);
   },
 };
 

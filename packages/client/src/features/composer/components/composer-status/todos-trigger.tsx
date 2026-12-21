@@ -39,7 +39,30 @@ export function createTodosTrigger(props: TodosTriggerProps): JSX.Element {
 const todosRowClass =
   'group w-full min-h-composer-tray-row flex-row flex-nowrap items-center gap-1.5 pl-4 pr-3 rounded-t-2xl web:hover:bg-hover';
 
-const todosRowPress = (
+/*
+ * The row itself is no button: what rides it, such as the Changes entry, is a button of its own, and the web draws
+ * `role="button"` as a `<button>`, which may hold no button inside it. So the row is a plain frame with its press
+ * regions beside each other: the checklist and its words, then whatever rides the row, then the chevron.
+ */
+function TodosRow(props: TodosTriggerProps): JSX.Element {
+  return (
+    <View
+      testID="composer-todos-row"
+      className={cn(todosRowClass, props.disabled && 'opacity-35')}
+    >
+      <IconSizeContext value={{ size: 'sm', fixed: true }}>
+        <Pressable {...todosPress(props)}>
+          <TodosIcon />
+          <TodosRowWords {...props} />
+        </Pressable>
+        {props.trailing}
+        <TodosDisclosure {...props} />
+      </IconSizeContext>
+    </View>
+  );
+}
+
+const todosPress = (
   props: TodosTriggerProps,
 ): React.ComponentProps<typeof Pressable> => ({
   role: 'button',
@@ -47,18 +70,25 @@ const todosRowPress = (
   'aria-expanded': props.expanded,
   disabled: props.disabled,
   onPress: props.toggle,
-  className: cn(todosRowClass, props.disabled && 'opacity-35'),
+  className: 'min-w-0 flex-1 flex-row flex-nowrap items-center gap-1.5',
 });
 
-function TodosRow(props: TodosTriggerProps): JSX.Element {
+/*
+ * The chevron opens the steps as the row's words do. It carries no role of its own, so the screen reader hears the
+ * one Todos button and the web draws no second `<button>` on the row.
+ */
+function TodosDisclosure(props: TodosTriggerProps): JSX.Element {
   return (
-    <Pressable {...todosRowPress(props)}>
-      <IconSizeContext value={{ size: 'sm', fixed: true }}>
-        <TodosIcon />
-        <TodosRowWords {...props} />
-        {props.trailing}
-        <Chevron direction={props.expanded ? 'down' : 'up'} />
-      </IconSizeContext>
+    <Pressable
+      accessibilityElementsHidden
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+      hitSlop={6}
+      disabled={props.disabled}
+      onPress={props.toggle}
+      className="shrink-0"
+    >
+      <Chevron direction={props.expanded ? 'down' : 'up'} />
     </Pressable>
   );
 }
