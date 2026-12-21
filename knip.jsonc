@@ -1,7 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Vendored anti-slop keeps upstream's files whole, including the Effect rules Argo does not register.
-  "ignore": ["**/*.gen.*", "tooling/oxlint/anti-slop/**"],
+  // The two prototype folders are throwaway: their scripts are run by path and belong to no workspace.
+  "ignore": [
+    "**/*.gen.*",
+    "tooling/oxlint/anti-slop/**",
+    "tools/ios-prototype/**",
+    "tools/mobile-prototype/**"
+  ],
   // These aliases give the same value two domain names used by consumers.
   "ignoreIssues": {
     "packages/contracts/src/plugins/accounts.ts": ["duplicates"],

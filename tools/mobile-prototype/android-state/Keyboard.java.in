@@ -1,0 +1,68 @@
+package probe;
+
+// Private 393 x 760 dp window with a 24dp navigation inset and ADJUST_RESIZE.
+public final class Keyboard {
+  private boolean mKeyboardIsVisible;
+  private int mKeyboardHeight;
+  private final Rect mVisibleViewArea = new Rect();
+  private int ime;
+  private String event;
+  private static final int BAR = 24;
+  private static final class Rect {
+    int bottom, left;
+    int width() { return 393; }
+  }
+  private Keyboard getRootView() { return this; }
+  private void getWindowVisibleDisplayFrame(Rect rect) {
+    rect.bottom = 760 - BAR - ime;
+  }
+  private static class ViewGroup { static class LayoutParams {} }
+  private static class WindowManager {
+    static class LayoutParams extends ViewGroup.LayoutParams {
+      static final int SOFT_INPUT_ADJUST_NOTHING = 48;
+      int softInputMode = 16;
+    }
+  }
+  private ViewGroup.LayoutParams getLayoutParams() { return new WindowManager.LayoutParams(); }
+  private static class Assertions {
+    static void assertCondition(boolean ok) { if (!ok) throw new AssertionError(); }
+  }
+  private static class PixelUtil { static double toDIPFromPixel(int value) { return value; } }
+  private static class Insets { int bottom; Insets(int b) { bottom=b; } }
+  private static class ViewCompat {
+    static WindowInsetsCompat getRootWindowInsets(Keyboard view) { return new WindowInsetsCompat(view.ime); }
+  }
+  private static class WindowInsetsCompat {
+    private final int height;
+    WindowInsetsCompat(int value) { height=value; }
+    static class Type {
+      static int ime() { return 8; }
+      static int systemBars() { return 7; }
+    }
+    boolean isVisible(int type) { return type==Type.ime() && height>0; }
+    Insets getInsets(int type) { return new Insets(type==Type.ime()?height+BAR:BAR); }
+  }
+  private static class Arguments { static WritableMap createMap() { return new WritableMap(); } }
+  private static class WritableMap {
+    private final java.util.StringJoiner fields = new java.util.StringJoiner(",","{","}");
+    void putDouble(String k,double v) { fields.add("\""+k+"\":"+v); }
+    void putMap(String k,WritableMap v) { fields.add("\""+k+"\":"+v.fields); }
+    void putString(String k,String v) {
+      if (!"keyboard".equals(v)) throw new AssertionError();
+      fields.add("\""+k+"\":\"keyboard\"");
+    }
+  }
+  private void sendEvent(String name, WritableMap data) {
+    if (event!=null) throw new AssertionError();
+    event="[[\""+name+"\","+data.fields+"]]";
+    System.err.println("source ReactRootView "+event);
+  }
+  public String update(int height) {
+    if (height<0 || height>500) throw new IllegalArgumentException();
+    ime=height;
+    event=null;
+    checkForKeyboardEvents();
+    return event==null?"[]":event;
+  }
+  // INSERT_METHODS
+}

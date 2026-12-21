@@ -1,0 +1,32 @@
+package com.facebook.react
+
+import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.UiThreadUtil
+
+private object ReactNativeNewArchitectureFeatureFlags {
+    fun enableBridgelessArchitecture()=true
+}
+private class Legacy {
+    fun hasInstance()=false
+    val reactInstanceManager:Host?=null
+}
+private class Instance(activity:ReactActivity) {
+    val context=ReactApplicationContext(activity)
+    val module=DeviceEventManagerModule(context) { activity.invokeDefaultOnBackPressed() }
+    fun getNativeModule(type:Class<DeviceEventManagerModule>):DeviceEventManagerModule? =
+        module.takeIf { type.isInstance(it) }
+}
+private interface Host { fun onBackPressed():Boolean }
+private class ReactHostImpl(val reactInstance:Instance?):Host {
+  // HOST
+}
+class ReactDelegate(activity:ReactActivity) {
+    private val instance=Instance(activity)
+    private val reactHost:Host?=ReactHostImpl(instance)
+    private val reactNativeHost:Legacy?=null
+    val emissions get()=instance.context.emissions
+    fun takeBack()=instance.context.takeBack()
+    fun defaultBack()=instance.module.invokeDefaultBackPressHandler()
+  // DELEGATE
+}

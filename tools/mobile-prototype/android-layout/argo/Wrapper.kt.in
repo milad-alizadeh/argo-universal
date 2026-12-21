@@ -1,0 +1,16 @@
+package expo.modules
+import com.facebook.react.ReactActivity
+import com.facebook.react.ReactActivityDelegate
+private interface ReactActivityLifecycleListener { fun onBackPressed():Boolean }
+class ReactActivityDelegateWrapper(activity:ReactActivity, enabled:Boolean,
+    private val delegate:ReactActivityDelegate):ReactActivityDelegate(activity){
+    init { check(enabled) }
+    private val loadAppReady=java.util.concurrent.CompletableFuture.completedFuture(true)
+    private val java.util.concurrent.CompletableFuture<Boolean>.isCompleted get()=isDone
+    private val reactActivityLifecycleListeners=emptyList<ReactActivityLifecycleListener>()
+    override fun getLaunchOptions()=delegate.getLaunchOptions()
+    override fun backCount()=delegate.backCount()
+    override fun takeBack()=delegate.takeBack()
+    override fun defaultBack()=delegate.defaultBack()
+    // BACK
+}
