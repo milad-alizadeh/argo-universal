@@ -1,4 +1,3 @@
-import type { RequestError } from '@agentclientprotocol/sdk/unstable';
 import type { UsageLimit } from '@repo/contracts';
 import { z } from 'zod';
 import {
@@ -194,9 +193,12 @@ const RefusalData = z.object({
   rateLimit: z.unknown(),
 });
 
+// A failed ACP request's error, as far as its Usage limits go.
+export type RequestRefusal = { data?: unknown };
+
 // The Usage limits one failed request's error reports, if any.
 export const vendorRefusalUsageLimits = (
-  refusal: RequestError,
+  refusal: RequestRefusal,
   observedAt: Date,
   rejections: UsageLimitRejections,
 ): UsageLimit[] => {
