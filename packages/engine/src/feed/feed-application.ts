@@ -1,4 +1,5 @@
 import type { SessionUpdate } from '@repo/contracts';
+import { streamsPastTranscript } from './acp/message-identity';
 import { steppedActivityAt } from './activity-step';
 import {
   applyFeedChange,
@@ -62,6 +63,13 @@ const acceptedFeedApplication = (
 ): FeedApplication => ({
   state: {
     ...result.feed,
+    ...(event.change.type === 'upsert' && {
+      messageStreams: streamsPastTranscript(
+        context.messageStreams,
+        event.change.update,
+        { before: context.nextPosition, after: result.feed.nextPosition },
+      ),
+    }),
     activityAt: steppedActivityAt(context.activityAt, context.now()),
     changedRowIds: changedRowIds(context, changedRowId(event.change)),
     streamEvents: [...context.streamEvents, result.streamEvent],

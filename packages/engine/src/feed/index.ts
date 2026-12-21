@@ -107,3 +107,5 @@ export {
 export { VoiceMarkerStream } from './conversation-marker-stream';
 
 export { appendStoredNotice, queuedNoticeJob } from './stored-notice';
+
+export { isTranscriptRow } from './transcript-row';

@@ -27,6 +27,7 @@ import {
   isContextCleared,
   legacyContextClearedNotice,
 } from './session-restarted';
+import { isTranscriptRow } from './transcript-row';
 
 export type ConversationHistorySources = Pick<
   FeedDeps,
@@ -71,9 +72,6 @@ const isHistory = (row: SessionUpdate): row is HistoryRow =>
   row.sessionUpdate === 'compaction_update' ||
   isContextCleared(row) ||
   messageKinds.some((kind) => kind === row.sessionUpdate);
-
-const isTranscript = ({ sessionUpdate }: HistoryRow): boolean =>
-  sessionUpdate === 'person_transcript' || sessionUpdate === 'voice_transcript';
 
 const isHandOver = (row: HistoryRow): boolean =>
   row.sessionUpdate === 'prompt_message' &&
@@ -293,7 +291,7 @@ export function readConversationHistory(
   if (sinceHandOver) {
     const dialogue = rows
       .slice(rows.findLastIndex(isHandOver) + 1)
-      .filter(isTranscript);
+      .filter(isTranscriptRow);
 
     return historyBriefing(dialogue, room);
   }
@@ -332,7 +330,10 @@ function historyBriefing(rows: readonly HistoryRow[], room: number): string {
     clip(latest.line, Math.min(summaryCharacters, Math.floor(room / 2)));
 
   // The Agent's Compaction may never have seen the spoken dialogue.
-  const prior = toLines(rows.slice(0, latest?.index ?? 0).filter(isTranscript));
+  const prior = toLines(
+    rows.slice(0, latest?.index ?? 0).filter(isTranscriptRow),
+  );
+
   const messages = toLines(rows.slice((latest?.index ?? -1) + 1));
   const available = room - recentHeading.length - (summary?.length ?? 0) - 2;
   const recent = recentLines(messages, available);
