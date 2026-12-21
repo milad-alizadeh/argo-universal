@@ -121,21 +121,34 @@ export type McpReads = {
   failure: Failures;
 };
 
-export const withProjects = async (
+/*
+ * What every read of a server answers beside the server itself: the sign-ins it has, each saying whether Argo still
+ * holds a token for it, and the last failure Argo could confirm. Both reads below answer it, so it is said once.
+ */
+const signInsAndFailure = async (
   { database, secrets, failure }: McpReads,
+  server: McpServer,
+): Promise<Pick<McpServerRow, 'signIns' | 'failure'>> => ({
+  signIns: await connectedSignIns(secrets, readMcpSignIns(database, server.id)),
+  failure: failure(server.id),
+});
+
+export const withProjects = async (
+  reads: McpReads,
   server: McpServer,
 ): Promise<McpServerRow> => ({
   ...server,
-  signIns: await connectedSignIns(secrets, readMcpSignIns(database, server.id)),
-  projects: readMcpServerProjects(database, server.id),
-  failure: failure(server.id),
+  ...(await signInsAndFailure(reads, server)),
+  projects: readMcpServerProjects(reads.database, server.id),
 });
 
 // One Project's view: every configured server, and whether this Project enabled it.
 export function readProjectMcpServers(
-  { database, secrets, failure }: McpReads,
+  reads: McpReads,
   projectId: string,
 ): Promise<McpProjectServer[]> {
+  const { database } = reads;
+
   const enabled = new Map(
     database
       .select({
@@ -156,14 +169,10 @@ export function readProjectMcpServers(
 
       return {
         ...server,
-        signIns: await connectedSignIns(
-          secrets,
-          readMcpSignIns(database, server.id),
-        ),
+        ...(await signInsAndFailure(reads, server)),
         enabled: selection !== undefined,
         signInId: selection?.signInId ?? null,
         signInLabel: selection?.signInLabel ?? null,
-        failure: failure(server.id),
       };
     }),
   );

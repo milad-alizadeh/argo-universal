@@ -79,8 +79,9 @@ export type McpProjectServer = z.infer<typeof McpProjectServer>;
 
 /*
  * What the person types to add or change a server. It is looser than the server itself on purpose: a change names
- * the fields it changes, and `mcp.update` lays them over what is there. `checked` in `operations/mcp-servers.ts` is
- * the one place that reads such a definition and answers a server of one kind or refuses in the person's words.
+ * the fields it changes, and `mcp.update` lays them over what is there. `requireServerDefinition` in
+ * `operations/mcp-servers.ts` is the one place that reads such a definition and answers a server of one kind, or
+ * refuses in the person's words.
  */
 const ServerDefinition = z.strictObject({
   name: mcpServerColumns.shape.name,

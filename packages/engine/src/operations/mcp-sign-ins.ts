@@ -117,7 +117,7 @@ function revocationOperations({
     'mcp.removeSignIn': async ({ serverId, signInId, replacements }) => {
       requireMcpSignIn(database, serverId, signInId);
 
-      const moves = replacing(
+      const moves = requireReplacements(
         { database, mcpServers },
         { serverId, signInId },
         replacements,
@@ -142,7 +142,7 @@ type Removal = { serverId: string; signInId: string };
  * Every affected Project, with the replacement it named. A Project left unnamed is refused by name, and so is a
  * replacement that is not this server's, is the sign-in that is going, or belongs to a Project that is not using it.
  */
-function replacing(
+function requireReplacements(
   { database, mcpServers }: Pick<OperationsDeps, 'database' | 'mcpServers'>,
   { serverId, signInId }: Removal,
   replacements: readonly SignInReplacement[],

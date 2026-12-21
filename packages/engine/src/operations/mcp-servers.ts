@@ -58,7 +58,7 @@ function serverOperations({
     'mcp.list': () => mcpServers.list(),
     'mcp.add': async (definition) => {
       const id = randomUUID();
-      const added = checked(definition);
+      const added = requireServerDefinition(definition);
       requireFreeName(readMcpServers(database), added.name, id);
 
       await writeMcpJob(databaseWriter, new AddMcpServerJob(id, added));
@@ -71,7 +71,10 @@ function serverOperations({
      */
     'mcp.update': async ({ id, ...change }) => {
       const existing = requireMcpServer(database, id);
-      const definition = checked({ ...definitionOf(existing), ...change });
+      const definition = requireServerDefinition({
+        ...definitionOf(existing),
+        ...change,
+      });
       requireFreeName(readMcpServers(database), definition.name, id);
 
       const replaced = reachedElsewhere(existing, definition);
@@ -193,7 +196,9 @@ function requireNothingToSelect(database: Database, server: McpServer): void {
  * take its name (ADR-0065), an HTTPS server needs an endpoint to broker, and a local command needs the command to
  * run; each refusal is in the person's words rather than a schema's.
  */
-function checked(definition: McpServerDefinition): McpServerWrite {
+function requireServerDefinition(
+  definition: McpServerDefinition,
+): McpServerWrite {
   const { name, kind } = definition;
 
   if (isArgoMcpServer(name))

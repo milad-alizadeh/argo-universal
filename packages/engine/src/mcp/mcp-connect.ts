@@ -68,7 +68,7 @@ export async function connectMcpServer(
     }),
   );
 
-  return keeping(deps, request, {
+  return keepSignIn(deps, request, {
     token,
     identity: await verifiedIdentity(fetch, metadata, token.access),
   });
@@ -119,7 +119,7 @@ async function authorized({
 type Authorization = { token: KeptToken; identity: string | null };
 
 // What the authorization became: the sign-in it belongs to, holding the tokens Argo now keeps for it.
-async function keeping(
+async function keepSignIn(
   deps: McpConnectDeps,
   request: McpConnectRequest,
   { token, identity }: Authorization,
@@ -216,7 +216,7 @@ function signInFor(
   if (signInId !== undefined) {
     const asked = requireMcpSignIn(database, serverId, signInId);
 
-    if (identity !== null) return named(asked, { identity, same });
+    if (identity !== null) return requireOwnAccount(asked, { identity, same });
   }
 
   return same
@@ -243,7 +243,10 @@ type Verified = { identity: string | null; same: McpSignIn | undefined };
  * records, or this account is already a sign-in of its own. Either way Argo refuses rather than giving one identity two
  * sign-ins, or one sign-in two identities.
  */
-const named = (signIn: McpSignIn, { identity, same }: Verified): KeptSignIn => {
+const requireOwnAccount = (
+  signIn: McpSignIn,
+  { identity, same }: Verified,
+): KeptSignIn => {
   const otherAccount =
     identity !== null &&
     signIn.identity !== null &&
