@@ -219,6 +219,7 @@ function signInFor(
   const same = identityHeldBy(database, serverId, identity);
 
   if (signInId !== undefined) {
+    // The sign-in they named is this server's, whether or not it is the one this authorization becomes.
     const asked = requireMcpSignIn(database, serverId, signInId);
 
     if (identity !== null) return requireOwnAccount(asked, { identity, same });
