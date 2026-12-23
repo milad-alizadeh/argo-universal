@@ -128,7 +128,7 @@ A pasted token needs no hosting or OAuth app. Whoever runs OAuth needs a client 
 
 [Paper options L2 and S2](https://app.paper.design/file/01M5FNKVE7NQX0KXYWG8SKAVBW/p-10-0)
 
-[ADR-0065](../adr/0065-argo-brokers-mcp-servers-and-projects-choose-sign-ins.md) records the architectural decisions.
+[ADR-0065](../adr/0065-argo-brokers-mcp-servers-and-projects-switch-them-on.md) records the architectural decisions.
 
 ## Settings behavior
 
