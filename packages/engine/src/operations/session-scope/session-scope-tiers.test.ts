@@ -85,6 +85,11 @@ it.each([
       intervalSeconds: 60,
       prompt: [{ type: 'text', text: 'Check the build' }],
     }),
+    operation('session.editSchedule', {
+      sessionId,
+      id: 'check',
+      intervalSeconds: 900,
+    }),
     ...['pause', 'resume', 'delete'].map((action) =>
       operation('session.manageSchedule', { sessionId, id: 'check', action }),
     ),

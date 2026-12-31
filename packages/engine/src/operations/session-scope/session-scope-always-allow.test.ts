@@ -23,6 +23,19 @@ const scheduleIn = (sessionId: string): ScopedOperation =>
 
 const scheduleForeign = scheduleIn('foreign');
 
+const pauseForeign = operation('session.manageSchedule', {
+  sessionId: 'foreign',
+  id: 'check',
+  action: 'pause',
+});
+
+const editForeign = operation('session.editSchedule', {
+  sessionId: 'foreign',
+  id: 'check',
+  prompt: [{ type: 'text', text: 'Do something else' }],
+  intervalSeconds: 900,
+});
+
 const granted: GrantKey = {
   projectId: 'p1',
   operationId: 'session.schedulePrompt',
@@ -129,6 +142,26 @@ it('still asks for the same Operation into another target Project', async () => 
     (await asking({ scope, consent: 'once', call: scheduleIn('far') })).cards,
   ).toHaveLength(1);
 });
+
+it.each([
+  { held: pauseForeign, other: editForeign, title: 'Edit Schedule' },
+  { held: editForeign, other: pauseForeign, title: 'Manage Schedule' },
+])(
+  'still asks for $title when only the other Schedule change is always allowed',
+  async ({ held, other, title }) => {
+    const scope = newScope();
+    await asking({ scope, consent: 'always', call: held });
+
+    expect(await asking({ scope, consent: 'once', call: other })).toEqual({
+      cards: [expect.objectContaining({ title, alwaysAllow: true })],
+      outcome: runs,
+    });
+    expect(await asking({ scope, consent: 'once', call: held })).toEqual({
+      cards: [],
+      outcome: runs,
+    });
+  },
+);
 
 it('does not let a Session whose chain starts in another Project use the grant', async () => {
   const scope = await grantedScope();

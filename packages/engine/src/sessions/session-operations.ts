@@ -48,6 +48,7 @@ export type SessionOperationImplementations = {
 type ScheduleId =
   | 'session.schedulePrompt'
   | 'session.listSchedules'
+  | 'session.editSchedule'
   | 'session.manageSchedule';
 
 type ActId = Exclude<SessionOperationId, keyof typeof readerOperations>;
@@ -64,6 +65,8 @@ export const sessionOperationImplementations = (
 ): SessionOperationImplementations => ({
   'session.schedulePrompt': (input) => schedules.create(input),
   'session.manageSchedule': (input) => schedules.manage(input),
+  'session.editSchedule': (input) =>
+    schedules.manage({ ...input, action: 'edit' }),
   'session.listSchedules': async ({ sessionId }) => schedules.list(sessionId),
   ...actImplementations(sources),
   ...feedReads(sources),

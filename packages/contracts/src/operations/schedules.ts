@@ -51,35 +51,32 @@ const scheduleInput = schedulePrompt
 const manageInput = scheduleTarget
   .extend({
     id: z.string(),
-    action: z.enum(['pause', 'resume', 'delete', 'setEnd', 'edit']),
-    // What `edit` changes; a field left out keeps its saved value.
-    prompt: schedulePrompt.shape.prompt
-      .refine(hasContent, 'Enter a Prompt')
-      .describe('New Prompt, for edit')
-      .optional(),
-    intervalSeconds: intervalSeconds
-      .describe('New Interval cadence in seconds, for edit. Counts from now.')
-      .optional(),
-    onceAt: time
-      .describe('New one-time delivery in Unix milliseconds, for edit')
-      .optional(),
-    endsAt: time
-      .describe('New Interval end in Unix milliseconds, for setEnd or edit')
-      .optional(),
+    action: z.enum(['pause', 'resume', 'delete', 'setEnd']),
+    endsAt: time.describe('New Interval end in Unix milliseconds').optional(),
   })
   .refine(
-    ({ action, endsAt }) =>
-      action === 'edit' || (action === 'setEnd') === (endsAt !== undefined),
+    ({ action, endsAt }) => (action === 'setEnd') === (endsAt !== undefined),
     'Provide endsAt when changing the end time',
-  )
+  );
+
+// A field left out keeps its saved value.
+const editInput = scheduleTarget
+  .extend({
+    id: z.string(),
+    prompt: schedulePrompt.shape.prompt
+      .refine(hasContent, 'Enter a Prompt')
+      .describe('New Prompt')
+      .optional(),
+    intervalSeconds: intervalSeconds
+      .describe('New Interval cadence in seconds. Counts from now.')
+      .optional(),
+    onceAt: time
+      .describe('New one-time delivery in Unix milliseconds')
+      .optional(),
+    endsAt: time.describe('New Interval end in Unix milliseconds').optional(),
+  })
   .refine(
-    ({ action, prompt, intervalSeconds, onceAt }) =>
-      action === 'edit' || (prompt ?? intervalSeconds ?? onceAt) === undefined,
-    'Change a Prompt, interval or date only with edit',
-  )
-  .refine(
-    ({ action, prompt, intervalSeconds, onceAt, endsAt }) =>
-      action !== 'edit' ||
+    ({ prompt, intervalSeconds, onceAt, endsAt }) =>
       (prompt ?? intervalSeconds ?? onceAt ?? endsAt) !== undefined,
     'Provide what to change',
   )
@@ -113,7 +110,7 @@ export const scheduleOperations = {
     label: 'Schedule Prompt',
     icon: 'message',
     description:
-      'Schedule a follow-up in a Session. Use onceAt for Once or intervalSeconds for Interval. Ask which Session or Project to use when the destination is unclear. Confirm the saved Prompt, Session and next occurrence after saving.',
+      'Schedule a follow-up in an existing Session. Use onceAt for Once or intervalSeconds for Interval. Ask which Session or Project to use when the destination is unclear. Confirm the saved Prompt, Session and next occurrence after saving.',
     params: scheduleInput,
     result: schedule,
     tier: 'act',
@@ -126,24 +123,38 @@ export const scheduleOperations = {
     label: 'List Schedules',
     icon: 'checklist',
     description:
-      "List Schedules. Includes a Session's task Schedules and ones made in the Session, with last delivery and skip times.",
+      "List a Session's Schedules. Includes task Schedules and ones made in the Session, with last delivery and skip times.",
     params: scheduleTarget,
     result: z.array(schedule),
     tier: 'read',
     policy: 'allow',
     keywords: ['schedule'],
   },
+  // Its own Operation, so an Always allow for managing a Schedule never covers rewriting it (ADR-0044).
+  'session.editSchedule': {
+    id: 'session.editSchedule',
+    label: 'Edit Schedule',
+    icon: 'edit',
+    description:
+      'Edit a Schedule in place. It keeps its id, pause state and history: send only what changes. Never pause or delete a Schedule and make another to change it. Edit a task Schedule with project.scheduleEdit.',
+    params: editInput,
+    result: z.strictObject({}),
+    tier: 'act',
+    policy: askOutsideProject,
+    alwaysAllowable: true,
+    keywords: ['schedule', 'update', 'interval'],
+  },
   'session.manageSchedule': {
     id: 'session.manageSchedule',
     label: 'Manage Schedule',
     icon: 'checklist',
     description:
-      'Edit or manage a Schedule. Edit changes it in place and keeps its id, pause state and history: send only what changes, among prompt, intervalSeconds or onceAt, and endsAt. Never pause or delete a Schedule and make another to change it. Edit a task Schedule with project.scheduleEdit.',
+      "Manage a Session's Schedule. Pause, resume, delete or change its end time. Change its Prompt or cadence with session.editSchedule.",
     params: manageInput,
     result: z.strictObject({}),
     tier: 'act',
     policy: askOutsideProject,
     alwaysAllowable: true,
-    keywords: ['schedule', 'edit', 'update', 'interval'],
+    keywords: ['schedule'],
   },
 } as const satisfies Record<string, OperationDefinition>;

@@ -29,9 +29,14 @@ export type ScheduleRow = typeof table.$inferSelect;
 
 type Definitions = typeof operations;
 
-export type ManageSchedule = z.output<
-  Definitions['session.manageSchedule']['params']
+export type EditSchedule = z.output<
+  Definitions['session.editSchedule']['params']
 >;
+
+// Every change to a saved Schedule goes through one write, whichever Operation asked for it.
+export type ScheduleChange =
+  | z.output<Definitions['session.manageSchedule']['params']>
+  | (EditSchedule & { action: 'edit' });
 
 export type Schedule = z.output<
   Definitions['session.schedulePrompt']['result']
@@ -236,7 +241,7 @@ export class ScheduleStore {
       sessionId ? announceScheduleWrite(sessionId, edited) : edited,
     );
   }
-  public async change(input: ManageSchedule): Promise<void> {
+  public async change(input: ScheduleChange): Promise<void> {
     const { sessionId, id, action } = input;
     const target = and(eq(table.sessionId, sessionId), eq(table.id, id));
     const row = this.sources.database.select().from(table).where(target).get();

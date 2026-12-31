@@ -422,6 +422,18 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      editSchedule: authenticatedAppProcedure
+        .input(operations['session.editSchedule'].params)
+        .output(operations['session.editSchedule'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'session.editSchedule',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       manageSchedule: authenticatedAppProcedure
         .input(operations['session.manageSchedule'].params)
         .output(operations['session.manageSchedule'].result)

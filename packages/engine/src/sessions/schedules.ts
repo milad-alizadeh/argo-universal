@@ -8,7 +8,7 @@ import { announceOnly } from './schedule-record';
 import { recordScheduleSkip } from './schedule-skip';
 import {
   ScheduleStore,
-  type ManageSchedule,
+  type ScheduleChange,
   promptOf,
   type NewSchedule,
   type Schedule,
@@ -111,7 +111,7 @@ export class Schedules {
 
     return saved;
   }
-  public async manage(input: ManageSchedule): Promise<Record<string, never>> {
+  public async manage(input: ScheduleChange): Promise<Record<string, never>> {
     await this.store.change(input);
     this.timers.refresh(input.id);
 

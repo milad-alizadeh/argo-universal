@@ -19,8 +19,8 @@ type CreateSchedule = Omit<
 >;
 
 type ScheduleChanges = Omit<
-  z.input<(typeof operations)['session.manageSchedule']['params']>,
-  'sessionId' | 'id' | 'action'
+  z.input<(typeof operations)['session.editSchedule']['params']>,
+  'sessionId' | 'id'
 >;
 
 export interface ScheduleControls {
@@ -72,46 +72,66 @@ export function useSchedules(
   return { items: query.data ?? noSchedules, canCreate, ...change };
 }
 
-// A change reaches the list through the Server's push; marking the list stale also covers a push missed while the subscription was down.
 function useChangeSchedule(
   sessionId: string,
 ): Omit<ScheduleControls, 'items' | 'canCreate'> {
   const session = useTRPC().session;
-  const queryClient = useQueryClient();
-
-  const changed = {
-    onSuccess: (): Promise<void> =>
-      queryClient.invalidateQueries({
-        queryKey: session.listSchedules.queryKey({ sessionId }),
-      }),
-  };
+  const onSuccess = useListChanged(sessionId);
+  const { saving, ...forms } = useSaveSchedule(sessionId);
 
   // Taken apart so the controls stay the same between renders: a mutation's result is a new object each time, while `mutate` and `mutateAsync` are not.
-  const manage = useMutation(session.manageSchedule.mutationOptions(changed));
+  const { mutate, mutateAsync, isPending, variables, error } = useMutation(
+    session.manageSchedule.mutationOptions({ onSuccess }),
+  );
 
-  const create = useMutation(session.schedulePrompt.mutationOptions(changed));
-
-  // The form that sent an edit shows its error itself.
-  const inForm = ['edit', 'setEnd'].includes(manage.variables?.action ?? '');
-
-  useErrorToast(scheduleError(inForm ? null : manage.error));
-
-  const { mutate, mutateAsync } = manage;
-  const { mutateAsync: createAsync } = create;
+  // The form that sent a new end shows its error itself.
+  useErrorToast(scheduleError(variables?.action === 'setEnd' ? null : error));
 
   return {
-    disabled: manage.isPending || create.isPending,
-    create: async (input) => {
-      await createAsync({ ...input, sessionId });
-    },
-    edit: async (id, changes) => {
-      await mutateAsync({ ...changes, sessionId, id, action: 'edit' });
-    },
+    ...forms,
+    disabled: isPending || saving,
     setEnd: async (id, endsAt) => {
       await mutateAsync({ sessionId, id, action: 'setEnd', endsAt });
     },
     manage: (id, action): void => mutate({ sessionId, id, action }),
   };
+}
+
+// What the Schedule form sends; it shows a failure itself.
+function useSaveSchedule(
+  sessionId: string,
+): Pick<ScheduleControls, 'create' | 'edit'> & { saving: boolean } {
+  const session = useTRPC().session;
+  const onSuccess = useListChanged(sessionId);
+
+  const { mutateAsync: create, isPending: creating } = useMutation(
+    session.schedulePrompt.mutationOptions({ onSuccess }),
+  );
+
+  const { mutateAsync: edit, isPending: editing } = useMutation(
+    session.editSchedule.mutationOptions({ onSuccess }),
+  );
+
+  return {
+    saving: creating || editing,
+    create: async (input) => {
+      await create({ ...input, sessionId });
+    },
+    edit: async (id, changes) => {
+      await edit({ ...changes, sessionId, id });
+    },
+  };
+}
+
+// A change reaches the list through the Server's push; marking the list stale also covers a push missed while the subscription was down.
+function useListChanged(sessionId: string): () => Promise<void> {
+  const session = useTRPC().session;
+  const queryClient = useQueryClient();
+
+  return () =>
+    queryClient.invalidateQueries({
+      queryKey: session.listSchedules.queryKey({ sessionId }),
+    });
 }
 
 const scheduleError = (
