@@ -115,20 +115,25 @@ type Split = Transcripts & {
 const storeFolder = (split: Split, accountId: string): string =>
   join(accountStore(split.home, split.agent, accountId), split.folder);
 
+// The folders in `folder`, skipping the files beside them, such as the split record in the stores.
+const foldersIn = async (folder: string): Promise<string[]> =>
+  (await orMissing(readdir(folder, { withFileTypes: true }), []))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
 const accountDirectories = async (
   home: string,
   agent: string,
 ): Promise<AccountDirectory[]> => {
   const root = homesRoot(home, agent);
-  const entries = await orMissing(readdir(root, { withFileTypes: true }), []);
 
-  const directories = entries.filter(
-    (entry) => entry.isDirectory() && entry.name !== storesFolder,
+  const directories = (await foldersIn(root)).filter(
+    (name) => name !== storesFolder,
   );
 
   return Promise.all(
-    directories.map(async (entry) => {
-      const path = join(root, entry.name);
+    directories.map(async (name) => {
+      const path = join(root, name);
 
       return { path, accountId: await accountIdOf(agent, path) };
     }),
@@ -143,17 +148,16 @@ const copyFolder = async (
 ): Promise<void> => {
   if (!(await entryOf(folder))?.isDirectory()) return;
 
-  for (const entry of await readdir(folder, { withFileTypes: true }))
-    if (entry.isDirectory())
-      await copyProject(
-        {
-          project: join(folder, entry.name),
-          stores: (owner) => storeFolder(split, owner),
-          fallback: accountId,
-          transcripts: split,
-        },
-        entry.name,
-      );
+  for (const project of await foldersIn(folder))
+    await copyProject(
+      {
+        project: join(folder, project),
+        stores: (owner) => storeFolder(split, owner),
+        fallback: accountId,
+        transcripts: split,
+      },
+      project,
+    );
 };
 
 const copyOwnFolder = (
@@ -284,9 +288,6 @@ export async function splitSharedTranscripts(
   await writeRecord(record, await relinkAll(split, directories));
 }
 
-const listed = (folder: string): Promise<string[]> =>
-  orMissing(readdir(folder), []);
-
 // The account whose store holds a transcript: a Session made before Sessions kept their account.
 const transcriptAccount = async (
   home: string,
@@ -295,8 +296,8 @@ const transcriptAccount = async (
 ): Promise<string | undefined> => {
   const stores = join(homesRoot(home, agent), storesFolder);
 
-  for (const accountId of await listed(stores))
-    for (const project of await listed(join(stores, accountId, folder)))
+  for (const accountId of await foldersIn(stores))
+    for (const project of await foldersIn(join(stores, accountId, folder)))
       if (
         await entryOf(
           join(stores, accountId, folder, project, `${transcript}.jsonl`),
