@@ -1,4 +1,3 @@
-import type { ProjectSchedule } from '@repo/contracts/operations';
 import { Button } from '@repo/kit/primitives/actions/button';
 import {
   DialogCancel,
@@ -8,18 +7,18 @@ import {
 import type { ReactElement } from 'react';
 
 export function ScheduleDeleteView({
-  schedule,
+  name,
   saving,
   onDelete,
 }: {
-  schedule: ProjectSchedule;
+  name: string;
   saving: boolean;
   onDelete: () => void;
 }): ReactElement {
   return (
     <DialogForm
       title="Delete Schedule"
-      description={`Delete “${schedule.name}”? Its Session stays available in Sessions.`}
+      description={`Delete “${name}”? Its Session stays available in Sessions.`}
       dismissible={!saving}
       showClose={!saving}
       footer={

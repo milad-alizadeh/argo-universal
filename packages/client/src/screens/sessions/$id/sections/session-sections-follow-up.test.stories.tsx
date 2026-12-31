@@ -79,28 +79,164 @@ export const SchedulesAnInterval = {
   },
 } satisfies Story;
 
-export const EditsAnIntervalEnd = {
+const savedPrompt = 'Check open pull requests';
+
+type Canvas = Pick<ReturnType<typeof within>, 'findByRole'>;
+
+type Press = { click: (element: Element) => Promise<void> };
+
+// Presses one of a Schedule's icons and returns the dialog it opens.
+async function openFromRow(
+  canvas: Canvas,
+  userEvent: Press,
+  [action, title]: [action: string, title: string],
+): Promise<ReturnType<typeof within>> {
+  const row = await canvas.findByRole('group', { name: savedPrompt });
+  await userEvent.click(within(row).getByRole('button', { name: action }));
+
+  return within(await screen.findByRole('dialog', { name: title }));
+}
+
+async function saveForm(
+  form: ReturnType<typeof within>,
+  userEvent: Press,
+): Promise<void> {
+  const save = form.getByRole('button', { name: 'Save' });
+  await settleOverlays(save);
+  await userEvent.click(save);
+}
+
+const editSchedule = 'Edit Schedule';
+
+export const EditsAnIntervalInPlace = {
   ...SchedulesInspector,
   beforeEach: (): Promise<void> => settleLayout('wide'),
   play: async ({ args, canvas, userEvent }): Promise<void> => {
-    const row = await canvas.findByRole('group', {
-      name: 'Check open pull requests',
+    const form = await openFromRow(canvas, userEvent, [
+      editSchedule,
+      editSchedule,
+    ]);
+
+    await expect(form.getByRole('textbox', { name: 'Prompt' })).toHaveValue(
+      savedPrompt,
+    );
+    const minutes = form.getByRole('textbox', { name: 'Every (minutes)' });
+    await expect(minutes).toHaveValue('5');
+    await expect(form.getByLabelText('Ends at')).not.toHaveValue('');
+
+    await fireEvent.change(minutes, { target: { value: '15' } });
+    await saveForm(form, userEvent);
+
+    const controls = args.content?.schedules;
+    await expect(controls?.edit).toHaveBeenCalledTimes(1);
+    await expect(controls?.edit).toHaveBeenCalledWith('build', {
+      intervalSeconds: 900,
     });
+    await expect(controls?.create).not.toHaveBeenCalled();
+    await expect(controls?.manage).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  },
+} satisfies Story;
 
-    const edit = within(row).getByRole('button', { name: 'Edit end' });
-    await userEvent.click(edit);
+export const EditsThePromptAndEnd = {
+  ...SchedulesInspector,
+  beforeEach: (): Promise<void> => settleLayout('wide'),
+  play: async ({ args, canvas, userEvent }): Promise<void> => {
+    const form = await openFromRow(canvas, userEvent, [
+      editSchedule,
+      editSchedule,
+    ]);
 
-    const form = within(
-      await screen.findByRole('dialog', { name: 'Edit Schedule end' }),
+    const local = '2099-06-04T13:00';
+    const prompt = form.getByRole('textbox', { name: 'Prompt' });
+    await fireEvent.change(prompt, { target: { value: ' ' } });
+    await fireEvent.change(form.getByLabelText('Ends at'), {
+      target: { value: local },
+    });
+    await saveForm(form, userEvent);
+    await expect(await form.findByRole('alert')).toHaveTextContent(
+      'Enter a Prompt',
     );
 
+    const text = 'Check the build';
+    await fireEvent.change(prompt, { target: { value: text } });
+    await saveForm(form, userEvent);
+    await expect(args.content?.schedules?.edit).toHaveBeenCalledWith('build', {
+      prompt: [{ type: 'text', text }],
+      endsAt: new Date(local).getTime(),
+    });
+  },
+} satisfies Story;
+
+export const DeletesAfterConfirmation = {
+  ...SchedulesInspector,
+  beforeEach: (): Promise<void> => settleLayout('wide'),
+  play: async ({ args, canvas, userEvent }): Promise<void> => {
+    const deleteSchedule = 'Delete Schedule';
+
+    const dialog = await openFromRow(canvas, userEvent, [
+      deleteSchedule,
+      deleteSchedule,
+    ]);
+
+    const manage = args.content?.schedules?.manage;
+    await expect(manage).not.toHaveBeenCalled();
+    const confirm = dialog.getByRole('button', { name: deleteSchedule });
+    await settleOverlays(confirm);
+    await userEvent.click(confirm);
+    await expect(manage).toHaveBeenCalledWith('build', 'delete');
+  },
+} satisfies Story;
+
+export const PausesAndResumes = {
+  ...SchedulesInspector,
+  beforeEach: (): Promise<void> => settleLayout('wide'),
+  play: async ({ args, canvas, userEvent }): Promise<void> => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Pause Schedule' }),
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Resume Schedule' }),
+    );
+
+    const manage = args.content?.schedules?.manage;
+    await expect(manage).toHaveBeenCalledWith('build', 'pause');
+    await expect(manage).toHaveBeenCalledWith('nightly', 'resume');
+  },
+} satisfies Story;
+
+const saved = Schedules.args?.content?.schedules;
+
+if (!saved) throw new Error('The Schedules story needs saved Schedules');
+
+const taskSchedules = saved.items.map((item) => ({ ...item, listed: true }));
+
+// A task Schedule belongs to Scheduled, so its Session changes only its end time.
+export const EditsATaskScheduleEnd = {
+  ...SchedulesInspector,
+  args: {
+    content: {
+      ...sections.args.content,
+      schedules: { ...saved, items: taskSchedules },
+    },
+  },
+  beforeEach: (): Promise<void> => settleLayout('wide'),
+  play: async ({ args, canvas, userEvent }): Promise<void> => {
+    const form = await openFromRow(canvas, userEvent, [
+      editSchedule,
+      'Edit Schedule end',
+    ]);
+
+    await expect(
+      form.queryByRole('textbox', { name: 'Prompt' }),
+    ).not.toBeInTheDocument();
     const local = '2099-06-04T13:00';
     await fireEvent.change(form.getByLabelText('Ends at'), {
       target: { value: local },
     });
-    const save = form.getByRole('button', { name: 'Save' });
-    await settleOverlays(save);
-    await userEvent.click(save);
+    await saveForm(form, userEvent);
     await expect(args.content?.schedules?.setEnd).toHaveBeenCalledWith(
       'build',
       new Date(local).getTime(),

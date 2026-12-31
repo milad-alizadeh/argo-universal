@@ -1,5 +1,5 @@
 import { sessionSchedule as table } from '@repo/db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { WriterJob } from '../storage';
 import { announceScheduleWrite } from './schedule-skip';
 import type { ScheduleRow } from './schedule-store';
@@ -9,13 +9,27 @@ type OccurrenceRecord = Partial<
 >;
 
 export const recordWrite = (
-  { id, sessionId }: Pick<ScheduleRow, 'id' | 'sessionId'>,
-  record: OccurrenceRecord,
+  {
+    id,
+    sessionId,
+    nextAt: due,
+  }: Pick<ScheduleRow, 'id' | 'sessionId' | 'nextAt'>,
+  { nextAt, ...record }: OccurrenceRecord,
 ): WriterJob =>
   announceScheduleWrite(sessionId, {
     describe: () => 'Record scheduled Prompt',
     commit: (tx) => {
-      tx.update(table).set(record).where(eq(table.id, id)).run();
+      const row = eq(table.id, id);
+
+      // An edit saved while this occurrence was being sent already set the next one.
+      if (nextAt !== undefined)
+        tx.update(table)
+          .set({ nextAt })
+          .where(and(row, eq(table.nextAt, due)))
+          .run();
+
+      if (Object.keys(record).length)
+        tx.update(table).set(record).where(row).run();
     },
   });
 
