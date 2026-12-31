@@ -1,7 +1,8 @@
-import type { ShellTerminal } from '@repo/contracts';
+import type { ShellTerminal, TerminalRunCommandResult } from '@repo/contracts';
 import type { RunLifecycle } from './run-lifecycle';
 import type { RunCheckout } from './runs-input';
 import type { ShellTerminals } from './shell-terminals';
+import type { TerminalCommands } from './terminal-commands';
 import type { TerminalSessions } from './terminal-sessions';
 
 type ArchivedSessions = {
@@ -9,15 +10,41 @@ type ArchivedSessions = {
   checkout?: RunCheckout;
 };
 
+// What a Terminal's lifetime is driven through: its Checkout's Sessions, its shells and the commands typed into them.
+export type TerminalParts = {
+  shells: ShellTerminals;
+  sessions: TerminalSessions;
+  commands: TerminalCommands;
+};
+
 export class TerminalLifecycle {
+  private readonly shells: ShellTerminals;
+  private readonly sessions: TerminalSessions;
+  private readonly commands: TerminalCommands;
+
   public constructor(
     private readonly runs: RunLifecycle,
-    private readonly shells: ShellTerminals,
-    private readonly sessions: TerminalSessions,
-  ) {}
+    parts: TerminalParts,
+  ) {
+    this.shells = parts.shells;
+    this.sessions = parts.sessions;
+    this.commands = parts.commands;
+  }
 
   public openShell(sessionId: string): Promise<ShellTerminal> {
     return this.shells.open(this.sessions.forStart(sessionId), sessionId);
+  }
+
+  // Runs a command the person pressed in the Feed, in the Terminal of the Session's Checkout.
+  public runCommand(
+    sessionId: string,
+    command: string,
+  ): Promise<TerminalRunCommandResult> {
+    return this.commands.run(
+      sessionId,
+      this.sessions.forStart(sessionId),
+      command,
+    );
   }
 
   public closeShell(

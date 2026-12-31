@@ -15,6 +15,7 @@ const appOnly = new Set([
   'terminal.resize',
   'terminal.close',
   'terminal.open',
+  'terminal.run',
   'run.getSettings',
   'run.listSettings',
   'run.updateSettings',

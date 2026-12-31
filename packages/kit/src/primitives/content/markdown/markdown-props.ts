@@ -3,6 +3,10 @@ import type { KitProps } from '../../kit-props';
 
 export type MarkdownFence = {
   language?: string;
+  /** The fence's text, without its markers. */
+  code: string;
+  /** The Agent is still writing this fence, so its text is only as far as it has got. */
+  open: boolean;
   raw: string;
   fallback: ReactElement;
 };

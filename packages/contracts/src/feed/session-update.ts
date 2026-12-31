@@ -70,6 +70,8 @@ export const ToolCallUpdate = z.strictObject({
       endedAt: z.int().optional(),
       shellId: shellColumns.shape.id.optional(),
       description: z.string().optional(),
+      // The person pressed Play on this command in an Agent's message; the Agent did not run it.
+      ranByPerson: z.boolean().optional(),
     }),
   ),
 });

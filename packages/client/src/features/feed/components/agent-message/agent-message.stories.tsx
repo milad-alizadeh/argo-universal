@@ -10,11 +10,16 @@ import {
   invalidChart,
   mediaAnswer,
   pairedCharts,
+  codeAnswer,
   rolesChart,
+  shellAnswer,
+  shellBlockAnswer,
+  streamingCommandAnswer,
   streamingChart,
   streamingMessage,
   tableAnswer,
 } from './agent-message-fixtures';
+import { RunCommandContext } from './run-command';
 
 const meta = {
   title: 'Feed/AgentMessage',
@@ -49,8 +54,17 @@ export const MediaAnswerWithoutPoster: Story = {
   ],
 };
 
+// A Session page runs what the person presses; a story stands in for it.
+const runnable: NonNullable<Story['decorators']> = [
+  (Story) => (
+    <RunCommandContext value={() => {}}>
+      <Story />
+    </RunCommandContext>
+  ),
+];
+
 // The Feed gives its Agent message the row's width in every rendering state.
-const feedWidth: Story['decorators'] = [
+const feedWidth: NonNullable<Story['decorators']> = [
   (Story) => (
     <View className="w-full">
       <Story />
@@ -79,4 +93,34 @@ export const RolesChart: Story = { args: rolesChart, decorators: feedWidth };
 export const PairedCharts: Story = {
   args: pairedCharts,
   decorators: feedWidth,
+};
+
+// A command an Agent suggested: Play runs it, Copy copies it.
+export const ShellAnswer: Story = {
+  args: shellAnswer,
+  decorators: [...runnable, ...feedWidth],
+};
+
+// Every line of a block runs, so the whole block shows above Play.
+export const ShellBlockAnswer: Story = {
+  args: shellBlockAnswer,
+  decorators: [...runnable, ...feedWidth],
+};
+
+// Outside a Session nothing runs a command, so the same fence shows Copy alone.
+export const ShellAnswerWithoutTerminal: Story = {
+  args: shellAnswer,
+  decorators: feedWidth,
+};
+
+// A fence of another language is code: no Play.
+export const CodeAnswer: Story = {
+  args: codeAnswer,
+  decorators: [...runnable, ...feedWidth],
+};
+
+// Nothing to run until the fence closes: half a command line is not the command.
+export const StreamingCommandAnswer: Story = {
+  args: streamingCommandAnswer,
+  decorators: [...runnable, ...feedWidth],
 };

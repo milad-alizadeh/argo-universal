@@ -17,7 +17,7 @@ import type { NotificationsDeps } from '../notifications';
 import type { OperationWaitClock, SessionTokens } from '../operations';
 import type { PairingDeps } from '../pairing/router';
 import type { PluginsRouterDeps } from '../plugins';
-import type { Runs } from '../runs';
+import type { CommandRowPort, Runs } from '../runs';
 import { ScreenSight, type ScreenSightDeps } from '../screen-sight';
 import {
   createSessionConnections,
@@ -54,6 +54,8 @@ export type AppRouterDeps = SessionSources &
     plugins: PluginsRouterDeps;
     conversation: ConversationsPort;
     runs: Runs;
+    // Where the Feed row of a command a person pressed Play on is written.
+    commandRows: CommandRowPort;
     simulators: Simulators;
     chartPreview: ChartPreview;
     operationWaitClock?: OperationWaitClock;

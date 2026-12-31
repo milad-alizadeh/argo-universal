@@ -20,6 +20,8 @@ export function createTerminalOperations({
     },
     'terminal.open': ({ sessionId }) =>
       runs.terminalLifecycle.openShell(sessionId),
+    'terminal.run': ({ sessionId, command }) =>
+      runs.terminalLifecycle.runCommand(sessionId, command),
     'terminal.read': ({ sessionId, scrollback, ...target }) =>
       runs.terminals.read(
         runs.sessions.checkout(sessionId),

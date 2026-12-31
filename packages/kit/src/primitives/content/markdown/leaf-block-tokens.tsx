@@ -95,7 +95,17 @@ function FencedBlock({ token, streaming }: FenceProps): React.JSX.Element {
 
   const fallback = <Code code={token.text} language={language} />;
 
-  return renderFence?.({ language, raw: token.raw, fallback }) ?? fallback;
+  const open = streaming && isOpenFence(token.raw);
+
+  return (
+    renderFence?.({
+      language,
+      code: token.text,
+      open,
+      raw: token.raw,
+      fallback,
+    }) ?? fallback
+  );
 }
 
 // Unsupported blocks draw nothing.

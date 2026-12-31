@@ -11,7 +11,7 @@ import {
 } from 'react';
 import type * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { FeedMediaProvider } from '#features/feed';
+import { FeedMediaProvider, RunCommandContext } from '#features/feed';
 import {
   ConnectedReplaceableSlots,
   FeedSessionRowProvider,
@@ -37,6 +37,7 @@ import { ConnectedSessionHeader } from './session-page-header';
 import { type SessionPageMenu, useSessionPageMenu } from './session-page-menu';
 import { useDelegatedAttention } from './use-delegated-attention';
 import { MarkFeedSeen } from './use-mark-seen';
+import { useRunCommand } from './use-run-command';
 import {
   type OpenedSession,
   type SessionPage,
@@ -194,17 +195,20 @@ function ConnectedSession({
   const opened = useSessionPage({ sessionId, preview });
   const body = { sessionId, preview, opened };
   const openPage = useOpenPluginPage();
+  const runCommand = useRunCommand(sessionId);
 
   return (
     <ConnectedReplaceableSlots session={opened.session}>
       <LinkMarksProvider projectId={opened.session.projectId}>
         <FeedMediaProvider sessionId={sessionId}>
           <FeedSessionRowProvider onOpenPluginPage={openPage}>
-            <MarkFeedSeen
-              sessionId={sessionId}
-              revision={opened.seenRevision}
-            />
-            <SessionPageBody {...body} />
+            <RunCommandContext value={runCommand}>
+              <MarkFeedSeen
+                sessionId={sessionId}
+                revision={opened.seenRevision}
+              />
+              <SessionPageBody {...body} />
+            </RunCommandContext>
           </FeedSessionRowProvider>
         </FeedMediaProvider>
       </LinkMarksProvider>
