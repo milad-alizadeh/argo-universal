@@ -157,9 +157,26 @@ it('reuses the store of an account signed in to again', async () => {
   }).toEqual({ again: ['p.jsonl'], other: [] });
 });
 
-it('finds the account directory of a Session made before Sessions kept their account', async () => {
-  const { personal } = await sharedFolders();
-  await splitSharedTranscripts(home, agent);
+// The stores hold `split.json` beside the account folders, named between the two accounts' ids.
+it.each([
+  {
+    account: 'personal' as const,
+    transcript: 'p',
+    listed: 'before the split record',
+  },
+  {
+    account: 'work' as const,
+    transcript: 'w',
+    listed: 'after the split record',
+  },
+])(
+  'finds the account directory of a Session made before Sessions kept their account, $listed',
+  async ({ account, transcript: name }) => {
+    const directories = await sharedFolders();
+    await splitSharedTranscripts(home, agent);
 
-  expect(await accountHomeOfTranscript(home, agent, 'p')).toBe(personal);
-});
+    expect(await accountHomeOfTranscript(home, agent, name)).toBe(
+      directories[account],
+    );
+  },
+);
