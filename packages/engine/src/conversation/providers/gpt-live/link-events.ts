@@ -70,23 +70,30 @@ type DelegationItem = {
   user_bidi_turn_id?: string;
 };
 
-// The person's turn the voice heard the work in; a hand-over is their words as heard (voice-mode.md §14).
-const turnOf = ({
-  user_bidi_turn_id: turnId,
-}: DelegationItem): { turnId?: string } =>
-  turnId === undefined ? {} : { turnId };
+/*
+ * The person's turn the voice heard the work in; a hand-over is their words as heard (voice-mode.md §14). A turn that
+ * began before the link joined is not named: it may be older than a Permission request, so it must not answer one.
+ */
+const turnOf = (
+  { user_bidi_turn_id: turnId }: DelegationItem,
+  turns: SpokenTurns,
+): { turnId?: string } =>
+  turnId !== undefined && turns.heardOpening(turnId) ? { turnId } : {};
 
 // Work the voice hands to the client, answered under the delegation item's id as Codex does.
-const requested = ({ item }: { item: DelegationItem }): Step =>
-  report({
-    type: 'work.requested',
-    requestId: item.id,
-    text: item.content
-      .filter((part) => part.type === 'input_text')
-      .map((part) => part.text)
-      .join(''),
-    ...turnOf(item),
-  });
+const requested =
+  ({ item }: { item: DelegationItem }): Step =>
+  (turns) => [
+    {
+      type: 'work.requested',
+      requestId: item.id,
+      text: item.content
+        .filter((part) => part.type === 'input_text')
+        .map((part) => part.text)
+        .join(''),
+      ...turnOf(item, turns),
+    },
+  ];
 
 const timestamp = z.number().nonnegative().optional();
 

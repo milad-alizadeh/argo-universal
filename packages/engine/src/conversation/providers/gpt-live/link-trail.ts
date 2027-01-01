@@ -74,6 +74,9 @@ const onTimeSlackSeconds = 5;
 
 const secondMs = 1000;
 
+// How long the service lets a call last (#2405 probe, 2026-11-19), less the time its link may have taken to join.
+const longestSeconds = 7200 - 30;
+
 export class LinkTrail {
   private readonly state: TrailState = {
     expiresAt: undefined,
@@ -83,6 +86,11 @@ export class LinkTrail {
   // The notes one text frame adds; most frames add none.
   public read(frame: string): TrailNote[] {
     return readingOf(frame)?.(this.state) ?? [];
+  }
+
+  // The call runs, and its start came before the link could hear the expiry it gave.
+  public startMissed(now: number): void {
+    this.state.expiresAt ??= now / secondMs + longestSeconds;
   }
 
   // Whether the call has reached the expiry its start gave it.

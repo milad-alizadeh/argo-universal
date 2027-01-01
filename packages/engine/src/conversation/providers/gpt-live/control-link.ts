@@ -175,6 +175,7 @@ export class ControlLink {
 
       return link.close();
     }
+
     clearTimeout(this.lostTimer);
     this.lostTimer = undefined;
     this.overdue = false;

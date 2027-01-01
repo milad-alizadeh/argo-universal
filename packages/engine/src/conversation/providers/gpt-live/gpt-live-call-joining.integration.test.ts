@@ -1,10 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  delegationCreated,
   delegationItem,
+  personSaid,
+  personTurnDone,
+  sessionClosedFor,
   sessionStarted,
   voiceTurnId,
   voiceTurnOpens,
 } from '#mocks/gpt-live-frames';
+import type { SentMessage } from '#mocks/gpt-live-link-message';
 import {
   fixtureOf,
   heard,
@@ -37,6 +42,11 @@ async function joiningCall(
 
 const joining = (): Promise<Joining> => joiningCall([signedIn('t1')], ['t1']);
 
+const twoHoursMs = 7_200_000;
+
+const textOf = (message: SentMessage): string =>
+  'content' in message ? message.content.map(({ text }) => text).join('') : '';
+
 const connected = { type: 'status', status: 'connected' };
 
 describe('GPT-Live call whose control link has not joined yet', () => {
@@ -60,11 +70,7 @@ describe('GPT-Live call whose control link has not joined yet', () => {
     join();
 
     await expect
-      .poll(() =>
-        endpoint.received.flatMap((message) =>
-          'content' in message ? message.content.map(({ text }) => text) : [],
-        ),
-      )
+      .poll(() => endpoint.received.map(textOf))
       .toEqual(['Topic', 'Allow once or reject?', 'Done']);
     call.end();
   });
@@ -110,6 +116,48 @@ describe('GPT-Live call whose control link has not joined yet', () => {
     expect(events.filter(({ type }) => type === 'status')).toEqual([connected]);
     expect(events.at(0)).toEqual(connected);
     call.end();
+  });
+
+  it('hands over work without naming a turn that began before the link, so it answers no Permission request', async () => {
+    const { endpoint, call, join } = await joining();
+    const events = heard(call);
+
+    join();
+    await endpoint.joined;
+    endpoint.send(personTurnDone);
+    endpoint.send(delegationCreated);
+
+    await expect
+      .poll(() => events.at(-1))
+      .toEqual({
+        type: 'work.requested',
+        requestId: delegationItem,
+        text: personSaid,
+      });
+    call.end();
+  });
+
+  it('says a call whose start it missed reached its longest when it expires two hours on', async () => {
+    const { endpoint, call, join } = await joining();
+    const events = heard(call);
+    const now = vi.spyOn(Date, 'now');
+
+    join();
+    await endpoint.joined;
+    endpoint.send(voiceTurnOpens);
+    await expect.poll(() => events.at(0)).toEqual(connected);
+    now.mockReturnValue(
+      performance.timeOrigin + performance.now() + twoHoursMs,
+    );
+    endpoint.send(sessionClosedFor('expired'));
+
+    await expect
+      .poll(() => events.at(-1))
+      .toMatchObject({
+        type: 'closed',
+        why: 'GPT-Live ended the call because it reached the longest a GPT-Live call may last.',
+      });
+    now.mockRestore();
   });
 
   it('fails the call, saying why, when the service refuses the link', async () => {

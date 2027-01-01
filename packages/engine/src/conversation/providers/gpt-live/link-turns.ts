@@ -54,6 +54,7 @@ function partialOf(turn: OpenTurn): ConversationProviderEvent[] {
  */
 export class SpokenTurns {
   private readonly open = new Map<Speaker, OpenTurn>();
+  private readonly everOpened = new Set<string>();
   private speaking: SpeakingTurn | null = null;
   private personStartedDuringVoice?: number;
 
@@ -67,8 +68,14 @@ export class SpokenTurns {
 
     if (speaker === 'voice') this.personStartedDuringVoice = undefined;
     this.open.set(speaker, opened);
+    this.everOpened.add(turn.id);
 
     return [...said, ...partialOf(opened), ...this.startSpeaking(opened)];
+  }
+
+  // Whether the turn began while the link was there to hear it.
+  public heardOpening(turnId: string): boolean {
+    return this.everOpened.has(turnId);
   }
 
   public heardPerson(startMs: number): void {

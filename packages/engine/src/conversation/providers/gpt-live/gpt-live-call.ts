@@ -184,6 +184,7 @@ export class GptLiveCall
    */
   private noticeRunning(frame: string): void {
     if (this.started || aboutSession.test(frame)) return;
+    this.trail.startMissed(Date.now());
     this.emit({ type: 'status', status: 'connected' });
   }
 

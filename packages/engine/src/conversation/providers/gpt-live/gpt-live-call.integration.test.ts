@@ -135,18 +135,16 @@ describe('GPT-Live call events', () => {
   it("reports work the voice hands over under its delegation item, naming the person's turn it heard", async () => {
     const { send, events } = await running();
 
-    send(delegationCreated);
+    send(personTurnOpens, personTurnDone, delegationCreated);
 
     await expect
-      .poll(() => events)
-      .toEqual([
-        {
-          type: 'work.requested',
-          requestId: delegationItem,
-          text: personSaid,
-          turnId: personTurnId,
-        },
-      ]);
+      .poll(() => events.at(-1))
+      .toEqual({
+        type: 'work.requested',
+        requestId: delegationItem,
+        text: personSaid,
+        turnId: personTurnId,
+      });
   });
 
   it('drops audio frames unread, even one whose bytes read as an event, and usage that counts no tokens', async () => {
