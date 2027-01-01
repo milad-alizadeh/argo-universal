@@ -24,6 +24,7 @@ import {
 } from '#features/sessions';
 import { readinessOf, type SimulatorReadiness } from './simulator-readiness';
 import { useDeviceTyping } from './use-device-typing';
+import { useSimulatorBackend } from './use-simulator-backend';
 
 // Until the Server answers, nothing in the Checkout can open in a Simulator, so no toggle shows.
 const unavailable: SimulatorStatus = {
@@ -317,13 +318,16 @@ export function useSessionSimulator(
 
   const { error: lifecycleError, ...lifecycle } = useDeviceLifecycle(
     sessionId,
-    status.build === 'metro',
+    // Peach has no Xcode build to make again.
+    status.build === 'metro' && status.backend !== 'peach',
   );
 
   const { error: controlError, ...control } = useDeviceControl(
     sessionId,
     inputReady,
   );
+
+  const { error: backendError, ...backend } = useSimulatorBackend(sessionId);
 
   const { error: typingError, ...typing } = useDeviceTyping(
     sessionId,
@@ -335,6 +339,7 @@ export function useSessionSimulator(
     launch.play,
     { error: lifecycleError },
     { error: controlError },
+    { error: backendError },
     { error: typingError },
   ]);
 
@@ -349,6 +354,7 @@ export function useSessionSimulator(
     onSelect,
     ...lifecycle,
     ...control,
+    ...backend,
     ...typing,
     onReconnect: () => udid && onSelect(udid),
     onOpenTerminal: () => {},

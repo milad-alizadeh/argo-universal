@@ -372,11 +372,15 @@ An interactive terminal that runs in a Checkout on the Server Device: a Run's ow
 _Avoid_: Shell (that was the old name for a Background Task), console, PTY
 
 **Simulator**:
-A device Argo's Server Device runs for a Checkout's app, shown as an Inspector tab or a phone's full-screen view: an iOS Simulator today, iPhone or iPad. Shutting a Simulator down is never a Run's Stop. A person's touch takes input from the Agent until they hand it back.
+A device Argo's Server Device runs for a Checkout's app, shown as an Inspector tab or a phone's full-screen view: an iPhone or iPad on one of the Simulator Backends. Shutting a Simulator down is never a Run's Stop. A person's touch takes input from the Agent until they hand it back.
 _Avoid_: Emulator, preview pane, device (alone), simulator toggle
 
+**Simulator Backend**:
+What runs a Checkout's Simulator: Apple's Simulator, the default, or Peach, when its CLI is installed on the Server Device (ADR-0085). The person chooses it for the Checkout, and an Agent cannot. The Simulator view, the Operations, the lease and who holds input are the same on both; changing it gives back the device open on the other one.
+_Avoid_: Simulator provider, engine, driver
+
 **Simulator Pool**:
-The Simulator devices the Engine made, each lent to at most one Checkout at a time and cleared when its lease ends (ADR-0074). A lease ends when its Session is archived, its app Run stops, no open Session uses its Checkout, or it sits idle; at the cap, the stalest idle lease is taken over. Agents lease a device from it, never make their own, and never ask the person about Simulators.
+The Simulator devices the Engine made, each lent to at most one Checkout at a time and cleared when its lease ends (ADR-0074). A lease ends when its Session is archived, its app Run stops, no open Session uses its Checkout, or it sits idle; at the cap, the stalest idle lease is taken over. Agents lease a device from it, never make their own, and never ask the person about Simulators. On Peach, the devices Argo opens are lent by the same rules under a cap of their own (ADR-0085).
 _Avoid_: Spare simulators, device farm
 
 **Outside Simulator**:

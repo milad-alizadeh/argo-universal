@@ -2,7 +2,7 @@ import type { SimulatorControl } from '@repo/contracts';
 import type { simulatorOperations } from '@repo/contracts/operations';
 import { TRPCError } from '@trpc/server';
 import type { Runs } from '../runs';
-import type { Simulators } from '../simulators';
+import type { SimulatorBackends } from '../simulators';
 import type { OperationImplementations } from './operations';
 
 type SimulatorImplementations = Pick<
@@ -12,7 +12,7 @@ type SimulatorImplementations = Pick<
 
 type SimulatorSources = {
   runs: { sessions: Pick<Runs['sessions'], 'checkout'> };
-  simulators: Simulators;
+  simulators: SimulatorBackends;
 };
 
 // Taps, swipes and live touches as one actor makes them. An Agent's are refused while a person holds input; a person's take it.
@@ -52,9 +52,13 @@ export function createSimulatorOperations(
 
   return {
     ...createSimulatorInput(sources, 'agent'),
-    'simulator.lease': async ({ sessionId }) => ({
-      udid: await simulators.leases.lease(runs.sessions.checkout(sessionId)),
-    }),
+    'simulator.lease': ({ sessionId }) =>
+      simulators.leases.lease(runs.sessions.checkout(sessionId)),
+    'simulator.useBackend': async ({ sessionId, backend }) => {
+      await simulators.useBackend(runs.sessions.checkout(sessionId), backend);
+
+      return {};
+    },
     'simulator.status': ({ sessionId }) =>
       simulators.status(runs.sessions.checkout(sessionId)),
     'simulator.select': async ({ sessionId, udid }) => {

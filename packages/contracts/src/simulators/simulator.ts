@@ -45,6 +45,11 @@ export const SimulatorControl = z.enum(['agent', 'person']);
 
 export type SimulatorControl = z.infer<typeof SimulatorControl>;
 
+// What runs a Checkout's Simulator: Apple's own from the pool, or Peach, whose CLI the person installed and signed in to.
+export const SimulatorBackend = z.enum(['apple', 'peach']);
+
+export type SimulatorBackend = z.infer<typeof SimulatorBackend>;
+
 // The steps the preview names while a Simulator starts, in order. A cached or installed build skips the ones it does not need.
 export const SimulatorStepName = z.enum([
   'boot',
@@ -131,6 +136,10 @@ export const SimulatorStatus = z.strictObject({
   // Video and input can be ready while a Play is still opening the app.
   streaming: z.boolean().optional(),
   control: SimulatorControl,
+  // The Simulator Backend the Checkout uses; an older Server sends none and has only Apple's.
+  backend: SimulatorBackend.optional(),
+  // The backends the person can choose between; absent while there is only one.
+  backends: z.array(SimulatorBackend).optional(),
 });
 
 export type SimulatorStatus = z.infer<typeof SimulatorStatus>;
@@ -140,7 +149,11 @@ export const SimulatorSessionParams = z.strictObject({ sessionId });
 export type SimulatorSessionParams = z.infer<typeof SimulatorSessionParams>;
 
 // The pool device a Checkout leases (ADR-0074).
-export const SimulatorLease = z.strictObject({ udid: z.string() });
+export const SimulatorLease = z.strictObject({
+  udid: z.string(),
+  // On Peach, whose devices `simctl` does not know: Peach's own id for the device's read commands, and how to use it.
+  peach: z.strictObject({ sim: z.string(), howToUse: z.string() }).optional(),
+});
 
 export type SimulatorLease = z.infer<typeof SimulatorLease>;
 
@@ -194,6 +207,13 @@ export const SimulatorShutdownParams = z.strictObject({
 });
 
 export type SimulatorShutdownParams = z.infer<typeof SimulatorShutdownParams>;
+
+export const SimulatorBackendParams = z.strictObject({
+  sessionId,
+  backend: SimulatorBackend.describe('What runs the Checkout’s Simulator.'),
+});
+
+export type SimulatorBackendParams = z.infer<typeof SimulatorBackendParams>;
 
 const unit = z.number().min(0).max(1);
 

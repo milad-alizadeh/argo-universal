@@ -26,7 +26,7 @@ import {
   readSessionChanges,
   type SessionSources,
 } from '../sessions';
-import type { Simulators } from '../simulators';
+import type { SimulatorBackends } from '../simulators';
 import type { SystemDeps } from '../system';
 import {
   createFeedSources,
@@ -56,7 +56,7 @@ export type AppRouterDeps = SessionSources &
     runs: Runs;
     // Where the Feed row of a command a person pressed Play on is written.
     commandRows: CommandRowPort;
-    simulators: Simulators;
+    simulators: SimulatorBackends;
     chartPreview: ChartPreview;
     operationWaitClock?: OperationWaitClock;
   };

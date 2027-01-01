@@ -11,9 +11,12 @@ import {
   type CheckoutSimulator,
   deviceToOpen,
   failureOf,
+  movedAway,
   refusal,
   startingAt,
 } from './simulator-state';
+
+type ChoicePorts = Pick<SimulatorsInput, 'host' | 'pool' | 'play'>;
 
 interface Choice {
   // The device the request names, if any.
@@ -49,12 +52,12 @@ async function stillMine(
 }
 
 /*
- * The device a Checkout opens (ADR-0074). A named device opens unless another Checkout leases it. Otherwise the device it
- * already shows, unless that is a pool device it no longer leases; otherwise the pool lends one, which is the one it leases when
+ * The device a Checkout opens (ADR-0074). A named device opens unless another Checkout leases it. Without one, or with a name
+ * the backend does not know, as after the Checkout changed its Simulator Backend, it is the device the Checkout already shows, unless that is a pool device it no longer leases; otherwise the pool lends one, which is the one it leases when
  * it has one. Without a pool, the first booted iPhone opens, as before the pool.
  */
 async function chooseDevice(
-  { host, pool, play }: Pick<SimulatorsInput, 'host' | 'pool' | 'play'>,
+  { host, pool, play }: ChoicePorts,
   checkout: RunCheckout,
   { named, selected, progress }: Choice,
 ): Promise<string> {
@@ -67,10 +70,7 @@ async function chooseDevice(
       remembered: selected ?? (await play?.store.claimedBy(checkout)),
     });
 
-  if (named !== undefined) {
-    if (!listed.some(({ udid }) => udid === named))
-      return deviceToOpen(listed, { named });
-
+  if (named !== undefined && listed.some(({ udid }) => udid === named)) {
     if (await leasedElsewhere(pool, checkout, named))
       throw refusal('Another Checkout leases that device. Pick another one.');
 
@@ -92,7 +92,11 @@ async function chooseDevice(
 interface ShownChoice {
   named: string | undefined;
   state: CheckoutSimulator;
+  // How often the Checkout had left this backend when the request came.
+  departures: number;
   show: (phase: SimulatorPhase) => void;
+  // Gives back what the pool lent the Checkout.
+  giveBack: () => Promise<void>;
 }
 
 // Nothing shows on the device yet, or only why the last opening failed.
@@ -104,8 +108,8 @@ const blankOf = ({ phase, connection }: CheckoutSimulator): boolean =>
  * cap, the wait shows instead, until the lease is lent and its device boots. A refusal shows why on the failure card as well
  * as to the caller.
  */
-export async function chooseShownDevice(
-  input: Pick<SimulatorsInput, 'host' | 'pool' | 'play'>,
+async function chooseShownDevice(
+  input: ChoicePorts,
   checkout: RunCheckout,
   { named, state, show }: ShownChoice,
 ): Promise<string> {
@@ -137,4 +141,24 @@ export async function chooseShownDevice(
 
     throw error;
   }
+}
+
+// The same, unless the Checkout changed its Simulator Backend meanwhile: the device it was lent then goes back unopened.
+export async function chooseUnlessMoved(
+  input: ChoicePorts,
+  checkout: RunCheckout,
+  choice: ShownChoice,
+): Promise<string> {
+  const { state, departures } = choice;
+
+  if (state.departures !== departures) throw movedAway();
+
+  const device = await chooseShownDevice(input, checkout, choice);
+
+  if (state.departures === departures) return device;
+
+  state.phase = null;
+  await choice.giveBack();
+
+  throw movedAway();
 }

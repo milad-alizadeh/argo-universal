@@ -12,11 +12,11 @@ import {
   zAsyncIterable,
 } from '../rpc';
 import type { Runs } from '../runs';
-import type { Simulators } from './simulators';
+import type { SimulatorBackends } from './simulator-backends';
 import { resolveSkin } from './skin';
 import { skinHost } from './skin-host';
 
-type SimulatorTransport = { runs: Runs; simulators: Simulators };
+type SimulatorTransport = { runs: Runs; simulators: SimulatorBackends };
 
 // A stream ends with its Connection, or sooner when the App closes it.
 const streamSignal = (

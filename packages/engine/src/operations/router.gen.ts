@@ -1380,6 +1380,18 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      useBackend: authenticatedAppProcedure
+        .input(operations['simulator.useBackend'].params)
+        .output(operations['simulator.useBackend'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.useBackend',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       takeControl: authenticatedAppProcedure
         .input(operations['simulator.takeControl'].params)
         .output(operations['simulator.takeControl'].result)

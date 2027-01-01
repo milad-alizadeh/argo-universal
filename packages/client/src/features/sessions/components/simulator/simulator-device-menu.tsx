@@ -1,5 +1,6 @@
 import { Action } from '@repo/kit/primitives/actions/action';
 import type { ReactElement } from 'react';
+import { backendHeading, backendRows } from './simulator-backend-rows';
 import {
   deviceIcon,
   deviceRows,
@@ -29,11 +30,12 @@ const deviceAction = (
 
 /*
  * The phone header's device picker: the wide window's chip's rows and second lines in its order, without its dots,
- * with the held devices in one Section and the free ones in the next. Its title is the checked row's, so the two always agree.
+ * with the Simulator Backends first, the held devices in one Section and the free ones in the next. Its title is the checked row's, so the two always agree.
  */
 export function simulatorDeviceMenu({
   status,
   onSelect,
+  onUseBackend,
 }: SessionSimulator): SimulatorDeviceMenu {
   const rows = deviceRows(status);
   const firstFree = rows.findIndex(({ divided }) => divided);
@@ -49,8 +51,27 @@ export function simulatorDeviceMenu({
         ]
       : [];
 
+  const backends = backendRows(status);
+
   return {
     title: rows.find(({ selected }) => selected)?.title,
-    menu: [...section('held', held), ...section('free', free)],
+    menu: [
+      ...(backends.length
+        ? [
+            <Action.Section key="backends" title={backendHeading}>
+              {backends.map(({ backend, label, selected }) => (
+                <Action
+                  key={backend}
+                  label={label}
+                  selected={selected}
+                  onPress={() => onUseBackend?.(backend)}
+                />
+              ))}
+            </Action.Section>,
+          ]
+        : []),
+      ...section('held', held),
+      ...section('free', free),
+    ],
   };
 }

@@ -8,11 +8,11 @@ import type {
 } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
-import { chooseShownDevice } from './device-choice';
+import { chooseUnlessMoved } from './device-choice';
 import { isOutside, listDevices } from './device-use';
 import { appRunOf, appRunsOf, DeviceOwners } from './play-choice';
 import { SimulatorLeases } from './simulator-leases';
-import { keepSimulatorLinked, stopWatchingLink } from './simulator-link';
+import { endLink, keepSimulatorLinked } from './simulator-link';
 import type {
   DeviceConnection,
   DevicePoint,
@@ -24,10 +24,12 @@ import {
   type CheckoutSimulator,
   checkoutKey,
   defaultSwipeMs,
+  type Departure,
   failureOf,
   isUsingDevice,
   newCheckoutSimulator,
   type Opening,
+  type DeviceRequest,
   type PlayRequest,
   refusal,
   sendInput,
@@ -112,11 +114,7 @@ export class Simulators {
     checkout: RunCheckout,
     request: PlayRequest,
   ): Promise<string | undefined> {
-    return this.open(checkout, {
-      ...request,
-      play: true,
-      rebuild: false,
-    });
+    return this.open(checkout, { ...request, play: true, rebuild: false });
   }
 
   public async rebuildNative(checkout: RunCheckout): Promise<void> {
@@ -160,13 +158,24 @@ export class Simulators {
 
   // The Server is closing: every companion ends. The leased devices keep running; the pool's free ones shut down.
   public close(): Promise<void> {
-    for (const state of this.checkouts.values()) {
-      state.generation += 1;
-      state.cancel.abort();
-      stopWatchingLink(state);
-    }
+    for (const state of this.checkouts.values()) endLink(state);
 
     return this.leases.close();
+  }
+
+  /*
+   * The Checkout moves to the other Simulator Backend: its viewer closes, a start under way stops and its lease ends. A
+   * person's own device keeps running, as it does when the viewer switches devices. Says who held input, which goes along.
+   */
+  public leave(checkout: RunCheckout): Departure {
+    const state = this.stateOf(checkout);
+
+    state.departures += 1;
+    this.moveOn(state);
+    Object.assign(state, { selected: null, build: null, phase: null });
+    this.changed(checkout);
+
+    return { control: state.control, left: this.leases.release(checkout) };
   }
 
   public takeControl(checkout: RunCheckout): void {
@@ -260,38 +269,38 @@ export class Simulators {
 
     if (state.control === control) return;
     state.control = control;
+
+    if (control === 'person') state.connection?.interrupt?.();
+
     this.changed(checkout);
   }
 
   // Ends the link and whatever start or reconnect is under way. The device keeps running.
   private moveOn(state: CheckoutSimulator, keepConnection = false): number {
-    state.generation += 1;
-    state.cancel.abort();
+    endLink(state, keepConnection);
     state.cancel = new AbortController();
-
-    if (!keepConnection) stopWatchingLink(state);
 
     return state.generation;
   }
 
   private async open(
     checkout: RunCheckout,
-    request: PlayRequest & {
-      play: boolean;
-      rebuild: boolean;
-    },
+    request: DeviceRequest,
   ): Promise<string | undefined> {
     const state = this.stateOf(checkout);
+    const { departures } = state;
     const app = await this.input.apps.find(checkout);
 
     // With no app, the device still opens to show what the Agent builds and installs on it; only Play needs an app.
     if (!app && request.play)
       throw refusal('No app in this Checkout can open in a Simulator.');
 
-    const device = await chooseShownDevice(this.input, checkout, {
+    const device = await chooseUnlessMoved(this.input, checkout, {
       named: request.udid,
       state,
+      departures,
       show: (phase) => this.show(checkout, state, phase),
+      giveBack: () => this.leases.release(checkout),
     });
 
     const generation = this.moveOn(
