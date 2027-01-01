@@ -123,25 +123,26 @@ A pasted token needs no hosting or OAuth app. Whoever runs OAuth needs a client 
 ## Approved Settings design
 
 - **L2** shows the Argo MCP server, the person's configured servers, and a list of well-known servers. The person can add their own server. Rows use brand marks where available and the MCP mark otherwise. The Argo MCP server points to Agent access.
-- **S2** keeps definitions and Secrets on the Server. Each Project chooses which configured servers its Sessions get.
+- **S2** keeps definitions and Secrets on the Server. Every Project's Sessions get the same servers.
 - **OAuth client metadata** may be hosted as one static public JSON file on the project domain. The file contains the client identity and redirect URLs. Secrets stay in the OS secret store on the Server Device.
 
 [Paper options L2 and S2](https://app.paper.design/file/01M5FNKVE7NQX0KXYWG8SKAVBW/p-10-0)
 
-[ADR-0065](../adr/0065-argo-brokers-mcp-servers-and-projects-choose-sign-ins.md) records the architectural decisions.
+[ADR-0065](../adr/0065-argo-brokers-mcp-servers-with-one-list-per-server.md) records the architectural decisions.
 
 ## Settings behavior
 
-- When the person enables a server for a Project, Argo can preselect a sole MCP sign-in and show its label before confirmation. With multiple sign-ins, the person chooses one. Adding another sign-in preserves existing Project selections.
-- Show the server and sign-in together in the Project, such as **Sentry · Work**. A disconnected sign-in stays visible so the person can reconnect it or choose a replacement.
-- A service can appear in both Settings sections. Its Plugin entry shows its own sign-in state. Its MCP server entry shows its own sign-ins.
-- Show which Projects use a server before the person changes its URL or local command. Before removing a shared sign-in, name the Projects that use it.
+Changed by the owner on 2027-01-01 to one list per Server with no per-Project choice.
+
+- Settings shows each server with the account it is connected as. A disconnected sign-in stays visible so the person can reconnect it.
+- Connecting another account replaces the one before it.
+- A service can appear in both Settings sections. Its Plugin entry shows its own sign-in state. Its MCP server entry shows its own.
 
 ## Shipping well-known servers
 
 The first release includes at least one well-known remote server with Connect, custom remote HTTPS servers with token entry, and custom local commands already installed on the Server Device. Setup is manual or starts from the curated list. Automatic package installation and explicit `.mcp.json` import are deferred. Claude and Codex must pass end-to-end before release. Gemini, Antigravity and pi follow as each is verified. Argo shows when an Installed Agent cannot use a configured server.
 
-Sentry is the first Connect candidate. Before release, test independent Personal and Work sign-ins in two Projects through Claude and Codex, including Sessions with Agent access off. Verify browser consent, the loopback callback and refresh that preserves identity. Switching or disconnecting must block new calls in a running Session. A failed sign-in must leave the other Project and its tools usable. Also verify a custom HTTPS server with a pasted token and a custom installed local command.
+Sentry is the first Connect candidate. Before release, test one sign-in used from two Projects through Claude and Codex, including Sessions with Agent access off. Verify browser consent, the loopback callback and refresh that preserves identity. Changing the account or disconnecting must block new calls in a running Session. A failed sign-in must leave the Session's other tools usable. Also verify a custom HTTPS server with a pasted token and a custom installed local command.
 
 A curated remote entry can ship with a name, mark and endpoint. For a vendor that accepts a Client ID Metadata Document, the proposed Connect flow opens the vendor's consent page from the Server Device and receives the callback on loopback. The Server keeps and refreshes the tokens locally. Claude Code publishes a metadata document for this approach. GitHub's hosted MCP server requires a registered client for OAuth or a pasted personal access token. [Claude Code MCP](https://code.claude.com/docs/en/mcp.md) · [GitHub host integration](https://github.com/github/github-mcp-server/blob/main/docs/host-integration.md)
 

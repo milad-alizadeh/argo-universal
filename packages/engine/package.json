@@ -20,6 +20,7 @@
     "@grpc/grpc-js": "catalog:",
     "@grpc/proto-loader": "catalog:",
     "@jridgewell/trace-mapping": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "@repo/contracts": "workspace:*",
     "@repo/db": "workspace:*",
@@ -93,6 +94,8 @@
     "./mocks/data-fixture": "./mocks/data-fixture.ts",
     "./pairing-vector": "./src/pairing/noise-vector-fixtures.ts",
     "./mocks/acp-engine": "./mocks/acp-engine.ts",
+    "./mocks/mcp-endpoint": "./mocks/mcp-endpoint.ts",
+    "./mocks/mcp-sentry": "./mocks/mcp-sentry.ts",
     "./mocks/acp-feed": "./mocks/acp-feed.ts",
     "./mocks/conversation-work": "./mocks/conversation-work.ts",
     "./voice-prompt": "./src/feed/conversation-markers.ts"

@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import { Conversations } from '../src/conversation';
 import type { HttpServerOptions } from '../src/engine/http-server';
+import { ManagedMcpServers } from '../src/mcp';
 import { SessionTokens } from '../src/operations';
 import { BaseBranchPort, HookPort } from '../src/plugins';
 import { input } from './engine-model-fixtures';
@@ -22,6 +23,7 @@ function listeningInput(): HttpServerOptions {
     sessions: expect.anything(),
     conversation: expect.any(Conversations),
     sessionTokens: expect.any(SessionTokens),
+    mcpServers: expect.any(ManagedMcpServers),
     databaseWriter: expect.anything(),
     registry: expect.anything(),
     commandAdmission: expect.any(AbortController),

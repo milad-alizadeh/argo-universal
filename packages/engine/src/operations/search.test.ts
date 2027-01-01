@@ -29,6 +29,16 @@ const appOnly = new Set([
   'simulator.handBack',
   'simulator.rebuildNative',
   'simulator.touch',
+  'mcp.list',
+  'mcp.add',
+  'mcp.update',
+  'mcp.remove',
+  'mcp.setSecret',
+  'mcp.addSignIn',
+  'mcp.disconnectSignIn',
+  'mcp.listWellKnown',
+  'mcp.connect',
+  'mcp.cancelConnect',
 ]);
 
 it('lists every Operation but the App-only ones with its description, enabled', () => {

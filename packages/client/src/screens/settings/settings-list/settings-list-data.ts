@@ -9,6 +9,7 @@ import {
   agentsRow,
   connectionRow,
   devicesRow,
+  mcpServersRow,
   pluginsRow,
   projectsRow,
   serversRow,
@@ -99,4 +100,5 @@ const workspaceRows = (props: SettingsListViewProps): SettingsRow[] => [
   conversationRow(props),
   composerRow(),
   pluginsRow(props),
+  mcpServersRow(props),
 ];

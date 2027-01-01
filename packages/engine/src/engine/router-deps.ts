@@ -12,6 +12,7 @@ import {
 } from '../conversation';
 import type { DevicesDeps } from '../devices';
 import { type FeedDeps } from '../feed';
+import type { ManagedMcpServers } from '../mcp';
 import type { NetworkAccessDeps } from '../network-access';
 import type { NotificationsDeps } from '../notifications';
 import type { OperationWaitClock, SessionTokens } from '../operations';
@@ -50,6 +51,7 @@ export type AppRouterDeps = SessionSources &
     userHome: string;
     logSessionResult?: (message: string) => void;
     sessionTokens: SessionTokens;
+    mcpServers: ManagedMcpServers;
     controlToken: string;
     plugins: PluginsRouterDeps;
     conversation: ConversationsPort;

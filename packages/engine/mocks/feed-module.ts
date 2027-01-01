@@ -111,6 +111,7 @@ const feedModuleRouterInput = (
   ...feedModuleSecrets,
   userHome: join(host.home, 'user-home'),
   sessionTokens: host.engine.getSnapshot().context.sessionTokens,
+  mcpServers: host.engine.getSnapshot().context.mcpServers,
   database: host.database,
   hooks: coreOnlyHooks,
   plugins: feedPlugins(host),

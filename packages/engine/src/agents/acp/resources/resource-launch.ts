@@ -57,8 +57,11 @@ const abortWith = (
   if (signal?.aborted) controller.abort(signal.reason);
 };
 
+// A Session kept private only to broker MCP servers gives its Agent process no Argo token and no CLI on PATH.
 const sessionLaunch = (entry: Entry, launch: AgentLaunch): AgentLaunch => ({
   ...launch,
   sessionAccess:
-    entry.kind === 'private' ? entry.access.environment : undefined,
+    entry.kind === 'private' && entry.access.argoAccess !== false
+      ? entry.access.environment
+      : undefined,
 });

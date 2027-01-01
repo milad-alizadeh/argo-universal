@@ -154,6 +154,7 @@ it.each(['close', 'exit'] as const)(
       sessionAccess: (id): SessionProcessAccess => ({
         environment: { token: id, home, cliDirectory: home },
         release: () => {},
+        brokerToken: () => `broker-${id}`,
       }),
     });
 

@@ -19,6 +19,7 @@ export type ElectronInput = {
   mockAgents: AppFixtureAgents;
   mode: SupervisorMode;
   noProjects?: boolean;
+  mcpSentry?: boolean;
   use: (app: App) => Promise<void>;
 };
 
@@ -99,11 +100,12 @@ async function exitElectron(application: ElectronApplication): Promise<void> {
 const desktopServerInput = (
   input: Pick<
     ElectronInput,
-    'directory' | 'mockAgents' | 'mode' | 'noProjects'
+    'directory' | 'mockAgents' | 'mode' | 'noProjects' | 'mcpSentry'
   >,
 ): Parameters<typeof prepareDesktopServer>[0] => ({
   directory: input.directory,
   agents: input.mockAgents,
   mode: input.mode,
   noProjects: input.noProjects,
+  mcpSentry: input.mcpSentry,
 });

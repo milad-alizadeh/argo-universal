@@ -11,6 +11,9 @@ import { conversationDeviceOperations } from './conversation-devices';
 import { conversationSettingsOperations } from './conversation-settings';
 import { diagramOperations } from './diagram';
 import type { ImageVisibility } from './image-visibility';
+import { mcpOAuthOperations } from './mcp-oauth';
+import { mcpServerOperations } from './mcp-servers';
+import { mcpSignInOperations } from './mcp-sign-ins';
 import type { OperationTier, OperationPolicy } from './metadata';
 import { notificationOperations } from './notifications';
 import { pairedServerOperations } from './paired-servers';
@@ -62,6 +65,30 @@ export {
   OperationPolicy,
   OperationTier,
 } from './metadata';
+
+export {
+  McpServer,
+  McpServerRow,
+  mcpServerOperations,
+  type CommandMcpServer,
+  type HttpsMcpServer,
+  type McpServerDefinition,
+} from './mcp-servers';
+
+export {
+  McpConnected,
+  mcpOAuthOperations,
+  WellKnownMcpServer,
+  WellKnownMcpServerRow,
+  wellKnownMcpServers,
+} from './mcp-oauth';
+
+export {
+  McpDisconnected,
+  McpRevocation,
+  McpSignInRow,
+  mcpSignInOperations,
+} from './mcp-sign-ins';
 
 export { NotificationTestResult } from './notifications';
 
@@ -120,6 +147,9 @@ export const operations = {
   ...conversationDeviceOperations,
   ...voiceOperations,
   ...pluginOperations,
+  ...mcpServerOperations,
+  ...mcpSignInOperations,
+  ...mcpOAuthOperations,
   ...pairedServerOperations,
   ...notificationOperations,
   ...registryOperations,

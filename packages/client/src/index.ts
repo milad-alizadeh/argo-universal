@@ -56,6 +56,10 @@ export { AccountListScreen } from './screens/settings/accounts/account-list-scre
 
 export { AccountDetailScreen } from './screens/settings/accounts/$id/account-detail-screen';
 
+export { McpServerListScreen } from './screens/settings/mcp-servers/mcp-server-list-screen';
+
+export { McpServerDetailScreen } from './screens/settings/mcp-servers/$id/mcp-server-detail-screen';
+
 export { AgentListScreen } from './screens/settings/agents/agent-list-screen';
 
 export { AgentDetailScreen } from './screens/settings/agents/$id/agent-detail-screen';

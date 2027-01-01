@@ -1,9 +1,11 @@
+import { mcpBrokerCommand } from '@repo/contracts/mcp/broker';
 import {
   productName,
   productCompatibility,
 } from '@repo/contracts/product-identity';
 import { commandExitCode, usageExitCode } from './command-error';
 import type { CommandIo } from './control-client';
+import { runMcpBroker } from './mcp-broker-command';
 import { runMcp } from './mcp-command';
 import { runOperations } from './operations-command';
 import { runOperation } from './run-command';
@@ -31,6 +33,8 @@ const commands = new Map<string, Command>([
   ['run', runOperation],
   ['wait', waitOperation],
   ['mcp', runMcp],
+  // Argo launches the broker itself, one per managed MCP server a Session opens, so help does not offer it.
+  [mcpBrokerCommand, runMcpBroker],
 ]);
 
 // Runs one `argo` command line and answers its exit code; a failure is written to standard error.

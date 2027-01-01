@@ -34,6 +34,7 @@ type DesktopServerInput = {
   agents: AppFixtureAgents;
   mode: SupervisorMode;
   noProjects?: boolean;
+  mcpSentry?: boolean;
 };
 
 type SupervisedInput = DesktopServerInput & { mode: 'reused' | 'owned' };
@@ -136,8 +137,12 @@ export async function stopDesktopServer(server: DesktopServer): Promise<void> {
 }
 
 const startDesktopFixture = (
-  input: Pick<DesktopServerInput, 'directory' | 'agents' | 'noProjects'>,
+  input: Pick<
+    DesktopServerInput,
+    'directory' | 'agents' | 'noProjects' | 'mcpSentry'
+  >,
 ): Promise<FixtureServer> =>
   startOwnServer(input.directory, input.agents, {
     noProjects: input.noProjects,
+    mcpSentry: input.mcpSentry,
   });

@@ -20,6 +20,8 @@ export const appleHandoffRoutes = {
     '/settings/connection',
     '/settings/conversation',
     '/settings/devices',
+    '/settings/mcp-servers',
+    '/settings/mcp-servers/[id]',
     '/settings/notifications',
     '/settings/plugins',
     '/settings/plugins/[id]',

@@ -6,6 +6,8 @@ import { openDatabase } from '@repo/db';
 import { project } from '@repo/db/schema';
 import { composeEngine } from '@repo/engine/compose';
 import type { EngineMessage } from '@repo/engine/ipc';
+import { sentryStandIn } from '@repo/engine/mocks/mcp-sentry';
+import { MemorySecretStore } from '@repo/engine/mocks/secret-store';
 import {
   removeServerAddress,
   resolveRuntimeDirectory,
@@ -84,7 +86,36 @@ const pluginNetwork =
     ? await startGitHubFixture(githubFixture)
     : undefined;
 
+/*
+ * A scenario that connects Sentry writes this file beside the Server. A fixture then answers in Sentry's place and its
+ * tokens stay in memory. Any other scenario is refused the network, so none ever registers a client with the real
+ * Sentry or opens its sign-in in this computer's own browser.
+ */
+const mcpSentry = process.env.ARGO_E2E_MCP_SENTRY;
+
+const refuseVendor = (): Promise<never> =>
+  Promise.reject(
+    new Error(
+      'An e2e Server reaches no MCP vendor; tag the scenario @mcp-sentry',
+    ),
+  );
+
+const sentry =
+  mcpSentry !== undefined && existsSync(mcpSentry)
+    ? {
+        mcpNetwork: (
+          await sentryStandIn({
+            accounts: {
+              access: { id: '101', name: 'Ada', email: 'ada@example.test' },
+            },
+          })
+        ).network,
+        secretStore: new MemorySecretStore(),
+      }
+    : { mcpNetwork: { fetch: refuseVendor, openBrowser: refuseVendor } };
+
 const engine = composeEngine({
+  ...sentry,
   cliEntry: fileURLToPath(new URL('../../cli/bin/argo.mjs', import.meta.url)),
   home,
   port,

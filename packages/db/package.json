@@ -42,6 +42,7 @@
     "#schema-timestamp": "./src/schema/timestamp.ts",
     "#schema-agent-access": "./src/schema/agent-access.ts",
     "#schema-local-network-access": "./src/schema/local-network-access.ts",
-    "#schema-operation-grants": "./src/schema/operation-grants.ts"
+    "#schema-operation-grants": "./src/schema/operation-grants.ts",
+    "#schema-mcp": "./src/schema/mcp.ts"
   }
 }

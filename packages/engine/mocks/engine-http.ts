@@ -6,7 +6,9 @@ import { afterEach, beforeEach } from 'vitest';
 import { WebSocket } from 'ws';
 import { openTestDatabase } from '#mocks/database';
 import { startEngineTestHost } from '#mocks/engine';
+import { MemorySecretStore } from '#mocks/memory-secret-store';
 import { type HttpServerOptions } from '../src/engine/http-server';
+import { ManagedMcpServers, McpSecrets } from '../src/mcp';
 import { SessionTokens } from '../src/operations';
 import type { OpenSessionsActorRef } from '../src/sessions';
 import { userTokenHeaders } from './engine-proof';
@@ -76,6 +78,10 @@ export const readdirSafe = (folder: string): string[] =>
 
 export const options = (): HttpServerOptions => ({
   sessionTokens: new SessionTokens(),
+  mcpServers: new ManagedMcpServers(
+    () => database,
+    new McpSecrets(new MemorySecretStore()),
+  ),
   createId: randomUUID,
   home,
   port,

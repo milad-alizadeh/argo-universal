@@ -4,6 +4,8 @@ import {
   registryCache,
   blob,
   feedRow,
+  mcpServer,
+  mcpSignIn,
   pluginDraft,
   pluginState,
   pluginAccount,
@@ -50,3 +52,7 @@ export const pluginAccountGrantColumns = createSelectSchema(pluginAccountGrant);
 export const projectAccountColumns = createSelectSchema(projectAccount);
 
 export const agentAccessColumns = createSelectSchema(agentAccess);
+
+export const mcpServerColumns = createSelectSchema(mcpServer);
+
+export const mcpSignInColumns = createSelectSchema(mcpSignIn);

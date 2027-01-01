@@ -56,6 +56,8 @@ function fakeClient(answers: Partial<ControlClient> = {}): Fake {
       inputSchema: unreachable,
       instructions: unreachable,
       wait: unreachable,
+      mcpTools: unreachable,
+      mcpCall: unreachable,
       ...answers,
       run,
     },

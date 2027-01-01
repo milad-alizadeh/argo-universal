@@ -63,7 +63,9 @@
         "mocks/deep-feed-recording.ts",
         "mocks/report-recording.ts",
         "mocks/plugin-runtime/*.{js,mjs,cjs}",
-        "mocks/plugins/first-party/*/index.js"
+        "mocks/plugins/first-party/*/index.js",
+        // A local MCP server the process tests run as an installed command.
+        "mocks/mcp-command-fixture.mjs"
       ]
     },
     "packages/plugin-kit": {

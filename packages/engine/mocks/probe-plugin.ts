@@ -1,7 +1,6 @@
 import { lookup } from 'node:dns';
 import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import type { RequestListener } from 'node:http';
-import { createServer } from 'node:https';
 import type { LookupFunction } from 'node:net';
 import { join } from 'node:path';
 import type {
@@ -14,6 +13,7 @@ import { initTestRepository } from '@repo/mocks/git/test-repository';
 import { onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 import type { PluginNetwork } from '../src/plugins';
+import { fixtureHttpsServer } from './fixture-https';
 import { fixtureTls } from './fixture-tls';
 import { createRuntimePlugins } from './runtime-plugins';
 
@@ -119,15 +119,8 @@ const fixtureLookup: LookupFunction = (hostname, options, callback) =>
     : lookup(hostname, options, callback);
 
 export async function httpsServer(listener: RequestListener): Promise<number> {
-  const server = createServer(await fixtureTls(), listener);
-
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { server, port } = await fixtureHttpsServer(listener);
   onTestFinished(() => void server.close());
 
-  const address = server.address();
-
-  if (address === null || typeof address === 'string')
-    throw new Error('Server is not listening on a port');
-
-  return address.port;
+  return port;
 }

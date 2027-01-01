@@ -99,3 +99,10 @@ export const pluginSecretService = (pluginId: string): string =>
 // A Plugin's secret settings, apart from the secrets it keeps itself through `argo.secrets`.
 export const pluginSettingsSecretService = (pluginId: string): string =>
   `${pluginSecretService(pluginId)}.settings`;
+
+/*
+ * What the person gives Argo itself, apart from every Plugin's namespace (ADR-0051). No Plugin can name an account
+ * here: `pluginCall` only ever reaches `pluginSecretService`.
+ */
+export const coreSecretService = (feature: string): string =>
+  `argo.core.${feature}`;

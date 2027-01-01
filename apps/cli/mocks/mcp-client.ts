@@ -73,6 +73,50 @@ function clientEnvironment(
   return env;
 }
 
+// One managed server's broker, started as Argo starts it: the command line and environment from the Session's own entry.
+export async function connectBroker(server: BrokerEntry): Promise<Client> {
+  const { client, transport } = createBrokerClient(server);
+  await client.connect(transport);
+
+  return client;
+}
+
+/*
+ * What a broker wrote before it refused to serve. A broker the Server turns away exits instead of speaking stdio, so
+ * the reason is only on its standard error.
+ */
+export async function brokerRefusal(server: BrokerEntry): Promise<string> {
+  const { client, transport } = createBrokerClient(server);
+
+  return await client.connect(transport).then(
+    () => 'the broker served this Session',
+    () => mcpStderr(client),
+  );
+}
+
+type BrokerEntry = {
+  args: string[];
+  env: { name: string; value: string }[];
+};
+
+function createBrokerClient(server: BrokerEntry): McpClientFixture {
+  const client = new Client({ name: 'argo-test', version: '1.0.0' });
+
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [entry, ...server.args],
+    env: Object.fromEntries(
+      server.env.map(({ name, value }) => [name, value] as const),
+    ),
+    stderr: 'pipe',
+  });
+
+  recordStderr(client, transport);
+  onTestFinished(() => client.close());
+
+  return { client, transport };
+}
+
 export function callMcp(
   client: Client,
   arguments_: Record<string, Json>,

@@ -949,6 +949,128 @@ export function generatedOperations(runner: OperationRunner) {
           }),
         ),
     }),
+    mcp: router({
+      list: authenticatedAppProcedure
+        .input(operations['mcp.list'].params)
+        .output(operations['mcp.list'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.list',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      add: authenticatedAppProcedure
+        .input(operations['mcp.add'].params)
+        .output(operations['mcp.add'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.add',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      update: authenticatedAppProcedure
+        .input(operations['mcp.update'].params)
+        .output(operations['mcp.update'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.update',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      remove: authenticatedAppProcedure
+        .input(operations['mcp.remove'].params)
+        .output(operations['mcp.remove'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.remove',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      setSecret: authenticatedAppProcedure
+        .input(operations['mcp.setSecret'].params)
+        .output(operations['mcp.setSecret'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.setSecret',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      addSignIn: authenticatedAppProcedure
+        .input(operations['mcp.addSignIn'].params)
+        .output(operations['mcp.addSignIn'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.addSignIn',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      disconnectSignIn: authenticatedAppProcedure
+        .input(operations['mcp.disconnectSignIn'].params)
+        .output(operations['mcp.disconnectSignIn'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.disconnectSignIn',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      listWellKnown: authenticatedAppProcedure
+        .input(operations['mcp.listWellKnown'].params)
+        .output(operations['mcp.listWellKnown'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.listWellKnown',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      connect: authenticatedAppProcedure
+        .input(operations['mcp.connect'].params)
+        .output(operations['mcp.connect'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.connect',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      cancelConnect: authenticatedAppProcedure
+        .input(operations['mcp.cancelConnect'].params)
+        .output(operations['mcp.cancelConnect'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.cancelConnect',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+    }),
     server: router({
       listPaired: publicProcedure
         .input(operations['server.listPaired'].params)

@@ -16,6 +16,7 @@ type ServerSource = {
     EngineContext,
     | 'now'
     | 'sessionTokens'
+    | 'mcpServers'
     | 'createId'
     | 'commandAdmission'
     | 'acp'
@@ -76,6 +77,7 @@ const engineActors = (
 export const serverInput: ServerInput = ({ context, self }) => ({
   createId: context.createId,
   sessionTokens: context.sessionTokens,
+  mcpServers: context.mcpServers,
   ...engineActors(self.system, openDatabaseOf(context)),
   commandAdmission: context.commandAdmission,
   acp: context.acp,

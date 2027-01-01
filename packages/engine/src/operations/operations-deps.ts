@@ -3,6 +3,7 @@ import type { AppNavigation } from '../app-navigation';
 import type { ChartPreview } from '../chart-preview';
 import type { ConversationsPort } from '../conversation';
 import type { FeedDeps } from '../feed';
+import type { ManagedMcpServers } from '../mcp';
 import type { Notifications } from '../notifications';
 import type { PluginsRouterDeps } from '../plugins';
 import type { Runs } from '../runs';
@@ -26,6 +27,7 @@ export type OperationsDeps = RegistryDeps &
     controlToken: string;
     userHome: string;
     sessionTokens: SessionTokens;
+    mcpServers: ManagedMcpServers;
     blobsFolder: string;
     plugins: PluginsRouterDeps;
     operationWaitClock?: OperationWaitClock;

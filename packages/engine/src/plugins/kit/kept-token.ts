@@ -21,7 +21,12 @@ export type KeptToken = z.infer<typeof KeptToken>;
  */
 export type Refreshed = KeptToken | 'refused' | null;
 
-export type Refresh = (refresh: string) => Promise<Refreshed>;
+/*
+ * How one sign-in's refresh is made: the refresh token to spend, and which sign-in it is for. A Plugin flow refreshes
+ * one Account's token and needs only the token; Core's MCP sign-ins refresh under the client the Connect registered,
+ * so they read the id as well (#2622).
+ */
+export type Refresh = (refresh: string, id: string) => Promise<Refreshed>;
 
 const msPerSecond = 1000;
 
@@ -32,13 +37,13 @@ export const expiresAtMsOf = (
   expiresIn === undefined ? undefined : Date.now() + expiresIn * msPerSecond;
 
 // A token that never runs out is kept as the bare string, as it was before refresh tokens; anything more as JSON.
-const secretOf = (token: KeptToken): string =>
+export const secretOf = (token: KeptToken): string =>
   token.refresh === undefined && token.expiresAtMs === undefined
     ? token.access
     : JSON.stringify(token);
 
 // A secret written as JSON; anything else, a secret from before refresh tokens included, is the bare access token.
-function tokenFromSecret(secret: string): KeptToken {
+export function tokenFromSecret(secret: string): KeptToken {
   try {
     const parsed = KeptToken.safeParse(JSON.parse(secret));
 
@@ -57,10 +62,14 @@ const runOut = (expiresAtMs: number | undefined): boolean =>
   expiresAtMs !== undefined && Date.now() >= expiresAtMs - marginMs;
 
 // The refresh token, when the access token has run out and there is one to spend.
-const dueRefresh = ({ refresh, expiresAtMs }: KeptToken): string | null =>
+export const dueRefresh = ({
+  refresh,
+  expiresAtMs,
+}: KeptToken): string | null =>
   refresh !== undefined && runOut(expiresAtMs) ? refresh : null;
 
-type Secrets = Pick<Argo['secrets'], 'get' | 'set' | 'delete'>;
+// The Secrets a lender reads and writes a kept token through, which Core supplies from its own store (#2622).
+export type Secrets = Pick<Argo['secrets'], 'get' | 'set' | 'delete'>;
 
 // The Account's secret and how its service refreshes.
 type Lending = { secrets: Secrets; refresh: Refresh };
@@ -95,7 +104,7 @@ async function renewed(
 
   if (spent === null) return kept.access;
 
-  const fresh = await lending.refresh(spent).catch(() => null);
+  const fresh = await lending.refresh(spent, id).catch(() => null);
 
   return lent(lending.secrets, id, { kept, spent, fresh });
 }

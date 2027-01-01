@@ -37,6 +37,8 @@ describe('what is offered', () => {
     '/settings/connection',
     '/settings/conversation',
     '/settings/devices',
+    '/settings/mcp-servers',
+    '/settings/mcp-servers/sentry',
     '/settings/notifications',
     '/settings/plugins',
     '/settings/plugins/github',

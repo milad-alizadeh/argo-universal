@@ -13,6 +13,8 @@ export type InitialServerOptions = {
   githubPulls?: boolean;
   // The Server watches Plugin sources, so it lists every Plugin as dev and Draft pages show their bar (ADR-0057).
   devPlugins?: boolean;
+  // A fixture answers in Sentry's place, for a scenario that connects it.
+  mcpSentry?: boolean;
   // A registry to serve in place of the scripted Agents. It is on disk before the Engine starts, so the Engine's first read sees it.
   registry?: ReturnType<typeof scriptedRegistry>;
 };
@@ -30,6 +32,8 @@ export type ServerPaths = {
   githubPath: string;
   // A file here makes the Engine watch Plugins, which lists them as dev.
   devPluginsPath: string;
+  // A file here makes the Engine reach a fixture in Sentry's place.
+  mcpSentryPath: string;
 };
 
 export function serverPaths(directory: string): ServerPaths {
@@ -42,6 +46,7 @@ export function serverPaths(directory: string): ServerPaths {
     installationPath: path.join(directory, 'installation.json'),
     githubPath: path.join(directory, 'github-fixture.json'),
     devPluginsPath: path.join(directory, 'dev-plugins'),
+    mcpSentryPath: path.join(directory, 'mcp-sentry'),
   };
 }
 
@@ -66,6 +71,7 @@ export function fixtureEnvironment(
     ARGO_E2E_INSTALLATION_PATH: paths.installationPath,
     ARGO_E2E_GITHUB: paths.githubPath,
     ARGO_E2E_DEV_PLUGINS: paths.devPluginsPath,
+    ARGO_E2E_MCP_SENTRY: paths.mcpSentryPath,
     ARGO_E2E_REQUEST_LOG: paths.requestLogPath,
   };
 }
@@ -100,6 +106,8 @@ export async function prepareServer(
   await prepareGitHub(paths, initial);
 
   if (initial.devPlugins) await writeFile(paths.devPluginsPath, 'dev');
+
+  if (initial.mcpSentry) await writeFile(paths.mcpSentryPath, 'sentry');
 
   return paths;
 }

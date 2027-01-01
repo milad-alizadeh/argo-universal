@@ -60,6 +60,9 @@ const channelFetch =
   (input: ChannelInput): ChannelFetch =>
   async (url, init) => {
     const { socket } = await connectChannel(input);
+    // A request the Device gives up takes its channel with it, as a phone that is locked does.
+    init?.signal?.addEventListener('abort', () => socket.destroy());
+
     const response = await answerOver(String(url), init, connectionOn(socket));
     socket.destroy();
 
