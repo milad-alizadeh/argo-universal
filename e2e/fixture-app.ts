@@ -113,6 +113,7 @@ async function useDesktopApp(input: AppInput): Promise<void> {
     mockAgents,
     mode: supervisorMode(tags),
     noProjects: tags.includes('@without-projects'),
+    mcpSentry: tags.includes('@mcp-sentry'),
     use,
   });
 }

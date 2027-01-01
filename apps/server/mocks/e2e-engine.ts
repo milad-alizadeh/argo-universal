@@ -88,9 +88,17 @@ const pluginNetwork =
 
 /*
  * A scenario that connects Sentry writes this file beside the Server. A fixture then answers in Sentry's place and its
- * tokens stay in memory, so no scenario reaches Sentry or this computer's secret store.
+ * tokens stay in memory. Any other scenario is refused the network, so none ever registers a client with the real
+ * Sentry or opens its sign-in in this computer's own browser.
  */
 const mcpSentry = process.env.ARGO_E2E_MCP_SENTRY;
+
+const refuseVendor = (): Promise<never> =>
+  Promise.reject(
+    new Error(
+      'An e2e Server reaches no MCP vendor; tag the scenario @mcp-sentry',
+    ),
+  );
 
 const sentry =
   mcpSentry !== undefined && existsSync(mcpSentry)
@@ -104,7 +112,7 @@ const sentry =
         ).network,
         secretStore: new MemorySecretStore(),
       }
-    : {};
+    : { mcpNetwork: { fetch: refuseVendor, openBrowser: refuseVendor } };
 
 const engine = composeEngine({
   ...sentry,
