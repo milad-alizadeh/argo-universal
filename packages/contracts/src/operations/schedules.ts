@@ -20,7 +20,7 @@ const time = z.int().positive().max(lastDate);
 
 const intervalSeconds = z.int().positive().max(maximumIntervalSeconds);
 
-const onlyIntervalEnds = 'Only Interval follow-ups have an end time';
+const onlyIntervalEnds = 'Only Interval Schedules have an end time';
 
 const hasContent = (prompt: SessionPromptInput['prompt']): boolean =>
   prompt.some((block) => block.type !== 'text' || block.text.trim() !== '');
@@ -113,7 +113,7 @@ export const scheduleOperations = {
     label: 'Schedule Prompt',
     icon: 'message',
     description:
-      'Schedule a follow-up in a Session. Use onceAt for Once or intervalSeconds for Interval. Ask which Session or Project to use when the destination is unclear. Confirm the saved Prompt, Session and next occurrence after saving.',
+      'Schedule a Prompt in a Session. Use onceAt for Once or intervalSeconds for Interval. Ask which Session or Project to use when the destination is unclear. Confirm the saved Prompt, Session and next occurrence after saving.',
     params: scheduleInput,
     result: schedule,
     tier: 'act',

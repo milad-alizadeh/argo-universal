@@ -112,6 +112,9 @@ export class Schedules {
     return saved;
   }
   public async manage(input: ManageSchedule): Promise<Record<string, never>> {
+    if (input.action === 'edit')
+      requireWritableSession(this.sources.readSession(input.sessionId));
+
     await this.store.change(input);
     this.timers.refresh(input.id);
 

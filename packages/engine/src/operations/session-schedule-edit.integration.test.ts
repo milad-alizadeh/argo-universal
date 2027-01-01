@@ -233,6 +233,31 @@ it('refuses an edit that could never run and leaves the Schedule as it was', asy
   expect(await session.listSchedules({ sessionId })).toEqual([original]);
 }, 30_000);
 
+it('refuses an edit in an archived Session, where it could never run', async () => {
+  const journey = await delegationJourney();
+  const { sessionId } = journey.caller;
+  const { session } = journey.host.caller;
+
+  const { id } = await session.schedulePrompt({
+    sessionId,
+    intervalSeconds: fiveMinutes,
+    prompt: promptOf(text),
+  });
+
+  await session.archive({ sessionId });
+  const archived = await session.listSchedules({ sessionId });
+
+  await expect(
+    session.manageSchedule({
+      sessionId,
+      id,
+      action: 'edit',
+      intervalSeconds: fifteenMinutes,
+    }),
+  ).rejects.toThrow('An archived Session is read-only');
+  expect(await session.listSchedules({ sessionId })).toEqual(archived);
+}, 30_000);
+
 it('leaves a task Schedule to project.scheduleEdit', async () => {
   const { host } = await delegationJourney();
   const { project, session } = host.caller;

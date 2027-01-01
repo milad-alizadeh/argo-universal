@@ -89,7 +89,7 @@ type Press = { click: (element: Element) => Promise<void> };
 async function openFromRow(
   canvas: Canvas,
   userEvent: Press,
-  [action, title]: [action: string, title: string],
+  { action, title = action }: { action: string; title?: string },
 ): Promise<ReturnType<typeof within>> {
   const row = await canvas.findByRole('group', { name: savedPrompt });
   await userEvent.click(within(row).getByRole('button', { name: action }));
@@ -112,10 +112,7 @@ export const EditsAnIntervalInPlace = {
   ...SchedulesInspector,
   beforeEach: (): Promise<void> => settleLayout('wide'),
   play: async ({ args, canvas, userEvent }): Promise<void> => {
-    const form = await openFromRow(canvas, userEvent, [
-      editSchedule,
-      editSchedule,
-    ]);
+    const form = await openFromRow(canvas, userEvent, { action: editSchedule });
 
     await expect(form.getByRole('textbox', { name: 'Prompt' })).toHaveValue(
       savedPrompt,
@@ -144,10 +141,7 @@ export const EditsThePromptAndEnd = {
   ...SchedulesInspector,
   beforeEach: (): Promise<void> => settleLayout('wide'),
   play: async ({ args, canvas, userEvent }): Promise<void> => {
-    const form = await openFromRow(canvas, userEvent, [
-      editSchedule,
-      editSchedule,
-    ]);
+    const form = await openFromRow(canvas, userEvent, { action: editSchedule });
 
     const local = '2099-06-04T13:00';
     const prompt = form.getByRole('textbox', { name: 'Prompt' });
@@ -176,10 +170,9 @@ export const DeletesAfterConfirmation = {
   play: async ({ args, canvas, userEvent }): Promise<void> => {
     const deleteSchedule = 'Delete Schedule';
 
-    const dialog = await openFromRow(canvas, userEvent, [
-      deleteSchedule,
-      deleteSchedule,
-    ]);
+    const dialog = await openFromRow(canvas, userEvent, {
+      action: deleteSchedule,
+    });
 
     const manage = args.content?.schedules?.manage;
     await expect(manage).not.toHaveBeenCalled();
@@ -224,10 +217,10 @@ export const EditsATaskScheduleEnd = {
   },
   beforeEach: (): Promise<void> => settleLayout('wide'),
   play: async ({ args, canvas, userEvent }): Promise<void> => {
-    const form = await openFromRow(canvas, userEvent, [
-      editSchedule,
-      'Edit Schedule end',
-    ]);
+    const form = await openFromRow(canvas, userEvent, {
+      action: editSchedule,
+      title: 'Edit Schedule end',
+    });
 
     await expect(
       form.queryByRole('textbox', { name: 'Prompt' }),
