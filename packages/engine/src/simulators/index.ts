@@ -25,8 +25,6 @@ export { createSimulatorRouter } from './router';
 
 export { SimulatorBackends } from './simulator-backends';
 
-export { Simulators } from './simulators';
-
 // What a test substitutes: the devices, their companions, the Checkout's app and Peach.
 export type SimulatorPorts = Partial<SimulatorsInput> & { peach?: Peach };
 

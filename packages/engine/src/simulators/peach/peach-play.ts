@@ -10,7 +10,7 @@ const noNativeBuild = 'peach';
  * Play on Peach, which runs an app from its Metro and needs no native build: every build fits, installing one does nothing,
  * and opening the app hands Peach the Metro's port. The Runs and the way a discovered one is saved are the Checkout's own.
  */
-export function peachPlay(
+function peachPlay(
   cli: Peach,
   simulators: Pick<PeachPool, 'simOf'>,
   { runs, saver }: Pick<PlayPorts, 'runs' | 'saver'>,
@@ -73,7 +73,7 @@ const metroPortOf = (url: string): number =>
   Number(new URL(new URL(url).searchParams.get('url') ?? '').port);
 
 // The apps Peach can open: a standalone build made for Apple's Simulator is not one.
-export const metroApps = (apps: CheckoutApps): CheckoutApps => ({
+const metroApps = (apps: CheckoutApps): CheckoutApps => ({
   find: async (checkout) => {
     const app = await apps.find(checkout);
 
