@@ -1,13 +1,13 @@
 import { useState, type ReactElement } from 'react';
 import { Platform, View } from 'react-native';
-import { Icon, IconSlot } from '#primitives/content/icon';
+import { Icon, IconSizeContext } from '#primitives/content/icon';
 import { Text } from '#primitives/content/text';
 import {
   SegmentedControl,
   type SegmentedControlProps,
 } from '#primitives/controls/segmented-control';
 import { FieldPicker } from '#primitives/fields/field-picker';
-import { glyphForegroundClass, rowGlyphSize } from '../../../symbols/row-glyph';
+import { rowGlyphSizing } from '../../../symbols/row-glyph';
 import { segmentedLabelSize } from '../../controls/segmented-control/segmented-control-props';
 import type { FieldGroupKitProps } from '../../kit-props';
 import { SegmentedFrame } from './field-group-segmented-frame';
@@ -16,7 +16,7 @@ type Props = Pick<
   SegmentedControlProps,
   'options' | 'value' | 'onValueChange' | 'disabled'
 > &
-  Pick<FieldGroupKitProps<'FieldGroup.Toggle'>, 'title' | 'leading'>;
+  Pick<FieldGroupKitProps<'FieldGroup.Picker'>, 'title' | 'leading'>;
 
 const androidSegmentLimit = 5;
 
@@ -79,9 +79,9 @@ function SegmentedTitle(props: Pick<Props, 'title' | 'leading'>): ReactElement {
   return (
     <View className="flex-row items-center gap-3">
       {props.leading && (
-        <IconSlot size={rowGlyphSize}>
-          <Icon name={props.leading} className={glyphForegroundClass} />
-        </IconSlot>
+        <IconSizeContext value={rowGlyphSizing}>
+          <Icon name={props.leading} />
+        </IconSizeContext>
       )}
       <Text>{props.title}</Text>
     </View>

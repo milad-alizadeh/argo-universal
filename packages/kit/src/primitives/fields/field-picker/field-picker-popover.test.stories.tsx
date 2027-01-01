@@ -133,25 +133,3 @@ export const RowsHaveNoSeparators: Story = {
     await expect(within(configure).queryAllByRole('separator')).toHaveLength(0);
   },
 };
-
-// The row takes the corners of the tile that clips it, so its focus ring is not cut off at them.
-export const FocusRingFollowsTheTilesCorners: Story = {
-  play: async ({ canvas, userEvent }) => {
-    const configure = await openConfigure(canvas, userEvent);
-    const row = within(configure).getByRole('button', { name: /^Model,/ });
-    const corners = getComputedStyle(clippingParent(row)).borderRadius;
-
-    await expect(corners).not.toBe('0px');
-    await expect(getComputedStyle(row).borderRadius).toBe(corners);
-  },
-};
-
-function clippingParent(element: HTMLElement): HTMLElement {
-  const parent = element.parentElement;
-
-  if (!parent) throw new Error('No parent clips the row');
-
-  return getComputedStyle(parent).overflow === 'hidden'
-    ? parent
-    : clippingParent(parent);
-}

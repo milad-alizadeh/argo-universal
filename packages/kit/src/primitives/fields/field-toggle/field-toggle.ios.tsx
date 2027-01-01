@@ -1,13 +1,27 @@
+import { Switch } from '@expo/ui';
 import { Toggle } from '@expo/ui/swift-ui';
 import { disabled } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement } from 'react';
 import { RowTitle } from '#primitives/fields/field-row';
 import type { FieldGroupKitProps } from '../../kit-props';
 
-// SwiftUI's Toggle, as Expo UI's universal Switch draws it, with the row's title and leading icon as its label.
-export function FieldToggle(
-  props: FieldGroupKitProps<'FieldGroup.Toggle'>,
-): ReactElement {
+type Props = FieldGroupKitProps<'FieldGroup.Toggle'>;
+
+// Expo UI's universal Switch takes its label as text only, so a row with an icon draws the SwiftUI Toggle under it.
+export function FieldToggle(props: Props): ReactElement {
+  return props.leading ? (
+    <IconToggle {...props} />
+  ) : (
+    <Switch
+      label={props.title}
+      value={props.value}
+      onValueChange={props.onValueChange}
+      disabled={props.disabled}
+    />
+  );
+}
+
+function IconToggle(props: Props): ReactElement {
   return (
     <Toggle
       isOn={props.value}
