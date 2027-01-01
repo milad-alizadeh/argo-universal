@@ -9,7 +9,7 @@ import {
 } from './terminal-command';
 
 // Told the command's row as it stands, first while it runs and last when it ends.
-export type CommandRowWriter = (sessionId: string, run: CommandRun) => void;
+type CommandRowWriter = (sessionId: string, run: CommandRun) => void;
 
 type CommandsInput = {
   now: () => number;

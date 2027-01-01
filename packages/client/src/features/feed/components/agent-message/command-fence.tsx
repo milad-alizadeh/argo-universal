@@ -49,7 +49,7 @@ function PlayButton({
   );
 }
 
-export interface CommandFenceProps {
+interface CommandFenceProps {
   code: string;
   language: string;
 }
@@ -58,7 +58,7 @@ export interface CommandFenceProps {
  * A command an Agent wrote for the Checkout's Terminal, with Play beside Copy. It runs only when
  * the person presses it; nothing here runs a command on its own.
  */
-export function CommandFence({
+function CommandFence({
   code,
   language,
 }: CommandFenceProps): React.JSX.Element {
