@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import type { NewSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
@@ -639,4 +641,23 @@ it('says a server does not register clients when its metadata declares no regist
 
   expect(seen.registrations).toEqual([]);
   expect(seen.authorize).toEqual([]);
+}, 30_000);
+
+it('writes down why a Connect failed, with the cause behind it', async () => {
+  const { host, serverId } = await oauthHost({
+    openBrowser: () =>
+      Promise.reject(
+        new Error('fetch failed', {
+          cause: new Error('getaddrinfo ENOTFOUND'),
+        }),
+      ),
+  });
+
+  await expect(host.caller.mcp.connect({ serverId })).rejects.toThrow(
+    'could not be started: fetch failed',
+  );
+
+  expect(readFileSync(join(host.home, 'logs', 'mcp.log'), 'utf8')).toMatch(
+    /Connect to notes failed: .*fetch failed.*getaddrinfo ENOTFOUND/u,
+  );
 }, 30_000);

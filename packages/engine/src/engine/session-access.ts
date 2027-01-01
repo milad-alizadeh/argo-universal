@@ -1,4 +1,5 @@
 import type { Database } from '@repo/db';
+import { writeLog } from '@repo/machine-log';
 import { readAgentAccess } from '../agent-access';
 import {
   createAcpResources,
@@ -38,7 +39,10 @@ export function sessionAccessServices(
   const mcpServers = new ManagedMcpServers(
     database,
     new McpSecrets(input.secretStore ?? osSecretStore),
-    input.mcpNetwork ?? {},
+    {
+      ...input.mcpNetwork,
+      log: (line): void => writeLog({ home: input.home, label: 'mcp', line }),
+    },
   );
 
   const sessionAccess =

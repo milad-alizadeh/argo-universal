@@ -27,14 +27,14 @@ export type FinishedExchange = { code: string; verifier: string };
 /*
  * How a sign-in ended when it ended without a code. Each is a different thing to tell the owner, and telling them apart
  * is the difference between trying again and changing something: the person said no, the person never came back, the
- * Connect itself was given up, or the sign-in never started at all and the reason says why (#2622).
+ * Connect itself was given up, or the sign-in never started at all and its cause says why (#2622).
  */
 type Ending =
   | { kind: 'declined' }
   | { kind: 'timedOut' }
   | { kind: 'abandoned' }
   | { kind: 'misdirected' }
-  | { kind: 'unstarted'; reason: string };
+  | { kind: 'unstarted'; cause: unknown };
 
 type Arrival = { kind: 'code'; code: string } | Ending;
 
@@ -62,7 +62,7 @@ const endingMessage = (ending: Ending): string => {
     case 'misdirected':
       return consentMisdirected;
     default:
-      return consentUnstarted(ending.reason);
+      return consentUnstarted(reasonOf(ending.cause));
   }
 };
 
@@ -166,14 +166,17 @@ export class McpOAuthExchange {
     try {
       if (!this.cancelled?.aborted)
         this.open(url).catch((cause: unknown) =>
-          this.arrived.resolve({ kind: 'unstarted', reason: reasonOf(cause) }),
+          this.arrived.resolve({ kind: 'unstarted', cause }),
         );
       const arrival = await this.arrived.promise;
 
       if (arrival.kind === 'code')
         return { code: arrival.code, verifier: this.verifier };
 
-      throw new Error(endingMessage(arrival));
+      throw new Error(
+        endingMessage(arrival),
+        arrival.kind === 'unstarted' ? { cause: arrival.cause } : {},
+      );
     } finally {
       clearTimeout(timer);
     }

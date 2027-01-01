@@ -8,3 +8,14 @@ export function reasonOf(cause: unknown): string {
 
   return message.split('\n')[0] ?? message;
 }
+
+/*
+ * The same with every cause behind it, for the log: a `fetch` that failed says only that, and its cause says whether
+ * the name did not resolve, the certificate was refused or nobody answered.
+ */
+export function reasonsOf(cause: unknown): string {
+  const reason = reasonOf(cause);
+  const behind = cause instanceof Error ? cause.cause : undefined;
+
+  return behind === undefined ? reason : `${reason} (${reasonsOf(behind)})`;
+}

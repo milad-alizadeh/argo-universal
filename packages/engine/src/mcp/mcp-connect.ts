@@ -28,6 +28,7 @@ import {
   redirectUri,
 } from './mcp-oauth-exchange';
 import { readMcpOAuthClient, type McpOAuthClient } from './mcp-oauth-store';
+import { reasonsOf } from './mcp-reason';
 import type { McpServerWrite } from './mcp-server-columns';
 import { readMcpSignIn, type McpSignIn } from './mcp-sign-ins';
 import { findMcpServer, requireMcpServer } from './mcp-store';
@@ -66,6 +67,12 @@ export function connectMcpServer(
     try {
       await connect(deps, connecting, cancelled);
     } catch (cause) {
+      deps.mcpServers
+        .reachedThrough()
+        .log?.(
+          `Connect to ${connecting.server.name} failed: ${reasonsOf(cause)}`,
+        );
+
       // Whatever it was doing when it was given up, the person is told that and not how the request ended.
       if (cancelled.aborted) throw new Error(consentAbandoned, { cause });
       throw cause;
@@ -167,12 +174,13 @@ type Authorizing = {
  * Argo is listening, and the port is let go however the sign-in ends.
  */
 async function authorized(
-  { fetch, openBrowser: open, consentLimitMs: limitMs }: ConnectNetwork,
+  { fetch, openBrowser: open, consentLimitMs: limitMs, log }: ConnectNetwork,
   { signIn: { metadata, resource }, client, cancelled }: Authorizing,
 ): Promise<KeptToken> {
   const exchange = new McpOAuthExchange({
     open,
     limitMs,
+    log,
     cancelled,
     issuer: {
       name: metadata.issuer,

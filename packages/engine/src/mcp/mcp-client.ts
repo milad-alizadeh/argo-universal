@@ -21,6 +21,8 @@ export type McpNetwork = {
   openBrowser?: (url: string) => Promise<void>;
   // How long the person has in the browser before the sign-in is given up and the callback port let go.
   consentLimitMs?: number;
+  // Where a Connect that failed is written down; its toast is gone by the time anyone asks why.
+  log?: (line: string) => void;
 };
 
 /*
