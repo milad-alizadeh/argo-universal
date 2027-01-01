@@ -1010,42 +1010,6 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
-      listForProject: authenticatedAppProcedure
-        .input(operations['mcp.listForProject'].params)
-        .output(operations['mcp.listForProject'].result)
-        .query(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'mcp.listForProject',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-            identity: ctx.identity,
-          }),
-        ),
-      enable: authenticatedAppProcedure
-        .input(operations['mcp.enable'].params)
-        .output(operations['mcp.enable'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'mcp.enable',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-            identity: ctx.identity,
-          }),
-        ),
-      disable: authenticatedAppProcedure
-        .input(operations['mcp.disable'].params)
-        .output(operations['mcp.disable'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'mcp.disable',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-            identity: ctx.identity,
-          }),
-        ),
       addSignIn: authenticatedAppProcedure
         .input(operations['mcp.addSignIn'].params)
         .output(operations['mcp.addSignIn'].result)
@@ -1058,30 +1022,6 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
-      selectSignIn: authenticatedAppProcedure
-        .input(operations['mcp.selectSignIn'].params)
-        .output(operations['mcp.selectSignIn'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'mcp.selectSignIn',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-            identity: ctx.identity,
-          }),
-        ),
-      listSignInProjects: authenticatedAppProcedure
-        .input(operations['mcp.listSignInProjects'].params)
-        .output(operations['mcp.listSignInProjects'].result)
-        .query(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'mcp.listSignInProjects',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-            identity: ctx.identity,
-          }),
-        ),
       disconnectSignIn: authenticatedAppProcedure
         .input(operations['mcp.disconnectSignIn'].params)
         .output(operations['mcp.disconnectSignIn'].result)
@@ -1089,18 +1029,6 @@ export function generatedOperations(runner: OperationRunner) {
           runner.run({
             kind: 'app',
             id: 'mcp.disconnectSignIn',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-            identity: ctx.identity,
-          }),
-        ),
-      removeSignIn: authenticatedAppProcedure
-        .input(operations['mcp.removeSignIn'].params)
-        .output(operations['mcp.removeSignIn'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'mcp.removeSignIn',
             params: input,
             connectionSignal: ctx.connection.signal,
             identity: ctx.identity,
@@ -1125,6 +1053,18 @@ export function generatedOperations(runner: OperationRunner) {
           runner.run({
             kind: 'app',
             id: 'mcp.connect',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      cancelConnect: authenticatedAppProcedure
+        .input(operations['mcp.cancelConnect'].params)
+        .output(operations['mcp.cancelConnect'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'mcp.cancelConnect',
             params: input,
             connectionSignal: ctx.connection.signal,
             identity: ctx.identity,

@@ -6,7 +6,7 @@ import type { OperationImplementations, OperationsDeps } from './operations';
 
 type McpOAuthImplementations = Pick<
   OperationImplementations,
-  'mcp.listWellKnown' | 'mcp.connect'
+  'mcp.listWellKnown' | 'mcp.connect' | 'mcp.cancelConnect'
 >;
 
 /*
@@ -17,26 +17,31 @@ export function createMcpOAuthOperations(
   deps: OperationsDeps,
 ): McpOAuthImplementations {
   return {
-    'mcp.listWellKnown': () => Promise.resolve([...wellKnownMcpServers]),
+    'mcp.listWellKnown': () => deps.mcpServers.listWellKnown(),
     /*
      * The browser and its loopback callback run where the Server runs, so a paired Device is refused with the reason
      * rather than shown a browser whose callback could never reach this computer (ADR-0065). It answers once the
      * person has finished in the browser, with the sign-in it signed in as.
      */
-    'mcp.connect': async (request, connectionSignal, identity) => {
-      finishesOnTheServerDevice(deps, request.serverId, identity);
+    'mcp.connect': async ({ serverId }, connectionSignal, identity) => {
+      finishesOnTheServerDevice(deps, serverId, identity);
 
-      const signInId = await connectMcpServer(
+      await connectMcpServer(
         {
           database: () => deps.database,
           databaseWriter: deps.databaseWriter,
           mcpServers: deps.mcpServers,
         },
-        request,
+        serverId,
         connectionSignal,
       );
 
-      return { ...(await deps.mcpServers.signIns(request.serverId)), signInId };
+      return { serverId, signIn: await deps.mcpServers.signIn(serverId) };
+    },
+    'mcp.cancelConnect': ({ serverId }) => {
+      deps.mcpServers.cancelSignIn(serverId);
+
+      return Promise.resolve({});
     },
   };
 }
@@ -51,7 +56,10 @@ const finishesOnTheServerDevice = (
    * server it named: an id this Server does not have is still refused as a paired Device, not as a missing server.
    */
   serverDeviceOnly(identity?.serverDevice === true, () =>
-    signInOnTheServerDevice(findMcpServer(deps.database, serverId)?.name),
+    signInOnTheServerDevice(
+      wellKnownMcpServers.find(({ id }) => id === serverId)?.name ??
+        findMcpServer(deps.database, serverId)?.name,
+    ),
   );
 
 // The server is named when this Server has it; a paired Device that named one it does not is refused the same way.

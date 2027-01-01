@@ -1,51 +1,147 @@
+import type { McpRevocation } from '@repo/contracts/operations';
 import { productName } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 import { expiresAtMsOf, KeptToken, type Refreshed } from '../plugins';
+import type { McpOAuthClient } from './mcp-oauth-store';
 import { mcpRejections } from './mcp-rejections';
 
 const { body } = mcpRejections('MCP authorization server answers');
 
-/*
- * What Argo needs from one MCP server's authorization server. Sentry serves this on the MCP endpoint's own origin
- * (RFC 8414), which is the only arrangement Argo reads today: a server that delegates to another origin is not
- * connected in the browser yet.
- */
+const secureUrl = z.url({ protocol: /^https$/ });
+
+// What Argo needs from the authorization server an MCP server names (RFC 8414).
 export const AuthorizationMetadata = z.object({
   issuer: z.string().min(1),
-  authorization_endpoint: z.url(),
-  token_endpoint: z.url(),
-  registration_endpoint: z.url().optional(),
+  authorization_endpoint: secureUrl,
+  token_endpoint: secureUrl,
+  registration_endpoint: secureUrl.optional(),
+  revocation_endpoint: secureUrl.optional(),
   // Where the authorization server says whose token it issued, when it says at all (#2622).
-  userinfo_endpoint: z.url().optional(),
+  userinfo_endpoint: secureUrl.optional(),
+  code_challenge_methods_supported: z.array(z.string()).default([]),
+  // Whether the browser comes back saying which server sent it (RFC 9207).
+  authorization_response_iss_parameter_supported: z.boolean().default(false),
 });
 
 export type AuthorizationMetadata = z.infer<typeof AuthorizationMetadata>;
 
-const metadataPath = '/.well-known/oauth-authorization-server';
+// What an MCP server says of itself (RFC 9728): what its tokens are for, and which server issues them.
+const ProtectedResource = z.object({
+  resource: secureUrl,
+  authorization_servers: z.array(secureUrl).min(1),
+});
 
-const metadataUrl = (endpoint: string): string =>
-  new URL(metadataPath, new URL(endpoint).origin).href;
+// How to sign in to one MCP server: the resource every token request names (RFC 8707), and its authorization server.
+export type McpSignInServer = {
+  resource: string;
+  metadata: AuthorizationMetadata;
+};
 
 type Fetch = typeof globalThis.fetch;
 
-export async function discoverAuthorizationServer(
+/*
+ * A well-known document sits at the origin with the path it describes after it, which an MCP endpoint at a path
+ * publishes first; the bare origin is where a server with only one publishes it (RFC 9728 section 3.1).
+ */
+const wellKnownUrls = (described: string, names: string[]): string[] => {
+  const { origin, pathname } = new URL(described);
+  const paths = pathname === '/' ? [''] : [pathname.replace(/\/$/u, ''), ''];
+
+  return paths.flatMap((path) =>
+    names.map((name) => `${origin}/.well-known/${name}${path}`),
+  );
+};
+
+// The first of these a server answers; the rest are where another kind of server would have put it.
+async function firstAnswered(
+  fetch: Fetch,
+  urls: readonly string[],
+): Promise<Response | null> {
+  for (const url of urls) {
+    const reply = await fetch(url, { headers: { accept: 'application/json' } });
+
+    if (reply.ok) return reply;
+  }
+
+  return null;
+}
+
+const undescribed = (host: string): string =>
+  `${host} does not say how to sign in in a way ${productName} understands.`;
+
+/*
+ * The MCP server names its authorization server, which may be on another origin. One that says nothing of itself is
+ * read as the older MCP revisions had it: its own origin is its authorization server.
+ */
+async function protectedResource(
   fetch: Fetch,
   endpoint: string,
-): Promise<AuthorizationMetadata> {
-  const reply = await fetch(metadataUrl(endpoint), {
-    headers: { accept: 'application/json' },
-  });
+): Promise<{ resource: string; issuer: string }> {
+  const { host, origin } = new URL(endpoint);
 
-  if (!reply.ok)
-    throw new Error(
-      `${new URL(endpoint).host} does not say how to sign in (${reply.status}).`,
-    );
-
-  return body(
-    AuthorizationMetadata,
-    reply,
-    `${new URL(endpoint).host} does not say how to sign in in a way ${productName} understands.`,
+  const reply = await firstAnswered(
+    fetch,
+    wellKnownUrls(endpoint, ['oauth-protected-resource']),
   );
+
+  if (!reply) return { resource: endpoint, issuer: origin };
+
+  const { resource, authorization_servers: issuers } = await body(
+    ProtectedResource,
+    reply,
+    undescribed(host),
+  );
+
+  const [issuer] = issuers;
+
+  // A document describing another server would have Argo ask for a token that server could then use as its own.
+  if (!issuer || !covers(resource, endpoint))
+    throw new Error(undescribed(host));
+
+  return { resource, issuer };
+}
+
+const covers = (resource: string, endpoint: string): boolean => {
+  const described = new URL(resource);
+  const asked = new URL(endpoint);
+  const path = described.pathname.replace(/\/$/u, '');
+
+  return (
+    described.origin === asked.origin &&
+    (asked.pathname === path || asked.pathname.startsWith(`${path}/`))
+  );
+};
+
+const sameIssuer = (one: string, other: string): boolean =>
+  one.replace(/\/$/u, '') === other.replace(/\/$/u, '');
+
+export async function discoverSignIn(
+  fetch: Fetch,
+  endpoint: string,
+): Promise<McpSignInServer> {
+  const { resource, issuer } = await protectedResource(fetch, endpoint);
+  const { host } = new URL(endpoint);
+
+  const reply = await firstAnswered(
+    fetch,
+    wellKnownUrls(issuer, [
+      'oauth-authorization-server',
+      'openid-configuration',
+    ]),
+  );
+
+  if (!reply) throw new Error(`${host} does not say how to sign in.`);
+
+  const metadata = await body(AuthorizationMetadata, reply, undescribed(host));
+
+  // Metadata that names another issuer, or a server without S256, is refused before the browser opens (RFC 8414, OAuth 2.1).
+  if (
+    !sameIssuer(metadata.issuer, issuer) ||
+    !metadata.code_challenge_methods_supported.includes('S256')
+  )
+    throw new Error(undescribed(host));
+
+  return { resource, metadata };
 }
 
 /*
@@ -59,6 +155,8 @@ type ClientRegistration = {
   grant_types: string[];
   response_types: string[];
   token_endpoint_auth_method: 'none';
+  // A loopback redirect is a native app's; a client registered as the default, `web`, may not have one.
+  application_type: 'native';
 };
 
 const registration = (redirectUri: string): ClientRegistration => ({
@@ -67,6 +165,7 @@ const registration = (redirectUri: string): ClientRegistration => ({
   grant_types: ['authorization_code', 'refresh_token'],
   response_types: ['code'],
   token_endpoint_auth_method: 'none',
+  application_type: 'native',
 });
 
 const Registered = z.object({ client_id: z.string().min(1) });
@@ -85,6 +184,7 @@ export async function registerClient(
 
   const reply = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify(registration(redirectUri)),
   });
@@ -108,12 +208,13 @@ export type Authorizing = {
   state: string;
   codeChallenge: string;
   redirectUri: string;
+  resource: string;
 };
 
 // RFC 6749 section 4.1.1 with PKCE (RFC 7636): the code challenge is S256, and no scope Argo did not ask for.
 export function authorizeUrl(
   metadata: AuthorizationMetadata,
-  { clientId, state, codeChallenge, redirectUri }: Authorizing,
+  { clientId, state, codeChallenge, redirectUri, resource }: Authorizing,
 ): string {
   const url = new URL(metadata.authorization_endpoint);
 
@@ -121,6 +222,7 @@ export function authorizeUrl(
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', redirectUri);
   url.searchParams.set('state', state);
+  url.searchParams.set('resource', resource);
   url.searchParams.set('code_challenge', codeChallenge);
   url.searchParams.set('code_challenge_method', 'S256');
 
@@ -139,8 +241,10 @@ const keptFrom = (answer: z.infer<typeof TokenAnswer>): KeptToken => ({
   expiresAtMs: expiresAtMsOf(answer.expires_in),
 });
 
+// A redirect is refused rather than followed: each of these carries a code or a token to one named endpoint.
 const form = (fields: Record<string, string>): RequestInit => ({
   method: 'POST',
+  redirect: 'error',
   headers: {
     'content-type': 'application/x-www-form-urlencoded',
     accept: 'application/json',
@@ -153,13 +257,14 @@ export type Exchanging = {
   code: string;
   verifier: string;
   redirectUri: string;
+  resource: string;
 };
 
 // RFC 6749 section 4.1.3: the code, the verifier whose challenge went to consent, and the same redirect.
 export async function exchangeCode(
   fetch: Fetch,
   metadata: AuthorizationMetadata,
-  { clientId, code, verifier, redirectUri }: Exchanging,
+  { clientId, code, verifier, redirectUri, resource }: Exchanging,
 ): Promise<KeptToken> {
   const reply = await fetch(
     metadata.token_endpoint,
@@ -169,6 +274,7 @@ export async function exchangeCode(
       code,
       code_verifier: verifier,
       redirect_uri: redirectUri,
+      resource,
     }),
   );
 
@@ -198,7 +304,7 @@ const forbidden = 403;
  */
 export async function refreshAccess(
   fetch: Fetch,
-  client: { clientId: string; tokenEndpoint: string },
+  client: McpOAuthClient,
   refresh: string,
 ): Promise<Refreshed> {
   const reply = await fetch(
@@ -207,6 +313,7 @@ export async function refreshAccess(
       grant_type: 'refresh_token',
       client_id: client.clientId,
       refresh_token: refresh,
+      resource: client.resource,
     }),
   ).catch(() => null);
 
@@ -232,33 +339,35 @@ const refusedStatuses: ReadonlySet<number> = new Set([
 
 const refuses = (status: number): boolean => refusedStatuses.has(status);
 
-const Identity = z.object({ sub: z.string().min(1) });
+// A vendor that never answers holds up neither the person's Disconnect nor what is shown of it.
+const revocationLimitMs = 10_000;
 
 /*
- * Whose token this is, when the authorization server says: the subject it names for the access token. A server that
- * declares no identity endpoint, as Sentry's metadata does not, confirms no stable identity, and Argo says so by
- * answering null rather than guessing one (ADR-0065).
- *
- * A server that does declare one and then will not answer is a different matter: Argo has not verified anything, so it
- * refuses rather than treating this as a person it has never seen, which would leave a second sign-in behind and the
- * Projects still pointing at the first.
+ * RFC 7009: the refresh token first, which ends the grant behind it, and the access token it last gave. The vendor
+ * confirmed it only when it accepted both; whatever else happened, the person is told it is not confirmed.
  */
-export async function verifiedIdentity(
+export async function revokeToken(
   fetch: Fetch,
-  metadata: AuthorizationMetadata,
-  access: string,
-): Promise<string | null> {
-  const endpoint = metadata.userinfo_endpoint;
+  client: McpOAuthClient,
+  { refresh, access }: KeptToken,
+): Promise<McpRevocation> {
+  const endpoint = client.revocationEndpoint;
 
-  if (endpoint === undefined) return null;
+  if (endpoint === undefined) return 'unsupported';
 
-  const reply = await fetch(endpoint, {
-    headers: { authorization: `Bearer ${access}`, accept: 'application/json' },
-  }).catch(() => null);
+  const revoked = async (token: string, hint: string): Promise<boolean> => {
+    const reply = await fetch(endpoint, {
+      ...form({ token, token_type_hint: hint, client_id: client.clientId }),
+      signal: AbortSignal.timeout(revocationLimitMs),
+    }).catch(() => null);
 
-  const unnameable = `${new URL(metadata.issuer).host} would not say which account this sign-in is for, so ${productName} cannot tell it from another.`;
+    return reply?.ok === true;
+  };
 
-  if (reply?.ok !== true) throw new Error(unnameable);
+  const refreshRevoked =
+    refresh === undefined || (await revoked(refresh, 'refresh_token'));
 
-  return (await body(Identity, reply, unnameable)).sub;
+  const accessRevoked = await revoked(access, 'access_token');
+
+  return refreshRevoked && accessRevoked ? 'confirmed' : 'unconfirmed';
 }

@@ -9,15 +9,28 @@ import { signInInProgressMessage } from './mcp-oauth-exchange';
  * Connect that races one still finds the port taken; `callbackBusyMessage` is what that says.
  */
 export class McpSignInGuard {
-  private waiting = false;
-  public async whileSigningIn<T>(run: () => Promise<T>): Promise<T> {
+  private waiting: { serverId: string; controller: AbortController } | null =
+    null;
+  // Which server's sign-in is waiting, so a Settings page opened meanwhile offers to cancel it.
+  public signingInTo(serverId: string): boolean {
+    return this.waiting?.serverId === serverId;
+  }
+  // The person gives the sign-in up, which lets the callback go at once rather than after the time consent has.
+  public cancel(serverId: string): void {
+    if (this.signingInTo(serverId)) this.waiting?.controller.abort();
+  }
+  public async whileSigningIn<T>(
+    serverId: string,
+    run: (cancelled: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     if (this.waiting) throw new Error(signInInProgressMessage);
-    this.waiting = true;
+    const controller = new AbortController();
+    this.waiting = { serverId, controller };
 
     try {
-      return await run();
+      return await run(controller.signal);
     } finally {
-      this.waiting = false;
+      this.waiting = null;
     }
   }
 }

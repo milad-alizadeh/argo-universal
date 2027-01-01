@@ -7,25 +7,13 @@ import {
   brokerCaller,
   identityHost,
   openingAt,
-  requireSignIn,
-  serverSignedInAs,
+  serverSignedInWith,
   startedSession,
-  type IdentityHost,
-  type ServerSignIns,
 } from '#mocks/mcp-identities';
 import { MemorySecretStore } from '#mocks/memory-secret-store';
 import { addOtherProject } from '#mocks/session-access';
-import { mcpSecretService } from './mcp-secrets';
-
-const firstProject = 'project-1';
-
-const asPersonal = 'as Personal';
-
-const asWork = 'as Work';
 
 const personal = 'personal-token';
-
-const work = 'work-token';
 
 /*
  * A secret store that holds the read a call is waiting on, so a test can land a change while that call is in
@@ -69,273 +57,113 @@ const echo = (text: string): Pick<McpBrokerCall, 'tool' | 'arguments'> => ({
   arguments: { text },
 });
 
-type TwoProjects = {
-  fixture: IdentityHost;
-  server: ServerSignIns;
-  otherProject: string;
-  caller: Awaited<ReturnType<typeof brokerCaller>>;
-  otherCaller: Awaited<ReturnType<typeof brokerCaller>>;
-  sessions: { sessionId: string }[];
-};
-
 /*
- * The shape #2621 is written against: one server, a Personal and a Work sign-in, and a Project on each, with a live
- * Session in both so a change can be proved against the identity each Session's own token reaches.
+ * Disconnecting stops the next call from every Session on the Server, whatever its Project, takes the token out of this
+ * computer's secret store, and leaves the sign-in there to be connected again. The provider was not asked to revoke a
+ * token Argo did not obtain, and Argo claims nothing of it (#2621, ADR-0065).
  */
-async function twoProjects(): Promise<TwoProjects> {
+it('blocks a disconnected sign-in in every Project at once, and keeps it there to connect again', async () => {
   const fixture = await identityHost();
-  const { host, openings } = fixture;
-
-  const server = await serverSignedInAs(fixture, {
-    Personal: personal,
-    Work: work,
-  });
-
-  const otherProject = await addOtherProject(host);
-
-  await host.caller.mcp.enable({
-    projectId: firstProject,
-    serverId: server.serverId,
-    signInId: requireSignIn(server, 'Personal'),
-  });
-
-  await host.caller.mcp.enable({
-    projectId: otherProject,
-    serverId: server.serverId,
-    signInId: requireSignIn(server, 'Work'),
-  });
-
+  const { host, endpoint, openings, secretStore } = fixture;
+  const { serverId, signInId } = await serverSignedInWith(fixture, personal);
+  const projectId = await addOtherProject(host);
   const created = await startedSession(host);
 
   const elsewhere = await host.caller.session.new({
     ...emptySessionInput,
-    projectId: otherProject,
+    projectId,
   });
 
-  return {
-    fixture,
-    server,
-    otherProject,
-    caller: await brokerCaller(host, openingAt(openings, 0)),
-    otherCaller: await brokerCaller(host, openingAt(openings, 1)),
-    sessions: [created, elsewhere],
-  };
-}
+  const callers = [
+    await brokerCaller(host, openingAt(openings, 0)),
+    await brokerCaller(host, openingAt(openings, 1)),
+  ];
 
-const closeAll = async ({
-  fixture: { host },
-  sessions,
-}: TwoProjects): Promise<void> => {
-  for (const session of sessions) await closeTestSession(host, session);
-};
-
-/*
- * Disconnecting takes the token out of this computer's secret store and stops the next call under that identity;
- * the Project keeps the selection it made, now visibly disconnected, and Argo claims nothing of the provider it
- * never asked (#2621, ADR-0065).
- */
-it('blocks the disconnected identity at once and leaves the other Project working', async () => {
-  const subject = await twoProjects();
-  const { fixture, server, otherProject } = subject;
-  const { host, endpoint, secretStore } = fixture;
-  const signInId = requireSignIn(server, 'Personal');
-
-  await subject.caller.mcp.callTool.mutate({
-    server: server.serverId,
-    ...echo(asPersonal),
-  });
+  for (const caller of callers)
+    await caller.mcp.callTool.mutate({ server: serverId, ...echo('before') });
 
   const asked = endpoint.requests.length;
 
-  const disconnected = await host.caller.mcp.disconnectSignIn({
-    serverId: server.serverId,
-    signInId,
-  });
-
-  await expect(
-    subject.caller.mcp.callTool.mutate({
-      server: server.serverId,
-      ...echo('after disconnect'),
-    }),
-  ).rejects.toThrow('no saved token');
-
-  // Neither the disconnection nor the refused call reached the provider, so Argo claims no revocation upstream.
-  expect(endpoint.requests.length).toBe(asked);
-
-  await subject.otherCaller.mcp.callTool.mutate({
-    server: server.serverId,
-    ...echo(asWork),
-  });
-
-  expect(endpoint.calls).toEqual([
-    { ...echo(asPersonal), authorization: bearer(personal) },
-    { ...echo(asWork), authorization: bearer(work) },
-  ]);
-  expect([...secretStore.entries]).toEqual([
-    [`${mcpSecretService}\u0000${requireSignIn(server, 'Work')}`, work],
-  ]);
-  expect(disconnected.signIns).toMatchObject([
-    { id: signInId, label: 'Personal', connected: false },
-    { label: 'Work', connected: true },
-  ]);
-  expect(disconnected.projects).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        projectId: firstProject,
-        signInLabel: 'Personal',
-      }),
-      expect.objectContaining({ projectId: otherProject, signInLabel: 'Work' }),
-    ]),
-  );
   expect(
-    await host.caller.mcp.listForProject({ projectId: firstProject }),
-  ).toMatchObject([
-    {
-      signInId,
-      signInLabel: 'Personal',
-      signIns: [{ id: signInId, connected: false }, { connected: true }],
-    },
+    await host.caller.mcp.disconnectSignIn({ serverId, signInId }),
+  ).toMatchObject({
+    serverId,
+    signIn: { id: signInId, connected: false },
+    revocation: 'unsupported',
+  });
+
+  for (const caller of callers)
+    await expect(
+      caller.mcp.callTool.mutate({ server: serverId, ...echo('after') }),
+    ).rejects.toThrow('MCP server notes is disconnected');
+
+  expect(endpoint.requests.length).toBe(asked);
+  expect([...secretStore.entries]).toEqual([]);
+  expect(await host.caller.mcp.list()).toMatchObject([
+    { id: serverId, signIn: { id: signInId, connected: false }, failure: null },
   ]);
-  await closeAll(subject);
+
+  // A Session opened now is not given a server it could not call.
+  const later = await host.caller.session.new(emptySessionInput);
+
+  expect(
+    openingAt(openings, 2).mcpServers?.map(({ name }) => name),
+  ).not.toContain('notes');
+
+  for (const session of [created, elsewhere, later])
+    await closeTestSession(host, session);
 }, 60_000);
 
 /*
  * The race #2621 cares about: a call already on its way out when the person disconnects. The token is read for
  * every request, so the disconnection wins and the call is refused rather than carried out under an identity the
- * person has just taken back (ADR-0065; `plugins/composition/plugin-account-revocation-composition` is the same
- * shape for a Plugin Account).
+ * person has just taken back (ADR-0065).
  */
 it('refuses a call already in flight when its sign-in is disconnected', async () => {
   const secretStore = new HeldSecretStore();
   const fixture = await identityHost(secretStore);
   const { host, endpoint, openings } = fixture;
-  const server = await serverSignedInAs(fixture, { Personal: personal });
-  const signInId = requireSignIn(server, 'Personal');
-
-  await host.caller.mcp.enable({
-    projectId: firstProject,
-    serverId: server.serverId,
-    signInId,
-  });
-
+  const { serverId, signInId } = await serverSignedInWith(fixture, personal);
   const created = await startedSession(host);
   const caller = await brokerCaller(host, openingAt(openings, 0));
-
-  await caller.mcp.callTool.mutate({
-    server: server.serverId,
-    ...echo('before'),
-  });
+  await caller.mcp.callTool.mutate({ server: serverId, ...echo('before') });
 
   secretStore.hold();
 
   const inFlight = caller.mcp.callTool.mutate({
-    server: server.serverId,
+    server: serverId,
     ...echo('in flight'),
   });
 
   await secretStore.reading;
-  await host.caller.mcp.disconnectSignIn({
-    serverId: server.serverId,
-    signInId,
-  });
+  await host.caller.mcp.disconnectSignIn({ serverId, signInId });
   secretStore.release();
 
-  // The call in flight is refused as a failure of that server alone, and what came after it says why.
   await expect(inFlight).rejects.toThrow('MCP server notes failed');
-  await expect(
-    caller.mcp.callTool.mutate({
-      server: server.serverId,
-      ...echo('after'),
-    }),
-  ).rejects.toThrow('no saved token');
   expect(endpoint.calls).toEqual([
     { ...echo('before'), authorization: bearer(personal) },
   ]);
   await closeTestSession(host, created);
 }, 60_000);
 
-/*
- * Removal names the Projects it would affect and takes a replacement for each: a Project is never left on a sign-in
- * that has gone, nor moved to one it did not choose, and a Project on another sign-in carries on (#2621).
- */
-it('removes a sign-in only once every Project on it has named its replacement', async () => {
-  const subject = await twoProjects();
-  const { fixture, server } = subject;
-  const { host, endpoint, secretStore } = fixture;
-  const signInId = requireSignIn(server, 'Personal');
-  const replacement = requireSignIn(server, 'Work');
+// The write that blocks the sign-in comes first, so a secret store that will not delete leaves nothing in use.
+it('blocks the sign-in even when this computer’s secret store will not delete its token', async () => {
+  const secretStore = new MemorySecretStore();
+  const fixture = await identityHost(secretStore);
+  const { host, endpoint, openings } = fixture;
+  const { serverId, signInId } = await serverSignedInWith(fixture, personal);
+  const created = await startedSession(host);
+  const caller = await brokerCaller(host, openingAt(openings, 0));
 
-  await subject.caller.mcp.callTool.mutate({
-    server: server.serverId,
-    ...echo(asPersonal),
-  });
-
-  const affected = await host.caller.mcp.listSignInProjects({
-    serverId: server.serverId,
-    signInId,
-  });
-
-  expect(affected).toEqual([
-    {
-      projectId: firstProject,
-      projectName: expect.any(String),
-      signInId,
-      signInLabel: 'Personal',
-    },
-  ]);
+  secretStore.delete = (): Promise<void> =>
+    Promise.reject(new Error('The Keychain is locked'));
 
   await expect(
-    host.caller.mcp.removeSignIn({ serverId: server.serverId, signInId }),
-  ).rejects.toThrow(`${affected[0]?.projectName} must select another sign-in`);
-
-  // The refused removal changed nothing: the Project is still on the identity it chose.
-  await subject.caller.mcp.callTool.mutate({
-    server: server.serverId,
-    ...echo('still as Personal'),
-  });
-
-  const removed = await host.caller.mcp.removeSignIn({
-    serverId: server.serverId,
-    signInId,
-    replacements: [{ projectId: firstProject, signInId: replacement }],
-  });
-
-  expect(removed.signIns).toMatchObject([
-    { id: replacement, label: 'Work', connected: true },
-  ]);
-  expect(removed.projects).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        projectId: firstProject,
-        signInId: replacement,
-        signInLabel: 'Work',
-      }),
-      expect.objectContaining({
-        projectId: subject.otherProject,
-        signInId: replacement,
-      }),
-    ]),
-  );
+    host.caller.mcp.disconnectSignIn({ serverId, signInId }),
+  ).rejects.toThrow('The Keychain is locked');
   await expect(
-    subject.caller.mcp.callTool.mutate({
-      server: server.serverId,
-      ...echo('after removal'),
-    }),
-  ).rejects.toThrow('resume this Session');
-
-  // The Project that was on another sign-in all along keeps working, as itself.
-  await subject.otherCaller.mcp.callTool.mutate({
-    server: server.serverId,
-    ...echo(asWork),
-  });
-
-  expect(endpoint.calls).toEqual([
-    { ...echo(asPersonal), authorization: bearer(personal) },
-    { ...echo('still as Personal'), authorization: bearer(personal) },
-    { ...echo(asWork), authorization: bearer(work) },
-  ]);
-  expect([...secretStore.entries]).toEqual([
-    [`${mcpSecretService}\u0000${replacement}`, work],
-  ]);
-  await closeAll(subject);
+    caller.mcp.callTool.mutate({ server: serverId, ...echo('after') }),
+  ).rejects.toThrow('MCP server notes is disconnected');
+  expect(endpoint.calls).toEqual([]);
+  await closeTestSession(host, created);
 }, 60_000);

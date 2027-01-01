@@ -8,7 +8,7 @@ import {
 import { productName } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 import { mcpRejections } from './mcp-rejections';
-import type { EnabledHttpsMcpServer } from './mcp-store';
+import type { UsableHttpsMcpServer } from './mcp-store';
 
 const { accepted } = mcpRejections('MCP server answers');
 
@@ -24,7 +24,7 @@ export type McpNetwork = {
 };
 
 /*
- * The Secret to present, read again for every request the endpoint is sent, so the sign-in the Project selected
+ * The Secret to present, read again for every request the endpoint is sent, so the server's sign-in
  * decides each authorized call and a replaced or removed token reaches the next one (ADR-0065). `null` is an
  * unauthenticated server, which is sent no credential at all.
  */
@@ -55,7 +55,7 @@ export const clientInfo = { name: productName, version: '1.0.0' };
  * own policy, which strips credentials and follows (`plugins/services/plugin-fetch.ts`).
  */
 export async function openMcpEndpoint(
-  server: EnabledHttpsMcpServer,
+  server: UsableHttpsMcpServer,
   network: McpNetwork,
   credential: McpCredential,
 ): Promise<McpEndpoint> {

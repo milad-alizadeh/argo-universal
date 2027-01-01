@@ -18,8 +18,6 @@ type AcpHost = Awaited<ReturnType<typeof startAcpEngine>>;
 
 const serverName = 'notes';
 
-const project = 'project-1';
-
 const brokeredText = 'over stdio';
 
 const vendorRefusal = 'the vendor refused it';
@@ -54,7 +52,7 @@ type Brokered = {
   entry: BrokerEntry;
 };
 
-// A Project with one enabled HTTPS server and an open Session, published so the broker can find this Server.
+// One HTTPS server and an open Session, published so the broker can find this Server.
 async function brokeredSession(
   options: Parameters<typeof mcpEndpoint>[0] = {},
 ): Promise<Brokered> {
@@ -74,8 +72,6 @@ async function brokeredSession(
     kind: 'https',
     url: endpoint.url,
   });
-
-  await host.caller.mcp.enable({ projectId: project, serverId: added.id });
 
   await host.caller.session.new(emptySessionInput);
 
@@ -142,8 +138,8 @@ it('passes the vendor’s own tool error through as it was answered', async () =
   });
 }, 60_000);
 
-// The broker proves its Session before it serves anything: a server the Project never enabled never reaches stdio.
-it('serves nothing for a server the Session’s Project has not enabled', async () => {
+// The broker proves its Session before it serves anything: a server it was not given never reaches stdio.
+it('serves nothing for a server added after the Session opened', async () => {
   const { host, endpoint, entry } = await brokeredSession();
 
   const other = await host.caller.mcp.add({
@@ -154,10 +150,7 @@ it('serves nothing for a server the Session’s Project has not enabled', async 
 
   expect(
     await brokerRefusal({ ...entry, args: ['mcp-broker', other.id] }),
-  ).toContain(`cannot use MCP server ${other.id}`);
-  expect(
-    await host.caller.mcp.listForProject({ projectId: 'project-1' }),
-  ).toContainEqual(expect.objectContaining({ id: other.id, enabled: false }));
+  ).toContain('MCP server ledger was connected after this Session opened');
 }, 60_000);
 
 // The entry's token is the Session's broker token: a broker started without it serves nothing.

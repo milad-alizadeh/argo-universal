@@ -25,8 +25,8 @@ const brokeredText = 'through the Server';
 
 const vendorRefusal = 'the vendor refused it';
 
-// What a Project that never enabled a server is told when one of its brokers asks for it.
-const notGranted = 'cannot use MCP server';
+// What a running Session is told of a server it was not given when it opened.
+const notGiven = 'was connected after this Session opened';
 
 const brokerRequired = 'broker token is required';
 
@@ -52,14 +52,6 @@ const addServer = (
   name: string,
   url: string,
 ): Promise<McpServerRow> => host.caller.mcp.add({ name, kind: 'https', url });
-
-const enabledFor = async (
-  host: AcpHost,
-  projectId: string,
-  serverId: string,
-): Promise<void> => {
-  await host.caller.mcp.enable({ projectId, serverId });
-};
 
 function openingAt(
   openings: NewSessionRequest[],
@@ -116,30 +108,17 @@ const brokerCaller = (
 ): ReturnType<typeof operationCaller> =>
   operationCaller(host, tokenOf(serverNamed(request, name)));
 
-it('leaves an added MCP server off in every Project until one enables it', async () => {
-  const { host } = await mcpHost();
-  const endpoint = await mcpEndpoint();
-
-  const added = await addServer(host, 'notes', endpoint.url);
-
-  expect(added).toMatchObject({ name: 'notes', projects: [], failure: null });
-  expect(
-    await host.caller.mcp.listForProject({ projectId: project }),
-  ).toMatchObject([{ id: added.id, enabled: false, signInId: null }]);
-}, 30_000);
-
 /*
  * Both Agents #2618 names, so neither vendor's opening loses its managed servers. The entry sits beside Argo's own
  * MCP server rather than replacing the list, and carries the Session's broker token, never the Session's own.
  */
 it.each([vendorRegistryIds.claude, vendorRegistryIds.codex])(
-  'gives an enabled Project a named broker in a %s Session, beside Argo’s own server',
+  'gives a %s Session a named broker, beside Argo’s own server',
   async (agent) => {
     const { host, openings } = await mcpHost(agent);
     const endpoint = await mcpEndpoint();
 
     const added = await addServer(host, 'notes', endpoint.url);
-    await enabledFor(host, project, added.id);
 
     const created = await host.caller.session.new({
       ...emptySessionInput,
@@ -173,8 +152,7 @@ it('refuses every Operation to the token a broker holds', async () => {
   const { host, openings } = await mcpHost();
   const endpoint = await mcpEndpoint();
 
-  const added = await addServer(host, 'notes', endpoint.url);
-  await enabledFor(host, project, added.id);
+  await addServer(host, 'notes', endpoint.url);
 
   const created = await host.caller.session.new(emptySessionInput);
   const opening = openingAt(openings, 0);
@@ -202,7 +180,6 @@ it('brokers nothing for the Session’s own token', async () => {
   const endpoint = await mcpEndpoint();
 
   const added = await addServer(host, 'notes', endpoint.url);
-  await enabledFor(host, project, added.id);
 
   const created = await host.caller.session.new(emptySessionInput);
 
@@ -225,17 +202,12 @@ it('brokers nothing for the Session’s own token', async () => {
   await closeTestSession(host, created);
 }, 30_000);
 
-it('answers a brokered tool call for the Session’s own Project and refuses another Project’s broker', async () => {
+// One list for the whole Server (ADR-0065): a Session in any Project is given the same servers and the same sign-ins.
+it('answers brokered calls from a Session in every Project', async () => {
   const { host, openings } = await mcpHost();
   const endpoint = await mcpEndpoint();
-  const foreignEndpoint = await mcpEndpoint();
-
   const added = await addServer(host, 'notes', endpoint.url);
-  const foreign = await addServer(host, 'ledger', foreignEndpoint.url);
-  await enabledFor(host, project, added.id);
   const otherProject = await addOtherProject(host);
-  await enabledFor(host, otherProject, foreign.id);
-
   const created = await host.caller.session.new(emptySessionInput);
 
   const elsewhere = await host.caller.session.new({
@@ -243,77 +215,72 @@ it('answers a brokered tool call for the Session’s own Project and refuses ano
     projectId: otherProject,
   });
 
-  const caller = await brokerCaller(host, openingAt(openings, 0), 'notes');
-  const outsider = await brokerCaller(host, openingAt(openings, 1), 'ledger');
+  for (const index of [0, 1]) {
+    const caller = await brokerCaller(
+      host,
+      openingAt(openings, index),
+      'notes',
+    );
 
-  expect(await caller.mcp.tools.query({ server: added.id })).toMatchObject({
-    name: 'notes',
-    tools: [expect.objectContaining({ name: echoTool.name })],
-  });
-  expect(
-    await caller.mcp.callTool.mutate({
-      server: added.id,
-      tool: 'echo',
-      arguments: { text: brokeredText },
-    }),
-  ).toMatchObject({ content: [{ type: 'text', text: brokeredText }] });
-  await expect(outsider.mcp.tools.query({ server: added.id })).rejects.toThrow(
-    notGranted,
-  );
-  await expect(
-    outsider.mcp.callTool.mutate({
-      server: added.id,
-      tool: 'echo',
-      arguments: { text: 'not mine' },
-    }),
-  ).rejects.toThrow(notGranted);
-  expect(
-    managedServers(openingAt(openings, 1)).map(({ name }) => name),
-  ).toEqual(['ledger']);
-  expect(endpoint.calls).toEqual([
-    {
-      tool: 'echo',
-      arguments: { text: brokeredText },
-      authorization: undefined,
-    },
-  ]);
-  expect(foreignEndpoint.calls).toEqual([]);
+    expect(await caller.mcp.tools.query({ server: added.id })).toMatchObject({
+      name: 'notes',
+      tools: [expect.objectContaining({ name: echoTool.name })],
+    });
+    expect(
+      await caller.mcp.callTool.mutate({
+        server: added.id,
+        tool: 'echo',
+        arguments: { text: brokeredText },
+      }),
+    ).toMatchObject({ content: [{ type: 'text', text: brokeredText }] });
+  }
+
+  expect(endpoint.calls).toHaveLength(2);
   await closeTestSession(host, created);
   await closeTestSession(host, elsewhere);
 }, 30_000);
 
-it.each(['disable', 'remove'] as const)(
-  'blocks the next brokered call once the person chooses %s',
-  async (change) => {
-    const { host, openings } = await mcpHost();
-    const endpoint = await mcpEndpoint();
+/*
+ * A broker token proves its Session, and a Session reaches what it was given when it opened: naming another server by
+ * its id gains nothing until the Session is resumed and its Agent is told of it.
+ */
+it('refuses a server the Session was not given when it opened', async () => {
+  const { host, openings } = await mcpHost();
+  const endpoint = await mcpEndpoint();
+  const later = await mcpEndpoint();
+  await addServer(host, 'notes', endpoint.url);
 
-    const added = await addServer(host, 'notes', endpoint.url);
-    await enabledFor(host, project, added.id);
+  const created = await host.caller.session.new(emptySessionInput);
+  const caller = await brokerCaller(host, openingAt(openings, 0), 'notes');
+  const added = await addServer(host, 'ledger', later.url);
 
-    const created = await host.caller.session.new(emptySessionInput);
-    const caller = await brokerCaller(host, openingAt(openings, 0), 'notes');
-    await caller.mcp.tools.query({ server: added.id });
+  await expect(caller.mcp.tools.query({ server: added.id })).rejects.toThrow(
+    notGiven,
+  );
+  expect(later.requests).toEqual([]);
+  await closeTestSession(host, created);
+}, 30_000);
 
-    await (change === 'remove'
-      ? host.caller.mcp.remove({ id: added.id })
-      : host.caller.mcp.disable({
-          projectId: project,
-          serverId: added.id,
-        }));
+it('blocks the next brokered call once the person removes the server', async () => {
+  const { host, openings } = await mcpHost();
+  const endpoint = await mcpEndpoint();
+  const added = await addServer(host, 'notes', endpoint.url);
+  const created = await host.caller.session.new(emptySessionInput);
+  const caller = await brokerCaller(host, openingAt(openings, 0), 'notes');
+  await caller.mcp.tools.query({ server: added.id });
 
-    await expect(
-      caller.mcp.callTool.mutate({
-        server: added.id,
-        tool: 'echo',
-        arguments: { text: 'after' },
-      }),
-    ).rejects.toThrow(notGranted);
-    expect(endpoint.calls).toEqual([]);
-    await closeTestSession(host, created);
-  },
-  30_000,
-);
+  await host.caller.mcp.remove({ id: added.id });
+
+  await expect(
+    caller.mcp.callTool.mutate({
+      server: added.id,
+      tool: 'echo',
+      arguments: { text: 'after' },
+    }),
+  ).rejects.toThrow('This Server has no MCP server');
+  expect(endpoint.calls).toEqual([]);
+  await closeTestSession(host, created);
+}, 30_000);
 
 /*
  * The fixture fetch follows a redirect as a real fetch does, so the client's own `same-origin` policy is the only
@@ -325,7 +292,6 @@ it('refuses an MCP endpoint that redirects to another origin', async () => {
   const moved = await mcpEndpoint({ redirectTo: elsewhere.url });
 
   const added = await addServer(host, 'moved', moved.url);
-  await enabledFor(host, project, added.id);
 
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0), 'moved');
@@ -334,9 +300,7 @@ it('refuses an MCP endpoint that redirects to another origin', async () => {
     'not followed',
   );
   expect(elsewhere.requests).toEqual([]);
-  expect(
-    await host.caller.mcp.listForProject({ projectId: project }),
-  ).toMatchObject([
+  expect(await host.caller.mcp.list()).toMatchObject([
     { id: added.id, failure: expect.stringContaining('moved') },
   ]);
   await closeTestSession(host, created);
@@ -348,9 +312,6 @@ it('leaves the Session and its other servers usable when one server fails', asyn
 
   const added = await addServer(host, 'notes', working.url);
   const broken = await addServer(host, 'broken', 'https://127.0.0.1:1/mcp');
-
-  for (const serverId of [added.id, broken.id])
-    await enabledFor(host, project, serverId);
 
   const created = await host.caller.session.new(emptySessionInput);
   const opening = openingAt(openings, 0);
@@ -380,7 +341,6 @@ it('clears a reported failure once the server answers again', async () => {
   endpoint.refuse(true);
 
   const added = await addServer(host, 'notes', endpoint.url);
-  await enabledFor(host, project, added.id);
 
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0), 'notes');
@@ -388,9 +348,7 @@ it('clears a reported failure once the server answers again', async () => {
   await expect(caller.mcp.tools.query({ server: added.id })).rejects.toThrow(
     'MCP server notes failed',
   );
-  expect(
-    await host.caller.mcp.listForProject({ projectId: project }),
-  ).toMatchObject([
+  expect(await host.caller.mcp.list()).toMatchObject([
     { id: added.id, failure: expect.stringContaining('notes') },
   ]);
 
@@ -400,9 +358,9 @@ it('clears a reported failure once the server answers again', async () => {
     name: 'notes',
     tools: [expect.objectContaining({ name: echoTool.name })],
   });
-  expect(
-    await host.caller.mcp.listForProject({ projectId: project }),
-  ).toMatchObject([{ id: added.id, failure: null }]);
+  expect(await host.caller.mcp.list()).toMatchObject([
+    { id: added.id, failure: null },
+  ]);
   await closeTestSession(host, created);
 }, 30_000);
 
@@ -418,7 +376,6 @@ it('passes a vendor tool’s own error to the Agent without reporting the server
   });
 
   const added = await addServer(host, 'notes', endpoint.url);
-  await enabledFor(host, project, added.id);
 
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0), 'notes');
@@ -433,9 +390,9 @@ it('passes a vendor tool’s own error to the Agent without reporting the server
     isError: true,
     content: [{ type: 'text', text: vendorRefusal }],
   });
-  expect(
-    await host.caller.mcp.listForProject({ projectId: project }),
-  ).toMatchObject([{ id: added.id, failure: null }]);
+  expect(await host.caller.mcp.list()).toMatchObject([
+    { id: added.id, failure: null },
+  ]);
   await closeTestSession(host, created);
 }, 30_000);
 
@@ -445,7 +402,6 @@ it('brokers nothing for the person’s control token', async () => {
   const endpoint = await mcpEndpoint();
 
   const added = await addServer(host, 'notes', endpoint.url);
-  await enabledFor(host, project, added.id);
   const user = await operationCaller(host);
 
   await expect(user.mcp.tools.query({ server: added.id })).rejects.toThrow(
@@ -461,24 +417,6 @@ it('brokers nothing for the person’s control token', async () => {
   expect(endpoint.requests).toEqual([]);
 }, 30_000);
 
-it('drops every Project grant when the person points a server somewhere else', async () => {
-  const { host } = await mcpHost();
-  const endpoint = await mcpEndpoint();
-  const moved = await mcpEndpoint();
-
-  const added = await addServer(host, 'notes', endpoint.url);
-  await enabledFor(host, project, added.id);
-
-  const enabled = await host.caller.mcp.list();
-
-  expect(enabled).toMatchObject([
-    { id: added.id, projects: [{ projectId: project, signInId: null }] },
-  ]);
-  expect(
-    await host.caller.mcp.update({ id: added.id, url: moved.url }),
-  ).toMatchObject({ url: moved.url, projects: [] });
-}, 30_000);
-
 it('refuses a managed server that takes the name of Argo’s own MCP server', async () => {
   const { host } = await mcpHost();
   const endpoint = await mcpEndpoint();
@@ -486,6 +424,11 @@ it('refuses a managed server that takes the name of Argo’s own MCP server', as
   await expect(
     host.caller.mcp.add({ name: 'argo', kind: 'https', url: endpoint.url }),
   ).rejects.toThrow('choose another name');
+
+  // The name a well-known server takes when it is connected is kept for it.
+  await expect(addServer(host, 'argo-sentry', endpoint.url)).rejects.toThrow(
+    'choose another name',
+  );
 }, 30_000);
 
 // A name is what the Agent sees each server by, so the person is told which name is taken rather than shown SQLite's refusal.

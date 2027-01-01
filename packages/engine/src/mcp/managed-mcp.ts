@@ -3,12 +3,13 @@ import type {
   McpBrokerResult,
   McpBrokerTools,
 } from '@repo/contracts/mcp/broker';
-import type {
-  McpProjectServer,
-  McpServer,
-  McpServerProject,
-  McpServerRow,
-  McpServerSignIns,
+import {
+  wellKnownMcpServers,
+  type McpRevocation,
+  type McpServer,
+  type McpServerRow,
+  type McpSignInRow,
+  type WellKnownMcpServerRow,
 } from '@repo/contracts/operations';
 import type { Database } from '@repo/db';
 import type { KeptToken } from '../plugins';
@@ -17,9 +18,9 @@ import {
   type McpEndpoint,
   type McpNetwork,
 } from './mcp-client';
+import { readSignInOAuthClient, type McpOAuthClient } from './mcp-oauth-store';
 import {
   mcpBrokerEntry,
-  unsupportedByAgent,
   type ManagedMcpEntry,
   type ManagedMcpRequest,
 } from './mcp-opening';
@@ -27,30 +28,31 @@ import { openMcpProcess } from './mcp-process';
 import { reasonOf } from './mcp-reason';
 import type { McpSecrets } from './mcp-secrets';
 import { McpSignInGuard } from './mcp-sign-in-guard';
+import { readMcpSignIn, signInRow } from './mcp-sign-ins';
 import {
-  hasEnabledMcpServer,
-  readEnabledMcpServers,
-  readGrantedMcpServer,
+  findMcpServer,
   readMcpServers,
-  readMcpServerProjects,
-  readProjectMcpServers,
+  readMcpServerState,
+  readUsableMcpServers,
   requireMcpServer,
-  withProjects,
-  type EnabledMcpServer,
   type McpReads,
+  type UsableMcpServer,
 } from './mcp-store';
-import { mcpTokens, type McpTokens } from './mcp-tokens';
+import { McpTokens } from './mcp-tokens';
 
-// Who is asking: the Session whose token the broker presented, and so which Project's grants apply.
-export type McpCaller = { sessionId: string; projectId: string };
+// Who is asking: the Session whose token the broker presented, and so which sign-ins it was opened under.
+export type McpCaller = { sessionId: string };
+
+// A sign-in with what ending it needs, read before the rows that say so are written away.
+export type HeldSignIn = { id: string; client: McpOAuthClient | null };
 
 export class ManagedMcpServers {
   private readonly endpoints = new Set<HeldEndpoint>();
   private readonly failures = new Map<string, string>();
   /*
-   * The sign-in each open Session was given for each server, so a Project that switches identity stops that
-   * Session's calls rather than carrying them on as someone else (#2621). A Session is told its new identity when
-   * it opens again, which is where this is written.
+   * The sign-in each open Session was given for each server, so connecting another account stops that Session's calls
+   * rather than carrying them on as someone else (#2621). A Session is told its new identity when it opens again,
+   * which is where this is written.
    */
   private readonly opened = new Map<string, Map<string, string | null>>();
   // The tokens Argo keeps for its own sign-ins, refreshed here rather than by whoever is calling (ADR-0065).
@@ -59,117 +61,127 @@ export class ManagedMcpServers {
   private readonly signInGuard = new McpSignInGuard();
   // Where each open Session runs, read when one of its local MCP processes is started on demand.
   private readonly checkouts = new Map<string, string>();
+  // The Agents that opened a Session here and take no MCP servers, which Settings names beside every server.
+  private readonly unsupported = new Set<string>();
   public constructor(
     private readonly database: () => Database,
     private readonly secrets: McpSecrets,
     private readonly network: McpNetwork = {},
   ) {
-    this.tokens = mcpTokens({ database, secrets, network });
+    this.tokens = new McpTokens({ database, secrets, network });
   }
   // How this Server reaches a vendor and its authorization server; a test gives one that trusts its fixture.
   public readonly fetch = (): typeof globalThis.fetch =>
     this.network.fetch ?? globalThis.fetch;
   /*
-   * How the owner's browser is opened for a Connect and how long they have in it. Both are the Server's own, so a
-   * sign-in reads them here rather than carrying a copy of the network around (#2622).
+   * How this Server reaches the outside for a Connect: the network, the owner's browser and how long they have in it.
+   * They are the Server's own, so a sign-in reads them here rather than being handed a copy (#2622).
    */
-  public readonly browsing = (): Pick<
-    McpNetwork,
-    'openBrowser' | 'consentLimitMs'
-  > => ({
-    openBrowser: this.network.openBrowser,
-    consentLimitMs: this.network.consentLimitMs,
-  });
+  public readonly reachedThrough = (): McpNetwork => this.network;
   /*
    * One browser sign-in at a time: they all come back to the one loopback callback, so a second Connect is refused
    * outright rather than opening a browser of its own (#2622).
    */
-  public readonly whileSigningIn = <T>(run: () => Promise<T>): Promise<T> =>
-    this.signInGuard.whileSigningIn(run);
-  // The tokens one sign-in holds, kept where Secrets live and answered to nobody (ADR-0051).
+  public readonly whileSigningIn = <T>(
+    serverId: string,
+    run: (cancelled: AbortSignal) => Promise<T>,
+  ): Promise<T> => this.signInGuard.whileSigningIn(serverId, run);
+  public readonly cancelSignIn = (serverId: string): void =>
+    this.signInGuard.cancel(serverId);
+  // The tokens one sign-in holds, pasted or authorized, kept where Secrets live and answered to nobody (ADR-0051).
   public readonly keepSignInToken = (
     signInId: string,
     token: KeptToken,
   ): Promise<void> => this.tokens.keep(signInId, token);
-  // A sign-in that goes takes its token off this computer with it (ADR-0065).
-  public readonly forgetSignIns = (
-    signInIds: readonly string[],
-  ): Promise<void> => this.secrets.forget(signInIds);
-  // A pasted token, which is a sign-in's Secret like any other.
-  public readonly keepPastedToken = (
-    signInId: string,
-    token: string,
-  ): Promise<void> => this.secrets.keep(signInId, token);
+  // The sign-in a server has now and the client it was made with, which removing either would leave unreadable.
+  public readonly signInHeld = (serverId: string): HeldSignIn | null => {
+    const signIn = readMcpSignIn(this.database(), serverId);
+
+    return (
+      signIn && {
+        id: signIn.id,
+        client: readSignInOAuthClient(this.database(), signIn.id),
+      }
+    );
+  };
   /*
-   * One stdio entry per enabled server, named as the person named it, so the Agent sees each configured server by
-   * name beside the distinct Argo MCP server (ADR-0065). The entry carries no credential: only where this Server is
-   * and the Session's broker token, which the broker presents to reach the server the Project enabled.
+   * Ends a sign-in that the database no longer lets anyone use: its token leaves this computer first, whatever the
+   * vendor then says, and the answer is only what the vendor confirmed (ADR-0065).
+   */
+  public readonly endSignIn = async ({
+    id,
+    client,
+  }: HeldSignIn): Promise<McpRevocation> =>
+    this.tokens.revoke(client, await this.tokens.forget(id));
+  /*
+   * One stdio entry per server this Server's Sessions may use, whatever the Project, so the Agent sees each by name
+   * beside the distinct Argo MCP server (ADR-0065). The entry carries no credential: only where this Server is and the
+   * Session's broker token, which the broker presents to reach the server.
    */
   public readonly entries = (request: ManagedMcpRequest): ManagedMcpEntry[] => {
-    const enabled = readEnabledMcpServers(this.database(), request.projectId);
+    const usable = readUsableMcpServers(this.database());
     this.opened.delete(request.sessionId);
     this.checkouts.set(request.sessionId, request.cwd);
 
     if (!request.takesMcpServers) {
-      for (const server of enabled)
-        this.failures.set(server.id, unsupportedByAgent(request.agentId));
+      this.unsupported.add(request.agentId);
 
       return [];
     }
 
     this.opened.set(
       request.sessionId,
-      new Map(enabled.map(({ id, signInId }) => [id, signInId])),
+      new Map(usable.map(({ id, signInId }) => [id, signInId])),
     );
 
-    return enabled.map((server) => mcpBrokerEntry(server, request));
+    return usable.map((server) => mcpBrokerEntry(server, request));
   };
   // The last failure Argo could confirm for a server, which Settings reports beside it.
   public readonly failure = (serverId: string): string | null =>
     this.failures.get(serverId) ?? null;
-  // How every row is read: the database as it is now, and the Secrets that say which sign-ins still hold a token.
+  // How every row is read: the database as it is now, and the Secrets that say whether a sign-in holds a token.
   private reads(): McpReads {
     return {
       database: this.database(),
       secrets: this.secrets,
       failure: this.failure,
+      unsupportedAgents: () => [...this.unsupported].sort(),
     };
   }
   public list(): Promise<McpServerRow[]> {
-    const reads = this.reads();
-
     return Promise.all(
-      readMcpServers(reads.database).map((server) =>
-        withProjects(reads, server),
-      ),
+      readMcpServers(this.database()).map((server) => this.rowOf(server)),
     );
   }
-  public listForProject(projectId: string): Promise<McpProjectServer[]> {
-    return readProjectMcpServers(this.reads(), projectId);
-  }
-  // Whether this Project has enabled any managed server, which its Session's own connection depends on.
-  public readonly enabledIn = (projectId: string): boolean =>
-    hasEnabledMcpServer(this.database(), projectId);
   public row(serverId: string): Promise<McpServerRow> {
-    const reads = this.reads();
-
-    return withProjects(reads, requireMcpServer(reads.database, serverId));
+    return this.rowOf(requireMcpServer(this.database(), serverId));
   }
-  // One server's sign-ins and the Project on each, as a change to them answers (#2621).
-  public async signIns(serverId: string): Promise<McpServerSignIns> {
-    const { signIns, projects } = await this.row(serverId);
-
-    return { serverId, signIns, projects };
+  private async rowOf(server: McpServer): Promise<McpServerRow> {
+    return {
+      ...server,
+      ...(await readMcpServerState(this.reads(), server.id)),
+    };
   }
-  // The Projects that selected one sign-in, which removing it asks each of them to replace (#2621).
-  public signInProjects(
-    serverId: string,
-    signInId: string,
-  ): McpServerProject[] {
-    return readMcpServerProjects(this.database(), serverId).filter(
-      (project) => project.signInId === signInId,
+  // The curated list, each with the account this Server has connected for it (ADR-0065).
+  public listWellKnown(): Promise<WellKnownMcpServerRow[]> {
+    return Promise.all(
+      wellKnownMcpServers.map(async (server) => ({
+        ...server,
+        ...(await readMcpServerState(this.reads(), server.id)),
+        connecting: this.signInGuard.signingInTo(server.id),
+      })),
     );
   }
+  // The sign-in a server has after a change to it, as the change answers.
+  public signIn(serverId: string): Promise<McpSignInRow> {
+    const signIn = readMcpSignIn(this.database(), serverId);
+
+    if (signIn) return signInRow(this.secrets, signIn);
+    throw new Error(`MCP server ${serverId} has no sign-in`);
+  }
+  // Whether this Server has any managed server to broker, which every Session's own connection depends on.
+  public readonly brokers = (): boolean =>
+    readUsableMcpServers(this.database()).length > 0;
   public async tools(
     caller: McpCaller,
     target: string,
@@ -192,48 +204,51 @@ export class ManagedMcpServers {
     );
   }
   /*
-   * Read for every call, so disabling or removing the server, or calling it from a Project that never enabled it,
-   * blocks the next call at once; requests already sent may have taken effect (ADR-0065). What Argo held for this
-   * caller goes with the refusal, leaving another Project's own process alone.
+   * Read for every call, so disconnecting or removing the server blocks the next one at once, whatever the Session
+   * was given when it opened; requests already sent may have taken effect (ADR-0065). What Argo held for the server
+   * goes with the refusal.
    */
-  private require(caller: McpCaller, serverId: string): EnabledMcpServer {
-    const server = readGrantedMcpServer(
-      this.database(),
-      caller.projectId,
-      serverId,
-    );
+  private require(caller: McpCaller, serverId: string): UsableMcpServer {
+    const server = this.usable(serverId);
 
     if (!server) {
-      this.failures.delete(serverId);
-      this.dropWhere(
-        (held) =>
-          held.serverId === serverId &&
-          (held.sessionId === undefined || held.sessionId === caller.sessionId),
-      );
-      throw new Error(`This Project cannot use MCP server ${serverId}`);
+      this.forget(serverId);
+      throw new Error(this.unusable(serverId));
     }
 
     this.sameIdentity(caller, server);
 
     return server;
   }
+  private usable(serverId: string): UsableMcpServer | undefined {
+    return readUsableMcpServers(this.database()).find(
+      ({ id }) => id === serverId,
+    );
+  }
+  private unusable(serverId: string): string {
+    const server = findMcpServer(this.database(), serverId);
+
+    return server
+      ? `MCP server ${server.name} is disconnected; connect it in Settings, then resume this Session.`
+      : `This Server has no MCP server ${serverId}.`;
+  }
   /*
-   * A Session calls as the identity it opened with: once its Project selects another, its calls stop here, and the
-   * replacement reaches the Agent at the next Session open or resume (#2621).
+   * A Session calls as the identity it opened with, and reaches no server it was not given then: once another account
+   * is connected its calls stop here, and the new one reaches the Agent when the Session next opens (#2621).
    */
-  private sameIdentity(caller: McpCaller, server: EnabledMcpServer): void {
-    const opened = this.opened.get(caller.sessionId);
+  private sameIdentity(caller: McpCaller, server: UsableMcpServer): void {
+    const opened = this.opened.get(caller.sessionId)?.get(server.id);
 
-    if (!opened?.has(server.id)) return;
-
-    if (opened.get(server.id) === server.signInId) return;
+    if (opened === server.signInId) return;
 
     throw new Error(
-      `MCP server ${server.name} has another sign-in selected now; resume this Session to use it.`,
+      opened === undefined
+        ? `MCP server ${server.name} was connected after this Session opened; resume this Session to use it.`
+        : `MCP server ${server.name} is connected as another account now; resume this Session to use it.`,
     );
   }
   private async reach<T>(
-    server: EnabledMcpServer,
+    server: UsableMcpServer,
     caller: McpCaller,
     ask: (endpoint: McpEndpoint) => Promise<T>,
   ): Promise<T> {
@@ -252,11 +267,11 @@ export class ManagedMcpServers {
     }
   }
   /*
-   * One held endpoint per server and sign-in, since two Projects may select different identities for the same server
-   * and neither may ever be answered over the other's connection; a local command is held per Session instead, so two
-   * Projects running the same command share no process state (ADR-0065).
+   * One held endpoint per server and sign-in, so no call is ever answered over a connection another account opened; a
+   * local command is held per Session instead, so two Sessions running the same command share no process state
+   * (ADR-0065).
    */
-  private endpoint(server: EnabledMcpServer, caller: McpCaller): HeldEndpoint {
+  private endpoint(server: UsableMcpServer, caller: McpCaller): HeldEndpoint {
     const sessionId = server.kind === 'command' ? caller.sessionId : undefined;
 
     const found = [...this.endpoints].find(
@@ -280,11 +295,11 @@ export class ManagedMcpServers {
     return held;
   }
   /*
-   * An HTTPS server is reached over the network, presenting the token the Project's sign-in holds; a local command is
+   * An HTTPS server is reached over the network, presenting the token its sign-in holds; a local command is
    * started on demand in the Session's Checkout, with the values behind the variable names it was approved with.
    */
   private async open(
-    server: EnabledMcpServer,
+    server: UsableMcpServer,
     caller: McpCaller,
   ): Promise<McpEndpoint> {
     if (server.kind !== 'command')
@@ -298,18 +313,20 @@ export class ManagedMcpServers {
     });
   }
   /*
-   * Read for every request the endpoint is sent, so the token the Project's sign-in holds now is the one presented.
-   * A sign-in with nothing kept fails this server alone, leaving the Session and its other tools usable (ADR-0065).
+   * Read for every request the endpoint is sent, so a call that was let through before a Disconnect or a change of
+   * account still presents nothing after it. A sign-in with nothing kept fails this server alone, leaving the Session
+   * and its other tools usable (ADR-0065).
    */
-  private async credential(server: EnabledMcpServer): Promise<string | null> {
+  private async credential(server: UsableMcpServer): Promise<string | null> {
     if (server.signInId === null) return null;
 
     const token = await this.tokens.lend(server.signInId);
 
-    if (token !== null) return token;
+    if (token !== null && this.usable(server.id)?.signInId === server.signInId)
+      return token;
 
     throw new Error(
-      `MCP server ${server.name} has no saved token for the sign-in this Project selected.`,
+      `MCP server ${server.name} is not signed in any more; connect it in Settings.`,
     );
   }
   private checkoutOf({ sessionId }: McpCaller): string {
@@ -319,13 +336,21 @@ export class ManagedMcpServers {
     throw new Error(`Session ${sessionId} has no open Checkout`);
   }
   /*
-   * A changed endpoint or command, a removed server, or a Project's new choice of sign-in drops every connection and
-   * process Argo held for that server, whichever sign-in or Session it was opened under; the next call opens the one
-   * that is current, which the Project must have enabled again first.
+   * A changed endpoint or command, a removed server, or another sign-in drops every connection and process Argo held
+   * for that server, whichever sign-in or Session it was opened under; the next call opens the one that is current.
    */
   public readonly forget = (serverId: string): void => {
     this.failures.delete(serverId);
     this.dropWhere((held) => held.serverId === serverId);
+  };
+  /*
+   * A server the person pointed somewhere else is not the one any open Session was given, so none of them may call it
+   * until it opens again: a server with no sign-in has no identity whose change would stop them.
+   */
+  public readonly withdraw = (serverId: string): void => {
+    this.forget(serverId);
+
+    for (const given of this.opened.values()) given.delete(serverId);
   };
   /*
    * The value behind one of a local command's variable names, set or cleared by the person (ADR-0065). Every
@@ -379,7 +404,7 @@ export class ManagedMcpServers {
 type HeldEndpoint = {
   serverId: string;
   sessionId: string | undefined;
-  // The sign-in it was opened under, so a Project's new choice is never answered over the identity it replaced.
+  // The sign-in it was opened under, so another account is never answered over the connection it replaced.
   signInId: string | null;
   endpoint: Promise<McpEndpoint>;
 };

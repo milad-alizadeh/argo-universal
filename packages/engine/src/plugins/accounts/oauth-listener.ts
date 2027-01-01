@@ -55,7 +55,11 @@ const pageHeaders = {
   'cache-control': 'no-store',
 };
 
-type Callback = (code: string | null) => void;
+// What the browser came back with: the code, or null when it was declined, and the issuer when one is named (RFC 9207).
+export type OAuthCallback = (
+  code: string | null,
+  issuer: string | null,
+) => void;
 
 type Active = { server: Server; ready: Promise<boolean> };
 
@@ -64,7 +68,7 @@ export class OAuthListener {
   private active?: Active;
   private closing: Promise<void> = Promise.resolve();
   constructor(
-    private readonly lookup: (state: string) => Callback | undefined,
+    private readonly lookup: (state: string) => OAuthCallback | undefined,
     private readonly log: (line: string) => void,
   ) {}
 
@@ -121,7 +125,7 @@ export class OAuthListener {
     }
 
     response.writeHead(complete, pageHeaders).end(closeTabPage);
-    settle(query.has('error') ? null : query.get('code'));
+    settle(query.has('error') ? null : query.get('code'), query.get('iss'));
   }
 }
 

@@ -1,51 +1,20 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { z } from 'zod';
-
-const Body = z.record(z.string(), z.json());
-
-// A request body as the fixture kept it, so a test asserts on exactly what the Server sent and nothing less.
-type Body = z.infer<typeof Body>;
+import { granting, type Grant, type Refusal } from './mcp-authorization-grants';
+import {
+  Body,
+  type AuthorizationSeen,
+  type AuthorizationServerOptions,
+  type ServerState,
+} from './mcp-authorization-state';
 
 /*
  * A controlled OAuth authorization server, served on the MCP endpoint's own origin as Sentry serves its own: dynamic
  * registration, consent that redirects to Argo's loopback callback, the code exchange and refresh. Nothing here talks
  * to a real service; a test plays the browser itself through `mcp-consent-browser.ts`.
  */
-export type AuthorizationSeen = {
-  // Every dynamic client registration, as the body the Server sent.
-  registrations: Body[];
-  // Every consent the browser was sent to, as the URL it was opened with.
-  authorize: URL[];
-  // Every token request, as its form fields, so a test can prove which grant and which client was sent.
-  tokenRequests: Record<string, string>[];
-  // The credential each identity read was made with, so a test can prove which token asked.
-  identityReads: (string | undefined)[];
-};
-
-export type AuthorizationServerOptions = {
-  /*
-   * Who the authorization server says each access token belongs to. A server that confirms no identity, as Sentry's
-   * metadata does, is given none and declares no identity endpoint at all.
-   */
-  identities?: Record<string, string>;
-  // The access tokens it issues in order; the last one repeats.
-  accessTokens?: readonly string[];
-  // How long each access token lasts, in step with `accessTokens`; under a minute is already due a refresh when lent.
-  expiresInSeconds?: readonly number[];
-  // A refresh the server refuses, as a revoked or spent refresh token is refused (RFC 6749 section 5.2).
-  refusesRefresh?: boolean;
-  // Consent the person declined, which comes back to the callback as an error rather than a code.
-  declinesConsent?: boolean;
-  // A server that does not say how to sign in at all: its metadata path answers 404, as a plain MCP endpoint does.
-  announcesSignIn?: boolean;
-  // A server that signs people in but registers no clients of its own, so its metadata declares no registration.
-  registersClients?: boolean;
-  // A code exchange the server refuses, as a misregistered client or a spent code is refused (RFC 6749 section 5.2).
-  refusesExchange?: boolean;
-};
-
 export type AuthorizationServerFixture = {
   // Paths the endpoint answers before its MCP transport sees them; true for a path this server took.
   routes: (incoming: IncomingMessage, outgoing: ServerResponse) => boolean;
@@ -53,6 +22,10 @@ export type AuthorizationServerFixture = {
 };
 
 const metadataPath = '/.well-known/oauth-authorization-server';
+
+const resourcePath = '/.well-known/oauth-protected-resource/mcp';
+
+const revokePath = '/oauth/revoke';
 
 const registerPath = '/oauth/register';
 
@@ -74,16 +47,7 @@ const unauthorized = 401;
 
 const notFound = 404;
 
-type Issued = { challenge: string; redirectUri: string };
-
-type ServerState = {
-  // Each registered client, with the redirect URIs it registered: a real server accepts no other (RFC 6749 4.1.2.1).
-  clients: Map<string, string[]>;
-  codes: Map<string, Issued>;
-  tokens: string[];
-  lifetimes: number[];
-  refresh?: string;
-};
+const unavailable = 503;
 
 type Answering = {
   request: IncomingMessage;
@@ -101,6 +65,21 @@ const routes = new Map<string, Route>([
     ({ request, response, options }): void =>
       metadataAnswer(request, response, options),
   ],
+  [
+    resourcePath,
+    ({ request, response, options }): void => {
+      const base = baseOf(request);
+
+      if (options.announcesSignIn === false)
+        json(response, notFound, { error: 'not_found' });
+      else
+        json(response, ok, {
+          resource: `${base}/mcp`,
+          authorization_servers: [base],
+        });
+    },
+  ],
+  [revokePath, (answering): void => void revocationAnswer(answering)],
   [registerPath, (answering): void => void registerAnswer(answering)],
   [authorizePath, (answering): void => consentAnswer(answering)],
   [tokenPath, (answering): void => void tokenAnswer(answering)],
@@ -115,13 +94,17 @@ export function authorizationServer(
     authorize: [],
     tokenRequests: [],
     identityReads: [],
+    revocations: [],
   };
 
   const state: ServerState = {
     clients: new Map<string, string[]>(),
-    codes: new Map<string, Issued>(),
+    codes: new Map(),
     tokens: [...(options.accessTokens ?? ['access-1'])],
     lifetimes: [...(options.expiresInSeconds ?? [])],
+    declines: Array.isArray(options.declinesConsent)
+      ? [...options.declinesConsent]
+      : [],
   };
 
   return {
@@ -153,6 +136,8 @@ type Metadata = {
   code_challenge_methods_supported: string[];
   token_endpoint_auth_methods_supported: string[];
   userinfo_endpoint?: string;
+  revocation_endpoint?: string;
+  authorization_response_iss_parameter_supported: boolean;
 };
 
 /*
@@ -180,7 +165,11 @@ function metadataAnswer(
     response_types_supported: ['code'],
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['client_secret_basic', 'none'],
+    authorization_response_iss_parameter_supported: true,
   };
+
+  if (options.revocation !== undefined)
+    served.revocation_endpoint = `${base}${revokePath}`;
 
   if (options.registersClients !== false)
     served.registration_endpoint = `${base}${registerPath}`;
@@ -245,7 +234,7 @@ function consentAnswer({
   const url = new URL(request.url ?? '/', baseOf(request));
   seen.authorize.push(url);
   const query = url.searchParams;
-  const declined = options.declinesConsent === true;
+  const declined = state.declines.shift() ?? options.declinesConsent === true;
   const refusal = declined ? 'access_denied' : unacceptable(query, state);
 
   if (refusal !== null && !declined) {
@@ -254,18 +243,26 @@ function consentAnswer({
     return;
   }
 
-  response.writeHead(found, { location: backTo(query, state, refusal) }).end();
+  response
+    .writeHead(found, {
+      location: backTo(query, state, {
+        refusal,
+        issuer: options.answersAs ?? baseOf(request),
+      }),
+    })
+    .end();
 }
 
 // Where consent sends the browser: back to the redirect the client registered, carrying the code or the refusal.
 function backTo(
   query: URLSearchParams,
   state: ServerState,
-  refusal: string | null,
+  { refusal, issuer }: { refusal: string | null; issuer: string },
 ): string {
   const redirectUri = query.get('redirect_uri') ?? '';
   const back = new URL(redirectUri);
   back.searchParams.set('state', query.get('state') ?? '');
+  back.searchParams.set('iss', issuer);
 
   if (refusal !== null) {
     back.searchParams.set('error', refusal);
@@ -273,6 +270,17 @@ function backTo(
     return back.href;
   }
 
+  back.searchParams.set('code', issuedCode(query, state, redirectUri));
+
+  return back.href;
+}
+
+// A code bound to the challenge and the redirect consent was asked with.
+function issuedCode(
+  query: URLSearchParams,
+  state: ServerState,
+  redirectUri: string,
+): string {
   const code = randomUUID();
 
   state.codes.set(code, {
@@ -280,9 +288,7 @@ function backTo(
     redirectUri,
   });
 
-  back.searchParams.set('code', code);
-
-  return back.href;
+  return code;
 }
 
 /*
@@ -311,96 +317,38 @@ function unacceptable(
   return null;
 }
 
-const challengeOf = (verifier: string): string =>
-  createHash('sha256').update(verifier).digest('base64url');
-
 async function tokenAnswer(answering: Answering): Promise<void> {
   const { request, response, state, seen, options } = answering;
   const form = Object.fromEntries(new URLSearchParams(await readText(request)));
   seen.tokenRequests.push(form);
+
+  if (form['grant_type'] === 'refresh_token') {
+    options.onRefresh?.();
+    await options.refreshHeldUntil;
+  }
+
   const grant = granting(form, state, options);
 
   // A refused grant is a 400 with the code that says why, as RFC 6749 section 5.2 requires of both grants.
-  if ('error' in grant) {
-    json(response, badRequest, grant);
-
-    return;
-  }
-
-  json(response, ok, grant);
+  json(response, 'error' in grant ? badRequest : ok, grant);
 }
 
-/*
- * Which grant was asked for, and what it buys. A refresh the server did not issue last, or will not accept again, buys
- * nothing; a code exchange is checked as RFC 7636 asks.
- */
-const granting = (
-  form: Record<string, string>,
-  state: ServerState,
-  options: AuthorizationServerOptions,
-): Grant | Refusal => {
-  if (form['grant_type'] !== 'refresh_token')
-    return exchanged(form, state, options);
-
-  return options.refusesRefresh === true ||
-    form['refresh_token'] !== state.refresh
-    ? { error: 'invalid_grant' }
-    : granted(state);
-};
-
-type Grant = {
-  access_token: string;
-  token_type: string;
-  refresh_token: string;
-  expires_in?: number;
-};
-
-type Refusal = { error: string };
-
-function exchanged(
-  form: Record<string, string>,
-  state: ServerState,
-  options: AuthorizationServerOptions,
-): Grant | Refusal {
-  const issued = state.codes.get(form['code'] ?? '');
-
-  if (options.refusesExchange === true) return { error: 'invalid_grant' };
-
-  if (!issued || !state.clients.has(form['client_id'] ?? ''))
-    return { error: 'invalid_grant' };
-
-  // A code works once, and only for the verifier whose challenge was sent to consent (RFC 7636).
-  state.codes.delete(form['code'] ?? '');
-
-  if (
-    challengeOf(form['code_verifier'] ?? '') !== issued.challenge ||
-    form['redirect_uri'] !== issued.redirectUri
-  )
-    return { error: 'invalid_grant' };
-
-  return granted(state);
+// RFC 7009: an accepted revocation is a 200 with nothing in it.
+async function revocationAnswer({
+  request,
+  response,
+  seen,
+  options,
+}: Answering): Promise<void> {
+  seen.revocations.push(
+    Object.fromEntries(new URLSearchParams(await readText(request))),
+  );
+  response
+    .writeHead(options.revocation === 'confirms' ? ok : unavailable)
+    .end();
 }
 
-// Each grant issues the next access token and rotates the refresh token, as a service that spends it once does.
-function granted(state: ServerState): Grant {
-  const access = next(state.tokens) ?? '';
-  const lifetime = next(state.lifetimes);
-  state.refresh = `refresh-${randomUUID()}`;
-
-  const grant: Grant = {
-    access_token: access,
-    token_type: 'Bearer',
-    refresh_token: state.refresh,
-  };
-
-  if (lifetime !== undefined) grant.expires_in = lifetime;
-
-  return grant;
-}
-
-// Each grant takes the next scripted value; the last one repeats, so a long-lived token stays long-lived.
-const next = <T>(values: T[]): T | undefined =>
-  values.length > 1 ? values.shift() : values[0];
+type ProtectedResource = { resource: string; authorization_servers: string[] };
 
 type Identity = { sub: string };
 
@@ -421,7 +369,13 @@ function identityAnswer({ request, response, seen, options }: Answering): void {
   json(response, ok, identity);
 }
 
-type Answer = Metadata | RegisteredClient | Grant | Refusal | Identity;
+type Answer =
+  | ProtectedResource
+  | Metadata
+  | RegisteredClient
+  | Grant
+  | Refusal
+  | Identity;
 
 function json(response: ServerResponse, status: number, body: Answer): void {
   response.writeHead(status, { 'content-type': 'application/json' });

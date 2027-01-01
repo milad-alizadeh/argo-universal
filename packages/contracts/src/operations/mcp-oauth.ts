@@ -1,15 +1,17 @@
 import { z } from 'zod';
 import { productName } from '../product-identity';
-import { McpServerSignIns } from './mcp-sign-ins';
+import { McpSignInRow } from './mcp-sign-ins';
 
 /*
- * One server on the short curated list Settings offers beside the configured ones (ADR-0065). `mark` names the brand
- * mark the App draws; the asset itself is the App's, so this says only which one. `url` is the endpoint a Connect
- * adds, which the person may still change afterwards like any other server.
+ * One server on the short curated list Settings offers (ADR-0065). Its `id` is also the id of the MCP server a
+ * Connect keeps, so a Server has one of each at most; that row exists only once a Connect finished. `name` is what
+ * the person reads and `serverName` what the Agent sees: apart from the vendor's own name, so it never collides with a
+ * server the Agent was configured with itself. `mark` names the brand mark, whose asset is the App's.
  */
 export const WellKnownMcpServer = z.strictObject({
   id: z.string(),
   name: z.string(),
+  serverName: z.string(),
   mark: z.string(),
   url: z.url(),
 });
@@ -24,15 +26,28 @@ export const wellKnownMcpServers: readonly WellKnownMcpServer[] = [
   {
     id: 'sentry',
     name: 'Sentry',
+    serverName: 'argo-sentry',
     mark: 'sentry',
     url: 'https://mcp.sentry.dev/mcp',
   },
 ];
 
-// What a finished Connect answers: the sign-in it signed in as, beside every sign-in the server has now.
+// The list as Settings draws it: each server on it, and the one this Server has connected for it, if any.
+export const WellKnownMcpServerRow = z.strictObject({
+  ...WellKnownMcpServer.shape,
+  signIn: McpSignInRow.nullable(),
+  failure: z.string().nullable(),
+  unsupportedAgents: z.array(z.string()),
+  // A Connect is waiting in the browser on the Server Device now, whichever Device asked for it.
+  connecting: z.boolean(),
+});
+
+export type WellKnownMcpServerRow = z.infer<typeof WellKnownMcpServerRow>;
+
+// What a finished Connect answers: the account the server is connected as now.
 export const McpConnected = z.strictObject({
-  ...McpServerSignIns.shape,
-  signInId: z.string(),
+  serverId: z.string(),
+  signIn: McpSignInRow,
 });
 
 export type McpConnected = z.infer<typeof McpConnected>;
@@ -46,9 +61,9 @@ export const mcpOAuthOperations = {
     id: 'mcp.listWellKnown',
     label: 'List the MCP servers with Connect',
     icon: 'mcp',
-    description: `List the well-known MCP servers ${productName} can connect to in the browser, with the endpoint each one uses.`,
+    description: `List the well-known MCP servers ${productName} can connect to in the browser, with the account each is connected as on this Server.`,
     params: z.strictObject({}).default({}),
-    result: z.array(WellKnownMcpServer),
+    result: z.array(WellKnownMcpServerRow),
     tier: 'read',
     policy: personOnly,
     keywords: [...mcpWords, 'connect', 'oauth', 'settings'],
@@ -57,16 +72,23 @@ export const mcpOAuthOperations = {
     id: 'mcp.connect',
     label: 'Connect an MCP server in the browser',
     icon: 'mcp',
-    description: `Sign in to an MCP server in the browser on the Server Device. ${productName} keeps and refreshes the tokens in this computer's secret store and grants them to no Project.`,
-    params: z.strictObject({
-      serverId: z.string().min(1),
-      label: z.string().min(1),
-      // The sign-in being connected again, which only the same verified identity may take over.
-      signInId: z.string().min(1).optional(),
-    }),
+    description: `Sign in to an MCP server in the browser on the Server Device. ${productName} keeps and refreshes the tokens in this computer's secret store. The account replaces any other this server was connected as, and Sessions in every Project can use it.`,
+    params: z.strictObject({ serverId: z.string().min(1) }),
     result: McpConnected,
     tier: 'act',
     policy: personOnly,
     keywords: [...mcpWords, 'connect', 'oauth', 'browser', 'sentry'],
+  },
+  'mcp.cancelConnect': {
+    id: 'mcp.cancelConnect',
+    label: 'Cancel connecting an MCP server',
+    icon: 'mcp',
+    description:
+      'Give up a sign-in still waiting in the browser, so another can start. The account the server had stays connected.',
+    params: z.strictObject({ serverId: z.string().min(1) }),
+    result: z.strictObject({}),
+    tier: 'act',
+    policy: personOnly,
+    keywords: [...mcpWords, 'connect', 'cancel', 'browser'],
   },
 } as const;

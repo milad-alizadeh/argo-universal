@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { mcpServerColumns } from '../columns';
 import { productName } from '../product-identity';
-import { McpServerProject, McpSignInRow } from './mcp-sign-ins';
+import { McpSignInRow } from './mcp-sign-ins';
 
 /*
  * What every MCP server has, whichever way Argo reaches it (ADR-0065). The OAuth client this Server Device
@@ -49,11 +49,14 @@ export type HttpsMcpServer = Extract<McpServer, { kind: 'https' }>;
 
 export type CommandMcpServer = Extract<McpServer, { kind: 'command' }>;
 
-// What Settings reads beside each server: its sign-ins, where it is enabled, and the last failure Argo could confirm.
+/*
+ * What Settings reads beside each server: the account it is connected as, the last failure Argo could confirm, and the
+ * Agents that opened a Session here but whose adapter takes no MCP servers, which is no failure of the server's.
+ */
 const settingsReads = {
-  signIns: z.array(McpSignInRow),
-  projects: z.array(McpServerProject),
+  signIn: McpSignInRow.nullable(),
   failure: z.string().nullable(),
+  unsupportedAgents: z.array(z.string()),
 } as const;
 
 export const McpServerRow = z.discriminatedUnion('kind', [
@@ -62,25 +65,6 @@ export const McpServerRow = z.discriminatedUnion('kind', [
 ]);
 
 export type McpServerRow = z.infer<typeof McpServerRow>;
-
-/*
- * What one Project reads beside each server: whether that Project enabled it, and which sign-in it selected. The
- * label travels with the server so the App draws the two together (#2619).
- */
-const projectReads = {
-  signIns: z.array(McpSignInRow),
-  enabled: z.boolean(),
-  signInId: z.string().nullable(),
-  signInLabel: z.string().nullable(),
-  failure: z.string().nullable(),
-} as const;
-
-export const McpProjectServer = z.discriminatedUnion('kind', [
-  z.strictObject({ ...httpsServer, ...projectReads }),
-  z.strictObject({ ...commandServer, ...projectReads }),
-]);
-
-export type McpProjectServer = z.infer<typeof McpProjectServer>;
 
 /*
  * What the person types to add or change a server. It is looser than the server itself on purpose: a change names
@@ -102,24 +86,17 @@ export type McpServerDefinition = z.infer<typeof ServerDefinition>;
 // Every MCP Operation shares these search words; each adds its own verb.
 const mcpWords = ['mcp', 'server'] as const;
 
-// Adding, changing and enabling a managed MCP server is the person's alone (ADR-0065): no Agent may reach them.
+// Adding, changing and connecting a managed MCP server is the person's alone (ADR-0065): no Agent may reach them.
 const personOnly = 'person-only';
 
 const ServerTarget = z.strictObject({ id: z.string().min(1) });
-
-const ProjectServerTarget = z.strictObject({
-  projectId: z.string().min(1),
-  serverId: z.string().min(1),
-});
-
-const ProjectTarget = z.strictObject({ projectId: z.string().min(1) });
 
 export const mcpServerOperations = {
   'mcp.list': {
     id: 'mcp.list',
     label: 'List MCP servers',
     icon: 'mcp',
-    description: `List the MCP servers ${productName} manages, with the Projects each is enabled for.`,
+    description: `List the MCP servers ${productName} manages for every Project on this Server, with the account each is connected as.`,
     params: z.strictObject({}).default({}),
     result: z.array(McpServerRow),
     tier: 'read',
@@ -131,7 +108,7 @@ export const mcpServerOperations = {
     label: 'Add an MCP server',
     icon: 'mcp',
     description:
-      'Add an MCP server. It stays off in every Project until one enables it.',
+      'Add an MCP server, which Sessions in every Project can use from their next open.',
     params: ServerDefinition,
     result: McpServerRow,
     tier: 'act',
@@ -143,7 +120,7 @@ export const mcpServerOperations = {
     label: 'Change an MCP server',
     icon: 'mcp',
     description:
-      'Change an MCP server. A new endpoint or command drops every Project grant it had.',
+      'Change an MCP server. A new endpoint or command drops the sign-in and Secrets it had.',
     params: z.strictObject({
       ...ServerTarget.shape,
       ...ServerDefinition.partial().shape,
@@ -179,44 +156,5 @@ export const mcpServerOperations = {
     tier: 'act',
     policy: personOnly,
     keywords: [...mcpWords, 'secret', 'environment', 'variable', 'settings'],
-  },
-  'mcp.listForProject': {
-    id: 'mcp.listForProject',
-    label: "List a Project's MCP servers",
-    icon: 'mcp',
-    description:
-      'List every MCP server with whether this Project has enabled it and which sign-in it selected.',
-    params: ProjectTarget,
-    result: z.array(McpProjectServer),
-    tier: 'read',
-    policy: personOnly,
-    keywords: [...mcpWords, 'project', 'settings'],
-  },
-  'mcp.enable': {
-    id: 'mcp.enable',
-    label: 'Enable an MCP server for a Project',
-    icon: 'mcp',
-    description:
-      "Enable an MCP server for one Project. Its Sessions gain every tool the selected sign-in reaches, including the vendor's write tools.",
-    params: z.strictObject({
-      ...ProjectServerTarget.shape,
-      signInId: z.string().min(1).nullish(),
-    }),
-    result: McpProjectServer,
-    tier: 'act',
-    policy: personOnly,
-    keywords: [...mcpWords, 'enable', 'grant', 'project'],
-  },
-  'mcp.disable': {
-    id: 'mcp.disable',
-    label: 'Disable an MCP server for a Project',
-    icon: 'mcp',
-    description:
-      "Disable an MCP server for one Project, which blocks new calls from that Project's running Sessions.",
-    params: ProjectServerTarget,
-    result: z.strictObject({}),
-    tier: 'act',
-    policy: personOnly,
-    keywords: [...mcpWords, 'disable', 'revoke', 'project'],
   },
 } as const;

@@ -139,8 +139,6 @@ it("starts a Session's own process in its Checkout with the configured environme
   const { host, openings } = await recordedHost();
   const serverId = await addCommandServer(host);
 
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
-
   const created = await host.caller.session.new(emptySessionInput);
   const opening = openingAt(openings, 0);
   const caller = await brokerCaller(host, opening);
@@ -172,7 +170,6 @@ it('hands the Agent a broker entry carrying none of the command’s configured e
     name: fixtureValue,
     value: 'given',
   });
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
   const opening = openingAt(openings, 0);
@@ -207,7 +204,6 @@ it('gives the process the environment values the person set for it', async () =>
     name: fixtureValue,
     value: 'given',
   });
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0));
@@ -237,8 +233,6 @@ it('keeps Argo’s own token and home out of the process, having had both itself
   const { host, openings } = await recordedHost();
   const serverId = await addCommandServer(host, { env: [fixtureValue] });
 
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
-
   const created = await host.caller.session.new(emptySessionInput);
   const opening = openingAt(openings, 0);
   const caller = await brokerCaller(host, opening);
@@ -260,13 +254,10 @@ it('keeps Argo’s own token and home out of the process, having had both itself
   await closeTestSession(host, created);
 }, 30_000);
 
-it('runs a separate process, with its own state, for each Project using the same command', async () => {
+it('runs a separate process, with its own state, for each Session using the same command', async () => {
   const { host, openings } = await recordedHost();
   const serverId = await addCommandServer(host);
   const otherProject = await addOtherProject(host);
-
-  for (const projectId of ['project-1', otherProject])
-    await host.caller.mcp.enable({ projectId, serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
 
@@ -293,8 +284,6 @@ it('runs a separate process, with its own state, for each Project using the same
 it("stops the Session's process and its descendants when its access ends", async () => {
   const { host, openings } = await recordedHost();
   const serverId = await addCommandServer(host);
-
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0));
@@ -325,9 +314,6 @@ it('leaves the Session and its other servers usable when a command cannot start'
     command: '/nonexistent/argo-mcp-server',
   });
 
-  for (const id of [serverId, brokenId])
-    await host.caller.mcp.enable({ projectId: 'project-1', serverId: id });
-
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0));
 
@@ -336,9 +322,7 @@ it('leaves the Session and its other servers usable when a command cannot start'
   );
   expect(await reportFrom(caller, serverId)).toMatchObject({ calls: 1 });
 
-  const listed = await host.caller.mcp.listForProject({
-    projectId: 'project-1',
-  });
+  const listed = await host.caller.mcp.list();
 
   expect(listed.map(({ id, failure }) => [id, failure])).toEqual(
     expect.arrayContaining([
@@ -349,7 +333,7 @@ it('leaves the Session and its other servers usable when a command cannot start'
   await closeTestSession(host, created);
 }, 30_000);
 
-it('drops the grants, the Secrets and the running process when the command changes', async () => {
+it('drops the Secrets and the running process when the command changes', async () => {
   const { host, openings, secrets } = await recordedHost();
   const serverId = await addCommandServer(host, { env: [fixtureValue] });
   const account = `${serverId}/FIXTURE_VALUE`;
@@ -359,7 +343,6 @@ it('drops the grants, the Secrets and the running process when the command chang
     name: fixtureValue,
     value: 'given',
   });
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0));
@@ -371,7 +354,7 @@ it('drops the grants, the Secrets and the running process when the command chang
     args: [commandEntry, 'again'],
   });
 
-  expect(changed.projects).toEqual([]);
+  expect(changed).toMatchObject({ args: [commandEntry, 'again'] });
   expect(await secrets.get(mcpSecretService, account)).toBeNull();
   await pollUntil(
     () => !processIsRunning(running.pid) || undefined,
@@ -380,23 +363,15 @@ it('drops the grants, the Secrets and the running process when the command chang
   );
   await expect(
     caller.mcp.callTool.mutate({ server: serverId, tool: 'report' }),
-  ).rejects.toThrow('cannot use MCP server');
+  ).rejects.toThrow('resume this Session');
   await closeTestSession(host, created);
 }, 30_000);
 
-/*
- * A refusal drops only the calling Session's own process. Another Project working on the same command keeps the
- * process it already started, with the state that process holds: the fixture's pid and its per-process call count
- * both carry on, which a restarted process could not report (#2620).
- */
-it("leaves another Project's process running when a refused call drops the caller's own", async () => {
+// One Session's end stops its own process alone: another Session's keeps running, with the state that process holds.
+it("leaves another Session's process running when one Session ends", async () => {
   const { host, openings } = await recordedHost();
   const serverId = await addCommandServer(host);
   const otherProject = await addOtherProject(host);
-
-  for (const projectId of ['project-1', otherProject])
-    await host.caller.mcp.enable({ projectId, serverId });
-
   const created = await host.caller.session.new(emptySessionInput);
 
   const elsewhere = await host.caller.session.new({
@@ -404,45 +379,32 @@ it("leaves another Project's process running when a refused call drops the calle
     projectId: otherProject,
   });
 
-  const refused = await brokerCaller(host, openingAt(openings, 0));
+  const ending = await brokerCaller(host, openingAt(openings, 0));
   const surviving = await brokerCaller(host, openingAt(openings, 1));
-
-  const started = await reportFrom(refused, serverId);
+  const started = await reportFrom(ending, serverId);
   const kept = await reportFrom(surviving, serverId);
 
-  expect(kept.pid).not.toEqual(started.pid);
-
-  await host.caller.mcp.disable({ projectId: 'project-1', serverId });
-
-  await expect(
-    refused.mcp.callTool.mutate({ server: serverId, tool: 'report' }),
-  ).rejects.toThrow('cannot use MCP server');
-
-  // The refused Project's own process goes with its grant, so nothing of it is left running.
+  await closeTestSession(host, created);
   await pollUntil(
     () =>
       [started.pid, started.descendant].every(
         (pid) => !processIsRunning(pid),
       ) || undefined,
-    'the refused Project’s MCP process and its descendant to be gone',
+    'the ended Session’s MCP process and its descendant to be gone',
     stopLimitMs,
   );
 
-  // The other Project is answered by the same process it started, whose count continues rather than resetting.
   const again = await reportFrom(surviving, serverId);
 
   expect(again.pid).toEqual(kept.pid);
-  expect(again.descendant).toEqual(kept.descendant);
   expect([kept.calls, again.calls]).toEqual([1, 2]);
-  expect(processIsRunning(kept.pid)).toBe(true);
-  await closeTestSession(host, created);
   await closeTestSession(host, elsewhere);
 }, 30_000);
 
 /*
  * Setting the value behind a variable name is the person's own action (ADR-0065): nothing else could write one, so
  * a local command that needs a credential could be configured and never given it. The value reaches the process
- * and nothing else — not the answer, not the entry, and not a Project's or a Session's read of the server (#2620,
+ * and nothing else — not the answer, not the entry, and not a read of the server (#2620,
  * ADR-0051).
  */
 it('gives the command a Secret the person set, and answers nobody its value', async () => {
@@ -458,8 +420,6 @@ it('gives the command a Secret the person set, and answers nobody its value', as
     value: vendorKey,
   });
 
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
-
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0));
 
@@ -473,11 +433,7 @@ it('gives the command a Secret the person set, and answers nobody its value', as
     vendorKey,
   );
   expect(JSON.stringify(answered)).not.toContain(vendorKey);
-  expect(
-    JSON.stringify(
-      await host.caller.mcp.listForProject({ projectId: 'project-1' }),
-    ),
-  ).not.toContain(vendorKey);
+  expect(JSON.stringify(await host.caller.mcp.list())).not.toContain(vendorKey);
   expect(JSON.stringify(openingAt(openings, 0))).not.toContain(vendorKey);
   await closeTestSession(host, created);
 }, 30_000);
@@ -495,7 +451,6 @@ it('clears a Secret the person set, and starts the next process without it', asy
     name: fixtureValue,
     value: vendorKey,
   });
-  await host.caller.mcp.enable({ projectId: 'project-1', serverId });
 
   const created = await host.caller.session.new(emptySessionInput);
   const caller = await brokerCaller(host, openingAt(openings, 0));

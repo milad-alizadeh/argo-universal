@@ -92,7 +92,7 @@ export type SessionProcessAccess = AccessGrant & {
   environment: NonNullable<AgentLaunch['sessionAccess']>;
   /*
    * Whether this Session's Agent gets Argo's own tools, CLI and token. False for a Session kept private only to
-   * broker its Project's managed MCP servers, which Agent access off still allows (ADR-0065); absent means on.
+   * broker the Server's managed MCP servers, which Agent access off still allows (ADR-0065); absent means on.
    */
   argoAccess?: false;
 };

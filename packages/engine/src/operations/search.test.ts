@@ -33,16 +33,11 @@ const appOnly = new Set([
   'mcp.update',
   'mcp.remove',
   'mcp.setSecret',
-  'mcp.listForProject',
-  'mcp.enable',
-  'mcp.disable',
   'mcp.addSignIn',
-  'mcp.selectSignIn',
-  'mcp.listSignInProjects',
   'mcp.disconnectSignIn',
-  'mcp.removeSignIn',
   'mcp.listWellKnown',
   'mcp.connect',
+  'mcp.cancelConnect',
 ]);
 
 it('lists every Operation but the App-only ones with its description, enabled', () => {

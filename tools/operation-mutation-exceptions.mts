@@ -52,8 +52,8 @@ const retained = new Map<string, readonly string[]>([
   ['pairing/router.ts', ['mint', 'revoke', 'allow', 'decline']],
   /*
    * A managed MCP server's broker forwards the Agent's own tool call over the control connection (ADR-0065): it is
-   * that Agent's tool, not an Operation, and the Server checks every call against the calling Session's Project.
-   * As an Operation it would be in every Agent's catalog, reachable without the Project's grant.
+   * that Agent's tool, not an Operation, and the Server checks every call against what it has connected now.
+   * As an Operation it would be in every Agent's catalog, reachable without a Session's own broker token.
    */
   ['mcp/router.ts', ['callTool']],
   // Unpairing is taking access away, the owner's consent undone (ADR-0045): the Server Device removes any Paired Device, and a Paired Device removes only itself. An Agent that could unpair would let it cut off the owner's own phone, so neither is an Operation.

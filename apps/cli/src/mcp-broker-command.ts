@@ -13,7 +13,7 @@ import type { ControlClient } from './control-client';
 /*
  * One managed MCP server, as its Session's Agent sees it (ADR-0065). This process holds no credential: it asks the
  * Server for the tools and forwards every call there with the Session's own token, and the Server checks the call
- * against that Session's Project before it reaches the vendor.
+ * against what that Session was given before it reaches the vendor.
  */
 export async function runMcpBroker(
   args: string[],

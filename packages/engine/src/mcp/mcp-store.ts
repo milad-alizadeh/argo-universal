@@ -1,22 +1,15 @@
 import type {
   CommandMcpServer,
   HttpsMcpServer,
-  McpProjectServer,
   McpServer,
-  McpServerProject,
   McpServerRow,
 } from '@repo/contracts/operations';
 import type { Database } from '@repo/db';
-import {
-  mcpServer,
-  mcpSignIn,
-  project,
-  projectMcpServer,
-} from '@repo/db/schema';
-import { and, asc, eq } from 'drizzle-orm';
+import { mcpServer, mcpSignIn } from '@repo/db/schema';
+import { asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { McpSecrets } from './mcp-secrets';
-import { connectedSignIns, readMcpSignIns } from './mcp-sign-ins';
+import { readMcpSignIn, signInRow } from './mcp-sign-ins';
 
 // JSON columns are text the Server validates on read (`packages/db/src/schema.ts`).
 const Names = z.array(z.string());
@@ -86,153 +79,52 @@ export function requireMcpServer(database: Database, id: string): McpServer {
   throw new Error(`No MCP server with id ${id}`);
 }
 
-// Every Project that enabled a server, so a change can name the Projects it affects.
-export function readMcpServerProjects(
-  database: Database,
-  serverId: string,
-): McpServerProject[] {
-  return database
-    .select({
-      projectId: projectMcpServer.projectId,
-      projectName: project.name,
-      signInId: projectMcpServer.signInId,
-      signInLabel: mcpSignIn.label,
-    })
-    .from(projectMcpServer)
-    .innerJoin(project, eq(project.id, projectMcpServer.projectId))
-    .leftJoin(mcpSignIn, eq(mcpSignIn.id, projectMcpServer.signInId))
-    .where(eq(projectMcpServer.serverId, serverId))
-    .orderBy(asc(project.name))
-    .all();
-}
-
-type Failures = (serverId: string) => string | null;
-
-// What one server's rows are read with: the Secrets answer whether each sign-in still holds a token (#2621).
+// What one server's rows are read with: the Secrets answer whether its sign-in still holds a token.
 export type McpReads = {
   database: Database;
   secrets: McpSecrets;
-  failure: Failures;
+  failure: (serverId: string) => string | null;
+  unsupportedAgents: () => string[];
 };
 
-/*
- * What every read of a server answers beside the server itself: the sign-ins it has, each saying whether Argo still
- * holds a token for it, and the last failure Argo could confirm. Both reads below answer it, so it is said once.
- */
-const signInsAndFailure = async (
-  { database, secrets, failure }: McpReads,
-  server: McpServer,
-): Promise<Pick<McpServerRow, 'signIns' | 'failure'>> => ({
-  signIns: await connectedSignIns(secrets, readMcpSignIns(database, server.id)),
-  failure: failure(server.id),
-});
+// What Settings reads beside one server, whether it is a configured one or a well-known one not connected yet.
+export async function readMcpServerState(
+  { database, secrets, failure, unsupportedAgents }: McpReads,
+  serverId: string,
+): Promise<Pick<McpServerRow, 'signIn' | 'failure' | 'unsupportedAgents'>> {
+  const signIn = readMcpSignIn(database, serverId);
 
-export const withProjects = async (
-  reads: McpReads,
-  server: McpServer,
-): Promise<McpServerRow> => ({
-  ...server,
-  ...(await signInsAndFailure(reads, server)),
-  projects: readMcpServerProjects(reads.database, server.id),
-});
-
-// One Project's view: every configured server, and whether this Project enabled it.
-export function readProjectMcpServers(
-  reads: McpReads,
-  projectId: string,
-): Promise<McpProjectServer[]> {
-  const { database } = reads;
-
-  const enabled = new Map(
-    database
-      .select({
-        serverId: projectMcpServer.serverId,
-        signInId: projectMcpServer.signInId,
-        signInLabel: mcpSignIn.label,
-      })
-      .from(projectMcpServer)
-      .leftJoin(mcpSignIn, eq(mcpSignIn.id, projectMcpServer.signInId))
-      .where(eq(projectMcpServer.projectId, projectId))
-      .all()
-      .map(({ serverId, ...selection }) => [serverId, selection] as const),
-  );
-
-  return Promise.all(
-    readMcpServers(database).map(async (server) => {
-      const selection = enabled.get(server.id);
-
-      return {
-        ...server,
-        ...(await signInsAndFailure(reads, server)),
-        enabled: selection !== undefined,
-        signInId: selection?.signInId ?? null,
-        signInLabel: selection?.signInLabel ?? null,
-      };
-    }),
-  );
-}
-
-// Whether one Project has enabled any managed server at all, which decides whether its Sessions get a broker.
-export function hasEnabledMcpServer(
-  database: Database,
-  projectId: string,
-): boolean {
-  return (
-    database
-      .select({ serverId: projectMcpServer.serverId })
-      .from(projectMcpServer)
-      .where(eq(projectMcpServer.projectId, projectId))
-      .get() !== undefined
-  );
+  return {
+    signIn: signIn && (await signInRow(secrets, signIn)),
+    failure: failure(serverId),
+    unsupportedAgents: unsupportedAgents(),
+  };
 }
 
 /*
- * What a Session's broker may reach: the servers its Project has enabled, with the sign-in that Project selected.
- * It stays a union by kind, so whoever opens one is handed the fields that kind has and no others.
+ * What a Session's broker may reach: a server and the sign-in it is reached with, which is null only for a server that
+ * never had one and is called without a credential. It stays a union by kind, so whoever opens one is handed the
+ * fields that kind has and no others.
  */
-type Selected = { signInId: string | null };
+type SignedIn = { signInId: string | null };
 
-export type EnabledHttpsMcpServer = HttpsMcpServer & Selected;
+export type UsableHttpsMcpServer = HttpsMcpServer & SignedIn;
 
-export type EnabledCommandMcpServer = CommandMcpServer & Selected;
+export type UsableCommandMcpServer = CommandMcpServer & SignedIn;
 
-export type EnabledMcpServer = EnabledHttpsMcpServer | EnabledCommandMcpServer;
+export type UsableMcpServer = UsableHttpsMcpServer | UsableCommandMcpServer;
 
-export function readEnabledMcpServers(
-  database: Database,
-  projectId: string,
-): EnabledMcpServer[] {
+/*
+ * Every server this Server's Sessions may use, in any Project (ADR-0065): all of them but the ones the person
+ * disconnected. It is read again for every brokered call, so a Disconnect or a removal blocks the next one at once.
+ */
+export function readUsableMcpServers(database: Database): UsableMcpServer[] {
   return database
-    .select({ server: mcpServer, signInId: projectMcpServer.signInId })
-    .from(projectMcpServer)
-    .innerJoin(mcpServer, eq(mcpServer.id, projectMcpServer.serverId))
-    .where(eq(projectMcpServer.projectId, projectId))
+    .select({ server: mcpServer, signInId: mcpSignIn.id })
+    .from(mcpServer)
+    .leftJoin(mcpSignIn, eq(mcpSignIn.serverId, mcpServer.id))
+    .where(isNull(mcpSignIn.disconnectedAt))
     .orderBy(asc(mcpServer.name))
     .all()
     .map(({ server, signInId }) => ({ ...serverOf(server), signInId }));
-}
-
-/*
- * The one access check every brokered call makes: the server still exists and the calling Session's Project still
- * has it enabled. It is read per call, so disabling or removing it blocks the next call at once (ADR-0065).
- */
-export function readGrantedMcpServer(
-  database: Database,
-  projectId: string,
-  serverId: string,
-): EnabledMcpServer | undefined {
-  const row = database
-    .select({ server: mcpServer, signInId: projectMcpServer.signInId })
-    .from(mcpServer)
-    .innerJoin(
-      projectMcpServer,
-      and(
-        eq(projectMcpServer.serverId, mcpServer.id),
-        eq(projectMcpServer.projectId, projectId),
-      ),
-    )
-    .where(eq(mcpServer.id, serverId))
-    .get();
-
-  return row && { ...serverOf(row.server), signInId: row.signInId };
 }

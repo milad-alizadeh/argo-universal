@@ -59,46 +59,24 @@ export async function identityHost(
 
 const serverName = 'notes';
 
-export type ServerSignIns = {
-  serverId: string;
-  signIns: Record<string, string>;
-};
-
-// A managed server with one named sign-in per label, each holding its own token, and no Project selecting any of them.
-export async function serverSignedInAs(
+// A managed server signed in to with one pasted token, which every Session on this Server then uses.
+export async function serverSignedInWith(
   { host, endpoint }: IdentityHost,
-  tokens: Record<string, string>,
-): Promise<ServerSignIns> {
+  token: string,
+): Promise<{ serverId: string; signInId: string }> {
   const added = await host.caller.mcp.add({
     name: serverName,
     kind: 'https',
     url: endpoint.url,
   });
 
-  const signIns: Record<string, string> = {};
+  const signIn = await host.caller.mcp.addSignIn({
+    serverId: added.id,
+    label: 'Personal',
+    token,
+  });
 
-  for (const [label, token] of Object.entries(tokens)) {
-    const signIn = await host.caller.mcp.addSignIn({
-      serverId: added.id,
-      label,
-      token,
-    });
-
-    signIns[label] = signIn.id;
-  }
-
-  return { serverId: added.id, signIns };
-}
-
-export function requireSignIn(
-  { signIns }: ServerSignIns,
-  label: string,
-): string {
-  const id = signIns[label];
-
-  assert(id, `Fixture has no sign-in labelled ${label}`);
-
-  return id;
+  return { serverId: added.id, signInId: signIn.id };
 }
 
 export function openingAt<T extends Opening>(requests: T[], index: number): T {

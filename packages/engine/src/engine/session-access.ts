@@ -74,8 +74,8 @@ const tokensFor = (
   });
 
 /*
- * Agent access governs Argo's own tools (ADR-0065), so a Session whose Project has an enabled managed MCP server
- * still gets a private connection with it off: a broker proves its own Session with its own token, which a
+ * Agent access governs Argo's own tools (ADR-0065), so while this Server has a managed MCP server to broker, every
+ * Session still gets a private connection with it off: a broker proves its own Session with its own token, which a
  * connection shared by several Sessions of the same Agent and Project cannot carry. Those Sessions give up
  * connection sharing; `withoutArgoTools` keeps Argo's MCP server, CLI and token out of them.
  */
@@ -93,7 +93,7 @@ function managedPolicy({
   return (sessionId, projectId) => {
     const argoTools = readAgentAccess(database()).enabled;
 
-    const brokers = mcpServers.enabledIn(projectId);
+    const brokers = mcpServers.brokers();
 
     if (!argoTools && !brokers) return;
 

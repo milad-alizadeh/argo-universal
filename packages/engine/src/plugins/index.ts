@@ -34,6 +34,7 @@ export {
   OAuthListener,
   portTakenMessage,
   redirectUri,
+  type OAuthCallback,
 } from './accounts/oauth-listener';
 
 export { openAuthorizeUrl } from './accounts/platform-opener';

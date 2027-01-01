@@ -53,10 +53,7 @@ function requestAt<T extends Opening>(requests: T[], index: number): T {
   return request;
 }
 
-const enabledServer = async (
-  host: AcpHost,
-  name = 'notes',
-): Promise<string> => {
+const addedServer = async (host: AcpHost, name = 'notes'): Promise<string> => {
   const endpoint = await mcpEndpoint();
 
   const added = await host.caller.mcp.add({
@@ -65,15 +62,10 @@ const enabledServer = async (
     url: endpoint.url,
   });
 
-  await host.caller.mcp.enable({
-    projectId: 'project-1',
-    serverId: added.id,
-  });
-
   return added.id;
 };
 
-it('makes a server enabled after a Session opened available when it resumes', async () => {
+it('makes a server added after a Session opened available when it resumes', async () => {
   const openings: NewSessionRequest[] = [];
   const resumes: ResumeSessionRequest[] = [];
 
@@ -94,7 +86,7 @@ it('makes a server enabled after a Session opened available when it resumes', as
   await waitForAcpSessionIdle(host, created.sessionId);
 
   expect(named(requestAt(openings, 0), 'notes')).toBeUndefined();
-  const serverId = await enabledServer(host);
+  const serverId = await addedServer(host);
 
   const events = await plain(
     host.caller.feed.subscribe({ ...created, after: null }),
@@ -118,7 +110,7 @@ it('makes a server enabled after a Session opened available when it resumes', as
   ]);
 }, 30_000);
 
-it('brokers a Project’s servers with Agent access off and gives the Agent no Argo tools', async () => {
+it('brokers the Server’s servers with Agent access off and gives the Agent no Argo tools', async () => {
   const openings: NewSessionRequest[] = [];
 
   const host = await startAcpEngine({
@@ -128,7 +120,7 @@ it('brokers a Project’s servers with Agent access off and gives the Agent no A
   });
 
   await host.caller.agent.setAccess({ enabled: false });
-  const serverId = await enabledServer(host);
+  const serverId = await addedServer(host);
 
   const created = await host.caller.session.new(emptySessionInput);
   const opening = requestAt(openings, 0);
@@ -169,8 +161,8 @@ it('brokers a Project’s servers with Agent access off and gives the Agent no A
 }, 30_000);
 
 /*
- * pi takes no MCP servers from its Client (ADR-0053), so a Session on it opens without the Project's enabled
- * servers and they are reported against that Agent instead. The Session itself still opens and works.
+ * pi takes no MCP servers from its Client (ADR-0053), so a Session on it opens without the Server's servers
+ * and they say so of that Agent, which is no failure of theirs. The Session itself still opens and works.
  */
 it('reports a server against an Installed Agent that cannot take MCP servers', async () => {
   const openings: NewSessionRequest[] = [];
@@ -186,7 +178,7 @@ it('reports a server against an Installed Agent that cannot take MCP servers', a
     agent,
   );
 
-  const serverId = await enabledServer(host);
+  const serverId = await addedServer(host);
 
   const created = await host.caller.session.new({
     ...emptySessionInput,
@@ -196,10 +188,8 @@ it('reports a server against an Installed Agent that cannot take MCP servers', a
   const opening = requestAt(openings, 0);
 
   expect(named(opening, 'notes')).toBeUndefined();
-  expect(
-    await host.caller.mcp.listForProject({ projectId: 'project-1' }),
-  ).toMatchObject([
-    { id: serverId, enabled: true, failure: expect.stringContaining(agent) },
+  expect(await host.caller.mcp.list()).toMatchObject([
+    { id: serverId, failure: null, unsupportedAgents: [agent] },
   ]);
   await closeTestSession(host, created);
 }, 30_000);

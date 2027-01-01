@@ -15,8 +15,8 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { McpBrokerCall } from '@repo/contracts/mcp/broker';
 import { z } from 'zod';
+import { fixtureHttpsServer } from './fixture-https';
 import { fixtureTls } from './fixture-tls';
-import { httpsServer } from './probe-plugin';
 
 // What every fixture endpoint tells its Client about itself, so a test can prove the broker forwards it.
 export const endpointInstructions = 'Answer with the text you were given.';
@@ -89,28 +89,33 @@ export async function mcpEndpoint(
   const requests: McpEndpointRequest[] = [];
   let refusing = false;
 
-  const port = await httpsServer((incoming, outgoing) => {
-    // A path the vendor's own OAuth endpoints answer is not a request to its MCP endpoint, and is not recorded as one.
-    if (options.routes?.(incoming, outgoing)) return;
+  const { server: listening, port } = await fixtureHttpsServer(
+    (incoming, outgoing) => {
+      // A path the vendor's own OAuth endpoints answer is not a request to its MCP endpoint, and is not recorded as one.
+      if (options.routes?.(incoming, outgoing)) return;
 
-    requests.push({
-      method: incoming.method ?? '',
-      authorization: incoming.headers.authorization,
-    });
+      requests.push({
+        method: incoming.method ?? '',
+        authorization: incoming.headers.authorization,
+      });
 
-    const away = turnedAway({ options, refusing, incoming });
+      const away = turnedAway({ options, refusing, incoming });
 
-    if (away) {
-      outgoing.writeHead(away.status, away.headers);
-      outgoing.end(away.body);
+      if (away) {
+        outgoing.writeHead(away.status, away.headers);
+        outgoing.end(away.body);
 
-      return;
-    }
+        return;
+      }
 
-    void readBody(incoming).then((body) =>
-      answerRequest({ incoming, outgoing, body, calls, options }),
-    );
-  });
+      void readBody(incoming).then((body) =>
+        answerRequest({ incoming, outgoing, body, calls, options }),
+      );
+    },
+  );
+
+  // It ends with the process rather than a test, so the App's e2e Engine can serve one too.
+  listening.unref();
 
   return {
     url: `https://localhost:${port}/mcp`,
@@ -229,10 +234,15 @@ async function readBody(incoming: IncomingMessage): Promise<RequestBody> {
  * A fetch the MCP client reaches a fixture endpoint through, trusting the throwaway certificate and otherwise
  * behaving as `fetch` does: it follows a redirect unless the caller asked it not to, so the MCP client's own
  * `same-origin` policy is the only thing that can refuse a cross-origin one.
+ *
+ * `standIns` answers a real vendor's host from a fixture, so a test connects a well-known server at its own address
+ * and nothing leaves this computer; the fixture is asked under the vendor's host, so what it says of itself matches.
  */
-export async function fixtureMcpFetch(): Promise<typeof globalThis.fetch> {
+export async function fixtureMcpFetch(
+  standIns: Readonly<Record<string, string>> = {},
+): Promise<typeof globalThis.fetch> {
   const { cert } = await fixtureTls();
-  const send = sendThrough(cert);
+  const send = sendThrough(cert, standIns);
 
   return (input, init) =>
     followRedirects(send, { url: urlOf(input), init, followed: 0 });
@@ -244,14 +254,17 @@ type SendRequest = (
 ) => Promise<Response>;
 
 const sendThrough =
-  (cert: string): SendRequest =>
+  (cert: string, standIns: Readonly<Record<string, string>>): SendRequest =>
   (url, init) =>
     new Promise<Response>((resolve, reject) => {
+      const asked = new URL(url);
+      const standIn = standIns[asked.host];
+
       const outgoing = request(
-        new URL(url),
+        standIn ? new URL(asked.pathname + asked.search, standIn) : asked,
         {
           method: init?.method ?? 'GET',
-          headers: headersOf(init),
+          headers: { ...headersOf(init), host: asked.host },
           ca: cert,
           servername: 'localhost',
         },

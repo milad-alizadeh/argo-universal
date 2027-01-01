@@ -54,6 +54,15 @@ export function pluginsRow(props: SettingsListViewProps): SettingsRow {
   });
 }
 
+export function mcpServersRow(props: SettingsListViewProps): SettingsRow {
+  return {
+    label: 'MCP servers',
+    icon: 'mcp',
+    href: '/settings/mcp-servers',
+    disabled: serverDisabled(props),
+  };
+}
+
 export function accountsRow(props: SettingsListViewProps): SettingsRow {
   return {
     label: 'Accounts',

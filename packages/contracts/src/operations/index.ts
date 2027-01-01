@@ -67,7 +67,6 @@ export {
 } from './metadata';
 
 export {
-  McpProjectServer,
   McpServer,
   McpServerRow,
   mcpServerOperations,
@@ -80,14 +79,13 @@ export {
   McpConnected,
   mcpOAuthOperations,
   WellKnownMcpServer,
+  WellKnownMcpServerRow,
   wellKnownMcpServers,
 } from './mcp-oauth';
 
 export {
-  McpServerProject,
-  McpServerSignIns,
-  McpSignIn,
-  McpSignInChoice,
+  McpDisconnected,
+  McpRevocation,
   McpSignInRow,
   mcpSignInOperations,
 } from './mcp-sign-ins';

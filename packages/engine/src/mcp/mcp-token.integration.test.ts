@@ -59,12 +59,6 @@ async function signedInServer(
     token,
   });
 
-  await host.caller.mcp.enable({
-    projectId: 'project-1',
-    serverId: added.id,
-    signInId: signIn.id,
-  });
-
   return { serverId: added.id, signInId: signIn.id };
 }
 
@@ -105,7 +99,7 @@ const brokerCaller = (
   return operationCaller(host, token.value);
 };
 
-it('presents the selected token to the intended endpoint on each call, and nowhere the Agent can read it', async () => {
+it('presents the server’s token to the intended endpoint on each call, and nowhere the Agent can read it', async () => {
   const { host, openings, secretStore } = await tokenHost();
   const endpoint = await mcpEndpoint({ requireToken: pastedToken });
   const { serverId, signInId } = await signedInServer(host, endpoint);
@@ -164,37 +158,6 @@ it('stops an authenticated request that redirects to another origin, which recei
   await closeTestSession(host, created);
 }, 30_000);
 
-/*
- * Argo never falls back to a sign-in the Project did not select, and it refuses the change that would leave the
- * Project on none rather than letting the refusal wait until a call. Enabling a server that has sign-ins without
- * naming one is that change: the Project's own selection stands and its Sessions carry on (#2614 story 14).
- */
-it('never falls back to a sign-in the Project did not select', async () => {
-  const { host, openings } = await tokenHost();
-  const endpoint = await mcpEndpoint({ requireToken: pastedToken });
-  const { serverId, signInId } = await signedInServer(host, endpoint);
-
-  await expect(
-    host.caller.mcp.enable({ projectId: 'project-1', serverId }),
-  ).rejects.toThrow('name the one this Project uses');
-
-  const created = await host.caller.session.new(emptySessionInput);
-  const caller = await brokerCaller(host, openingAt(openings, 0), 'notes');
-
-  expect(
-    await host.caller.mcp.listForProject({ projectId: 'project-1' }),
-  ).toMatchObject([{ id: serverId, enabled: true, signInId }]);
-  expect(await caller.mcp.tools.query({ server: serverId })).toMatchObject({
-    name: 'notes',
-  });
-  // Every request the endpoint saw carried the Project's own sign-in, and none went without a credential.
-  expect(endpoint.requests.map(({ authorization }) => authorization)).toEqual(
-    endpoint.requests.map(() => bearer),
-  );
-  expect(endpoint.requests.length).toBeGreaterThan(0);
-  await closeTestSession(host, created);
-}, 30_000);
-
 it.each([
   { name: 'a token the vendor refuses', token: 'stale-token' },
   { name: 'a sign-in with nothing kept', token: null },
@@ -233,9 +196,7 @@ it.each([
         arguments: { text: 'still here' },
       }),
     ).toMatchObject({ content: [{ type: 'text', text: 'still here' }] });
-    expect(
-      await host.caller.mcp.listForProject({ projectId: 'project-1' }),
-    ).toMatchObject([
+    expect(await host.caller.mcp.list()).toMatchObject([
       { id: workingId, failure: null },
       { id: guardedId, failure: expect.stringContaining('guarded') },
     ]);
@@ -244,7 +205,7 @@ it.each([
   30_000,
 );
 
-it('carries over neither Project grant nor Secret when the endpoint changes', async () => {
+it('carries over neither sign-in nor Secret when the endpoint changes', async () => {
   const { host, openings, secretStore } = await tokenHost();
   const endpoint = await mcpEndpoint({ requireToken: pastedToken });
   const moved = await mcpEndpoint();
@@ -259,10 +220,10 @@ it('carries over neither Project grant nor Secret when the endpoint changes', as
     url: moved.url,
   });
 
-  expect(changed).toMatchObject({ url: moved.url, projects: [], signIns: [] });
+  expect(changed).toMatchObject({ url: moved.url, signIn: null });
   expect([...secretStore.entries]).toEqual([]);
   await expect(caller.mcp.tools.query({ server: serverId })).rejects.toThrow(
-    'cannot use MCP server',
+    'resume this Session',
   );
   expect(moved.requests).toEqual([]);
   await closeTestSession(host, created);

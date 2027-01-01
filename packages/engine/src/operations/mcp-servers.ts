@@ -1,26 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  CommandMcpServer,
-  McpProjectServer,
-  McpServer,
-  McpServerDefinition,
+import {
+  wellKnownMcpServers,
+  type CommandMcpServer,
+  type McpServer,
+  type McpServerDefinition,
+  type McpServerRow,
 } from '@repo/contracts/operations';
 import {
   isArgoMcpServer,
   productCompatibility,
   productName,
 } from '@repo/contracts/product-identity';
-import type { Database } from '@repo/db';
 import {
   AddMcpServerJob,
-  readMcpSignIns,
   ChangeMcpServerJob,
-  DisableMcpServerJob,
-  EnableMcpServerJob,
   readMcpServers,
   RemoveMcpServerJob,
   requireMcpServer,
-  requireMcpSignIn,
   writeMcpJob,
   type McpServerWrite,
 } from '../mcp';
@@ -28,32 +24,14 @@ import type { OperationImplementations, OperationsDeps } from './operations';
 
 type McpImplementations = Pick<
   OperationImplementations,
-  | 'mcp.list'
-  | 'mcp.add'
-  | 'mcp.update'
-  | 'mcp.remove'
-  | 'mcp.setSecret'
-  | 'mcp.listForProject'
-  | 'mcp.enable'
-  | 'mcp.disable'
+  'mcp.list' | 'mcp.add' | 'mcp.update' | 'mcp.remove' | 'mcp.setSecret'
 >;
 
 export function createMcpServerOperations(
   deps: OperationsDeps,
 ): McpImplementations {
-  return { ...serverOperations(deps), ...projectOperations(deps) };
-}
+  const { mcpServers, databaseWriter, database } = deps;
 
-type ServerOperations = Pick<
-  McpImplementations,
-  'mcp.list' | 'mcp.add' | 'mcp.update' | 'mcp.remove' | 'mcp.setSecret'
->;
-
-function serverOperations({
-  mcpServers,
-  databaseWriter,
-  database,
-}: OperationsDeps): ServerOperations {
   return {
     'mcp.list': () => mcpServers.list(),
     'mcp.add': async (definition) => {
@@ -65,35 +43,7 @@ function serverOperations({
 
       return mcpServers.row(id);
     },
-    /*
-     * A server pointed somewhere else inherits neither Project grant nor Secret (ADR-0065): the sign-ins go with the
-     * grants in one transaction, and their Secrets leave the OS secret store with them.
-     */
-    'mcp.update': async ({ id, ...change }) => {
-      const existing = requireMcpServer(database, id);
-
-      const definition = requireServerDefinition({
-        ...definitionOf(existing),
-        ...change,
-      });
-
-      requireFreeName(readMcpServers(database), definition.name, id);
-
-      const replaced = reachedElsewhere(existing, definition);
-      const dropped = replaced ? readMcpSignIns(database, id) : [];
-
-      await writeMcpJob(
-        databaseWriter,
-        new ChangeMcpServerJob(id, definition, replaced),
-      );
-
-      await mcpServers.forgetSignIns(dropped.map(({ id: signIn }) => signIn));
-      mcpServers.forget(id);
-
-      if (replaced) await mcpServers.forgetSecrets(existing);
-
-      return mcpServers.row(id);
-    },
+    'mcp.update': (change) => updateServer(deps, change),
     /*
      * The value behind one of a local command's variable names (ADR-0065). It goes to the OS secret store and never
      * into an answer (ADR-0051), and only a name the server was configured with is accepted: a value kept under a
@@ -109,10 +59,11 @@ function serverOperations({
     },
     'mcp.remove': async ({ id }) => {
       const existing = requireMcpServer(database, id);
-      const dropped = readMcpSignIns(database, id);
+      const held = mcpServers.signInHeld(id);
       await writeMcpJob(databaseWriter, new RemoveMcpServerJob(id));
-      await mcpServers.forgetSignIns(dropped.map(({ id: signIn }) => signIn));
       mcpServers.forget(id);
+
+      if (held) await mcpServers.endSignIn(held);
       await mcpServers.forgetSecrets(existing);
 
       return {};
@@ -120,47 +71,48 @@ function serverOperations({
   };
 }
 
-type ProjectOperations = Pick<
-  McpImplementations,
-  'mcp.listForProject' | 'mcp.enable' | 'mcp.disable'
->;
+/*
+ * A server pointed somewhere else inherits neither sign-in nor Secret (ADR-0065): the sign-in goes in the same
+ * transaction, and its Secrets leave the OS secret store after it.
+ */
+async function updateServer(
+  { mcpServers, databaseWriter, database }: OperationsDeps,
+  { id, ...change }: Parameters<McpImplementations['mcp.update']>[0],
+): Promise<McpServerRow> {
+  const existing = requireMcpServer(database, id);
+  requireConfigurable(id);
 
-function projectOperations({
-  mcpServers,
-  databaseWriter,
-  database,
-}: OperationsDeps): ProjectOperations {
-  return {
-    'mcp.listForProject': ({ projectId }) =>
-      mcpServers.listForProject(projectId),
-    /*
-     * The server and, when one is named, the sign-in are confirmed as this server's before the write, so a Project
-     * is told which it named wrongly rather than handed SQLite's foreign key (as `mcp.selectSignIn` already does).
-     */
-    'mcp.enable': async ({ projectId, serverId, signInId }) => {
-      const server = requireMcpServer(database, serverId);
+  const definition = requireServerDefinition({
+    ...definitionOf(existing),
+    ...change,
+  });
 
-      if (signInId) requireMcpSignIn(database, serverId, signInId);
-      else requireNothingToSelect(database, server);
-      await writeMcpJob(
-        databaseWriter,
-        new EnableMcpServerJob({ projectId, serverId }, signInId ?? null),
-      );
+  requireFreeName(readMcpServers(database), definition.name, id);
 
-      return requireProjectServer(
-        await mcpServers.listForProject(projectId),
-        serverId,
-      );
-    },
-    'mcp.disable': async ({ projectId, serverId }) => {
-      await writeMcpJob(
-        databaseWriter,
-        new DisableMcpServerJob({ projectId, serverId }),
-      );
+  const replaced = reachedElsewhere(existing, definition);
+  const held = replaced ? mcpServers.signInHeld(id) : null;
 
-      return {};
-    },
-  };
+  await writeMcpJob(
+    databaseWriter,
+    new ChangeMcpServerJob(id, definition, replaced),
+  );
+
+  if (replaced) await dropFormerAccess(mcpServers, existing, held);
+  else mcpServers.forget(id);
+
+  return mcpServers.row(id);
+}
+
+// What the server was reached with before it was pointed somewhere else.
+async function dropFormerAccess(
+  mcpServers: OperationsDeps['mcpServers'],
+  existing: McpServer,
+  held: ReturnType<OperationsDeps['mcpServers']['signInHeld']>,
+): Promise<void> {
+  mcpServers.withdraw(existing.id);
+
+  if (held) await mcpServers.endSignIn(held);
+  await mcpServers.forgetSecrets(existing);
 }
 
 /*
@@ -175,20 +127,6 @@ function requireDeclaredName(
 
   throw new Error(
     `MCP server ${server.name} is not configured with an environment variable named ${name}.`,
-  );
-}
-
-/*
- * A Project enables an unauthenticated server with no sign-in at all, and keeps working that way however many
- * sign-ins the server gains afterwards (ADR-0065). What it may not do is enable a server that already has sign-ins
- * without naming one: Argo never falls back to an identity nobody chose, so the row would promise the Agent a
- * server whose every call Argo would then refuse.
- */
-function requireNothingToSelect(database: Database, server: McpServer): void {
-  if (readMcpSignIns(database, server.id).length === 0) return;
-
-  throw new Error(
-    `MCP server ${server.name} has sign-ins; name the one this Project uses when you enable it.`,
   );
 }
 
@@ -221,6 +159,19 @@ function requireServerDefinition(
     args: definition.args ?? [],
     env: definition.env ?? [],
   };
+}
+
+/*
+ * A well-known server is what the curated list says it is: pointed somewhere else, it would still be drawn in Settings
+ * as the vendor's own.
+ */
+function requireConfigurable(id: string): void {
+  const wellKnown = wellKnownMcpServers.find((server) => server.id === id);
+
+  if (wellKnown)
+    throw new Error(
+      `${productName} sets where ${wellKnown.name} is reached; add another MCP server for another endpoint.`,
+    );
 }
 
 // A server read back, as a definition a change is laid over.
@@ -260,13 +211,20 @@ function endpointProtocol(url: string): string | undefined {
 
 // A name is what the Agent sees, so two managed servers cannot share one; the person is told which, not SQLite.
 function requireFreeName(servers: McpServer[], name: string, id: string): void {
-  if (servers.some((server) => server.name === name && server.id !== id))
+  const reserved = wellKnownMcpServers.some(
+    ({ serverName }) => serverName === name,
+  );
+
+  if (
+    reserved ||
+    servers.some((server) => server.name === name && server.id !== id)
+  )
     throw new Error(`An MCP server named ${name} exists; choose another name.`);
 }
 
 /*
- * A server the person pointed somewhere else is a different server: it inherits neither a Project grant nor a
- * Secret, so every Project must approve the new endpoint or command for itself (ADR-0065). The variable names are
+ * A server the person pointed somewhere else is a different server: it inherits neither a sign-in nor a
+ * Secret, so the person signs in to the new endpoint or command for itself (ADR-0065). The variable names are
  * part of what a local command's approval shows, so changing them is the same kind of change, and so is changing
  * which kind of server this is at all.
  */
@@ -278,13 +236,3 @@ const destinationOf = (server: McpServerWrite): string =>
   server.kind === 'https'
     ? JSON.stringify(['https', server.url])
     : JSON.stringify(['command', server.command, server.args, server.env]);
-
-function requireProjectServer(
-  servers: McpProjectServer[],
-  serverId: string,
-): McpProjectServer {
-  const server = servers.find(({ id }) => id === serverId);
-
-  if (server) return server;
-  throw new Error(`No MCP server with id ${serverId}`);
-}

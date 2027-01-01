@@ -25,6 +25,8 @@ const clientScreens = new Set([
   'ConnectionDetailScreen',
   'ConversationDetailScreen',
   'DeviceListScreen',
+  'McpServerDetailScreen',
+  'McpServerListScreen',
   'NotFoundScreen',
   'NotificationsDetailScreen',
   'PluginListScreen',

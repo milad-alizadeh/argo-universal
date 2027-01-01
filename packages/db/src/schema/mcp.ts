@@ -1,12 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  foreignKey,
-  primaryKey,
-  snakeCase,
-  text,
-  unique,
-} from 'drizzle-orm/sqlite-core';
-import { project } from '#schema-projects';
+import { integer, snakeCase, text } from 'drizzle-orm/sqlite-core';
 import { timestamp } from '#schema-timestamp';
 
 // How Argo reaches a managed MCP server: an HTTPS endpoint it brokers, or a command already installed on the Server Device.
@@ -41,46 +34,24 @@ export const mcpServer = snakeCase.table('mcp_server', {
 export const mcpSignInKinds = ['token', 'oauth'] as const;
 
 /*
- * One named MCP sign-in for a server, which several Projects may select independently (ADR-0065).
- * `identity` is what the vendor confirmed, so reconnecting restores this sign-in; it is null when the vendor gives none.
+ * The MCP sign-in of one server: the account Argo reaches it as in every Session (ADR-0065). A server has one in v1,
+ * which the write that keeps a sign-in enforces rather than a constraint here, so several can come later without
+ * moving a row.
+ *
+ * `identity` is the account id the vendor confirmed, so reconnecting restores this sign-in, and `accountName` is the
+ * name it gave for that account; both are null when the vendor names none. `label` is the person's own name for a
+ * pasted token, which proves nothing about whose it is. `disconnectedAt` blocks every call from the moment the person
+ * disconnects, before its token has left the OS secret store.
  */
-export const mcpSignIn = snakeCase.table(
-  'mcp_sign_in',
-  {
-    id: text().primaryKey(),
-    serverId: text()
-      .notNull()
-      .references(() => mcpServer.id, { onDelete: 'cascade' }),
-    label: text().notNull(),
-    kind: text({ enum: mcpSignInKinds }).notNull(),
-    identity: text(),
-    createdAt: timestamp(),
-  },
-  (table) => [unique().on(table.serverId, table.id)],
-);
-
-/*
- * One Project's explicit enablement of a server, with the sign-in it selected. A row exists only once the person
- * enables the server there: Argo never falls back to another sign-in, and removing the selected one leaves the row
- * without a sign-in so the Project must select a replacement explicitly (ADR-0065).
- */
-export const projectMcpServer = snakeCase.table(
-  'project_mcp_server',
-  {
-    projectId: text()
-      .notNull()
-      .references(() => project.id, { onDelete: 'cascade' }),
-    serverId: text()
-      .notNull()
-      .references(() => mcpServer.id, { onDelete: 'cascade' }),
-    signInId: text(),
-    createdAt: timestamp(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.projectId, table.serverId] }),
-    foreignKey({
-      columns: [table.serverId, table.signInId],
-      foreignColumns: [mcpSignIn.serverId, mcpSignIn.id],
-    }).onDelete('set null'),
-  ],
-);
+export const mcpSignIn = snakeCase.table('mcp_sign_in', {
+  id: text().primaryKey(),
+  serverId: text()
+    .notNull()
+    .references(() => mcpServer.id, { onDelete: 'cascade' }),
+  label: text(),
+  kind: text({ enum: mcpSignInKinds }).notNull(),
+  identity: text(),
+  accountName: text(),
+  disconnectedAt: integer(),
+  createdAt: timestamp(),
+});

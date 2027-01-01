@@ -1,5 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { OAuthListener, openAuthorizeUrl, redirectUri } from '../plugins';
+import {
+  OAuthListener,
+  openAuthorizeUrl,
+  redirectUri,
+  type OAuthCallback,
+} from '../plugins';
 import { reasonOf } from './mcp-reason';
 
 export { redirectUri } from '../plugins';
@@ -28,6 +33,7 @@ type Ending =
   | { kind: 'declined' }
   | { kind: 'timedOut' }
   | { kind: 'abandoned' }
+  | { kind: 'misdirected' }
   | { kind: 'unstarted'; reason: string };
 
 type Arrival = { kind: 'code'; code: string } | Ending;
@@ -38,6 +44,9 @@ const consentTimedOut = 'The sign-in in the browser was not finished in time.';
 
 const consentAbandoned =
   'The sign-in was given up before it was finished in the browser.';
+
+const consentMisdirected =
+  'The browser came back from another sign-in server than the one it was sent to, so the sign-in was refused.';
 
 const consentUnstarted = (reason: string): string =>
   `The sign-in in the browser could not be started: ${reason}`;
@@ -50,6 +59,8 @@ const endingMessage = (ending: Ending): string => {
       return consentTimedOut;
     case 'abandoned':
       return consentAbandoned;
+    case 'misdirected':
+      return consentMisdirected;
     default:
       return consentUnstarted(ending.reason);
   }
@@ -61,7 +72,7 @@ const callbackPort = new URL(redirectUri).port;
  * The one loopback callback is one port for the whole computer, and a Plugin's sign-in binds the same one, so a Connect
  * that cannot bind it is told what is actually in the way rather than asked to free a port Argo may be holding itself.
  */
-export const callbackBusyMessage = `Another sign-in is already waiting in the browser, or port ${callbackPort} is in use by something else. Finish or cancel that sign-in, then try again.`;
+const callbackBusyMessage = `Another sign-in is already waiting in the browser, or port ${callbackPort} is in use by something else. Finish or cancel that sign-in, then try again.`;
 
 // Two Connects cannot share the one callback, so the second is refused outright rather than queued behind a browser tab.
 export const signInInProgressMessage =
@@ -78,6 +89,8 @@ export type ExchangeOptions = {
    * Connect, and any Plugin sign-in, away (#2622).
    */
   cancelled?: AbortSignal;
+  // The authorization server the browser is sent to, and whether it always says so on the way back (RFC 9207).
+  issuer?: { name: string; always: boolean };
 };
 
 /*
@@ -93,6 +106,7 @@ export class McpOAuthExchange {
   private readonly open: (url: string) => Promise<void>;
   private readonly limitMs: number;
   private readonly cancelled: AbortSignal | undefined;
+  private readonly issuer: ExchangeOptions['issuer'];
   private readonly abandon = (): void =>
     this.arrived.resolve({ kind: 'abandoned' });
   public constructor({
@@ -100,21 +114,31 @@ export class McpOAuthExchange {
     limitMs = exchangeLimitMs,
     log = noLog,
     cancelled,
+    issuer,
   }: ExchangeOptions = {}) {
+    this.issuer = issuer;
     this.open = open;
     this.limitMs = limitMs;
     this.cancelled = cancelled;
     this.listener = new OAuthListener((state) => this.callback(state), log);
     cancelled?.addEventListener('abort', this.abandon, { once: true });
+
+    // One given up before the browser was ever due has no abort left to hear.
+    if (cancelled?.aborted) this.abandon();
   }
   // Only the `state` this exchange issued is answered; any other is a callback the listener refuses as unknown.
-  private callback(state: string): ((code: string | null) => void) | undefined {
+  private callback(state: string): OAuthCallback | undefined {
     if (state !== this.state) return undefined;
 
-    return (code: string | null): void =>
-      this.arrived.resolve(
-        code === null ? { kind: 'declined' } : { kind: 'code', code },
-      );
+    return (code, issuer): void =>
+      this.arrived.resolve(this.arrivalOf(code, issuer));
+  }
+  // A code another authorization server sent is never spent at this one, which is how one server steals another's code.
+  private arrivalOf(code: string | null, issuer: string | null): Arrival {
+    if (issuer === null ? this.issuer?.always : issuer !== this.issuer?.name)
+      return { kind: 'misdirected' };
+
+    return code === null ? { kind: 'declined' } : { kind: 'code', code };
   }
   // Binds the callback first, so the browser can never come back before Argo is listening for it.
   public async start(): Promise<StartedExchange> {
@@ -140,9 +164,10 @@ export class McpOAuthExchange {
     );
 
     try {
-      this.open(url).catch((cause: unknown) =>
-        this.arrived.resolve({ kind: 'unstarted', reason: reasonOf(cause) }),
-      );
+      if (!this.cancelled?.aborted)
+        this.open(url).catch((cause: unknown) =>
+          this.arrived.resolve({ kind: 'unstarted', reason: reasonOf(cause) }),
+        );
       const arrival = await this.arrived.promise;
 
       if (arrival.kind === 'code')

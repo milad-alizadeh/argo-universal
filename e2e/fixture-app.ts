@@ -46,6 +46,7 @@ async function useWebApp(input: WebAppInput): Promise<void> {
     registryOffline: input.tags.includes('@registry-offline'),
     githubPulls: input.tags.includes('@github-pulls'),
     devPlugins: input.tags.includes('@dev-plugins'),
+    mcpSentry: input.tags.includes('@mcp-sentry'),
   });
 
   try {

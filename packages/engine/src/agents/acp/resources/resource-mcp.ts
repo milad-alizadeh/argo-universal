@@ -112,7 +112,7 @@ const choicesOf = (entry: PrivateEntry): ArgoInstructionChoices => ({
 type ManagedMcp = NonNullable<AcpResourceInput['managedMcp']>;
 
 /*
- * The Project's managed MCP servers, as one list the Agent sees by name (ADR-0065). Each reaches the Agent as a
+ * This Server's managed MCP servers, as one list the Agent sees by name (ADR-0065). Each reaches the Agent as a
  * brokered stdio entry, which every ACP Agent takes: `agentCapabilities.mcpCapabilities` declares only the http,
  * sse and acp transports, so an Agent that declares none still accepts these. An Agent whose adapter drops
  * `mcpServers` altogether gets none and is reported instead.
@@ -128,7 +128,6 @@ function managed({
 
   return managedMcp({
     sessionId: input.sessionId,
-    projectId: input.launch.projectId,
     agentId: input.launch.agentId,
     cwd: input.opening.params.cwd,
     environment: entry.access.environment,

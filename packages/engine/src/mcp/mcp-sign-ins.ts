@@ -1,133 +1,127 @@
-import type { McpSignIn, McpSignInRow } from '@repo/contracts/operations';
+import type { McpServer, McpSignInRow } from '@repo/contracts/operations';
 import type { Database } from '@repo/db';
-import { mcpSignIn, projectMcpServer } from '@repo/db/schema';
-import { and, asc, eq } from 'drizzle-orm';
+import { mcpServer, mcpSignIn } from '@repo/db/schema';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import type { StorageTransaction, WriterJob } from '../storage';
+import type { McpOAuthClient } from './mcp-oauth-store';
 import type { McpSecrets } from './mcp-secrets';
+import { columnsOf, type McpServerWrite } from './mcp-server-columns';
 
-export function readMcpSignIns(
+export type McpSignIn = typeof mcpSignIn.$inferSelect;
+
+// The sign-in a server has, connected or not. Keeping one replaces any other, so there is one at most (ADR-0065).
+export function readMcpSignIn(
   database: Database,
-  serverId: string,
-): McpSignIn[] {
-  return database
-    .select()
-    .from(mcpSignIn)
-    .where(eq(mcpSignIn.serverId, serverId))
-    .orderBy(asc(mcpSignIn.createdAt), asc(mcpSignIn.label))
-    .all();
+  serverId: McpServer['id'],
+): McpSignIn | null {
+  return (
+    database
+      .select()
+      .from(mcpSignIn)
+      .where(eq(mcpSignIn.serverId, serverId))
+      .orderBy(desc(mcpSignIn.createdAt))
+      .get() ?? null
+  );
 }
 
 /*
- * The sign-ins as the App reads them: whether each still has a token kept for it, which is the difference a
- * disconnected sign-in shows while the Projects that selected it keep their selection (#2621).
+ * The sign-in as Settings reads it: `connected` only while Argo may use it and still holds a token for it, which a
+ * refresh the vendor refused leaves it without. The moment it was disconnected is the Server's own to keep.
  */
-export const connectedSignIns = (
+export async function signInRow(
   secrets: McpSecrets,
-  signIns: McpSignIn[],
-): Promise<McpSignInRow[]> =>
-  Promise.all(
-    signIns.map(async (signIn) => ({
-      ...signIn,
-      connected: await secrets.kept(signIn.id),
-    })),
-  );
+  { disconnectedAt, ...signIn }: McpSignIn,
+): Promise<McpSignInRow> {
+  return {
+    ...signIn,
+    connected: disconnectedAt === null && (await secrets.kept(signIn.id)),
+  };
+}
 
 export function requireMcpSignIn(
   database: Database,
   serverId: string,
   signInId: string,
 ): McpSignIn {
-  const found = database
-    .select()
-    .from(mcpSignIn)
-    .where(and(eq(mcpSignIn.id, signInId), eq(mcpSignIn.serverId, serverId)))
-    .get();
+  const found = readMcpSignIn(database, serverId);
 
-  if (found) return found;
+  if (found?.id === signInId) return found;
   throw new Error(`MCP server ${serverId} has no sign-in ${signInId}`);
 }
 
-/*
- * Confirming the sign-in by its label, as the App does when a server has only one (#2619). An ambiguous label is
- * refused rather than guessed: Argo never falls back to another sign-in (ADR-0065).
- */
-export function requireLabelledMcpSignIn(
-  database: Database,
-  serverId: string,
-  label: string,
-): McpSignIn {
-  const matching = readMcpSignIns(database, serverId).filter(
-    (signIn) => signIn.label === label,
-  );
-
-  const [found] = matching;
-
-  if (!found) throw new Error(`No MCP sign-in is labelled ${label}`);
-
-  if (matching.length > 1)
-    throw new Error(
-      `More than one MCP sign-in is labelled ${label}; name the one to use by its id.`,
-    );
-
-  return found;
-}
-
-export type McpSignInWrite = Pick<McpSignIn, 'id' | 'serverId' | 'label'> &
-  Pick<Partial<McpSignIn>, 'identity'>;
-
-// A pasted token is a `token` sign-in; `oauth` is #2622's.
-export class AddMcpSignInJob implements WriterJob {
-  public constructor(private readonly signIn: McpSignInWrite) {}
-  public describe(): string {
-    return 'add an MCP sign-in';
-  }
-  public commit(transaction: StorageTransaction): void {
-    transaction
-      .insert(mcpSignIn)
-      .values({
-        ...this.signIn,
-        kind: 'token',
-        identity: this.signIn.identity ?? null,
-      })
-      .run();
-  }
-}
+export type McpSignInWrite = {
+  signIn: Pick<
+    McpSignIn,
+    'id' | 'serverId' | 'kind' | 'label' | 'identity' | 'accountName'
+  >;
+  // The public client a browser sign-in was made with, which its refreshes and its revocation need.
+  oauthClient?: McpOAuthClient;
+  // A well-known server, which is added by the Connect that first signs in to it.
+  server?: McpServerWrite;
+};
 
 /*
- * Removing a sign-in and re-selecting the Projects that used it is one write: no Session may call as a Project that
- * has lost its identity and not yet chosen the next one, and a Project on another sign-in is untouched (#2621).
+ * A finished sign-in, as one write: the server it connects, the client it was made with, the sign-in itself, and the
+ * end of any other this server had. No Session may see a server with two accounts or with none of them (ADR-0065).
+ * Keeping the sign-in under the id it already had is how the same account is connected again.
  */
-export class RemoveMcpSignInJob implements WriterJob {
-  public constructor(
-    private readonly signIn: Pick<McpSignIn, 'id' | 'serverId'>,
-    private readonly replacements: readonly SignInReplacement[],
-  ) {}
+export class KeepMcpSignInJob implements WriterJob {
+  public constructor(private readonly write: McpSignInWrite) {}
   public describe(): string {
-    return 'remove an MCP sign-in';
+    return 'keep an MCP sign-in';
   }
   public commit(transaction: StorageTransaction): void {
-    for (const { projectId, signInId } of this.replacements)
+    const { signIn, oauthClient, server } = this.write;
+
+    if (server)
       transaction
-        .update(projectMcpServer)
-        .set({ signInId })
-        .where(
-          and(
-            eq(projectMcpServer.projectId, projectId),
-            eq(projectMcpServer.serverId, this.signIn.serverId),
-          ),
-        )
+        .insert(mcpServer)
+        .values({ id: signIn.serverId, ...columnsOf(server) })
+        .onConflictDoNothing({ target: mcpServer.id })
+        .run();
+
+    if (oauthClient)
+      transaction
+        .update(mcpServer)
+        .set({ oauthClient })
+        .where(eq(mcpServer.id, signIn.serverId))
         .run();
 
     transaction
       .delete(mcpSignIn)
       .where(
         and(
-          eq(mcpSignIn.id, this.signIn.id),
-          eq(mcpSignIn.serverId, this.signIn.serverId),
+          eq(mcpSignIn.serverId, signIn.serverId),
+          ne(mcpSignIn.id, signIn.id),
         ),
       )
+      .run();
+
+    transaction
+      .insert(mcpSignIn)
+      .values(signIn)
+      .onConflictDoUpdate({
+        target: mcpSignIn.id,
+        set: { ...signIn, disconnectedAt: null },
+      })
       .run();
   }
 }
 
-export type SignInReplacement = { projectId: string; signInId: string };
+// The one write that ends a sign-in's use: every brokered call reads it, so it blocks the next one by itself.
+export class DisconnectMcpSignInJob implements WriterJob {
+  public constructor(
+    private readonly signInId: string,
+    private readonly at: number,
+  ) {}
+  public describe(): string {
+    return 'disconnect an MCP sign-in';
+  }
+  public commit(transaction: StorageTransaction): void {
+    transaction
+      .update(mcpSignIn)
+      .set({ disconnectedAt: this.at })
+      .where(eq(mcpSignIn.id, this.signInId))
+      .run();
+  }
+}

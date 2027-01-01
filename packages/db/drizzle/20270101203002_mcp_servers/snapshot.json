@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "88c1bef2-388c-49d1-931f-65bc287d3580",
+  "id": "b2112746-f285-4218-9973-c70e166b5778",
   "prevIds": [
-    "816e1b44-1303-46d2-bb24-4269b2566b48"
+    "2044e0ef-a29d-42f1-b226-e9e13f5f198d"
   ],
   "ddl": [
     {
@@ -148,10 +148,6 @@
     },
     {
       "name": "mcp_sign_in",
-      "entityType": "tables"
-    },
-    {
-      "name": "project_mcp_server",
       "entityType": "tables"
     },
     {
@@ -941,6 +937,16 @@
       "default": null,
       "generated": null,
       "name": "vendor_session_id",
+      "entityType": "columns",
+      "table": "session"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "account_home",
       "entityType": "columns",
       "table": "session"
     },
@@ -2486,7 +2492,7 @@
     },
     {
       "type": "text",
-      "notNull": true,
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -2515,6 +2521,26 @@
       "table": "mcp_sign_in"
     },
     {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "account_name",
+      "entityType": "columns",
+      "table": "mcp_sign_in"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "disconnected_at",
+      "entityType": "columns",
+      "table": "mcp_sign_in"
+    },
+    {
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -2523,46 +2549,6 @@
       "name": "created_at",
       "entityType": "columns",
       "table": "mcp_sign_in"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "project_id",
-      "entityType": "columns",
-      "table": "project_mcp_server"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "server_id",
-      "entityType": "columns",
-      "table": "project_mcp_server"
-    },
-    {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "sign_in_id",
-      "entityType": "columns",
-      "table": "project_mcp_server"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "(cast(unixepoch('subsec') * 1000 as integer))",
-      "generated": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "table": "project_mcp_server"
     },
     {
       "columns": [
@@ -3080,53 +3066,6 @@
     },
     {
       "columns": [
-        "project_id"
-      ],
-      "tableTo": "project",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_project_mcp_server_project_id_project_id_fk",
-      "entityType": "fks",
-      "table": "project_mcp_server"
-    },
-    {
-      "columns": [
-        "server_id"
-      ],
-      "tableTo": "mcp_server",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_project_mcp_server_server_id_mcp_server_id_fk",
-      "entityType": "fks",
-      "table": "project_mcp_server"
-    },
-    {
-      "columns": [
-        "server_id",
-        "sign_in_id"
-      ],
-      "tableTo": "mcp_sign_in",
-      "columnsTo": [
-        "server_id",
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "SET NULL",
-      "nameExplicit": false,
-      "name": "fk_project_mcp_server_server_id_sign_in_id_mcp_sign_in_server_id_id_fk",
-      "entityType": "fks",
-      "table": "project_mcp_server"
-    },
-    {
-      "columns": [
         "blob_id",
         "session_id"
       ],
@@ -3216,16 +3155,6 @@
       "name": "operation_grant_pk",
       "entityType": "pks",
       "table": "operation_grant"
-    },
-    {
-      "columns": [
-        "project_id",
-        "server_id"
-      ],
-      "nameExplicit": false,
-      "name": "project_mcp_server_pk",
-      "entityType": "pks",
-      "table": "project_mcp_server"
     },
     {
       "columns": [
@@ -3787,16 +3716,6 @@
       "name": "plugin_account_host_id_unique",
       "entityType": "uniques",
       "table": "plugin_account"
-    },
-    {
-      "columns": [
-        "server_id",
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "mcp_sign_in_server_id_id_unique",
-      "entityType": "uniques",
-      "table": "mcp_sign_in"
     },
     {
       "columns": [
