@@ -451,6 +451,33 @@ it('cancels a waiting Connect from another screen, and frees the callback port',
   expect(await pluginSignInCanBind()).toBe(true);
 }, 30_000);
 
+// The token was made for the address the person connected, so one they then point the server at is never sent it.
+it('refuses a Connect whose server was pointed somewhere else meanwhile', async () => {
+  const added = Promise.withResolvers<() => Promise<void>>();
+
+  const { host, secretStore, serverId } = await oauthHost({
+    openBrowser: async (url, browser) => {
+      await (
+        await added.promise
+      )();
+      await browser(url);
+    },
+  });
+
+  added.resolve(async (): Promise<void> => {
+    await host.caller.mcp.update({
+      id: serverId,
+      url: 'https://elsewhere.example.test/mcp',
+    });
+  });
+
+  await expect(host.caller.mcp.connect({ serverId })).rejects.toThrow(
+    'was changed or removed while it was being connected',
+  );
+  expect((await host.caller.mcp.list())[0]?.signIn).toBeNull();
+  expect([...secretStore.entries]).toEqual([]);
+}, 30_000);
+
 // A code that came back from another authorization server is never spent at this one (RFC 9207).
 it('refuses a browser that comes back from another sign-in server', async () => {
   const { host, seen, secretStore, serverId } = await oauthHost({

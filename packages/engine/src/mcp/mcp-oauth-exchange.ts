@@ -42,7 +42,7 @@ const consentDeclined = 'The sign-in was declined in the browser.';
 
 const consentTimedOut = 'The sign-in in the browser was not finished in time.';
 
-const consentAbandoned =
+export const consentAbandoned =
   'The sign-in was given up before it was finished in the browser.';
 
 const consentMisdirected =

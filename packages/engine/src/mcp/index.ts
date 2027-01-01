@@ -6,13 +6,11 @@ export type { McpNetwork } from './mcp-client';
 
 export { connectMcpServer } from './mcp-connect';
 
+export { keepMcpSignIn } from './mcp-keep-sign-in';
+
 export { McpSecrets } from './mcp-secrets';
 
-export {
-  DisconnectMcpSignInJob,
-  KeepMcpSignInJob,
-  requireMcpSignIn,
-} from './mcp-sign-ins';
+export { DisconnectMcpSignInJob, requireMcpSignIn } from './mcp-sign-ins';
 
 export { createMcpBrokerRouter } from './router';
 

@@ -1,3 +1,4 @@
+import type { AgentServer } from '@repo/contracts';
 import type {
   McpRevocation,
   WellKnownMcpServerRow,
@@ -5,10 +6,11 @@ import type {
 import { errorToast } from '@repo/kit/error-toast';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { loadedAgents, useInstalledAgents } from '#features/agents';
 import { useTRPC } from '#features/connection';
 import { useWellKnownMcpServers } from '../use-mcp-servers';
 import type {
-  McpConnectionState,
+  McpServerState,
   McpServerDetailLoad,
 } from './mcp-server-detail-view';
 
@@ -26,11 +28,12 @@ export function useMcpServerDetail(serverId: string): McpServerDetail {
   const row = data?.find(({ id }) => id === serverId);
   const signIn = useSignIn(serverId);
   const disconnect = useDisconnect();
-
-  useErrorToast(errorToast('Could not load MCP servers', error));
+  const agents = loadedAgents(useInstalledAgents());
 
   return {
-    server: toServerLoad(data, row, signIn.waiting),
+    server: data
+      ? toServerLoad(row, signIn.waiting, agents)
+      : { status: error ? 'error' : 'loading' },
     revocation: disconnect.revocation,
     connect: () => {
       disconnect.forget();
@@ -44,12 +47,10 @@ export function useMcpServerDetail(serverId: string): McpServerDetail {
 }
 
 function toServerLoad(
-  rows: WellKnownMcpServerRow[] | undefined,
   row: WellKnownMcpServerRow | undefined,
   waiting: boolean,
+  agents: AgentServer[],
 ): McpServerDetailLoad {
-  if (!rows) return { status: 'loading' };
-
   if (!row) return { status: 'missing' };
 
   return {
@@ -59,14 +60,17 @@ function toServerLoad(
     state: stateOf(row, waiting),
     accountName: row.signIn?.accountName ?? null,
     failure: row.failure,
-    unsupportedAgents: row.unsupportedAgents,
+    // The Server knows an Agent by its id; one removed since has no other name to show.
+    unsupportedAgents: row.unsupportedAgents.map(
+      (id) => agents.find((agent) => agent.id === id)?.name ?? id,
+    ),
   };
 }
 
 function stateOf(
   { connecting, signIn }: WellKnownMcpServerRow,
   waiting: boolean,
-): McpConnectionState {
+): McpServerState {
   if (waiting || connecting) return 'connecting';
 
   return signIn?.connected ? 'connected' : 'disconnected';

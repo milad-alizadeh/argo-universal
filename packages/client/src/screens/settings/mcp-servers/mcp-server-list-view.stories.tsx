@@ -28,3 +28,5 @@ export const Connected: Story = {
 };
 
 export const Loading: Story = { args: { servers: { status: 'loading' } } };
+
+export const LoadError: Story = { args: { servers: { status: 'error' } } };

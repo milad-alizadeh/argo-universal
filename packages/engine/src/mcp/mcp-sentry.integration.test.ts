@@ -1,68 +1,24 @@
-import type { NewSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
-import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
+import { emptySessionInput } from '#mocks/acp-engine';
 import { closeTestSession } from '#mocks/close-session';
-import type { AuthorizationSeen } from '#mocks/mcp-authorization-state';
-import type { McpEndpointFixture } from '#mocks/mcp-endpoint';
 import { bearer, brokerCaller, openingAt } from '#mocks/mcp-identities';
-import { sentryStandIn, type SentryPerson } from '#mocks/mcp-sentry';
-import { MemorySecretStore } from '#mocks/memory-secret-store';
+import {
+  ada,
+  grace,
+  searchIssues,
+  sentry,
+  sentryHost,
+  serverName,
+  type SentryHost,
+} from '#mocks/mcp-sentry-host';
 import { serialiseOnOAuthPort } from '#mocks/oauth-port-lock';
 import { addOtherProject } from '#mocks/session-access';
 import { vendorRegistryIds } from '../agents';
 
 serialiseOnOAuthPort();
 
-type AcpHost = Awaited<ReturnType<typeof startAcpEngine>>;
-
-const ada: SentryPerson = { id: '101', name: 'Ada', email: 'ada@example.test' };
-
-const grace: SentryPerson = {
-  id: '202',
-  name: 'Grace',
-  email: 'grace@example.test',
-};
-
-type SentryHost = {
-  host: AcpHost;
-  seen: AuthorizationSeen;
-  endpoint: McpEndpointFixture;
-  openings: NewSessionRequest[];
-  secretStore: MemorySecretStore;
-};
-
-const sentry = 'sentry';
-
-const serverName = 'argo-sentry';
-
-async function sentryHost({
-  agent,
-  ...options
-}: Parameters<typeof sentryStandIn>[0] & {
-  agent?: string;
-}): Promise<SentryHost> {
-  const { seen, endpoint, network } = await sentryStandIn(options);
-  const openings: NewSessionRequest[] = [];
-  const secretStore = new MemorySecretStore();
-
-  const host = await startAcpEngine(
-    {
-      steps: [],
-      responses: { 'session/new': [{ requests: openings }] },
-      mcpNetwork: network,
-      secretStore,
-    },
-    undefined,
-    agent,
-  );
-
-  return { host, seen, endpoint, openings, secretStore };
-}
-
-const searchIssues = { server: sentry, tool: 'search_issues', arguments: {} };
-
 const sentryRow = async (
-  host: AcpHost,
+  host: SentryHost['host'],
 ): Promise<Awaited<ReturnType<typeof host.caller.mcp.listWellKnown>>[number]> =>
   (await host.caller.mcp.listWellKnown()).find(({ id }) => id === sentry) ??
   expect.fail('Sentry is not on the list');

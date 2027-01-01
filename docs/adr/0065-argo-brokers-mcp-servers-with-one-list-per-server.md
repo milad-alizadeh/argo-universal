@@ -16,7 +16,7 @@ This builds on [ADR-0036](0036-plugins-own-sign-in-and-argo-brokers-their-accoun
 - **Argo owns OAuth for managed servers.** The browser and loopback callback run on the Server Device. A paired Device directs the person there and shows the account afterward. Argo keeps and refreshes tokens using the OS secret store. A public Client ID Metadata Document may be hosted on the project domain. MCP sign-ins and Plugin Accounts have separate grants and sign-out.
 - **A sign-in keeps its identity.** Argo shows the account the service itself names, and says so when it names none. Reconnecting as the same verified account restores the same sign-in, so open Sessions carry on. Any other account, or one Argo cannot verify, is a new sign-in, and Sessions opened under the old one stop until they resume. A Connect that fails, is declined or is cancelled leaves the connected account as it was. Routine refresh preserves the sign-in.
 - **Disconnect deletes the tokens, then asks the service to revoke them.** The account stays visible so the person can reconnect it. Argo reports upstream revocation only when the service confirms it.
-- **A failed server leaves the Session usable.** Argo reports the affected server and the reason it can confirm, and separately which Installed Agents cannot use managed servers. Other available tools continue to work while the person retries or reconnects.
+- **A failed server leaves the Session usable.** Argo reports the affected server and the reason it can confirm, and separately names each Agent that cannot use managed servers once that Agent has opened a Session since the Server started. Other available tools continue to work while the person retries or reconnects.
 
 ## First release
 

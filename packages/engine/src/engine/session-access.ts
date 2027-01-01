@@ -125,7 +125,7 @@ const endingWithMcp = (
   ...access,
   release: () => {
     access.release();
-    mcpServers.releaseSession(sessionId);
+    mcpServers.releaseSession(sessionId, access.brokerToken);
   },
 });
 

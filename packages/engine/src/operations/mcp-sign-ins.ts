@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   DisconnectMcpSignInJob,
-  KeepMcpSignInJob,
+  keepMcpSignIn,
   requireMcpServer,
   requireMcpSignIn,
   writeMcpJob,
@@ -25,28 +25,23 @@ export function createMcpSignInOperations({
      * one account on this Server (ADR-0065).
      */
     'mcp.addSignIn': async ({ serverId, label, token }) => {
-      const id = randomUUID();
-      requireMcpServer(database, serverId);
-      const replaced = mcpServers.signInHeld(serverId);
-      await mcpServers.keepSignInToken(id, { access: token });
+      const server = requireMcpServer(database, serverId);
 
-      await writeMcpJob(
-        databaseWriter,
-        new KeepMcpSignInJob({
+      await keepMcpSignIn(
+        { databaseWriter, mcpServers },
+        {
           signIn: {
-            id,
+            id: randomUUID(),
             serverId,
             label,
             kind: 'token',
             identity: null,
             accountName: null,
           },
-        }),
+          madeFor: server.kind === 'https' ? server.url : null,
+        },
+        { access: token },
       );
-
-      mcpServers.forget(serverId);
-
-      if (replaced) await mcpServers.endSignIn(replaced);
 
       return mcpServers.signIn(serverId);
     },

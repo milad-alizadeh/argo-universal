@@ -54,6 +54,8 @@ export type McpSignInWrite = {
     McpSignIn,
     'id' | 'serverId' | 'kind' | 'label' | 'identity' | 'accountName'
   >;
+  // The endpoint the token was made for, which the server must still have: no other may be sent it.
+  madeFor: string | null;
   // The public client a browser sign-in was made with, which its refreshes and its revocation need.
   oauthClient?: McpOAuthClient;
   // A well-known server, which is added by the Connect that first signs in to it.
@@ -64,14 +66,28 @@ export type McpSignInWrite = {
  * A finished sign-in, as one write: the server it connects, the client it was made with, the sign-in itself, and the
  * end of any other this server had. No Session may see a server with two accounts or with none of them (ADR-0065).
  * Keeping the sign-in under the id it already had is how the same account is connected again.
+ *
+ * It never throws for a refusal of its own: the Writer keeps a job that threw and tries it again, holding up every write
+ * behind it. So it commits nothing and says so, and one the caller gave up on does nothing when it is tried again.
  */
 export class KeepMcpSignInJob implements WriterJob {
+  private givenUp = false;
+  private refused = false;
   public constructor(private readonly write: McpSignInWrite) {}
+  // The server is no longer the one the token was made for, so nothing was written.
+  public get stale(): boolean {
+    return this.refused;
+  }
+  public giveUp(): void {
+    this.givenUp = true;
+  }
   public describe(): string {
     return 'keep an MCP sign-in';
   }
   public commit(transaction: StorageTransaction): void {
-    const { signIn, oauthClient, server } = this.write;
+    if (this.givenUp) return;
+
+    const { signIn, server } = this.write;
 
     if (server)
       transaction
@@ -79,6 +95,19 @@ export class KeepMcpSignInJob implements WriterJob {
         .values({ id: signIn.serverId, ...columnsOf(server) })
         .onConflictDoNothing({ target: mcpServer.id })
         .run();
+
+    const now = transaction
+      .select({ url: mcpServer.url })
+      .from(mcpServer)
+      .where(eq(mcpServer.id, signIn.serverId))
+      .get();
+
+    this.refused = now?.url !== this.write.madeFor;
+
+    if (!this.refused) this.replace(transaction);
+  }
+  private replace(transaction: StorageTransaction): void {
+    const { signIn, oauthClient } = this.write;
 
     if (oauthClient)
       transaction

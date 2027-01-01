@@ -23,6 +23,7 @@ import {
   mcpBrokerEntry,
   type ManagedMcpEntry,
   type ManagedMcpRequest,
+  type OpenSession,
 } from './mcp-opening';
 import { openMcpProcess } from './mcp-process';
 import { reasonOf } from './mcp-reason';
@@ -49,18 +50,11 @@ export type HeldSignIn = { id: string; client: McpOAuthClient | null };
 export class ManagedMcpServers {
   private readonly endpoints = new Set<HeldEndpoint>();
   private readonly failures = new Map<string, string>();
-  /*
-   * The sign-in each open Session was given for each server, so connecting another account stops that Session's calls
-   * rather than carrying them on as someone else (#2621). A Session is told its new identity when it opens again,
-   * which is where this is written.
-   */
-  private readonly opened = new Map<string, Map<string, string | null>>();
+  private readonly sessions = new Map<string, OpenSession>();
   // The tokens Argo keeps for its own sign-ins, refreshed here rather than by whoever is calling (ADR-0065).
   private readonly tokens: McpTokens;
   // One browser sign-in at a time, because they share one loopback callback (`mcp-sign-in-guard.ts`).
   private readonly signInGuard = new McpSignInGuard();
-  // Where each open Session runs, read when one of its local MCP processes is started on demand.
-  private readonly checkouts = new Map<string, string>();
   // The Agents that opened a Session here and take no MCP servers, which Settings names beside every server.
   private readonly unsupported = new Set<string>();
   public constructor(
@@ -89,10 +83,15 @@ export class ManagedMcpServers {
   public readonly cancelSignIn = (serverId: string): void =>
     this.signInGuard.cancel(serverId);
   // The tokens one sign-in holds, pasted or authorized, kept where Secrets live and answered to nobody (ADR-0051).
-  public readonly keepSignInToken = (
+  public readonly replaceSignInToken = (
     signInId: string,
     token: KeptToken,
-  ): Promise<void> => this.tokens.keep(signInId, token);
+  ): Promise<KeptToken | null> => this.tokens.replace(signInId, token);
+  // Asks the vendor to revoke a token it issued for a Connect that then came to nothing.
+  public readonly handBack = (
+    client: McpOAuthClient | null,
+    token: KeptToken,
+  ): Promise<McpRevocation> => this.tokens.revoke(client, token);
   // The sign-in a server has now and the client it was made with, which removing either would leave unreadable.
   public readonly signInHeld = (serverId: string): HeldSignIn | null => {
     const signIn = readMcpSignIn(this.database(), serverId);
@@ -120,21 +119,17 @@ export class ManagedMcpServers {
    */
   public readonly entries = (request: ManagedMcpRequest): ManagedMcpEntry[] => {
     const usable = readUsableMcpServers(this.database());
-    this.opened.delete(request.sessionId);
-    this.checkouts.set(request.sessionId, request.cwd);
+    const given = request.takesMcpServers ? usable : [];
 
-    if (!request.takesMcpServers) {
-      this.unsupported.add(request.agentId);
+    this.sessions.set(request.sessionId, {
+      grant: request.brokerToken,
+      checkout: request.cwd,
+      given: new Map(given.map(({ id, signInId }) => [id, signInId])),
+    });
 
-      return [];
-    }
+    if (!request.takesMcpServers) this.unsupported.add(request.agentId);
 
-    this.opened.set(
-      request.sessionId,
-      new Map(usable.map(({ id, signInId }) => [id, signInId])),
-    );
-
-    return usable.map((server) => mcpBrokerEntry(server, request));
+    return given.map((server) => mcpBrokerEntry(server, request));
   };
   // The last failure Argo could confirm for a server, which Settings reports beside it.
   public readonly failure = (serverId: string): string | null =>
@@ -237,7 +232,7 @@ export class ManagedMcpServers {
    * is connected its calls stop here, and the new one reaches the Agent when the Session next opens (#2621).
    */
   private sameIdentity(caller: McpCaller, server: UsableMcpServer): void {
-    const opened = this.opened.get(caller.sessionId)?.get(server.id);
+    const opened = this.sessions.get(caller.sessionId)?.given.get(server.id);
 
     if (opened === server.signInId) return;
 
@@ -320,17 +315,20 @@ export class ManagedMcpServers {
   private async credential(server: UsableMcpServer): Promise<string | null> {
     if (server.signInId === null) return null;
 
-    const token = await this.tokens.lend(server.signInId);
+    const current = (): boolean =>
+      this.usable(server.id)?.signInId === server.signInId;
 
-    if (token !== null && this.usable(server.id)?.signInId === server.signInId)
-      return token;
+    // Asked before the token is read too, so a sign-in just disconnected is never refreshed back to life.
+    const token = current() ? await this.tokens.lend(server.signInId) : null;
+
+    if (token !== null && current()) return token;
 
     throw new Error(
       `MCP server ${server.name} is not signed in any more; connect it in Settings.`,
     );
   }
   private checkoutOf({ sessionId }: McpCaller): string {
-    const checkout = this.checkouts.get(sessionId);
+    const checkout = this.sessions.get(sessionId)?.checkout;
 
     if (checkout !== undefined) return checkout;
     throw new Error(`Session ${sessionId} has no open Checkout`);
@@ -350,7 +348,7 @@ export class ManagedMcpServers {
   public readonly withdraw = (serverId: string): void => {
     this.forget(serverId);
 
-    for (const given of this.opened.values()) given.delete(serverId);
+    for (const { given } of this.sessions.values()) given.delete(serverId);
   };
   /*
    * The value behind one of a local command's variable names, set or cleared by the person (ADR-0065). Every
@@ -373,11 +371,16 @@ export class ManagedMcpServers {
    * The end of a Session's access, which `resource-policy.ts` releases with its token: the Agent can make no new
    * brokered call, and the Session's own local MCP processes are stopped with their process groups (ADR-0065). What
    * the Session holds goes with it — its Checkout and the sign-in each of its servers was opened under — so a Server
-   * that has run for weeks keeps nothing for a Session that has ended; a next opening records both again anyway.
+   * that has run for weeks keeps nothing for a Session that has ended; a next opening records both again anyway. An
+   * access released after the Session opened again under another leaves what that opening recorded.
    */
-  public readonly releaseSession = (sessionId: string): void => {
-    this.checkouts.delete(sessionId);
-    this.opened.delete(sessionId);
+  public readonly releaseSession = (
+    sessionId: string,
+    grant: ManagedMcpRequest['brokerToken'],
+  ): void => {
+    if (this.sessions.get(sessionId)?.grant !== grant) return;
+
+    this.sessions.delete(sessionId);
     this.dropWhere((held) => held.sessionId === sessionId);
   };
   private dropWhere(matches: (held: HeldEndpoint) => boolean): void {
@@ -390,8 +393,7 @@ export class ManagedMcpServers {
   public async close(): Promise<void> {
     const held = [...this.endpoints];
     this.endpoints.clear();
-    this.checkouts.clear();
-    this.opened.clear();
+    this.sessions.clear();
     await Promise.all(
       held.map(({ endpoint }) =>
         endpoint.then((open) => open.close()).catch(() => {}),

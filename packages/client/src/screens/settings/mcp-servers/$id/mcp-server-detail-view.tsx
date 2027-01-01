@@ -1,21 +1,24 @@
 import type { McpRevocation } from '@repo/contracts/operations';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
+import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import type * as React from 'react';
 import { useState } from 'react';
 import { oneRow } from '../../one-row';
+import { mcpServersLoadFailed } from '../mcp-server-list-view';
 import { McpDisconnectAlert } from './mcp-disconnect-alert';
 
-export type McpConnectionState = 'connected' | 'connecting' | 'disconnected';
+export type McpServerState = 'connected' | 'connecting' | 'disconnected';
 
 export type McpServerDetailLoad =
   | { status: 'loading' }
+  | { status: 'error' }
   | { status: 'missing' }
   | {
       status: 'loaded';
       name: string;
       url: string;
-      state: McpConnectionState;
+      state: McpServerState;
       // The account the service itself named; null when it was never connected or named nobody.
       accountName: string | null;
       // Why the last call to it failed.
@@ -45,6 +48,10 @@ export interface McpServerDetailViewProps {
 export function McpServerDetailView(
   props: McpServerDetailViewProps,
 ): React.JSX.Element {
+  useErrorToast(
+    props.server.status === 'error' ? mcpServersLoadFailed : undefined,
+  );
+
   return (
     <Screen title="MCP server" onBack={props.onBack}>
       <ServerBody {...props} />
@@ -55,7 +62,9 @@ export function McpServerDetailView(
 function ServerBody(props: McpServerDetailViewProps): React.JSX.Element {
   const { server } = props;
 
-  if (server.status === 'loading') return oneRow('Loading the MCP server…');
+  // A failed load keeps the loading row, as the list does: the toast says why, and the query tries again.
+  if (server.status === 'loading' || server.status === 'error')
+    return oneRow('Loading the MCP server…');
 
   if (server.status === 'missing')
     return oneRow(`The Server has no MCP server named ${props.serverId}.`);
@@ -84,7 +93,7 @@ function LoadedServerBody(props: LoadedProps): React.JSX.Element {
   );
 }
 
-const stateLabels: Record<McpConnectionState, string> = {
+const stateLabels: Record<McpServerState, string> = {
   connected: 'Connected',
   connecting: 'Connecting…',
   disconnected: 'Not connected',
@@ -130,10 +139,10 @@ const detailsFooter = (server: LoadedServer): string =>
   ].join(' ');
 
 // A Session is given its servers as it opens, so one already open gains nothing until it is resumed.
-const usedBy = (state: McpConnectionState): string =>
+const usedBy = (state: McpServerState): string =>
   state === 'connected'
-    ? 'New and resumed Sessions in every Project on this Server can use it.'
-    : 'Once connected, new and resumed Sessions in every Project on this Server can use it.';
+    ? 'New and resumed Sessions in every Project on this Server can use every tool this account allows, including ones that make changes.'
+    : 'Once connected, new and resumed Sessions in every Project on this Server can use every tool the account allows, including ones that make changes.';
 
 const connectedSections = (
   props: LoadedProps,

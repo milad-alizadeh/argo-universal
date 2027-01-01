@@ -43,23 +43,35 @@ export class McpTokens {
   // The last write of each sign-in's Secret, which the next one waits for, so a delete always lands after a set.
   private readonly writes = new Map<string, Promise<unknown>>();
   public constructor(private readonly deps: McpTokensDeps) {}
-  public keep(signInId: string, token: KeptToken): Promise<void> {
+  // Keeps a new token for the sign-in, answering the one it held so a change that fails can give it back.
+  public replace(
+    signInId: string,
+    token: KeptToken,
+  ): Promise<KeptToken | null> {
     this.supersede(signInId);
 
-    return this.inTurn(signInId, () =>
-      this.deps.secrets.keep(signInId, keptSecretOf(token)),
-    );
+    return this.inTurn(signInId, async () => {
+      const former = await this.held(signInId);
+      await this.deps.secrets.keep(signInId, keptSecretOf(token));
+
+      return former;
+    });
   }
   // Takes the token off this computer, answering what it was so the vendor can be asked to revoke it.
   public forget(signInId: string): Promise<KeptToken | null> {
     this.supersede(signInId);
 
     return this.inTurn(signInId, async () => {
-      const secret = await this.deps.secrets.read(signInId);
+      const token = await this.held(signInId);
       await this.deps.secrets.forget([signInId]);
 
-      return secret === null ? null : tokenFromSecret(secret);
+      return token;
     });
+  }
+  private async held(signInId: string): Promise<KeptToken | null> {
+    const secret = await this.deps.secrets.read(signInId);
+
+    return secret === null ? null : tokenFromSecret(secret);
   }
   // The access token to present now, refreshed first when the kept one has run out.
   public async lend(signInId: string): Promise<string | null> {
@@ -125,7 +137,8 @@ export class McpTokens {
   /*
    * How the kit's lender reads and writes this sign-in's Secret. A write waits its turn and is then made only while
    * this is still the token held, so a refresh that finished before a Disconnect is deleted by it, and one that
-   * finishes after it writes nothing.
+   * finishes after it writes nothing. A read waits for the writes before it, so a token being replaced or deleted is
+   * never refreshed as though it were the one kept now.
    */
   private secretsFor(signInId: string, holding: Holding): KeptSecrets {
     const whileCurrent = (write: () => Promise<void>): Promise<void> =>
@@ -136,7 +149,11 @@ export class McpTokens {
     const { secrets } = this.deps;
 
     return {
-      get: () => secrets.read(signInId),
+      get: async () => {
+        await this.writes.get(signInId);
+
+        return secrets.read(signInId);
+      },
       set: (_id, secret) => whileCurrent(() => secrets.keep(signInId, secret)),
       delete: () => whileCurrent(() => secrets.forget([signInId])),
     };

@@ -23,7 +23,7 @@ export interface McpServerListViewProps {
   onOpenServer: (serverId: string) => void;
 }
 
-const loadFailed: ErrorToast = {
+export const mcpServersLoadFailed: ErrorToast = {
   title: 'Could not load MCP servers',
   message: 'The Server did not send its MCP servers.',
 };
@@ -32,7 +32,9 @@ const loadFailed: ErrorToast = {
 export function McpServerListView(
   props: McpServerListViewProps,
 ): React.JSX.Element {
-  useErrorToast(props.servers.status === 'error' ? loadFailed : undefined);
+  useErrorToast(
+    props.servers.status === 'error' ? mcpServersLoadFailed : undefined,
+  );
 
   return (
     <Screen title="MCP servers">

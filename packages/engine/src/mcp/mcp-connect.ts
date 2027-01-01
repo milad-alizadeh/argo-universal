@@ -7,7 +7,14 @@ import type { Database } from '@repo/db';
 import type { KeptToken } from '../plugins';
 import type { WriterActorRef } from '../storage';
 import type { ManagedMcpServers } from './managed-mcp';
-import { readAccount, type McpAccount } from './mcp-account';
+import { abandonable } from './mcp-abandonable';
+import {
+  readAccount,
+  type AccountReading,
+  type McpAccount,
+} from './mcp-account';
+import type { McpNetwork } from './mcp-client';
+import { keepMcpSignIn } from './mcp-keep-sign-in';
 import {
   authorizeUrl,
   discoverSignIn,
@@ -15,15 +22,14 @@ import {
   registerClient,
   type McpSignInServer,
 } from './mcp-oauth';
-import { McpOAuthExchange, redirectUri } from './mcp-oauth-exchange';
+import {
+  consentAbandoned,
+  McpOAuthExchange,
+  redirectUri,
+} from './mcp-oauth-exchange';
 import { readMcpOAuthClient, type McpOAuthClient } from './mcp-oauth-store';
 import type { McpServerWrite } from './mcp-server-columns';
-import { writeMcpJob } from './mcp-server-jobs';
-import {
-  KeepMcpSignInJob,
-  readMcpSignIn,
-  type McpSignIn,
-} from './mcp-sign-ins';
+import { readMcpSignIn, type McpSignIn } from './mcp-sign-ins';
 import { findMcpServer, requireMcpServer } from './mcp-store';
 
 export type McpConnectDeps = {
@@ -56,21 +62,69 @@ export function connectMcpServer(
    */
   return deps.mcpServers.whileSigningIn(serverId, async (given) => {
     const cancelled = connection ? AbortSignal.any([given, connection]) : given;
-    const fetch = deps.mcpServers.fetch();
-    const { server } = connecting;
-    const signIn = await discoverSignIn(fetch, server.url);
-    const client = await clientFor(deps, server.id, signIn);
-    const token = await authorized(deps, { signIn, client, cancelled });
 
-    const account = await readAccount({
-      server,
+    try {
+      await connect(deps, connecting, cancelled);
+    } catch (cause) {
+      // Whatever it was doing when it was given up, the person is told that and not how the request ended.
+      if (cancelled.aborted) throw new Error(consentAbandoned, { cause });
+      throw cause;
+    }
+  });
+}
+
+async function connect(
+  deps: McpConnectDeps,
+  connecting: Connecting,
+  cancelled: AbortSignal,
+): Promise<void> {
+  const reached = deps.mcpServers.reachedThrough();
+  const fetch = abandonable(deps.mcpServers.fetch(), cancelled);
+  const network = { ...reached, fetch };
+  const signIn = await discoverSignIn(fetch, connecting.server.url);
+
+  const client = await clientFor(
+    fetch,
+    signIn,
+    readMcpOAuthClient(deps.database(), connecting.server.id),
+  );
+
+  const token = await authorized(network, { signIn, client, cancelled });
+
+  const account = await accountBehind(deps, cancelled, {
+    client,
+    token,
+    reading: {
+      server: connecting.server,
       metadata: signIn.metadata,
       access: token.access,
-      network: deps.mcpServers.reachedThrough(),
-    });
-
-    await keepSignIn(deps, connecting, { client, token, account });
+      network,
+    },
   });
+
+  await keepAuthorized(deps, connecting, { client, token, account });
+}
+
+// Whose account the new token is. One that will not say, or a Connect given up by now, hands the token back.
+async function accountBehind(
+  { mcpServers }: McpConnectDeps,
+  cancelled: AbortSignal,
+  {
+    client,
+    token,
+    reading,
+  }: Omit<Authorization, 'account'> & { reading: AccountReading },
+): Promise<McpAccount> {
+  try {
+    const account = await readAccount(reading);
+    // The last moment to give it up: from here the account changes.
+    cancelled.throwIfAborted();
+
+    return account;
+  } catch (cause) {
+    await mcpServers.handBack(client, token);
+    throw cause;
+  }
 }
 
 /*
@@ -99,6 +153,8 @@ function connectingTo(database: Database, serverId: string): Connecting {
   );
 }
 
+type ConnectNetwork = McpNetwork & { fetch: typeof globalThis.fetch };
+
 type Authorizing = {
   signIn: McpSignInServer;
   client: McpOAuthClient;
@@ -111,12 +167,9 @@ type Authorizing = {
  * Argo is listening, and the port is let go however the sign-in ends.
  */
 async function authorized(
-  { mcpServers }: McpConnectDeps,
+  { fetch, openBrowser: open, consentLimitMs: limitMs }: ConnectNetwork,
   { signIn: { metadata, resource }, client, cancelled }: Authorizing,
 ): Promise<KeptToken> {
-  const { openBrowser: open, consentLimitMs: limitMs } =
-    mcpServers.reachedThrough();
-
   const exchange = new McpOAuthExchange({
     open,
     limitMs,
@@ -135,7 +188,7 @@ async function authorized(
       authorizeUrl(metadata, { ...started, clientId, resource }),
     );
 
-    return await exchangeCode(mcpServers.fetch(), metadata, {
+    return await exchangeCode(fetch, metadata, {
       ...finished,
       clientId,
       resource,
@@ -152,12 +205,10 @@ async function authorized(
  * kept with the sign-in it makes, so a Connect given up half way leaves the sign-in there is with its own client.
  */
 async function clientFor(
-  { database, mcpServers }: McpConnectDeps,
-  serverId: string,
+  fetch: typeof globalThis.fetch,
   { metadata, resource }: McpSignInServer,
+  kept: McpOAuthClient | null,
 ): Promise<McpOAuthClient> {
-  const kept = readMcpOAuthClient(database(), serverId);
-
   const registered =
     kept?.issuer === metadata.issuer &&
     kept.tokenEndpoint === metadata.token_endpoint;
@@ -165,7 +216,7 @@ async function clientFor(
   return {
     clientId: registered
       ? kept.clientId
-      : await registerClient(mcpServers.fetch(), metadata, redirectUri),
+      : await registerClient(fetch, metadata, redirectUri),
     issuer: metadata.issuer,
     tokenEndpoint: metadata.token_endpoint,
     revocationEndpoint: metadata.revocation_endpoint,
@@ -179,46 +230,31 @@ type Authorization = {
   account: McpAccount;
 };
 
-/*
- * What the authorization became. The token is kept before the sign-in that names it, so no Session ever finds a
- * sign-in with nothing to present, and is taken back if that write fails.
- */
-async function keepSignIn(
-  { database, databaseWriter, mcpServers }: McpConnectDeps,
+// What the authorization became: the sign-in this account has here already, or a new one in place of any other.
+function keepAuthorized(
+  deps: McpConnectDeps,
   { server, added }: Connecting,
   { client, token, account }: Authorization,
 ): Promise<void> {
-  const before = readMcpSignIn(database(), server.id);
-  const replaced = mcpServers.signInHeld(server.id);
-  const id = isSameAccount(before, account) ? before.id : randomUUID();
+  const before = readMcpSignIn(deps.database(), server.id);
 
-  await mcpServers.keepSignInToken(id, token);
-
-  try {
-    await writeMcpJob(
-      databaseWriter,
-      new KeepMcpSignInJob({
-        signIn: {
-          id,
-          serverId: server.id,
-          kind: 'oauth',
-          label: null,
-          identity: account.identity,
-          accountName: account.name,
-        },
-        oauthClient: client,
-        server: added,
-      }),
-    );
-  } catch (cause) {
-    await mcpServers.endSignIn({ id, client });
-    throw cause;
-  }
-
-  // The server's connections are dropped, so the next call opens one under the token this sign-in holds now.
-  mcpServers.forget(server.id);
-
-  if (replaced && replaced.id !== id) await mcpServers.endSignIn(replaced);
+  return keepMcpSignIn(
+    deps,
+    {
+      signIn: {
+        id: isSameAccount(before, account) ? before.id : randomUUID(),
+        serverId: server.id,
+        kind: 'oauth',
+        label: null,
+        identity: account.identity,
+        accountName: account.name,
+      },
+      madeFor: server.url,
+      oauthClient: client,
+      server: added,
+    },
+    token,
+  );
 }
 
 /*

@@ -1,3 +1,4 @@
+import { findToast } from '@repo/kit/mocks/find-toast';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, fn, within } from 'storybook/test';
@@ -42,6 +43,10 @@ export const ConnectStartsTheSignIn: Story = {
     await expect(
       canvas.queryByRole('button', { name: disconnectName }),
     ).toBeNull();
+    // What connecting grants is said before it is pressed (ADR-0065).
+    await expect(
+      canvas.getByText(/every tool the account allows, including ones/),
+    ).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Connect' }));
     await expect(args.onConnect).toHaveBeenCalledOnce();
   },
@@ -90,5 +95,13 @@ export const ClaimsARevocationOnlyWhenConfirmed: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/did not confirm/)).toBeVisible();
     await expect(canvas.queryByText(/confirmed it revoked/)).toBeNull();
+  },
+};
+
+export const ShowsALoadErrorAsAToast: Story = {
+  args: { server: { status: 'error' } },
+  play: async ({ canvas }) => {
+    await expect(await findToast('Could not load MCP servers')).toBeVisible();
+    await expect(canvas.getByText('Loading the MCP server…')).toBeVisible();
   },
 };

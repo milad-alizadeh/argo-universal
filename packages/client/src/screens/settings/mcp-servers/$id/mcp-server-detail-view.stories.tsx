@@ -56,6 +56,8 @@ export const OnAPairedDevice: Story = { args: { paired: true } };
 
 export const Loading: Story = { args: { server: { status: 'loading' } } };
 
+export const LoadError: Story = { args: { server: { status: 'error' } } };
+
 export const Missing: Story = {
   args: { serverId: 'gone', server: { status: 'missing' } },
 };

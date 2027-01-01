@@ -20,6 +20,18 @@ export type ManagedMcpRequest = {
 };
 
 /*
+ * What an open Session was given, written each time it opens. The sign-in of each of its servers is kept so connecting
+ * another account stops its calls rather than carrying them on as someone else, until it opens again (#2621).
+ */
+export type OpenSession = {
+  // Which opening this is, told apart by its access's own broker token.
+  grant: ManagedMcpRequest['brokerToken'];
+  // Where it runs, read when one of its local MCP processes is started on demand.
+  checkout: string;
+  given: Map<string, string | null>;
+};
+
+/*
  * One stdio MCP server entry, as the ACP resources pass it to the Agent. The shape is ACP's own stdio server; the
  * ACP translator owns that type, so this module names it for itself (Spec 0011).
  */
