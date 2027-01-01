@@ -1,4 +1,5 @@
 import { type RenderCount, renderCounter } from '@repo/kit/mocks/render-counts';
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type JSX, Profiler, useCallback, useState } from 'react';
@@ -201,6 +202,8 @@ export const ReopeningALongPatchBoundsLineMounts: Story = {
     await waitFor(() => expect(diffLines().length).toBeGreaterThan(0), {
       timeout: 10_000,
     });
+    // The sheet takes a press while it still slides in for a swipe down, and closes.
+    await settleOverlays();
     await userEvent.click(header);
     await waitFor(() => expect(diffLines()).toHaveLength(0));
 
