@@ -1,13 +1,13 @@
 import { useState, type ReactElement } from 'react';
 import { Platform, View } from 'react-native';
-import { Icon, IconSizeContext } from '#primitives/content/icon';
+import { Icon, IconSlot } from '#primitives/content/icon';
 import { Text } from '#primitives/content/text';
 import {
   SegmentedControl,
   type SegmentedControlProps,
 } from '#primitives/controls/segmented-control';
 import { FieldPicker } from '#primitives/fields/field-picker';
-import { rowGlyphSizing } from '../../../symbols/row-glyph';
+import { rowGlyphSize } from '../../../symbols/row-glyph';
 import { segmentedLabelSize } from '../../controls/segmented-control/segmented-control-props';
 import type { FieldGroupKitProps } from '../../kit-props';
 import { SegmentedFrame } from './field-group-segmented-frame';
@@ -74,14 +74,18 @@ function MeasuredSegments({ title, leading, ...props }: Props): ReactElement {
   );
 }
 
-// The icon and gap a FieldGroup row leads with, drawn in React Native beside the segments.
+/*
+ * The icon and gap a FieldGroup row leads with, drawn in React Native beside the segments. It takes no row lane:
+ * React Native fits an SF Symbol inside its size, so the whole slot matches the SwiftUI rows around it, whose Label
+ * keeps a 16pt gap.
+ */
 function SegmentedTitle(props: Pick<Props, 'title' | 'leading'>): ReactElement {
   return (
-    <View className="flex-row items-center gap-3">
+    <View className="flex-row items-center gap-3 ios:gap-4">
       {props.leading && (
-        <IconSizeContext value={rowGlyphSizing}>
+        <IconSlot size={rowGlyphSize}>
           <Icon name={props.leading} />
-        </IconSizeContext>
+        </IconSlot>
       )}
       <Text>{props.title}</Text>
     </View>
