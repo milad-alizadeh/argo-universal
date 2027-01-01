@@ -1,10 +1,6 @@
 import { followingAt, oneTime } from './schedule-cadence';
 import { expired, repeats } from './schedule-state';
-import type {
-  EditSchedule,
-  ScheduleChange,
-  ScheduleRow,
-} from './schedule-store';
+import type { ManageSchedule, ScheduleRow } from './schedule-store';
 import {
   badRequest,
   defaultIntervalLifeMs,
@@ -14,13 +10,12 @@ import {
 // What an action changes of a saved Schedule; deleting changes nothing.
 export function changeOf(
   row: ScheduleRow,
-  input: ScheduleChange,
+  input: ManageSchedule,
 ): Partial<ScheduleRow> {
+  const { action, endsAt } = input;
   const now = Date.now();
 
-  if (input.action === 'edit') return editOf(row, input, now);
-
-  const { action, endsAt } = input;
+  if (action === 'edit') return editOf(row, input, now);
 
   if (action === 'setEnd') return editEnd(row, endsAt, now);
 
@@ -36,7 +31,7 @@ export function changeOf(
 // Changes the saved Schedule in place: its id, pause state and last delivery stay.
 function editOf(
   row: ScheduleRow,
-  { prompt, intervalSeconds, onceAt, endsAt }: EditSchedule,
+  { prompt, intervalSeconds, onceAt, endsAt }: ManageSchedule,
   now: number,
 ): Partial<ScheduleRow> {
   if (row.task !== null)

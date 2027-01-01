@@ -11,7 +11,7 @@ Argo had two kinds of Schedule. A Project Schedule started a fresh Session for e
 ## Decision
 
 - **A Schedule is a cadence and a Prompt attached to one Session.** Each occurrence sends that Prompt into that Session. The cadence is once, an interval, or a calendar repeat in a time zone (daily, weekdays, weekly, custom).
-- **One store and one runner.** Both ways of making a Schedule share the same table, timers, firing, missed-run rule, Run now, Pause, Edit and Delete. A flag records whether the Schedule is listed in Scheduled. The `project.schedule*` Operations and `session.schedulePrompt`, `session.listSchedules`, `session.editSchedule` and `session.manageSchedule` are thin wrappers over it.
+- **One store and one runner.** Both ways of making a Schedule share the same table, timers, firing, missed-run rule, Run now, Pause, Edit and Delete. A flag records whether the Schedule is listed in Scheduled. The `project.schedule*` Operations and `session.schedulePrompt`, `session.listSchedules` and `session.manageSchedule` are thin wrappers over it.
 
   | Made from | Session | Listed in Scheduled |
   |---|---|---|

@@ -23,16 +23,16 @@ const scheduleIn = (sessionId: string): ScopedOperation =>
 
 const scheduleForeign = scheduleIn('foreign');
 
+const manageTarget = { sessionId: 'foreign', id: 'check' };
+
 const pauseForeign = operation('session.manageSchedule', {
-  sessionId: 'foreign',
-  id: 'check',
+  ...manageTarget,
   action: 'pause',
 });
 
-const editForeign = operation('session.editSchedule', {
-  sessionId: 'foreign',
-  id: 'check',
-  prompt: [{ type: 'text', text: 'Do something else' }],
+const editForeign = operation('session.manageSchedule', {
+  ...manageTarget,
+  action: 'edit',
   intervalSeconds: 900,
 });
 
@@ -143,25 +143,28 @@ it('still asks for the same Operation into another target Project', async () => 
   ).toHaveLength(1);
 });
 
-it.each([
-  { held: pauseForeign, other: editForeign, title: 'Edit Schedule' },
-  { held: editForeign, other: pauseForeign, title: 'Manage Schedule' },
-])(
-  'still asks for $title when only the other Schedule change is always allowed',
-  async ({ held, other, title }) => {
-    const scope = newScope();
-    await asking({ scope, consent: 'always', call: held });
+it('covers every action of Manage Schedule, edit included, with its one grant', async () => {
+  const scope = newScope();
 
-    expect(await asking({ scope, consent: 'once', call: other })).toEqual({
-      cards: [expect.objectContaining({ title, alwaysAllow: true })],
+  const card = expect.objectContaining({
+    title: 'Manage Schedule',
+    alwaysAllow: true,
+  });
+
+  for (const call of [pauseForeign, editForeign])
+    expect(await asking({ scope, consent: 'once', call })).toEqual({
+      cards: [card],
       outcome: runs,
     });
-    expect(await asking({ scope, consent: 'once', call: held })).toEqual({
+
+  await asking({ scope, consent: 'always', call: pauseForeign });
+
+  for (const call of [pauseForeign, editForeign])
+    expect(await asking({ scope, consent: 'once', call })).toEqual({
       cards: [],
       outcome: runs,
     });
-  },
-);
+});
 
 it('does not let a Session whose chain starts in another Project use the grant', async () => {
   const scope = await grantedScope();

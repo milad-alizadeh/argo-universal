@@ -26,10 +26,11 @@ it('changes 5 minutes to 15 on the one existing Schedule when an Agent edits it'
   });
 
   const operation = {
-    id: 'session.editSchedule' as const,
+    id: 'session.manageSchedule' as const,
     params: {
       sessionId,
       id: original.id,
+      action: 'edit',
       intervalSeconds: fifteenMinutes,
     },
   };
@@ -68,9 +69,10 @@ it('keeps the next occurrence when only the Prompt changes', async () => {
     prompt: promptOf(text),
   });
 
-  await session.editSchedule({
+  await session.manageSchedule({
     sessionId,
     id: original.id,
+    action: 'edit',
     prompt: promptOf('Summarize them'),
     intervalSeconds: fiveMinutes,
   });
@@ -101,8 +103,9 @@ it('keeps a paused Schedule paused, with its last delivery, through an edit', as
   await session.manageSchedule({ ...target, action: 'pause' });
   const [paused] = await session.listSchedules({ sessionId });
 
-  await session.editSchedule({
+  await session.manageSchedule({
     ...target,
+    action: 'edit',
     intervalSeconds: fifteenMinutes,
   });
 
@@ -145,7 +148,7 @@ it('sends a completed one-time Schedule again on its new date', async () => {
   await expect.poll(state, { timeout: 8000 }).toBe('completed');
 
   const onceAt = Date.now() + 2000;
-  await session.editSchedule({ sessionId, id, onceAt });
+  await session.manageSchedule({ sessionId, id, action: 'edit', onceAt });
   expect(await session.listSchedules({ sessionId })).toMatchObject([
     { id, nextAt: onceAt, state: 'active', lastQueuedAt: expect.any(Number) },
   ]);
@@ -166,13 +169,13 @@ it('changes between Once and Interval in place and keeps the change after a rest
     prompt: promptOf(text),
   });
 
-  const edit = { sessionId, id };
-  await session.editSchedule({ ...edit, onceAt });
+  const edit = { sessionId, id, action: 'edit' as const };
+  await session.manageSchedule({ ...edit, onceAt });
   expect(await session.listSchedules({ sessionId })).toMatchObject([
     { id, intervalSeconds: null, nextAt: onceAt, endsAt: null },
   ]);
 
-  await session.editSchedule({ ...edit, intervalSeconds: fifteenMinutes });
+  await session.manageSchedule({ ...edit, intervalSeconds: fifteenMinutes });
   const [interval] = await session.listSchedules({ sessionId });
   // Interval defaults to one day, as a new one does.
   expect(interval).toMatchObject({
@@ -205,26 +208,27 @@ it('refuses an edit that could never run and leaves the Schedule as it was', asy
     prompt: promptOf(text),
   });
 
-  const edit = { sessionId, id: original.id };
+  const edit = { sessionId, id: original.id, action: 'edit' as const };
 
   await expect(
-    session.editSchedule({ ...edit, intervalSeconds: fifteenMinutes }),
+    session.manageSchedule({ ...edit, intervalSeconds: fifteenMinutes }),
   ).rejects.toThrow('Choose an end time after the first occurrence');
   await expect(
-    session.editSchedule({ ...edit, onceAt: Date.now() - 1000 }),
+    session.manageSchedule({ ...edit, onceAt: Date.now() - 1000 }),
   ).rejects.toThrow('Choose a future delivery time');
   await expect(
-    session.editSchedule({ ...edit, prompt: promptOf(' ') }),
+    session.manageSchedule({ ...edit, prompt: promptOf(' ') }),
   ).rejects.toThrow('Enter a Prompt');
-  await expect(session.editSchedule(edit)).rejects.toThrow(
+  await expect(session.manageSchedule(edit)).rejects.toThrow(
     'Provide what to change',
   );
   await expect(
-    runOperation(journey.caller.caller.operations, {
-      id: 'session.manageSchedule',
-      params: { ...edit, action: 'pause', intervalSeconds: fifteenMinutes },
+    session.manageSchedule({
+      ...edit,
+      action: 'pause',
+      intervalSeconds: fifteenMinutes,
     }),
-  ).rejects.toThrow('intervalSeconds');
+  ).rejects.toThrow('only with edit');
 
   expect(await session.listSchedules({ sessionId })).toEqual([original]);
 }, 30_000);
@@ -242,9 +246,10 @@ it('leaves a task Schedule to project.scheduleEdit', async () => {
 
   const before = await session.listSchedules({ sessionId });
   await expect(
-    session.editSchedule({
+    session.manageSchedule({
       sessionId,
       id,
+      action: 'edit',
       intervalSeconds: fifteenMinutes,
     }),
   ).rejects.toThrow('project.scheduleEdit');
@@ -273,9 +278,10 @@ it('moves an expired Interval to a future occurrence when its end is extended', 
   const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
 
   try {
-    await session.editSchedule({
+    await session.manageSchedule({
       sessionId,
       id: original.id,
+      action: 'edit',
       endsAt: later + 3_600_000,
     });
 
