@@ -1,3 +1,4 @@
+import { isTranscriptRow } from '../transcript-row';
 import type { ContentAssemblyInput } from './assembly';
 import { createScopedFeedRowId } from './identity';
 
@@ -35,6 +36,27 @@ const canContinueLocalMessage = (
     stream.upstreamId === null &&
     matchesLocalMessageScope(stream, input) &&
     isNewestRow(stream, input)
+  );
+};
+
+/*
+ * A transcript row lands in the Feed while the Agent may be mid-message. The Agent did not move on, so a message that
+ * was the newest row before it stays the newest for its next idless chunk.
+ */
+export const streamsPastTranscript = (
+  streams: MessageStreams,
+  row: { sessionUpdate: string },
+  placed: { before: number; after: number },
+): MessageStreams => {
+  if (!isTranscriptRow(row) || placed.after === placed.before) return streams;
+
+  return Object.fromEntries(
+    Object.entries(streams).map(([kind, stream]) => [
+      kind,
+      stream.position === placed.before - 1
+        ? { ...stream, position: placed.after - 1 }
+        : stream,
+    ]),
   );
 };
 

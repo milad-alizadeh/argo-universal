@@ -4,7 +4,7 @@ const pieceBytes = 500;
 const byteLength = (text: string): number => Buffer.byteLength(text, 'utf8');
 
 // The longest start of `text` that fits `limit` bytes without cutting a character.
-function fitting(text: string, limit: number): string {
+export function fitting(text: string, limit: number): string {
   let end = 0;
 
   for (const character of text) {
@@ -56,3 +56,9 @@ export function inVoicePieces(text: string): string[] {
 
   return [...kept, `${last} ${restOnScreen}`];
 }
+
+/*
+ * An Agent message as the voice is handed it: its start, at most two pieces long, in one hand-over. Each provider
+ * splits it as its own link needs. Handed over in pieces, Grok voice summed up each piece in a response of its own.
+ */
+export const forVoice = (text: string): string => inVoicePieces(text).join(' ');

@@ -114,7 +114,11 @@ describe('what the Agent says goes back to the voice', () => {
     );
   });
 
-  it('sends the voice the first pieces of a long message, and says the rest is in the Feed', async () => {
+  /*
+   * A long message is handed over once. Handed over as several pieces, Grok voice summed up each piece in its own
+   * response, so the person heard the same answer two or more times in a row.
+   */
+  it('hands the voice the start of a long message once, and says the rest is in the Feed', async () => {
     const words = Array.from({ length: 300 }, (_, index) => `word${index}`);
     const long = words.join(' ');
 
@@ -124,17 +128,15 @@ describe('what the Agent says goes back to the voice', () => {
 
     await askAndWaitForEnd(work);
 
-    const pieces = spoken(work).filter((text) => text.startsWith('word'));
-    expect(pieces).toHaveLength(2);
-
-    for (const piece of pieces)
-      expect(Buffer.byteLength(piece)).toBeLessThanOrEqual(500);
-
-    expect(pieces.join(' ')).toContain('word0 word1');
-    expect(pieces.at(-1)).toMatch(/ The rest is in the Feed\.$/u);
+    const handed = spoken(work).filter((text) => text.startsWith('word'));
+    expect(handed).toHaveLength(1);
+    const [start = ''] = handed;
+    expect(Buffer.byteLength(start)).toBeLessThanOrEqual(1000);
+    expect(start).toContain('word0 word1');
+    expect(start).toMatch(/ The rest is in the Feed\.$/u);
   });
 
-  it('sends the voice the first pieces of a long progress message as background', async () => {
+  it('hands the voice the start of a long progress message once, as background', async () => {
     const long = Array.from({ length: 300 }, (_, i) => `step${i}`).join(' ');
 
     const work = await startConversationWork([
@@ -143,13 +145,10 @@ describe('what the Agent says goes back to the voice', () => {
 
     await askAndWaitForEnd(work);
 
-    const pieces = background(work).filter((text) => text.startsWith('step'));
-    expect(pieces).toHaveLength(2);
-
-    for (const piece of pieces)
-      expect(Buffer.byteLength(piece)).toBeLessThanOrEqual(500);
-
-    expect(pieces.at(-1)).toMatch(/ The rest is in the Feed\.$/u);
+    const handed = background(work).filter((text) => text.startsWith('step'));
+    expect(handed).toHaveLength(1);
+    expect(Buffer.byteLength(handed[0] ?? '')).toBeLessThanOrEqual(1000);
+    expect(handed[0]).toMatch(/ The rest is in the Feed\.$/u);
     expect(spoken(work).some((text) => text.startsWith('step'))).toBe(false);
   });
 

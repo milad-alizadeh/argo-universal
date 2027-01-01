@@ -80,6 +80,7 @@ const storedValues = (row: SessionRecord): StoredValues => ({
   sessionId: row.id,
   projectId: row.projectId,
   agent: row.agent,
+  accountHome: row.accountHome ?? null,
   checkout: { path: row.checkoutPath, branch: row.checkoutBranch },
   checkoutBase: row.checkoutBaseBranch,
   // A stored value Argo no longer understands says nothing, rather than failing the opening.

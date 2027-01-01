@@ -1,4 +1,4 @@
-import { messageText, type FeedStreamEvent } from '../feed';
+import { isTranscriptRow, messageText, type FeedStreamEvent } from '../feed';
 import type { SessionHappening } from './session-link';
 
 type Row = Extract<FeedStreamEvent, { type: 'row.upsert' }>['row'];
@@ -52,7 +52,8 @@ const grows = (row: Row, seen: Tracked): boolean =>
  * Reads a Session's Feed changes as the words the voice cares about: an Agent message and a Prompt the person typed.
  * Each row is reported once; Tool calls, thoughts and Notices are not reported at all. A Turn's end comes from the
  * Session, not from its Feed. An Agent message is held while it grows and reported once it goes quiet, another row
- * starts or it settles, so a Turn that runs on after its answer does not keep that answer from the voice.
+ * starts or it settles, so a Turn that runs on after its answer does not keep that answer from the voice. A transcript
+ * row is not the Agent moving on, so it releases nothing.
  */
 export class FeedHappenings {
   private readonly rows = new Map<string, Tracked>();
@@ -88,7 +89,8 @@ export class FeedHappenings {
 
   private upsert(row: Row): SessionHappening[] {
     const seen = tracked(row);
-    const earlier = this.othersThan(row.id);
+
+    const earlier = isTranscriptRow(row) ? [] : this.othersThan(row.id);
 
     if (
       row.sessionUpdate === 'prompt_message' &&

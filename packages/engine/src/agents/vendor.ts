@@ -8,6 +8,11 @@ import {
   codexAccountProtocol,
   supportsCodexAccount,
 } from './vendor-account-protocols';
+import {
+  claudeAccountId,
+  claudeAccountName,
+  claudeTranscriptOwner,
+} from './vendor-claude-account-store';
 import { claudeAccountUsage } from './vendor-claude-account-usage';
 import { codexAccountUsage } from './vendor-codex-account-usage';
 
@@ -22,8 +27,10 @@ export const vendorRegistryIds = {
 
 // Everything Argo sets for one Agent rather than learning from it over ACP. An Agent with no entry gets none of it.
 type VendorDefaults = {
-  // Added to every launch environment, under the user's saved one.
+  // Added to every launch environment, over the user's saved one.
   launchEnvironment?: Readonly<Record<string, string>>;
+  // Added to every launch environment, under the user's saved one, so the user can change it.
+  defaultEnvironment?: Readonly<Record<string, string>>;
   // Terminal sign-in output that means success before the program exits, by method (Zed `conversation_view.rs`).
   terminalSuccess?: Readonly<Record<string, readonly string[]>>;
   // The Agent's own command line program, which shares its sign-in.
@@ -32,8 +39,14 @@ type VendorDefaults = {
   accountDirectory?: string;
   // Where the account directory is when that variable is unset, under the user's home folder.
   defaultAccountDirectory?: string;
-  // The folder in the account directory that keeps Session transcripts; every account shares it so any can resume a Session.
+  // The folder in the account directory that keeps Session transcripts, linked to its account's own store (ADR-0080).
   transcriptDirectory?: string;
+  // The vendor's id of the account an account directory is signed in to; none keeps each directory's transcripts apart.
+  accountId?: (directory: string | undefined) => Promise<string | undefined>;
+  // The account an account directory is signed in to, for a message; none for the Agent's own default directory.
+  accountName?: (directory: string | undefined) => Promise<string | undefined>;
+  // The account a transcript names on its first line, when the Agent writes one.
+  transcriptOwner?: (firstLine: string) => string | undefined;
   // The model that predicts Follow-up suggestions until the user picks one; a value from the Agent's own model list.
   suggestionModel?: SuggestionModelChoice;
   // How the Agent's own Auto-compact takes a token count, so it compacts inside a Turn too; none when it cannot (ADR-0081).
@@ -50,6 +63,8 @@ const vendors = new Map<string, VendorDefaults>([
     vendorRegistryIds.claude,
     {
       launchEnvironment: { ANTHROPIC_API_KEY: '' },
+      // Claude Code leaves its Artifact tools off when an SDK host starts it (`sdk_default_off`).
+      defaultEnvironment: { CLAUDE_CODE_ARTIFACT: '1' },
       terminalSuccess: {
         'claude-login': ['Login successful', 'Type your message'],
       },
@@ -59,6 +74,9 @@ const vendors = new Map<string, VendorDefaults>([
       accountDirectory: 'CLAUDE_CONFIG_DIR',
       defaultAccountDirectory: '.claude',
       transcriptDirectory: 'projects',
+      accountId: claudeAccountId,
+      accountName: claudeAccountName,
+      transcriptOwner: claudeTranscriptOwner,
       autoCompactEnvironment: (
         tokens,
       ): Readonly<Record<string, string>> | undefined =>
@@ -119,6 +137,11 @@ export const vendorEnvironment = (
 ): Readonly<Record<string, string>> =>
   defaultsOf(launch.registryId).launchEnvironment ?? {};
 
+export const vendorDefaultEnvironment = (
+  launch: Pick<AgentLaunch, 'registryId'>,
+): Readonly<Record<string, string>> =>
+  defaultsOf(launch.registryId).defaultEnvironment ?? {};
+
 // What a launch adds for the Auto-compact count: the Agent's own setting when it has one; Argo compacts the rest at a Turn's end.
 export const vendorAutoCompactEnvironment = (
   registryId: string,
@@ -155,12 +178,38 @@ export const accountTranscriptsOf = (
     : undefined;
 };
 
+// What an Agent that names no account id reads for every directory.
+const notKnown: string | undefined = undefined;
+
+export const accountIdOf = (
+  registryId: string,
+  directory: string | undefined,
+): Promise<string | undefined> =>
+  defaultsOf(registryId).accountId?.(directory) ?? Promise.resolve(notKnown);
+
+// The account an account directory is signed in to, as the person reads it; `undefined` reads the Agent's own default.
+export const accountNameOf = (
+  registryId: string,
+  directory: string | undefined,
+): Promise<string | undefined> =>
+  defaultsOf(registryId).accountName?.(directory) ?? Promise.resolve(notKnown);
+
+// How the Agent names a transcript's account; none when its transcripts carry no owner.
+export const transcriptOwnerOf = (
+  registryId: string,
+): ((firstLine: string) => string | undefined) | undefined =>
+  defaultsOf(registryId).transcriptOwner;
+
 export const defaultSuggestionModel = (
   registryId: string,
 ): SuggestionModelChoice =>
   defaultsOf(registryId).suggestionModel ?? { type: 'session' };
 
-export { vendorUsageLimits } from './vendor-usage-limits';
+export {
+  vendorRefusalUsageLimits,
+  vendorUsageRefusal,
+  vendorUsageLimits,
+} from './vendor-usage-limits';
 
 type AccountReader = AccountUsageReader & {
   supports: (env: AgentLaunch['env']) => boolean;

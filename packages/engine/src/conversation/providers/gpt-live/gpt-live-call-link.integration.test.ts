@@ -63,6 +63,22 @@ describe('GPT-Live call speaking', () => {
     await expect.poll(() => endpoint.received.length).toBe(3);
     expect(endpoint.received.map(textOf).join('')).toBe(long);
   });
+
+  it('ends each piece of a long update at a word', async () => {
+    const { endpoint, call } = await startConversation();
+
+    const long = Array.from({ length: 100 }, (_, index) => `word${index}`).join(
+      ' ',
+    );
+
+    call.tell(long, 'speak');
+
+    await expect.poll(() => endpoint.received.length).toBe(2);
+
+    const pieces = endpoint.received.map(textOf);
+    expect(pieces.join('')).toBe(long);
+    expect(pieces[0]).toMatch(/ $/);
+  });
 });
 
 describe('GPT-Live call losing its link', () => {

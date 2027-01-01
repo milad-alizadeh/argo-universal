@@ -14,8 +14,9 @@ export const sessionResourceKey = (
   sessionId?: string,
 ): string => JSON.stringify([launch.agentId, launch.projectId, sessionId]);
 
+// Sessions of different accounts never share a process (ADR-0080).
 const sharedResourceKey = (launch: DeferredAgentLaunch): string =>
-  JSON.stringify([launch.agentId, launch.projectId]);
+  JSON.stringify([launch.agentId, launch.projectId, launch.accountHome]);
 
 function sessionAccess(
   input: AcpResourceInput,

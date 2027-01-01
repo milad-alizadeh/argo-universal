@@ -2,7 +2,11 @@ import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { View } from 'react-native';
 import { Composer, type ComposerProps } from '#features/composer';
-import { SessionCallout, StoppedTurnCallout } from '#features/sessions';
+import {
+  SessionAccountPill,
+  SessionCallout,
+  StoppedTurnCallout,
+} from '#features/sessions';
 import { filledClass, useSessionFill } from '#lib/product/session-fill';
 import { composerUnderQuestion } from './composer-under-question';
 import type { OpenSessionViewProps } from './session-detail-view';
@@ -18,7 +22,7 @@ function composerCallout({
 
 type SessionComposerProps = Pick<
   OpenSessionViewProps,
-  'elicitation' | 'composer' | 'callout' | 'stoppedTurn'
+  'elicitation' | 'composer' | 'callout' | 'stoppedTurn' | 'earlierAccount'
 > & { changes?: ComposerProps['changes'] };
 
 export function SessionComposer(
@@ -29,6 +33,9 @@ export function SessionComposer(
   return (
     // As wide as the Feed: the SessionColumn around it sets the width.
     <View className={cn('w-full items-center', filled && filledClass)}>
+      {props.earlierAccount && (
+        <SessionAccountPill account={props.earlierAccount} />
+      )}
       <Composer
         {...composerUnderQuestion(props.composer, props.elicitation)}
         changes={props.changes}

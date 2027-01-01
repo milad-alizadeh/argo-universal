@@ -1,7 +1,7 @@
 import type { ACPAgent } from '@repo/contracts';
 import { readRegistryCache, registrySupport } from '../registry/registry-cache';
 import { requestRegistry } from '../registry/registry-machine';
-import { vendorEnvironment } from '../vendor';
+import { vendorDefaultEnvironment, vendorEnvironment } from '../vendor';
 import { binaryCommand } from './binary';
 import { npmCommand } from './npm';
 import type { CommandInput, RegistryCommand } from './types';
@@ -69,6 +69,7 @@ const withEnvironment = (
 ): RegistryCommand => ({
   ...command,
   env: {
+    ...vendorDefaultEnvironment({ registryId: input.id }),
     ...command.env,
     ...vendorEnvironment({ registryId: input.id }),
   },

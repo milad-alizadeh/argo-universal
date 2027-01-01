@@ -9,6 +9,8 @@ import type {
   SessionNotification,
   Stream,
 } from '@agentclientprotocol/sdk/unstable';
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
+import type { UsageLimit } from '@repo/contracts';
 import { createRejectionCounter } from '@repo/machine-log';
 import type { AgentLaunch } from '../..';
 import type { AgentAccounts } from '../../account/agent-accounts';
@@ -16,7 +18,7 @@ import type { AuthChanges } from '../../auth/auth-changes';
 import { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits } from '../../usage-limits';
 import type { AccountUsageRefresh } from '../../usage-limits/account-refresh';
-import { vendorUsageLimits } from '../../vendor';
+import { vendorRefusalUsageLimits, vendorUsageLimits } from '../../vendor';
 import type { AuthConnection, AuthStatus } from '../account-auth';
 import { authenticationMethods } from '../auth-methods';
 import {
@@ -32,6 +34,7 @@ import type {
   AcpConnectionLease,
   AcpSessionLease,
 } from '../resources/resource-types';
+import { explainAccountRefusal } from './account-refusal';
 import {
   createAsyncTaskReader,
   type AsyncTaskNotification,
@@ -341,15 +344,26 @@ export class AcpConnection {
   }
   // Usage limits belong to the Agent's account, so an update from any of the connection's sessions counts.
   private publishUsageLimits(notification: SessionNotification): void {
+    this.publishReadings(
+      vendorUsageLimits(
+        notification.update._meta,
+        new Date(),
+        this.usageLimitRejections,
+      ),
+    );
+  }
+  // A request the account's limit refused reports that limit spent, as an update would.
+  private publishRefusedLimits(cause: unknown): void {
+    if (!(cause instanceof RequestError)) return;
+    this.publishReadings(
+      vendorRefusalUsageLimits(cause, new Date(), this.usageLimitRejections),
+    );
+  }
+  private publishReadings(readings: UsageLimit[]): void {
     const launch = this.initialized?.launch;
 
-    if (!launch) return;
-
-    const readings = vendorUsageLimits(
-      notification.update._meta,
-      new Date(),
-      this.usageLimitRejections,
-    );
+    // A process on an earlier account reads that account's limits, never the current one's (ADR-0080).
+    if (!launch || launch.onCurrentAccount?.() === false) return;
 
     this.hooks.usageLimits.publish(
       { agent: launch.agentId },
@@ -655,7 +669,7 @@ export class AcpConnection {
       initialization,
       steering: supportsSteering(initialization),
       close: this.leaseClose(opening),
-      rejectRequest: this.leaseRejection(opening.session),
+      rejectRequest: this.leaseRejection(opening.session, launch),
       released: opening.session.released.promise,
     };
   }
@@ -666,15 +680,21 @@ export class AcpConnection {
    */
   private leaseRejection(
     session: AgentSession,
+    launch: AgentLaunch,
   ): (cause: unknown) => Promise<never> {
-    return (cause) => this.rejectRequest(session, cause);
+    return (cause) => this.rejectRequest(session, launch, cause);
   }
   private async rejectRequest(
     session: AgentSession,
+    launch: AgentLaunch,
     cause: unknown,
   ): Promise<never> {
+    this.publishRefusedLimits(cause);
+
     if (this.connectionClosed()) await session.released.promise;
-    throw cause;
+    throw cause instanceof Error
+      ? await explainAccountRefusal(launch, cause)
+      : cause;
   }
   private leaseClose({ opened, session }: LeaseOpening): () => Promise<void> {
     let closing: Promise<void> | undefined;

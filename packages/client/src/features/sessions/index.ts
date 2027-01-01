@@ -282,6 +282,8 @@ export {
   archivedBannerText,
 } from './components/archive-session/archived-banner';
 
+export { SessionAccountPill } from './components/session-account/session-account-pill';
+
 export {
   ArchiveSessionAlert,
   type ArchiveSessionAlertProps,

@@ -7,6 +7,7 @@ type Identity = Pick<
   | 'projectId'
   | 'agent'
   | 'vendorSessionId'
+  | 'accountHome'
   | 'checkout'
   | 'checkoutBase'
   | 'startedFrom'
@@ -19,6 +20,7 @@ const identity = (input: SessionMachineInput): Identity => ({
   projectId: input.kind === 'new' ? input.projectId : '',
   agent: input.kind === 'new' ? input.agent : '',
   vendorSessionId: null,
+  accountHome: null,
   checkout: { path: '', branch: null },
   checkoutBase: null,
   startedFrom: null,

@@ -30,6 +30,7 @@ import {
   ConfigurationOverFeed as configurationOverFeed,
   estimatedContext,
   estimateSources,
+  onEarlierAccount,
 } from './session-detail-view-fixtures';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { stoppedOverQueueSession } from './session-detail-view-stopped-queue.mocks';
@@ -174,6 +175,9 @@ export const Disconnected: Story = {
 export const Archived: Story = {
   args: { state: 'open', ...idleSession, archived: true },
 };
+
+// The Agent is now signed in to another account: the Pill above the Composer names the account this Session stays on.
+export const EarlierAccount: Story = { args: onEarlierAccount };
 
 // Files dragged over the window: the pane below the header shows where they land, and the Feed recedes behind the label.
 export const DraggingFiles: Story = {

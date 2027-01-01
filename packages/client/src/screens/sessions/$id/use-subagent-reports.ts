@@ -67,8 +67,8 @@ export function useSubagentReports(parentId: string, childId: string): Reports {
       .filter(isReport)
       .filter((item) => item.content.length > 0),
     hasOlder: feed.hasOlder,
-    loading: older.isPending,
-    loadOlder: () => older.mutate(),
+    loading: older.loadingOlder,
+    loadOlder: () => void older.loadOlder(),
     error: query.error ?? live.openError,
     retry: () => {
       void query.refetch();

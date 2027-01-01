@@ -8,6 +8,7 @@ export type Entry = EntryKind & {
   projectId: string;
   version: string;
   directory?: string;
+  onCurrentAccount?: () => boolean;
   connecting: Promise<AcpConnection>;
   connection: AcpConnection;
   pending: number;
@@ -26,6 +27,7 @@ export const createEntry = (
   agentId: launch.agentId,
   projectId: launch.projectId,
   version: launch.version,
+  onCurrentAccount: launch.onCurrentAccount,
   connecting,
   connection,
   ...entryLifetime(),

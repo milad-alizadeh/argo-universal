@@ -31,3 +31,10 @@ export const ConfigurationOverFeed = {
     configuration: composerFastModeConfiguration(false),
   },
 } as const;
+
+// The Agent is now signed in to another account; the Session stays on the one it started on.
+export const onEarlierAccount = {
+  ...idleSession,
+  state: 'open',
+  earlierAccount: { name: 'you@work.example (Company)' },
+} as const;

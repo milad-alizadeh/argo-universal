@@ -48,6 +48,8 @@ export const session = snakeCase.table(
     changesDeletions: integer(),
     failure: text(),
     vendorSessionId: text(),
+    // The account directory the Session's Agent session runs on, so it stays on the account it started on (ADR-0080); null until its first opening.
+    accountHome: text(),
     parentSessionId: text().references((): AnySQLiteColumn => session.id, {
       onDelete: 'set null',
     }),

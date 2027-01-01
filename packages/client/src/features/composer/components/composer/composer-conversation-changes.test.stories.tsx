@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import { expect, fn } from 'storybook/test';
 import { ChangesEntry } from '#features/changes';
 import { composerProps } from '../../../../../mocks/composer-mock';
+import { todosRowId } from '../../../../../mocks/composer/composer-test-contract.test.mocks';
 import { Composer } from './composer';
 import {
   conversationChangesSummary,
@@ -75,13 +76,21 @@ export const WithTodos = sitsInTheTray(true);
 
 export const WithoutTodos = sitsInTheTray(false);
 
-// With Todos there, Changes rides their row rather than taking one of its own.
+/*
+ * With Todos there, Changes rides their row rather than taking one of its own. It sits beside the Todos button
+ * rather than inside it: both are buttons, and a button holds no button.
+ */
 export const RidesTheTodosRow: Story = {
   play: async ({ canvas }) => {
     const changes = await canvas.findByRole('button', changesName);
     const todos = await canvas.findByRole('button', { name: 'Todos' });
 
-    await expect(todos).toContainElement(changes);
+    await expect(todos).not.toContainElement(changes);
+
+    const row = await canvas.findByTestId(todosRowId);
+
+    await expect(row).toContainElement(changes);
+    await expect(row).toContainElement(todos);
   },
 };
 

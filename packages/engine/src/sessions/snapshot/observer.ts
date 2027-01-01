@@ -3,6 +3,7 @@ import type { Observer, Subscription } from 'xstate';
 import type { FeedDeps } from '../../feed';
 import type { OpenSessionsActorRef } from '../open-sessions-machine';
 import type { SessionActorRef } from '../session-machine';
+import { type AccountSources, SnapshotAccount } from './earlier-account';
 import { SnapshotPublication } from './publication';
 import { SnapshotFeed } from './snapshot-feed';
 
@@ -27,12 +28,25 @@ export function createSessionSnapshotWatcher(
   };
 }
 
+// The open Sessions know where account directories live and hear the Agent's account change; tests may run without them.
+function accountSources(options: WatchOptions): AccountSources | undefined {
+  const context = options.sessions?.getSnapshot().context;
+
+  return (
+    context && {
+      runtimeDirectory: context.runtimeDirectory,
+      accounts: context.acpResources.accounts,
+    }
+  );
+}
+
 class SessionSnapshotObserver implements Subscription {
   private session: SessionActorRef | undefined;
   private sessionListener: Subscription | undefined;
   private hasStopped = false;
   private readonly feed: SnapshotFeed;
   private readonly publication: SnapshotPublication;
+  private readonly account: SnapshotAccount;
   private openSessionsListener: Subscription | undefined;
   private registeredSessions: Record<string, SessionActorRef> | undefined;
 
@@ -47,7 +61,13 @@ class SessionSnapshotObserver implements Subscription {
       error: (error): void => this.reject(error),
       sessionIds: (): readonly string[] => this.publication.sessionIds(),
     });
-    this.publication = new SnapshotPublication(options, sessionId, listener);
+    this.account = new SnapshotAccount(accountSources(options), (): void =>
+      this.changed(),
+    );
+    this.publication = new SnapshotPublication(options, sessionId, {
+      listener,
+      account: this.account,
+    });
   }
 
   public start(): Subscription {
@@ -62,6 +82,7 @@ class SessionSnapshotObserver implements Subscription {
     this.sessionListener?.unsubscribe();
     this.feed.unsubscribe();
     this.openSessionsListener?.unsubscribe();
+    this.account.stop();
   }
 
   private watchSession(): void {

@@ -102,6 +102,13 @@ export const FollowUpSuggestion = z.strictObject({
 
 export type FollowUpSuggestion = z.infer<typeof FollowUpSuggestion>;
 
+// The account a Session runs on, set only when it is not the one its Agent is signed in to now (ADR-0080). `name` is display only, null when unknown (ADR-0079).
+export const EarlierAccount = z.strictObject({
+  name: z.string().nullable(),
+});
+
+export type EarlierAccount = z.infer<typeof EarlierAccount>;
+
 // The live state of a Session that is not a Feed row. The Server holds it in memory, so only stored fields derive from columns (ADR 0013).
 export const SessionSnapshot = z.strictObject({
   ...SessionInfo.pick({
@@ -120,6 +127,8 @@ export const SessionSnapshot = z.strictObject({
   liveHeader: LiveHeader.nullable(),
   activeTurnId: turnColumns.shape.id.nullable(),
   followUpSuggestion: FollowUpSuggestion.nullable().optional(),
+  // Older Servers omit it; absent or null means the Session runs on the account the Agent is signed in to now.
+  account: EarlierAccount.nullable().optional(),
   usage: ContextUsage.nullable(),
   pendingPermission: PendingPermission.nullable(),
   pendingElicitation: PendingElicitation.nullable(),

@@ -1,5 +1,10 @@
 import type { Observer } from 'xstate';
 import type { SessionActorRef } from '../session-machine';
+import {
+  sessionAccountHome,
+  type SnapshotAccount,
+  withEarlierAccount,
+} from './earlier-account';
 import type { SnapshotEvent, WatchOptions } from './observer';
 import { SessionSnapshotReader } from './reader';
 import type { FeedSources } from './snapshot-feed';
@@ -9,18 +14,28 @@ type PublishedSnapshot = Extract<
   { type: 'snapshot' }
 >['snapshot'];
 
+// Where snapshots go, and the account they show when the Session is on an earlier one.
+type PublicationTarget = {
+  listener: Observer<SnapshotEvent>;
+  account: SnapshotAccount;
+};
+
 export class SnapshotPublication {
   private serialized = '';
   private feed: FeedSources[0];
   private subagentIds: readonly string[] = [];
   private sources: readonly unknown[] = [];
   private readonly reader: SessionSnapshotReader;
+  private readonly listener: Observer<SnapshotEvent>;
+  private readonly account: SnapshotAccount;
   public constructor(
-    options: WatchOptions,
+    private readonly options: WatchOptions,
     private readonly sessionId: string,
-    private readonly listener: Observer<SnapshotEvent>,
+    { listener, account }: PublicationTarget,
   ) {
     this.reader = new SessionSnapshotReader(options);
+    this.listener = listener;
+    this.account = account;
   }
 
   // A new Feed actor is published even when the snapshot reads the same, so the stream reattaches to its batches.
@@ -30,14 +45,36 @@ export class SnapshotPublication {
   ): boolean {
     const reattached = this.reattached(feedSources[0]);
 
-    if (!this.sourcesChanged(sessionSources(session, feedSources)))
+    if (
+      !this.sourcesChanged([
+        ...sessionSources(session, feedSources),
+        this.account.revision(),
+      ])
+    )
       return false;
     const result = this.reader.read(this.sessionId, session);
+    const snapshot = this.withAccount(result.snapshot, session);
 
-    if (!this.isNew(result.snapshot, reattached)) return false;
-    this.publishSnapshot(result.snapshot);
+    if (!this.isNew(snapshot, reattached)) return false;
+    this.publishSnapshot(snapshot);
 
     return result.isClosed;
+  }
+
+  private withAccount(
+    snapshot: PublishedSnapshot,
+    session: SessionActorRef | undefined,
+  ): PublishedSnapshot {
+    const accountHome = sessionAccountHome(
+      this.options,
+      this.sessionId,
+      session,
+    );
+
+    return withEarlierAccount(
+      snapshot,
+      this.account.read(snapshot.agent, accountHome),
+    );
   }
 
   // The revision and epoch move on every streamed chunk and the App reads rows for them, so they alone do not make a snapshot new; the next snapshot that does carries the latest.

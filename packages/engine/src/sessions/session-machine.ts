@@ -216,7 +216,7 @@ type CommitStatus = 'committed' | 'retrying' | 'failed';
 
 type RememberedLease = Pick<
   SessionContext,
-  'acpLease' | 'vendorSessionId' | 'configOptions' | 'usage'
+  'acpLease' | 'vendorSessionId' | 'accountHome' | 'configOptions' | 'usage'
 >;
 
 const leaseValues = (
@@ -225,6 +225,8 @@ const leaseValues = (
 ): RememberedLease => ({
   acpLease: lease,
   vendorSessionId: lease.sessionId,
+  // The launch keeps the Session's account, or a newer sign-in to that same account.
+  accountHome: lease.launch.accountHome ?? context.accountHome,
   configOptions,
   usage: context.usage
     ? acpContextUsage(context.usage, lease.initialization)
@@ -724,6 +726,7 @@ const sessionSetup = setup({
         id: context.sessionId,
         set: {
           vendorSessionId: context.vendorSessionId,
+          accountHome: context.accountHome,
           configValues: context.configValues,
         },
       }),

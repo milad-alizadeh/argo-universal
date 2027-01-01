@@ -23,6 +23,7 @@ const sessionDefaults = {
   changesDeletions: null,
   failure: null,
   vendorSessionId: null,
+  accountHome: null,
   parentSessionId: null,
   startedBySessionId: null,
   checkoutBranch: null,

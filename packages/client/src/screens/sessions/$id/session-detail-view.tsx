@@ -1,3 +1,4 @@
+import type { EarlierAccount } from '@repo/contracts';
 import {
   type ErrorToast,
   useErrorToast,
@@ -62,6 +63,8 @@ export interface OpenSessionViewProps extends SessionInspectorContent {
   archived?: boolean;
   // Unarchive on that banner. The header menu does not offer it.
   unarchive?: { restoring: boolean; onUnarchive: () => void };
+  // The account the Session stays on, only when the Agent is now signed in to another (ADR-0080).
+  earlierAccount?: EarlierAccount;
 }
 
 export type SessionDetailViewProps =

@@ -38,7 +38,17 @@ export class AcpConnections {
   ): Entry | undefined {
     return (
       pendingAuthentication(this.connections, agent, projectId) ??
-      this.entries.get(JSON.stringify([agent, projectId]))
+      this.latestShared(agent, projectId)
+    );
+  }
+  // Each account has its own shared connection; a sign-in goes to the one on the account new Sessions use.
+  private latestShared(agent: string, projectId: string): Entry | undefined {
+    return [...this.entries.values()].findLast(
+      (entry) =>
+        entry.kind === 'shared' &&
+        entry.agentId === agent &&
+        entry.projectId === projectId &&
+        entry.onCurrentAccount?.() !== false,
     );
   }
   public readonly isStopped = (): boolean => this.stopped;

@@ -28,6 +28,8 @@ export interface SessionData {
   projectId: string;
   agent: string;
   vendorSessionId: string | null;
+  // The account directory the Agent session runs on, kept from its first opening so it never moves account (ADR-0080).
+  accountHome: string | null;
   checkout: Checkout;
   // The branch the Checkout started from, which the Session's Changes compare against; null on a detached HEAD.
   checkoutBase: string | null;

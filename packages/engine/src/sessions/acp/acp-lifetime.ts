@@ -4,7 +4,11 @@ import type {
   AcpSessionDestination,
   AcpSessionLease,
 } from '../../agents';
-import type { DeferredAgentLaunch, InstalledAgents } from '../../agents';
+import type {
+  DeferredAgentLaunch,
+  InstalledAgents,
+  SessionAccount,
+} from '../../agents';
 import { requireInstalledAgent, stopAsyncTask } from '../../agents';
 import { serverDeviceFacts } from '../../system';
 import type { BackgroundWork } from '../background-work';
@@ -36,6 +40,15 @@ export type SessionWork = {
   workflows?: WorkflowRecorder;
   background?: BackgroundWork;
 };
+
+// The account a Session's process runs on: the one it started on, never another by itself (ADR-0080).
+const sessionAccount = ({
+  accountHome,
+  vendorSessionId,
+}: SessionData): SessionAccount => ({
+  ...(accountHome !== null && { home: accountHome }),
+  ...(vendorSessionId !== null && { transcript: vendorSessionId }),
+});
 
 export class AcpSessionLifetime {
   private readonly suggestions = new BackgroundSuggestions();
@@ -136,7 +149,7 @@ export class AcpSessionLifetime {
     return installedAgents.launch(
       requireInstalledAgent(installedAgents, session.agent),
       session.projectId,
-      { signal: this.controller.signal },
+      { signal: this.controller.signal, account: sessionAccount(session) },
     );
   }
   private openLease(

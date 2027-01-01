@@ -14,12 +14,12 @@ export type RestartStep = {
 const forgottenAgentSession = (
   context: SessionContext,
 ): Pick<RestartStep, 'change' | 'writes'> => ({
-  change: { vendorSessionId: null },
+  change: { vendorSessionId: null, accountHome: null },
   writes: [
     {
       job: new SessionRowUpdateJob({
         id: context.sessionId,
-        set: { vendorSessionId: null },
+        set: { vendorSessionId: null, accountHome: null },
       }),
     },
   ],
