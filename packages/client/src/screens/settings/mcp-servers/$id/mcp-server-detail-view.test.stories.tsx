@@ -78,15 +78,14 @@ export const DisconnectAsksFirst: Story = {
   },
 };
 
-export const APairedDeviceIsToldWhereToConnect: Story = {
-  args: { paired: true },
-  play: async ({ args, canvas }) => {
-    await expect(canvas.queryByRole('button', { name: /Connect/ })).toBeNull();
-    await expect(canvas.getByText(args.serverDeviceName)).toBeVisible();
-    // Disconnecting needs no browser, so it stays within reach from a phone.
+export const APairedDeviceIsToldWhereToFinish: Story = {
+  args: { server: newServer, paired: true },
+  play: async ({ args, canvas, userEvent }) => {
     await expect(
-      canvas.getByRole('button', { name: disconnectName }),
+      canvas.getByText(/browser on Studio. Finish it there/),
     ).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Connect' }));
+    await expect(args.onConnect).toHaveBeenCalledOnce();
   },
 };
 

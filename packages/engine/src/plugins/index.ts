@@ -39,8 +39,6 @@ export {
 
 export { openAuthorizeUrl } from './accounts/platform-opener';
 
-export { serverDeviceOnly } from './accounts/server-device';
-
 /*
  * How Argo keeps a token it has to refresh: the one shape and the one expiry rule, which the kit's Plugin sign-ins and
  * Core's own MCP sign-ins both keep to (#2622).

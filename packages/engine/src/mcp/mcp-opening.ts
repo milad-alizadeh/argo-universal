@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { mcpBrokerCommand } from '@repo/contracts/mcp/broker';
 import { productCompatibility } from '@repo/contracts/product-identity';
+import type { McpEndpoint } from './mcp-client';
 import type { UsableMcpServer } from './mcp-store';
 
 /*
@@ -61,3 +62,12 @@ export const mcpBrokerEntry = (
     { name: environment.token, value: brokerToken() },
   ],
 });
+
+// One endpoint Argo holds: the server it reaches and, for a local command, the Session whose process it is.
+export type HeldEndpoint = {
+  serverId: string;
+  sessionId: string | undefined;
+  // The sign-in it was opened under, so another account is never answered over the connection it replaced.
+  signInId: string | null;
+  endpoint: Promise<McpEndpoint>;
+};

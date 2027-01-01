@@ -14,7 +14,7 @@ export { DisconnectMcpSignInJob, requireMcpSignIn } from './mcp-sign-ins';
 
 export { createMcpBrokerRouter } from './router';
 
-export { findMcpServer, readMcpServers, requireMcpServer } from './mcp-store';
+export { readMcpServers, requireMcpServer } from './mcp-store';
 
 export {
   AddMcpServerJob,

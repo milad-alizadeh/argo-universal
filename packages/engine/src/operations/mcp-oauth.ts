@@ -1,7 +1,4 @@
-import { wellKnownMcpServers } from '@repo/contracts/operations';
-import { connectMcpServer, findMcpServer } from '../mcp';
-import { serverDeviceOnly } from '../plugins';
-import type { RpcIdentity } from '../rpc';
+import { connectMcpServer } from '../mcp';
 import type { OperationImplementations, OperationsDeps } from './operations';
 
 type McpOAuthImplementations = Pick<
@@ -19,13 +16,12 @@ export function createMcpOAuthOperations(
   return {
     'mcp.listWellKnown': () => deps.mcpServers.listWellKnown(),
     /*
-     * The browser and its loopback callback run where the Server runs, so a paired Device is refused with the reason
-     * rather than shown a browser whose callback could never reach this computer (ADR-0065). It answers once the
-     * person has finished in the browser, with the sign-in it signed in as.
+     * The browser and its loopback callback run where the Server runs, whichever Device asked (ADR-0065). It answers
+     * once the person has finished in that browser, with the sign-in it signed in as. The person who asked from a
+     * paired Device then walks to that computer, and a phone they lock on the way drops its Connection, so only the
+     * Server Device's own Connection gives the sign-in up; a paired one cancels it or lets it run out.
      */
     'mcp.connect': async ({ serverId }, connectionSignal, identity) => {
-      finishesOnTheServerDevice(deps, serverId, identity);
-
       await connectMcpServer(
         {
           database: () => deps.database,
@@ -33,7 +29,7 @@ export function createMcpOAuthOperations(
           mcpServers: deps.mcpServers,
         },
         serverId,
-        connectionSignal,
+        identity?.serverDevice === true ? connectionSignal : undefined,
       );
 
       return { serverId, signIn: await deps.mcpServers.signIn(serverId) };
@@ -45,26 +41,3 @@ export function createMcpOAuthOperations(
     },
   };
 }
-
-const finishesOnTheServerDevice = (
-  deps: OperationsDeps,
-  serverId: string,
-  identity: RpcIdentity | undefined,
-): void =>
-  /*
-   * The gate is read first, and the reason only when it refuses, so a paired Device is told where to sign in whatever
-   * server it named: an id this Server does not have is still refused as a paired Device, not as a missing server.
-   */
-  serverDeviceOnly(identity?.serverDevice === true, () =>
-    signInOnTheServerDevice(
-      wellKnownMcpServers.find(({ id }) => id === serverId)?.name ??
-        findMcpServer(deps.database, serverId)?.name,
-    ),
-  );
-
-// The server is named when this Server has it; a paired Device that named one it does not is refused the same way.
-const signInOnTheServerDevice = (name: string | undefined): string =>
-  `Sign in${named(name)} on the Server Device: the browser and its callback run on the computer this Server runs on.`;
-
-const named = (name: string | undefined): string =>
-  name === undefined ? '' : ` to ${name}`;

@@ -21,6 +21,7 @@ import {
 import { readSignInOAuthClient, type McpOAuthClient } from './mcp-oauth-store';
 import {
   mcpBrokerEntry,
+  type HeldEndpoint,
   type ManagedMcpEntry,
   type ManagedMcpRequest,
   type OpenSession,
@@ -391,6 +392,7 @@ export class ManagedMcpServers {
     void held.endpoint.then((endpoint) => endpoint.close()).catch(() => {});
   }
   public async close(): Promise<void> {
+    this.signInGuard.close();
     const held = [...this.endpoints];
     this.endpoints.clear();
     this.sessions.clear();
@@ -401,12 +403,3 @@ export class ManagedMcpServers {
     );
   }
 }
-
-// One endpoint Argo holds: the server it reaches and, for a local command, the Session whose process it is.
-type HeldEndpoint = {
-  serverId: string;
-  sessionId: string | undefined;
-  // The sign-in it was opened under, so another account is never answered over the connection it replaced.
-  signInId: string | null;
-  endpoint: Promise<McpEndpoint>;
-};

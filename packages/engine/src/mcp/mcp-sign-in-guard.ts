@@ -19,6 +19,10 @@ export class McpSignInGuard {
   public cancel(serverId: string): void {
     if (this.signingInTo(serverId)) this.waiting?.controller.abort();
   }
+  // The Server is stopping: a sign-in a paired Device started has no Connection of its own to end it.
+  public close(): void {
+    this.waiting?.controller.abort();
+  }
   public async whileSigningIn<T>(
     serverId: string,
     run: (cancelled: AbortSignal) => Promise<T>,

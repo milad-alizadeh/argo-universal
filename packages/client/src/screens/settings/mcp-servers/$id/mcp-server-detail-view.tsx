@@ -34,7 +34,7 @@ export interface McpServerDetailViewProps {
   server: McpServerDetailLoad;
   // The computer whose browser signs in.
   serverDeviceName: string;
-  // This Device is paired with the Server, so it cannot open that browser.
+  // This Device is paired with the Server, so that browser is not in front of the person.
   paired: boolean;
   // What the service said of the tokens the person just disconnected on this page.
   revocation?: McpRevocation;
@@ -161,12 +161,9 @@ const connectedSections = (
   </>
 );
 
-/*
- * The browser opens on the computer the Server runs on, so a paired Device is told where to go rather than offered a
- * Connect the Server would refuse (ADR-0065). It can still give up one that is waiting there.
- */
+// Any Device can start the sign-in or give up one that is waiting; the browser opens on the Server Device (ADR-0065).
 function signInSection(props: LoadedProps): React.JSX.Element {
-  const { server, paired, onConnect, onCancel } = props;
+  const { server, onConnect, onCancel } = props;
 
   if (server.state === 'connecting')
     return (
@@ -177,17 +174,13 @@ function signInSection(props: LoadedProps): React.JSX.Element {
 
   return (
     <FieldGroup.Section footer={connectFooter(props)}>
-      {paired ? (
-        <FieldGroup.Value title="Connect from" value={props.serverDeviceName} />
-      ) : (
-        <FieldGroup.Link
-          title={
-            server.state === 'connected' ? 'Connect another account' : 'Connect'
-          }
-          action
-          onPress={onConnect}
-        />
-      )}
+      <FieldGroup.Link
+        title={
+          server.state === 'connected' ? 'Connect another account' : 'Connect'
+        }
+        action
+        onPress={onConnect}
+      />
     </FieldGroup.Section>
   );
 }
@@ -199,7 +192,7 @@ function connectFooter(props: LoadedProps): string {
   const { server, paired, revocation, serverDeviceName } = props;
 
   const where = paired
-    ? `Sign-in opens in the browser on ${serverDeviceName}.`
+    ? `Sign-in opens in the browser on ${serverDeviceName}. Finish it there.`
     : 'Sign-in opens in your browser.';
 
   if (server.state === 'connected')

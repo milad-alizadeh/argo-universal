@@ -302,19 +302,75 @@ it('forgets a token whose refresh the server refuses, and leaves the sign-in to 
   await closeTestSession(host, created);
 }, 30_000);
 
-it('tells a paired Device the sign-in has to be finished on the Server Device', async () => {
-  const { host, seen, secretStore, serverId } = await oauthHost();
+// The person walks from the phone to the Server Device, and a phone they lock on the way drops its Connection.
+it('finishes a Connect a paired Device started after that Device has gone', async () => {
+  const opened = Promise.withResolvers<void>();
+  const atTheComputer = Promise.withResolvers<void>();
+
+  const { host, seen, serverId } = await oauthHost({
+    openBrowser: async (url, browser) => {
+      opened.resolve();
+      await atTheComputer.promise;
+      await browser(url);
+    },
+  });
+
   const { ticket } = host.pairing.mint();
-  const phone = await connectAsDevice(host, { ticket, name: 'Milad iPhone' });
+  const phone = await connectAsDevice(host, { ticket, name: 'A phone' });
 
-  await expect(phone.caller.mcp.connect.mutate({ serverId })).rejects.toThrow(
-    'Sign in to notes on the Server Device',
-  );
+  const connection = new AbortController();
 
-  // The browser was never opened and nothing was registered or kept for a sign-in that cannot finish there.
-  expect(seen.registrations).toEqual([]);
-  expect(seen.authorize).toEqual([]);
-  expect([...secretStore.entries]).toEqual([]);
+  const asked = Promise.allSettled([
+    phone.caller.mcp.connect.mutate(
+      { serverId },
+      { signal: connection.signal },
+    ),
+  ]);
+
+  await opened.promise;
+  connection.abort();
+  await asked;
+  atTheComputer.resolve();
+
+  await expect
+    .poll(async () => (await host.caller.mcp.list())[0]?.signIn?.connected)
+    .toBe(true);
+  expect(seen.authorize).toHaveLength(1);
+}, 30_000);
+
+it('frees the callback port when the Server stops while a paired Device’s Connect waits', async () => {
+  const { opened, openBrowser } = browserThatWaits();
+  const { host, serverId } = await oauthHost({ openBrowser });
+  const { ticket } = host.pairing.mint();
+  const phone = await connectAsDevice(host, { ticket, name: 'A phone' });
+
+  const connecting = Promise.allSettled([
+    phone.caller.mcp.connect.mutate({ serverId }),
+  ]);
+
+  await opened;
+  await host.stop();
+  await connecting;
+
+  await expect.poll(pluginSignInCanBind).toBe(true);
+}, 30_000);
+
+it('cancels from a paired Device the Connect it started', async () => {
+  const { opened, openBrowser } = browserThatWaits();
+  const { host, serverId } = await oauthHost({ openBrowser });
+  const { ticket } = host.pairing.mint();
+  const phone = await connectAsDevice(host, { ticket, name: 'A phone' });
+
+  const connecting = Promise.allSettled([
+    phone.caller.mcp.connect.mutate({ serverId }),
+  ]);
+
+  await opened;
+  await phone.caller.mcp.cancelConnect.mutate({ serverId });
+
+  expect(await connecting).toMatchObject([
+    { reason: { message: expect.stringContaining('was given up') } },
+  ]);
   expect((await host.caller.mcp.list())[0]?.signIn).toBeNull();
 }, 30_000);
 
@@ -583,18 +639,4 @@ it('says a server does not register clients when its metadata declares no regist
 
   expect(seen.registrations).toEqual([]);
   expect(seen.authorize).toEqual([]);
-}, 30_000);
-
-it('tells a paired Device where to sign in even for a server this Server does not have', async () => {
-  const { host, seen } = await oauthHost();
-  const { ticket } = host.pairing.mint();
-  const phone = await connectAsDevice(host, { ticket, name: 'Milad iPhone' });
-
-  await expect(
-    phone.caller.mcp.connect.mutate({
-      serverId: 'no-such-server',
-    }),
-  ).rejects.toThrow('on the Server Device');
-
-  expect(seen.registrations).toEqual([]);
 }, 30_000);
