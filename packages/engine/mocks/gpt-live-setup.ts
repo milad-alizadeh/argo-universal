@@ -37,7 +37,7 @@ export type GptLiveFixture = {
   endpoint: FakeGptLiveEndpoint;
   auth: ScriptedAuth;
   provider: ReturnType<typeof createGptLiveProvider>;
-  // Starts a call that the fixture ends when it closes.
+  // Starts a call, waits until its control link joins, and ends it when the fixture closes.
   start: (request: ConversationStartRequest) => Promise<GptLiveCall>;
   // Ends every call it started, then the fake service, and waits until both are gone.
   close: () => Promise<void>;
@@ -72,6 +72,7 @@ class Fixture implements GptLiveFixture {
   ): Promise<GptLiveCall> => {
     const call = await this.provider.start(started);
     this.calls.push(call);
+    await this.endpoint.joined;
 
     return call;
   };

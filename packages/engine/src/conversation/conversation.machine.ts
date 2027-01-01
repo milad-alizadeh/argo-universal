@@ -124,6 +124,10 @@ const newCall = (start: CallStartEvent): RunningCall => ({
 
 const providerFailure = 'The connection to the voice failed.';
 
+// Why the provider says the call failed, or that it did when it does not say.
+const failureIn = (event: ConversationProviderEvent): string =>
+  (event.type === 'closed' ? event.why : undefined) ?? providerFailure;
+
 // Each provider event, by its type.
 type ProviderEvents = {
   [Event in ConversationProviderEvent as Event['type']]: Event;
@@ -377,7 +381,9 @@ const conversationSetup = setup({
 
       return { call: { ...runningCall(context), connection: event.signal } };
     }),
-    recordProviderFailure: assign({ failure: providerFailure }),
+    recordProviderFailure: assign({
+      failure: ({ event }) => failureIn(providerEventOf(event)),
+    }),
     logProviderClosure: ({ context, event }): void => {
       const report = providerEventOf(event);
 

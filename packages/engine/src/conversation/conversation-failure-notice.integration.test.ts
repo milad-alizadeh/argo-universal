@@ -99,6 +99,17 @@ describe('the Notice a failed call leaves', () => {
     expect(notice).toHaveBeenCalledTimes(1);
   });
 
+  it('says why when the provider closes the call with an error and its reason', () => {
+    const notice = runningCall();
+    const why = 'GPT-Live refused the control link.';
+    voice.send(providerEvent({ type: 'closed', reason: 'error', why }));
+
+    expect(notice).toHaveBeenCalledWith(start.sessionId, {
+      title: 'Conversation failed',
+      description: why,
+    });
+  });
+
   it('is none when the person ends the call', () => {
     const notice = runningCall();
     voice.send({ type: 'call.end', reason: 'person' });

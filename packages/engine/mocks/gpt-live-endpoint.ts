@@ -43,7 +43,13 @@ export class FakeGptLiveEndpoint {
   public callGone = false;
   // While true the service answers no ping, as a link gone quiet without closing.
   public silent = false;
+  // Sent the moment a link joins, in the same write as the join, as the service tells a late link about a running call.
+  public onJoin: string | undefined;
+  // Settles once the first control link joins, which is after the call is answered.
+  public readonly joined: Promise<void>;
   public readonly account: FakeChatGptAccount;
+  private readonly firstJoin = Promise.withResolvers<void>();
+  private held: Promise<void> | undefined;
   private readonly http: Server;
   private readonly sockets = new WebSocketServer({
     noServer: true,
@@ -52,14 +58,16 @@ export class FakeGptLiveEndpoint {
   private port = 0;
 
   public constructor(private readonly options: FakeEndpointOptions) {
+    this.joined = this.firstJoin.promise;
     this.account = new FakeChatGptAccount(options.accepts);
     this.http = createServer((request, response) =>
       this.account.handles(request)
         ? answer(response, this.account.reply(request))
         : void this.create(request).then((reply) => answer(response, reply)),
     );
-    this.http.on('upgrade', (request, socket, head) =>
-      this.upgrade(request, socket, head),
+    this.http.on(
+      'upgrade',
+      (request, socket, head) => void this.upgrade(request, socket, head),
     );
   }
 
@@ -77,6 +85,14 @@ export class FakeGptLiveEndpoint {
 
   public get linkBase(): string {
     return `ws://127.0.0.1:${this.port}`;
+  }
+
+  // Keeps every control link waiting until the returned function lets them in.
+  public holdLinks(): () => void {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.held = promise;
+
+    return resolve;
   }
 
   // Sends one recorded event, as its JSON text, down the control link.
@@ -122,18 +138,21 @@ export class FakeGptLiveEndpoint {
     return token !== undefined && accepted.includes(token);
   }
 
-  private upgrade(
+  private async upgrade(
     request: IncomingMessage,
     socket: Duplex,
     head: Buffer,
-  ): void {
+  ): Promise<void> {
     this.linkTokens.push(bearerOf(request));
+    await this.held;
     const refusal = this.linkRefusal(request);
 
     if (refusal) return void socket.end(`HTTP/1.1 ${refusal}\r\n\r\n`);
+    socket.cork();
     this.sockets.handleUpgrade(request, socket, head, (link) =>
       this.join(link),
     );
+    socket.uncork();
   }
 
   // The service refuses a link without the alpha header the call was created with (#2406 probe, 2026-11-19).
@@ -149,10 +168,13 @@ export class FakeGptLiveEndpoint {
 
   private join(link: WebSocket): void {
     this.links.push(link);
+    this.firstJoin.resolve();
     link.on('ping', (data) => {
       if (!this.silent) link.pong(data);
     });
     link.on('message', (data, binary) => this.record(wordsOf(data, binary)));
+
+    if (this.onJoin !== undefined) link.send(this.onJoin);
   }
 
   // A message not in the shape Codex sends is dropped, as the service would not understand it.

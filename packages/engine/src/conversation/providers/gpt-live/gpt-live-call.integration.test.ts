@@ -29,12 +29,14 @@ afterEach(async () => {
   fixture = undefined;
 });
 
-// A started call, with everything it reports from now on.
-async function listening(): Promise<{
+type Listening = {
   send: (...frames: string[]) => void;
   sendAudio: (frame: string) => void;
   events: ConversationProviderEvent[];
-}> {
+};
+
+// A started call, with everything it reports from now on.
+async function listening(): Promise<Listening> {
   const started = await startedCall();
   fixture = started;
   const { endpoint } = started;
@@ -46,6 +48,16 @@ async function listening(): Promise<{
     sendAudio: (frame) => endpoint.sendAudio(Buffer.from(frame)),
     events: heard(started.call),
   };
+}
+
+// A call already connected, with everything it reports after that.
+async function running(): Promise<Listening> {
+  const call = await listening();
+  call.send(sessionStarted);
+  await expect.poll(() => call.events.length).toBe(1);
+  call.events.length = 0;
+
+  return call;
 }
 
 const person = (id: string, text: string, final: boolean) =>
@@ -69,7 +81,7 @@ describe('GPT-Live call events', () => {
   });
 
   it('reports the person’s words as they come, then the whole utterance when their turn is done', async () => {
-    const { send, events } = await listening();
+    const { send, events } = await running();
 
     send(
       personWords,
@@ -91,7 +103,7 @@ describe('GPT-Live call events', () => {
   });
 
   it('reports the voice speaking and its words, then what it said when its turn is done', async () => {
-    const { send, events } = await listening();
+    const { send, events } = await running();
 
     send(voiceWords, voiceMoreWords, voiceTurnOpens, voiceTurnGrows);
     send(voiceTurnDone);
@@ -109,7 +121,7 @@ describe('GPT-Live call events', () => {
   });
 
   it('shows no words before their turn opens, and none after it is done', async () => {
-    const { send, events } = await listening();
+    const { send, events } = await running();
 
     send(personWords, personTurnDone, personMoreWords, personTurnGrows);
     await expect.poll(() => events.length).toBe(2);
@@ -121,7 +133,7 @@ describe('GPT-Live call events', () => {
   });
 
   it("reports work the voice hands over under its delegation item, naming the person's turn it heard", async () => {
-    const { send, events } = await listening();
+    const { send, events } = await running();
 
     send(delegationCreated);
 
@@ -138,7 +150,7 @@ describe('GPT-Live call events', () => {
   });
 
   it('drops audio frames unread, even one whose bytes read as an event, and usage that counts no tokens', async () => {
-    const { send, sendAudio, events } = await listening();
+    const { send, sendAudio, events } = await running();
 
     sendAudio(sessionStarted);
     sendAudio(delegationCreated);

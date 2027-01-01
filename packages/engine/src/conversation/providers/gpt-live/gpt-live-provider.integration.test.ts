@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   fixtureOf,
+  heard,
   request,
   signedIn,
   type GptLiveFixture,
@@ -91,7 +92,17 @@ describe('GPT-Live provider starting a call', () => {
       { linkAccepts: ['third'] },
     );
 
-    await expect(provider.start(request)).rejects.toThrow(/rejected/i);
+    const events = heard(await provider.start(request));
+
+    await expect
+      .poll(() => events)
+      .toEqual([
+        {
+          type: 'closed',
+          reason: 'error',
+          why: 'GPT-Live rejected the ChatGPT token.',
+        },
+      ]);
     expect(auth.asked).toBe(2);
   });
 });

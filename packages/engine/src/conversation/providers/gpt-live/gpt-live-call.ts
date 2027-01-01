@@ -14,7 +14,8 @@ import { longestWhy } from './service-close';
 
 export type GptLiveCallOptions = ControlLinkOptions & {
   answer: string;
-  link: WebSocket;
+  // The control link, which may still be joining.
+  link: Promise<WebSocket>;
 };
 
 type LinkContent = [{ type: 'input_text'; text: string }];
@@ -63,6 +64,9 @@ const onTime = (event: ConversationProviderEvent): ConversationProviderEvent =>
     ? { ...event, why: longestWhy }
     : event;
 
+// The service's reports about the session itself, which may come before its audio runs.
+const aboutSession = /^\{"type":"(session\.|error")/;
+
 /*
  * One GPT-Live call after the service answered, over the control link it keeps for its whole life.
  * The link also carries raw audio, which is dropped unread; audio travels between the App and the service, never through here.
@@ -77,6 +81,8 @@ export class GptLiveCall
   private readonly trail = new LinkTrail();
   private readonly link: ControlLink;
   private ended = false;
+  // Whether the call was reported connected once.
+  private started = false;
   private lastNote: string | undefined;
 
   public constructor(options: GptLiveCallOptions) {
@@ -141,6 +147,7 @@ export class GptLiveCall
     if (event.type === 'closed')
       for (const transcript of this.reader.closing()) this.deliver(transcript);
 
+    if (event.type === 'status') this.started = true;
     this.deliver(event);
 
     if (event.type === 'closed') this.finish();
@@ -166,7 +173,18 @@ export class GptLiveCall
     for (const { note, closure } of this.trail.read(frame))
       this.note(note, closure);
 
+    this.noticeRunning(frame);
+
     for (const event of this.reader.read(frame)) this.emit(this.timed(event));
+  }
+
+  /*
+   * `session.started` may come before the link has joined, as the App connects meanwhile. Audio or a turn on the link
+   * shows the session runs, so the call is connected then too.
+   */
+  private noticeRunning(frame: string): void {
+    if (this.started || aboutSession.test(frame)) return;
+    this.emit({ type: 'status', status: 'connected' });
   }
 
   private timed(event: ConversationProviderEvent): ConversationProviderEvent {

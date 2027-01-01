@@ -60,6 +60,7 @@ it.each(['hang-up', 'Agent reload'])(
     await waitForAcpSessionIdle(host, sessionId);
 
     await host.caller.conversation.start({ sessionId, offer });
+    await endpoint.joined;
     endpoint.send(sessionStarted);
     endpoint.send(personTurnDone);
     endpoint.send(voiceTurnDone);
