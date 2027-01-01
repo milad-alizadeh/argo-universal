@@ -8,6 +8,8 @@ export { recoverTerminals } from './recovery';
 
 export { createRuns } from './create-runs';
 
+export { CommandRowPort } from './command-row-port';
+
 export { type RunCheckout, type RunRequest, Runs } from './runs';
 
 export type { TerminalSpawner } from './terminal';

@@ -233,3 +233,35 @@ export const commandBurst = {
     ),
   ),
 } satisfies CommandTranscriptProps;
+
+// A command the person pressed Play on in an Agent's message: the same card, saying who ran it.
+function ranByPerson(row: ToolCallUpdate): ToolCallUpdate {
+  return {
+    ...row,
+    _meta: { ...row._meta, argo: { ...row._meta?.argo, ranByPerson: true } },
+  };
+}
+
+export const personRunCommand = {
+  calls: [
+    call(
+      ranByPerson(
+        rewritten(completedCommand, {
+          id: 'person-run',
+          command: 'git status',
+          output: 'On branch main\nnothing to commit, working tree clean',
+          seconds: 0.4,
+        }),
+      ),
+    ),
+  ],
+  now: commandNow,
+  initialOutputMode: 'expanded',
+} satisfies CommandTranscriptProps;
+
+// The same command while it is still running, just after the press.
+export const personRunCommandRunning = {
+  calls: [call(ranByPerson(runningCommand))],
+  now: commandNow,
+  initialOutputMode: 'expanded',
+} satisfies CommandTranscriptProps;

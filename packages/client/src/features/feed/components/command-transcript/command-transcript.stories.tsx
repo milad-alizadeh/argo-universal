@@ -8,6 +8,8 @@ import {
   longCommand,
   longOutput,
   passedTypecheck,
+  personRunCommand,
+  personRunCommandRunning,
   runningCommandTranscript,
   settledCommands,
   stoppedCommandTranscript,
@@ -58,3 +60,9 @@ export const PassedTypecheck: Story = { args: passedTypecheck };
 export const LongOutput: Story = { args: longOutput };
 
 export const Burst: Story = { args: commandBurst };
+
+// A command the person pressed Play on in an Agent's message; the card says who ran it.
+export const PersonRun: Story = { args: personRunCommand };
+
+// The same command between the press and its first output.
+export const PersonRunRunning: Story = { args: personRunCommandRunning };

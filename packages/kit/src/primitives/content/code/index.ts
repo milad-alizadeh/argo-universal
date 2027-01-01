@@ -25,7 +25,11 @@ export { CodeBlockBody } from './code-block-body';
 
 export { CodeBlockHeader } from './code-block-header';
 
-export { CopyButton, codeBlockGroup } from './copy-button';
+export {
+  CopyButton,
+  codeBlockGroup,
+  codeBlockRevealClassName,
+} from './copy-button';
 
 export {
   CallDivider,

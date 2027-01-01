@@ -10,7 +10,7 @@ import { ensureControlToken } from '../operations';
 import { PairingRegistrations } from '../pairing/registrations';
 import { PairingTickets } from '../pairing/tickets';
 import { Plugins } from '../plugins';
-import { createRuns, launchTerminal } from '../runs';
+import { CommandRowPort, createRuns, launchTerminal } from '../runs';
 import { ArchivedCheckoutSweep } from '../sessions';
 import {
   createSimulators,
@@ -136,6 +136,8 @@ async function prepareHttpSetup(
 ): Promise<HttpSetup> {
   const serverId = await readServerId(options.database, options.databaseWriter);
 
+  const commandRows = new CommandRowPort();
+
   const runs = createRuns({
     database: options.database,
     writer: options.databaseWriter,
@@ -146,6 +148,7 @@ async function prepareHttpSetup(
     // Stopping the app's Run ends the Checkout's Simulator lease (ADR-0074).
     stopped: (checkout, name) =>
       void simulators.leases.runStopped(checkout, name),
+    writeCommandRow: commandRows.write,
   });
 
   const simulators = createSimulators(runs, options.home, {
@@ -169,6 +172,7 @@ async function prepareHttpSetup(
     appNavigation: new AppNavigation({ serverId }),
     localNetworkAccess: networkAccessOf(options),
     runs,
+    commandRows,
     simulators,
     checkoutSweep: new ArchivedCheckoutSweep({
       database: options.database,

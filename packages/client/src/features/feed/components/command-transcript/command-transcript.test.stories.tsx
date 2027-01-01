@@ -12,6 +12,7 @@ import {
   awaitingApprovalCommand,
   longCommand,
   longOutput,
+  personRunCommand,
   settledCommands,
   waitingCommand,
 } from './command-transcript-fixtures';
@@ -216,3 +217,22 @@ function approvalBandFits(width: number): Story {
 export const ApprovalBandWide = approvalBandFits(layoutWidths.wide);
 
 export const ApprovalBandPhone = approvalBandFits(layoutWidths.phone);
+
+// A command the person ran says so on its card; one the Agent ran says nothing.
+export const SaysWhoRanIt: Story = {
+  args: personRunCommand,
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+
+    await expect(canvas.getByText('you ran this')).toBeVisible();
+  },
+};
+
+export const AgentCommandSaysNothing: Story = {
+  args: settledCommands,
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+
+    await expect(canvas.queryByText('you ran this')).toBeNull();
+  },
+};

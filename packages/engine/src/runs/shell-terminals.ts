@@ -23,6 +23,8 @@ type OpenShell = {
   block: number;
   starter: string;
   recording: TerminalRecording;
+  // Told everything the Terminal says, so a command run in it can read back what it printed.
+  readers: Set<(data: string) => void>;
   closed: AbortController;
   ownerRecord: Promise<(() => Promise<void>) | null>;
   stopping?: Promise<void>;
@@ -69,6 +71,49 @@ export class ShellTerminals {
       .filter(({ record }) => sameCheckout(record, checkout))
       .map(({ shell }) => shell)
       .toArray();
+  }
+
+  /*
+   * The Terminal a command a person pressed reuses: the one this Session opened, else another
+   * Session's on the same Checkout, which its Terminals are shared with. One that is closing is
+   * never handed back.
+   */
+  public reusable(
+    checkout: RunCheckout,
+    ownerId: string,
+  ): ShellTerminal | undefined {
+    const open = this.live
+      .values()
+      .filter(
+        (entry) => sameCheckout(entry.record, checkout) && !entry.stopping,
+      )
+      .toArray();
+
+    return (open.find((entry) => entry.ownerId === ownerId) ?? open[0])?.shell;
+  }
+
+  /*
+   * Everything a Terminal says from now until the returned call stops listening. A command typed
+   * into it reads its own output back this way: the Terminal is shared, so what it prints is not.
+   */
+  public listen(
+    checkout: RunCheckout,
+    id: string,
+    reader: (data: string) => void,
+  ): () => void {
+    const entry = this.require(checkout, id);
+    entry.readers.add(reader);
+
+    return () => entry.readers.delete(reader);
+  }
+
+  // Aborts when the Terminal closes, so a command still waiting on it stops waiting.
+  public closedSignal(checkout: RunCheckout, id: string): AbortSignal {
+    return this.require(checkout, id).closed.signal;
+  }
+
+  public write(checkout: RunCheckout, id: string, input: string): void {
+    this.require(checkout, id).recording.process.write(input);
   }
 
   public open(checkout: RunRequest, ownerId: string): Promise<ShellTerminal> {
@@ -243,6 +288,7 @@ export class ShellTerminals {
       block,
       starter: name,
       recording,
+      readers: new Set(),
       closed: new AbortController(),
       ownerRecord:
         pid === undefined
@@ -254,7 +300,12 @@ export class ShellTerminals {
   private observe(entry: OpenShell): void {
     const { record, recording, shell } = entry;
     this.live.set(shell.id, entry);
-    recording.watchOutput(() => this.updates.outputChanged(record, shell.id));
+    recording.watchOutput(
+      () => this.updates.outputChanged(record, shell.id),
+      (data) => {
+        for (const reader of entry.readers) reader(data);
+      },
+    );
     recording.process.onExit(() => {
       if (!entry.stopping) void this.stop(entry).catch(() => {});
     });
