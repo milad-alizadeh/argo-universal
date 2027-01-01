@@ -16,6 +16,7 @@ export function FieldToggle(
   return (
     <RowListItem
       title={props.title}
+      leading={props.leading}
       disabled={props.disabled}
       trailing={<Switch value={props.value} enabled={!props.disabled} />}
       modifiers={toggling(props, 'switch')}

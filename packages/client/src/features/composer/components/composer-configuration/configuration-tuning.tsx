@@ -4,6 +4,7 @@ import type { ComposerConfigurationProps } from './configuration-types';
 import {
   currentEffort,
   isSwitchEnabled,
+  optionIcon,
   switches,
   switchOptionValue,
   type SwitchConfiguration,
@@ -31,6 +32,7 @@ function configurationSwitch(props: SwitchProps): React.JSX.Element {
     <FieldGroup.Toggle
       key={option.configId}
       title={option.name}
+      leading={optionIcon(option)}
       value={isSwitchEnabled(option)}
       onValueChange={(checked) =>
         configuration.onConfigChange(
@@ -54,6 +56,7 @@ export function effortSegments({
     <FieldGroup.Segmented
       key="effort"
       title="Effort"
+      leading="effort"
       options={choices.map(({ name, value }) => ({ label: name, value }))}
       value={selected.value}
       onValueChange={(value) =>

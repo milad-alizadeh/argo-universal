@@ -34,3 +34,5 @@ type Story = StoryObj<typeof meta>;
 export const On: Story = {};
 
 export const Disabled: Story = { args: { disabled: true } };
+
+export const LeadingIcon: Story = { args: { leading: 'fast-mode' } };

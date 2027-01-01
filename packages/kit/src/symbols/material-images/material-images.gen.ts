@@ -102,6 +102,7 @@ import material_note_add from '../assets/material-light/note_add.xml';
 import material_notifications from '../assets/material-light/notifications.xml';
 import material_open_in_full from '../assets/material-light/open_in_full.xml';
 import material_open_in_new from '../assets/material-light/open_in_new.xml';
+import material_package_2 from '../assets/material-light/package_2.xml';
 import material_pause from '../assets/material-light/pause.xml';
 import material_person from '../assets/material-light/person.xml';
 import material_photo_camera from '../assets/material-light/photo_camera.xml';
@@ -126,6 +127,7 @@ import material_select from '../assets/material-light/select.xml';
 import material_settings from '../assets/material-light/settings.xml';
 import material_share from '../assets/material-light/share.xml';
 import material_side_navigation from '../assets/material-light/side_navigation.xml';
+import material_signal_cellular_alt from '../assets/material-light/signal_cellular_alt.xml';
 import material_signpost from '../assets/material-light/signpost.xml';
 import material_slideshow from '../assets/material-light/slideshow.xml';
 import material_smart_toy from '../assets/material-light/smart_toy.xml';
@@ -413,6 +415,7 @@ export const materialImages = {
   notifications: material_notifications,
   open_in_full: material_open_in_full,
   open_in_new: material_open_in_new,
+  package_2: material_package_2,
   pause: material_pause,
   person: material_person,
   photo_camera: material_photo_camera,
@@ -437,6 +440,7 @@ export const materialImages = {
   settings: material_settings,
   share: material_share,
   side_navigation: material_side_navigation,
+  signal_cellular_alt: material_signal_cellular_alt,
   signpost: material_signpost,
   slideshow: material_slideshow,
   smart_toy: material_smart_toy,
