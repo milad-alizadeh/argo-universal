@@ -1,20 +1,20 @@
 import type { Token, Tokens } from 'marked';
-import { useContext, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { withOccurrenceKeys } from '#kit/occurrence-keys';
 import { Text } from '#primitives/content/text';
 import { Table, type TableProps } from '#primitives/lists/table';
 import { ClampedBlock } from './clamped-block';
 import { InlineTokens } from './inline-tokens';
 import type { BlockTokenProps } from './markdown-tokens';
-import { MarkdownSelectable } from './markdown-tone';
+import { useMarkdownSelection } from './markdown-tone';
 import { columnWidths } from './table-widths';
 
 // A cell's text breaks inside its column rather than over the next one, and selects like the rest of the Feed.
 function CellText({ tokens }: { tokens: Token[] }): ReactElement {
-  const selectable = useContext(MarkdownSelectable);
+  const selection = useMarkdownSelection();
 
   return (
-    <Text selectable={selectable} className="min-w-0 shrink wrap-anywhere">
+    <Text {...selection} className="min-w-0 shrink wrap-anywhere">
       <InlineTokens tokens={tokens} />
     </Text>
   );

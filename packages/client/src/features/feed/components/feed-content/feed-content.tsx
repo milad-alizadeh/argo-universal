@@ -163,7 +163,7 @@ const markdown = (
     <Markdown
       text={text}
       streaming={streaming}
-      selectable
+      selectable="text"
       tone={tone}
       renderFence={renderFence}
       pairsFence={pairsFence}

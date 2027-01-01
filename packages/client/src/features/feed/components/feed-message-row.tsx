@@ -2,7 +2,7 @@ import { Action, ContextActions } from '@repo/kit/primitives/actions/action';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
 import { setStringAsync } from 'expo-clipboard';
 import type * as React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import type { FeedViewItem } from '../view/feed-view';
 import type { FeedItemProps } from './feed-item';
 import { FeedNotice } from './feed-notice/feed-notice';
@@ -65,7 +65,8 @@ export function renderRow(
     ? renderOwnRow(row, drawing, partial)
     : renderStandardRow(row, drawing);
 
-  if (!message) return null;
+  // A row-wide context menu takes the same long press as iOS text selection.
+  if (!message || Platform.OS === 'ios') return message;
 
   // ACP reports no exact message-cutoff Fork or Rewind capability.
   if (
