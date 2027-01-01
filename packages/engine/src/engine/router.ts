@@ -67,6 +67,15 @@ function autoStartRuns(deps: AppRouterDeps, sessionId: string): void {
   });
 }
 
+// What core attaches to Sessions once they exist: Runs, Conversations and the badges they feed.
+function attachToSessions(deps: AppRouterDeps, sessions: Sessions): void {
+  // Runs started before Sessions, so the Feed writer for a pressed command attaches here.
+  deps.commandRows.attach(sessions.writeCommandRow);
+  attachSessionActs(deps, sessions);
+  attachConversation(deps, sessions);
+  deps.notifications.observeSessionBadges(sessions.counts);
+}
+
 // Operations share the session and shell nouns with the Session procedures that are not Operations.
 const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
   const sessions = new Sessions({
@@ -94,9 +103,7 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
     sessions.startScheduleMigration(log);
   }
 
-  attachSessionActs(deps, sessions);
-  attachConversation(deps, sessions);
-  deps.notifications.observeSessionBadges(sessions.counts);
+  attachToSessions(deps, sessions);
 
   const operations = createOperationProcedures({ ...deps, sessions });
 

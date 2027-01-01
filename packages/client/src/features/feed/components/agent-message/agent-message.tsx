@@ -1,7 +1,13 @@
 import type { AgentMessage as AgentMessageRow } from '@repo/contracts';
+import type { MarkdownFenceRenderer } from '@repo/kit/primitives/content/markdown';
 import { memo } from 'react';
 import { FeedContent } from '../feed-content/feed-content';
 import { pairsChartFence, renderChartFence } from './chart-fence';
+import { renderCommandFence } from './command-fence';
+
+// A fence is a Chart, a command the person may run, or the code it is written as.
+const renderAgentFence: MarkdownFenceRenderer = (fence) =>
+  renderChartFence(fence) ?? renderCommandFence(fence);
 
 export interface AgentMessageProps {
   row: AgentMessageRow;
@@ -20,7 +26,7 @@ export const AgentMessage = memo(function AgentMessage({
       streaming={streaming}
       rowId={row.id}
       messageImageRowId={row.state === 'settled' ? row.id : undefined}
-      renderFence={renderChartFence}
+      renderFence={renderAgentFence}
       pairsFence={pairsChartFence}
     />
   );

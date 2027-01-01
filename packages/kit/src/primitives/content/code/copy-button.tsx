@@ -18,8 +18,8 @@ const copiedMilliseconds = 2000;
 // The code block a `revealOnHover` button shows over while it is hovered.
 export const codeBlockGroup = 'group/code-block';
 
-// Hidden where a pointer hovers, until the code block is hovered or the button has focus; shown while it reports a copy.
-const hoverRevealClassName = (shown: boolean): string =>
+// Hidden where a pointer hovers, until the code block is hovered or the control has focus; shown while it reports itself.
+export const codeBlockRevealClassName = (shown: boolean): string =>
   cn(
     !shown && 'web:pointer-fine:opacity-0',
     'web:group-hover/code-block:opacity-100',
@@ -44,7 +44,7 @@ export function useCopy(): [boolean, (value: string) => void] {
 }
 
 const revealClassName = (props: CopyButtonProps, shown: boolean): string =>
-  cn(props.revealOnHover && hoverRevealClassName(shown), props.className);
+  cn(props.revealOnHover && codeBlockRevealClassName(shown), props.className);
 
 // No fade, so the button is there at once when copied or focused.
 export function CopyButton(props: CopyButtonProps): React.JSX.Element {

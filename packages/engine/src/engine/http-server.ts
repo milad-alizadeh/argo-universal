@@ -22,7 +22,7 @@ import type {
   PluginServerOptions,
   Plugins,
 } from '../plugins';
-import type { Runs } from '../runs';
+import type { CommandRowPort, Runs } from '../runs';
 import type { TerminalSpawner } from '../runs';
 import type {
   ArchivedCheckoutSweep,
@@ -101,6 +101,8 @@ export type HttpSetup = {
   localNetworkAccess: LocalNetworkAccess;
   appNavigation: AppNavigation;
   runs: Runs;
+  // Where the Feed row of a command a person pressed Play on is written, once Sessions can write it.
+  commandRows: CommandRowPort;
   simulators: Simulators;
   checkoutSweep: ArchivedCheckoutSweep;
 };

@@ -46,6 +46,8 @@ export interface ToolCallFacts {
   startedAt: number | undefined;
   // What the Agent called the command in its own words: its description, else a title that is not the command line or an adapter placeholder.
   agentTitle: string | undefined;
+  // Whether the person ran this command themselves, by pressing Play on it in an Agent's message.
+  ranByPerson: boolean;
 }
 
 const adapterPlaceholderTitle = 'Terminal';
@@ -164,6 +166,7 @@ const decode = (row: ToolCallUpdate): ToolCallFacts => ({
   permissionOutcome: extensionOf(row)?.permissionOutcome,
   startedAt: extensionOf(row)?.startedAt,
   agentTitle: agentTitleOf(row),
+  ranByPerson: extensionOf(row)?.ranByPerson === true,
 });
 
 /*

@@ -14,7 +14,7 @@ import { LocalNetworkAccess } from '../src/network-access';
 import { PairingRegistrations } from '../src/pairing/registrations';
 import { PairingTickets } from '../src/pairing/tickets';
 import { Plugins } from '../src/plugins';
-import { createRuns, launchTerminal } from '../src/runs';
+import { CommandRowPort, createRuns, launchTerminal } from '../src/runs';
 import { createSimulators } from '../src/simulators';
 import { coreOnlyHooks } from './core-hooks';
 import { startEngineTestHost } from './engine';
@@ -125,17 +125,21 @@ const feedModuleRouterInput = (
 // The Feed module runs no Simulator, but every router shares one dependency bag.
 const feedModuleRuns = (
   host: Awaited<ReturnType<typeof startEngineTestHost>>,
-): Pick<AppRouterInput, 'runs' | 'simulators'> => {
+): Pick<AppRouterInput, 'runs' | 'commandRows' | 'simulators'> => {
+  const commandRows = new CommandRowPort();
+
   const runs = createRuns({
     database: host.database,
     writer: host.databaseWriter,
     home: host.home,
     spawn: launchTerminal,
     now: Date.now,
+    writeCommandRow: commandRows.write,
   });
 
   return {
     runs,
+    commandRows,
     simulators: createSimulators(runs, host.home, { pool: undefined }),
   };
 };

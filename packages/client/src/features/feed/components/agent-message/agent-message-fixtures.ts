@@ -149,3 +149,37 @@ export const tableAnswer = {
     content: [{ type: 'text', text: tableText }],
   },
 } satisfies AgentMessageProps;
+
+const shellBlock = (language: string, command: string): string =>
+  `Run this to see where you are.\n\n\`\`\`${language}\n${command}\n\`\`\``;
+
+function fenceMessage(text: string): AgentMessageProps {
+  return { row: { ...answeredMessage.row, content: [{ type: 'text', text }] } };
+}
+
+// A command an Agent suggested, which the person may run with Play.
+export const shellAnswer = fenceMessage(shellBlock('sh', 'git status'));
+
+// Every line of a block runs, in order, as it would had the person typed it.
+export const shellBlockAnswer = fenceMessage(
+  shellBlock('bash', 'cd apps/server\npnpm test'),
+);
+
+// A fence of another language is code, with nothing to run.
+export const codeAnswer = fenceMessage(
+  shellBlock('ts', 'export const port = 3000;'),
+);
+
+// The Agent is still writing the command, so there is only half a command line to run.
+export const streamingCommandAnswer = {
+  row: {
+    ...streamingMessage.row,
+    content: [
+      {
+        type: 'text',
+        text: 'Run this to see where you are.\n\n```sh\ngit stat',
+      },
+    ],
+  },
+  streaming: true,
+} satisfies AgentMessageProps;

@@ -27,8 +27,9 @@ import { RunView, statusOf } from './run-view';
 import type { RunCheckout, RunRequest, RunsInput } from './runs-input';
 import { ShellTerminals } from './shell-terminals';
 import { TerminalLifecycle } from './terminal-lifecycle';
+import { terminalParts } from './terminal-parts';
 import { TerminalRecording } from './terminal-recording';
-import { TerminalSessions } from './terminal-sessions';
+import type { TerminalSessions } from './terminal-sessions';
 
 export type {
   RunCheckout,
@@ -71,7 +72,6 @@ export class Runs {
       record: (checkout, name): RunRecord | undefined =>
         this.record(checkout, name),
     });
-    this.sessions = new TerminalSessions(input.database);
     this.settings = new RunSettingsStore(input.database, input.writer);
     this.groups = new RunGroups({
       start: this.startConfiguration.bind(this),
@@ -93,11 +93,9 @@ export class Runs {
       new RunTerminals(this.view),
       this.shells,
     );
-    this.terminalLifecycle = new TerminalLifecycle(
-      this.lifecycle,
-      this.shells,
-      this.sessions,
-    );
+    const terminals = terminalParts(this.shells, input);
+    this.sessions = terminals.sessions;
+    this.terminalLifecycle = new TerminalLifecycle(this.lifecycle, terminals);
   }
 
   public async start(
