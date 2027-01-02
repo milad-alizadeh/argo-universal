@@ -30,6 +30,8 @@ function hear(
 
   switch (heard.type) {
     case 'work.requested':
+      if (heard.turnId !== undefined && heard.turnStartMissed)
+        relay.turnStartMissed(heard.turnId);
       void relay.request(heard.requestId, heard.text, heard.turnId);
       break;
     case 'person.transcript':

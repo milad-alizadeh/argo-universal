@@ -190,6 +190,11 @@ export class AgentRelay {
     this.turns.heard(words);
   }
 
+  // The turn may have begun before the voice asked, so its words answer no request.
+  public turnStartMissed(turnId: string): void {
+    this.turns.startMissed(turnId);
+  }
+
   // GPT-Live sometimes transcribes a reply, then only acknowledges it locally.
   public async personTurnCompleted({
     id,

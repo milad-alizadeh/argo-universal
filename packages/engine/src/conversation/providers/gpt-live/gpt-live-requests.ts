@@ -131,12 +131,15 @@ export class CallGone extends Error {
   }
 }
 
+// The link could not be joined; the message is for the log, not for the person.
+export class LinkFailed extends Error {}
+
 const notFound = 404;
 
 const tokenRefusalOf = (status: number): Error =>
   rejectedStatuses.has(status)
     ? new TokenRejected()
-    : new Error('GPT-Live refused the control link.');
+    : new LinkFailed('GPT-Live refused the control link.');
 
 const refusalOf = (status: number | undefined): Error =>
   status === notFound ? new CallGone() : tokenRefusalOf(status ?? 0);
@@ -144,7 +147,10 @@ const refusalOf = (status: number | undefined): Error =>
 // How long joining the link may take before it counts as refused, so a join in flight never holds a lost call open.
 const joinTimeoutMs = 10_000;
 
-// Joins the call's control link with the same token.
+/*
+ * Joins the call's control link with the same token. The link comes paused, since the service may speak in the moment it
+ * opens: whoever takes it listens first, then resumes it.
+ */
 export function joinLink(url: string, token: string): Promise<WebSocket> {
   const link = new WebSocket(url, {
     headers: { Authorization: bearer(token), 'openai-alpha': alpha },
@@ -152,10 +158,13 @@ export function joinLink(url: string, token: string): Promise<WebSocket> {
   });
 
   return new Promise((resolve, reject) => {
-    link.once('open', () => resolve(link));
+    link.once('open', () => {
+      link.pause();
+      resolve(link);
+    });
     link.once('unexpected-response', (_request, response) =>
       reject(refusalOf(response.statusCode)),
     );
-    link.once('error', reject);
+    link.once('error', ({ message }) => reject(new LinkFailed(message)));
   });
 }

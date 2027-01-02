@@ -1,5 +1,4 @@
 import type { ConversationAvailability, VoiceLanguage } from '@repo/contracts';
-import type { WebSocket } from 'ws';
 import type {
   AccountVoices,
   ConversationProvider,
@@ -103,20 +102,14 @@ export class GptLiveProvider implements ConversationProvider {
 
     const url = `${linkUrl}/${created.callId}`;
 
-    // A refusal at the link joins the same call again; it never creates a second one.
-    const link = await token.asking((fresh) => joinLink(url, fresh));
-
-    return this.callOf({ answer: created.answer, url, link }, token.current);
-  }
-
-  private callOf(
-    { answer, url, link }: { answer: string; url: string; link: WebSocket },
-    token: string,
-  ): GptLiveCall {
+    /*
+     * The answer goes back while the link joins, as Codex does (codex-rs realtime_conversation/sideband.rs), so the App
+     * connects its audio meanwhile. A refusal at the link joins the same call again; it never creates a second one.
+     */
     return new GptLiveCall({
-      answer,
-      link,
-      rejoin: () => joinLink(url, token),
+      answer: created.answer,
+      link: token.asking((fresh) => joinLink(url, fresh)),
+      rejoin: () => joinLink(url, token.current),
       lostLinkMs: this.settings.lostLinkMs,
       pingMs: this.settings.pingMs,
       missedPong: this.settings.missedPong,

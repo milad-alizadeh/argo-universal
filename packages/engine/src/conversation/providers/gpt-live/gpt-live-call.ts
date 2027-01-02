@@ -14,7 +14,8 @@ import { longestWhy } from './service-close';
 
 export type GptLiveCallOptions = ControlLinkOptions & {
   answer: string;
-  link: WebSocket;
+  // The control link, which may still be joining.
+  link: Promise<WebSocket>;
 };
 
 type LinkContent = [{ type: 'input_text'; text: string }];
@@ -63,6 +64,17 @@ const onTime = (event: ConversationProviderEvent): ConversationProviderEvent =>
     ? { ...event, why: longestWhy }
     : event;
 
+// What only a running call reports: somebody speaking, or what was said or asked for.
+const runningReports = new Set<ConversationProviderEvent['type']>([
+  'person.speaking',
+  'person.transcript',
+  'person.turn.completed',
+  'speaking',
+  'voice.transcript',
+  'voice.turn.completed',
+  'work.requested',
+]);
+
 /*
  * One GPT-Live call after the service answered, over the control link it keeps for its whole life.
  * The link also carries raw audio, which is dropped unread; audio travels between the App and the service, never through here.
@@ -74,9 +86,10 @@ export class GptLiveCall
 {
   public readonly answer: string;
   private readonly reader = new LinkReader();
-  private readonly trail = new LinkTrail();
+  private readonly trail = new LinkTrail(Date.now());
   private readonly link: ControlLink;
   private ended = false;
+  private reportedConnected = false;
   private lastNote: string | undefined;
 
   public constructor(options: GptLiveCallOptions) {
@@ -86,6 +99,7 @@ export class GptLiveCall
       options.link,
       {
         frame: (frame): void => this.onFrame(frame),
+        audio: (): void => this.noticeRunning(),
         event: (event): void => this.emit(event),
         note: (note, closure): void => this.note(note, closure),
         ended: (): boolean => this.ended,
@@ -141,6 +155,8 @@ export class GptLiveCall
     if (event.type === 'closed')
       for (const transcript of this.reader.closing()) this.deliver(transcript);
 
+    if (event.type === 'status' && event.status === 'connected')
+      this.reportedConnected = true;
     this.deliver(event);
 
     if (event.type === 'closed') this.finish();
@@ -166,7 +182,21 @@ export class GptLiveCall
     for (const { note, closure } of this.trail.read(frame))
       this.note(note, closure);
 
-    for (const event of this.reader.read(frame)) this.emit(this.timed(event));
+    const events = this.reader.read(frame);
+
+    if (events.some(({ type }) => runningReports.has(type)))
+      this.noticeRunning();
+
+    for (const event of events) this.emit(this.timed(event));
+  }
+
+  /*
+   * `session.started` may come before the link has joined, as the App connects meanwhile. Audio or a turn on the link
+   * shows the session runs, so the call is connected then too.
+   */
+  private noticeRunning(): void {
+    if (!this.reportedConnected)
+      this.emit({ type: 'status', status: 'connected' });
   }
 
   private timed(event: ConversationProviderEvent): ConversationProviderEvent {

@@ -48,6 +48,24 @@ describe('a spoken answer that applies nothing', () => {
     expect(await waitingRequest(work)).toMatchObject({ title: runDeploy });
   });
 
+  it("stays open when the named turn's start was missed, though its words come after the announcement", async () => {
+    const work = await askedToDeploy();
+
+    work.provider.call.emit({
+      type: 'work.requested',
+      requestId: 'r2',
+      text: 'Allow it',
+      turnId: 'turn-missed',
+      turnStartMissed: true,
+    });
+    work.provider.call.personSays('Allow it', 'turn-missed');
+
+    await expect
+      .poll(replyTo(work, 'r2'), { timeout: 3000 })
+      .toBe(relayWords.answerNotHeard(runDeploy));
+    expect(await waitingRequest(work)).toMatchObject({ title: runDeploy });
+  });
+
   it("stays open when the named turn's final words never arrive", async () => {
     const work = await askedToDeploy();
 

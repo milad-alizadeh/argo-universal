@@ -22,6 +22,7 @@ function settle(
 export class PersonTurns {
   private readonly seen = new Set<string>();
   private readonly sinceAnnouncement = new Set<string>();
+  private readonly startsMissed = new Set<string>();
   private readonly finals = new Map<string, string>();
   private readonly waiters = new Map<string, Waiter[]>();
   private readonly completed = new Map<string, string>();
@@ -30,6 +31,11 @@ export class PersonTurns {
   // A Permission request was announced: every turn heard so far came before it.
   public announced(): void {
     this.sinceAnnouncement.clear();
+  }
+
+  // The turn began unheard, so nothing shows it came after the latest announcement.
+  public startMissed(id: string): void {
+    this.startsMissed.add(id);
   }
 
   public heard({ id, text, final }: PersonWords): void {
@@ -52,9 +58,9 @@ export class PersonTurns {
     return text ?? this.finals.get(id) ?? null;
   }
 
-  // The final words of the person's turn `id` said since the latest announcement; null when it came before, or its final words do not arrive within `waitMs`.
+  // The final words of the person's turn `id` said since the latest announcement; null when it came before or may have, or its final words do not arrive within `waitMs`.
   public async finalSince(id: string, waitMs: number): Promise<string | null> {
-    if (this.cameBefore(id)) return null;
+    if (this.startsMissed.has(id) || this.cameBefore(id)) return null;
     const text = await this.finalOf(id, waitMs);
 
     return this.sinceAnnouncement.has(id) ? text : null;

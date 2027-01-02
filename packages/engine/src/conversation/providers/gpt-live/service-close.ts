@@ -21,6 +21,10 @@ export const goneWhy =
 export const lostWhy =
   'The connection to GPT-Live was lost and could not be restored.';
 
+// The control link never joined, so the Engine could not run the call.
+export const unjoinedWhy =
+  'Argo could not connect to GPT-Live to run the call.';
+
 const silentWhy = 'GPT-Live ended the call without saying why.';
 
 // A reason that names a limit or a quota is the person's allowance running out.

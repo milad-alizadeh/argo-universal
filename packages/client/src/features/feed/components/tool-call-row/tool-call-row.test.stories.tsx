@@ -233,7 +233,10 @@ export const LongValueShowsWhole: Story = {
     await settleLayout('phone');
     const { sessionId } = leasedArgoOperation.row.rawInput.params;
 
-    await expect(canvas.getByText(`${sessionId.slice(0, 8)}…`)).toBeVisible();
+    // The value folds once its row has measured its width, which can come after the layout settles.
+    await expect(
+      await canvas.findByText(`${sessionId.slice(0, 8)}…`),
+    ).toBeVisible();
     await userEvent.click(
       canvas.getByRole('button', { name: 'Show all Session' }),
     );

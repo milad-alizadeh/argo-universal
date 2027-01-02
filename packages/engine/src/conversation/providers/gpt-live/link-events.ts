@@ -64,29 +64,46 @@ const personDone =
       : transcript;
   };
 
+type WorkRequested = Extract<
+  ConversationProviderEvent,
+  { type: 'work.requested' }
+>;
+
 type DelegationItem = {
   id: string;
   content: { type: string; text: string }[];
   user_bidi_turn_id?: string;
 };
 
-// The person's turn the voice heard the work in; a hand-over is their words as heard (voice-mode.md §14).
-const turnOf = ({
-  user_bidi_turn_id: turnId,
-}: DelegationItem): { turnId?: string } =>
-  turnId === undefined ? {} : { turnId };
+/*
+ * The person's turn the voice heard the work in; a hand-over is their words as heard (voice-mode.md §14). A turn that
+ * began while no link was there to hear it says so: it may be older than a Permission request, so it must not answer one.
+ */
+const turnOf = (
+  { user_bidi_turn_id: turnId }: DelegationItem,
+  turns: SpokenTurns,
+): Pick<WorkRequested, 'turnId' | 'turnStartMissed'> => {
+  if (turnId === undefined) return {};
+
+  return turns.heardOpening(turnId)
+    ? { turnId }
+    : { turnId, turnStartMissed: true };
+};
 
 // Work the voice hands to the client, answered under the delegation item's id as Codex does.
-const requested = ({ item }: { item: DelegationItem }): Step =>
-  report({
-    type: 'work.requested',
-    requestId: item.id,
-    text: item.content
-      .filter((part) => part.type === 'input_text')
-      .map((part) => part.text)
-      .join(''),
-    ...turnOf(item),
-  });
+const requested =
+  ({ item }: { item: DelegationItem }): Step =>
+  (turns) => [
+    {
+      type: 'work.requested',
+      requestId: item.id,
+      text: item.content
+        .filter((part) => part.type === 'input_text')
+        .map((part) => part.text)
+        .join(''),
+      ...turnOf(item, turns),
+    },
+  ];
 
 const timestamp = z.number().nonnegative().optional();
 
@@ -176,9 +193,3 @@ export class LinkReader {
     return this.turns.closing();
   }
 }
-
-// Only a text frame is an event; audio frames are dropped unread.
-export const textOfFrame = (
-  data: Buffer | ArrayBuffer | Buffer[],
-  isBinary: boolean,
-): string => (Buffer.isBuffer(data) && !isBinary ? data.toString('utf8') : '');
