@@ -1,3 +1,5 @@
+export type { SessionAccount } from './account/launch-account-home';
+
 export * from './acp';
 
 export type { UsageLimitsStorage } from './usage-limits';
@@ -42,7 +44,6 @@ export {
   requireInstalledAgent,
   type InstalledAgent,
   type InstalledAgents,
-  type SessionAccount,
 } from './servers/installed-agents';
 
 export {

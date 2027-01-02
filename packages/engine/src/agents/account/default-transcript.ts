@@ -11,7 +11,12 @@ import {
   defaultAccountHome,
 } from './account-home';
 import { accountStore } from './account-stores';
-import { copyTree, entryOf, firstLine, foldersIn } from './transcript-copy';
+import {
+  copyTree,
+  entryOf,
+  firstLine,
+  projectOfTranscript,
+} from './transcript-copy';
 
 /*
  * The Agent's own default directory has no link to its account's store: its transcript folder is the
@@ -19,43 +24,10 @@ import { copyTree, entryOf, firstLine, foldersIn } from './transcript-copy';
  * its transcript is copied to the store before a newer sign-in to the same account opens it.
  */
 
-type DefaultTranscript = { name: string; project: string; file: string };
-
-const findIn = async (
-  projects: string,
-  transcript: string,
-): Promise<DefaultTranscript | undefined> => {
-  for (const name of await foldersIn(projects)) {
-    const project = join(projects, name);
-    const file = join(project, `${transcript}.jsonl`);
-
-    if (await entryOf(file)) return { name, project, file };
-  }
-
-  return undefined;
-};
-
-// Copies the transcript and the folder beside it, unless the store already has one as new.
-const copyToStore = async (
-  { name, project, file }: DefaultTranscript,
-  projects: string,
-  transcript: string,
-): Promise<void> => {
-  const stored = join(projects, name);
-  const storedFile = join(stored, `${transcript}.jsonl`);
-
-  const [source, present] = await Promise.all([
-    entryOf(file),
-    entryOf(storedFile),
-  ]);
-
-  if (source && present && present.mtimeMs >= source.mtimeMs) return;
-
-  // The transcript goes last: once it is there, a later open copies nothing more.
-  const beside = join(project, transcript);
-
-  if (await entryOf(beside)) await copyTree(beside, join(stored, transcript));
-  await copyTree(file, storedFile);
+// The transcript goes last: until the store holds it, the Session is still found in the default directory.
+const copyWithFolder = async (from: string, to: string): Promise<void> => {
+  if (await entryOf(from)) await copyTree(from, to);
+  await copyTree(`${from}.jsonl`, `${to}.jsonl`);
 };
 
 // Whether the transcript is the account's; one that names no owner is the default directory's account's.
@@ -71,12 +43,29 @@ const isOwnedBy = async (
   return owner === accountId;
 };
 
+// The account new Sessions use, when it is not the default directory's and the transcript is its own.
+const currentOwner = async (
+  home: string,
+  agent: string,
+  file: string,
+): Promise<string | undefined> => {
+  const current = currentAccountHome(home, agent);
+
+  if (current === defaultAccountHome) return undefined;
+  const accountId = await accountIdOf(agent, accountDirectoryOf(current));
+
+  return accountId && (await isOwnedBy(agent, file, accountId))
+    ? accountId
+    : undefined;
+};
+
 /*
- * The account directory to open a transcript of the default directory on: the current one, with the
- * transcript copied to its store, when both are the same account; else the default directory itself.
- * None when the default directory does not hold it, or the Agent's transcripts name no account.
+ * Readies a transcript of the default directory to open, and answers the account directory to open it on:
+ * the current one, with the transcript copied to its store, when the transcript is that account's; else the
+ * default directory itself. None when the default directory does not hold it, or the Agent's transcripts
+ * name no account.
  */
-export async function accountHomeOfDefaultTranscript(
+export async function bringDefaultTranscript(
   home: string,
   agent: string,
   transcript: string,
@@ -85,25 +74,25 @@ export async function accountHomeOfDefaultTranscript(
 
   if (!folders || !transcriptOwnerOf(agent)) return undefined;
 
-  const found = await findIn(
-    join(homedir(), folders.defaultDirectory, folders.folder),
-    transcript,
+  const projects = join(homedir(), folders.defaultDirectory, folders.folder);
+  const project = await projectOfTranscript(projects, transcript);
+
+  if (!project) return undefined;
+
+  const from = join(projects, project, transcript);
+  const accountId = await currentOwner(home, agent, `${from}.jsonl`);
+
+  if (!accountId) return defaultAccountHome;
+
+  await copyWithFolder(
+    from,
+    join(
+      accountStore(home, agent, accountId),
+      folders.folder,
+      project,
+      transcript,
+    ),
   );
 
-  if (!found) return undefined;
-
-  const current = currentAccountHome(home, agent);
-  const accountId = await accountIdOf(agent, accountDirectoryOf(current));
-
-  if (
-    current === defaultAccountHome ||
-    !accountId ||
-    !(await isOwnedBy(agent, found.file, accountId))
-  )
-    return defaultAccountHome;
-
-  const store = join(accountStore(home, agent, accountId), folders.folder);
-  await copyToStore(found, store, transcript);
-
-  return current;
+  return currentAccountHome(home, agent);
 }

@@ -42,6 +42,18 @@ export const foldersIn = async (folder: string): Promise<string[]> =>
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
+// The project folder in `projects` that holds a transcript, by name.
+export const projectOfTranscript = async (
+  projects: string,
+  transcript: string,
+): Promise<string | undefined> => {
+  for (const project of await foldersIn(projects))
+    if (await entryOf(join(projects, project, `${transcript}.jsonl`)))
+      return project;
+
+  return undefined;
+};
+
 export type Transcripts = {
   folder: string;
   owner: (firstLine: string) => string | undefined;
@@ -59,13 +71,16 @@ export const firstLine = async (file: string): Promise<string> => {
   }
 };
 
-// Copies one file into the store, keeping its times; one already there with the same size and time is kept.
+// Copied times keep whole milliseconds only, so times are compared at that precision.
+const isAsNew = (present: Entry, source: Entry): boolean =>
+  Math.round(Number(present.mtimeMs)) >= Math.round(Number(source.mtimeMs));
+
+// Copies one file into the store, keeping its times; one already there that is as new is kept.
 const copyKept = async (from: string, to: string): Promise<void> => {
   const source = await stat(from);
   const present = await entryOf(to);
 
-  if (present?.size === source.size && present.mtimeMs === source.mtimeMs)
-    return;
+  if (present && isAsNew(present, source)) return;
 
   const draft = `${to}.copy-${randomUUID()}`;
   await mkdir(dirname(to), { recursive: true, mode: 0o700 });

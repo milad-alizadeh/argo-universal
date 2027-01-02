@@ -24,6 +24,7 @@ import {
   copyTree,
   entryOf,
   foldersIn,
+  projectOfTranscript,
   type Transcripts,
 } from './transcript-copy';
 
@@ -294,13 +295,8 @@ const transcriptAccount = async (
   const stores = join(homesRoot(home, agent), storesFolder);
 
   for (const accountId of await foldersIn(stores))
-    for (const project of await foldersIn(join(stores, accountId, folder)))
-      if (
-        await entryOf(
-          join(stores, accountId, folder, project, `${transcript}.jsonl`),
-        )
-      )
-        return accountId;
+    if (await projectOfTranscript(join(stores, accountId, folder), transcript))
+      return accountId;
 
   return undefined;
 };
