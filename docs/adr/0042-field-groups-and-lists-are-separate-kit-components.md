@@ -16,6 +16,8 @@ Expo UI's universal `List` doesn't replace LegendList for data: on web it is a p
 
 **Owner amendment, 2026-11-02:** Agent and Background Task grouped data rows may use `FieldGroup.Link` with a secondary line and a reusable badged leading symbol. This keeps their status and supporting information in native grouped lists on iOS and Android; web uses the grouped List fallback. Settings rows keep the one-line default below.
 
+**Owner amendment, 2027-01-01:** a `Toggle` may take a leading icon, so the Composer's Configure rows for Effort and Speed or Fast mode carry icons as Model does. This replaces "take no leading icon" below for `Toggle`; `Slider` still takes none. Expo's universal `Switch` takes its label as text only, so on iOS a `Toggle` with an icon draws the SwiftUI `Toggle` that `Switch` wraps, with the row's `Label` as its label. A `Toggle` without an icon keeps the universal `Switch`.
+
 **Owner amendment, 2026-11-20:** a Plugin composes a row of its own with `FieldGroup.Row`, because fixed rows could not draw a row such as a light's: a colour dot, a name over a supporting line, a switch at the end and a slider under them, with no divider between.
 - Its children come from an allowlist: `Stack`, `Text`, `Swatch`, `Switch` and `Slider`, nested through `Stack`. Anything else is dropped, as an unknown leaf is.
 - The App still draws the row's surface, insets and separators, so a composed row sits in a Section like any other. A composed row may run over several lines.

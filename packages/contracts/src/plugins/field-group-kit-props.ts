@@ -30,7 +30,7 @@ const fieldGroupSectionProps = z.object({
   footer: z.string().optional().describe('Supporting text below the section.'),
 });
 
-const fieldGroupToggleProps = fieldGroupFieldProps.extend({
+const fieldGroupToggleProps = fieldGroupRowProps.extend({
   value: z.boolean().describe('Whether the field is on.'),
   onValueChange: handler('onValueChange'),
 });

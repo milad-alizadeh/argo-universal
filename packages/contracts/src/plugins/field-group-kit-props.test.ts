@@ -37,6 +37,7 @@ describe('a FieldGroup props table', () => {
       ['id', false],
       ['title', true],
       ['disabled', false],
+      ['leading', false],
       ['value', true],
       ['onValueChange', true],
     ]);

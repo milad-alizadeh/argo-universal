@@ -65,6 +65,8 @@ export const iconSymbols = {
   diagram: { sf: 'flowchart', material: 'schema' },
   domains: { sf: 'circles.hexagongrid', material: 'workspaces' },
   edit: { sf: 'pencil', material: 'edit' },
+  // How hard a model thinks: rising bars, apart from the Usage gauge.
+  effort: { sf: 'cellularbars', material: 'signal_cellular_alt' },
   engine: { sf: 'gearshape.2', material: 'manufacturing' },
   expand: {
     sf: 'arrow.up.left.and.arrow.down.right',

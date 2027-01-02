@@ -139,3 +139,8 @@ function checkoutBasename(path?: string): string | undefined {
 export function isFastMode(option: SessionConfigOption): boolean {
   return option.configId === 'fast' || option.configId === 'fast-mode';
 }
+
+// The icon of an Agent's own option that Argo recognises: its speed, whether it comes as a switch or as choices.
+export const optionIcon = (
+  option: SessionConfigOption,
+): 'fast-mode' | undefined => (isFastMode(option) ? 'fast-mode' : undefined);
