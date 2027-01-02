@@ -50,6 +50,7 @@ export class FakeGptLiveEndpoint {
   public readonly account: FakeChatGptAccount;
   private readonly firstJoin = Promise.withResolvers<void>();
   private held: Promise<void> | undefined;
+  private readonly joiningSockets = new Set<Duplex>();
   private readonly http: Server;
   private readonly sockets = new WebSocketServer({
     noServer: true,
@@ -110,6 +111,11 @@ export class FakeGptLiveEndpoint {
     this.link().terminate();
   }
 
+  // Cuts every connection, a control link still waiting to join among them, as a network that fails.
+  public cutJoining(): void {
+    for (const socket of this.joiningSockets) socket.destroy();
+  }
+
   // Ends every link and both servers, and waits until they are gone.
   public async close(): Promise<void> {
     for (const link of this.links) link.terminate();
@@ -144,7 +150,11 @@ export class FakeGptLiveEndpoint {
     head: Buffer,
   ): Promise<void> {
     this.linkTokens.push(bearerOf(request));
+    this.joiningSockets.add(socket);
     await this.held;
+    this.joiningSockets.delete(socket);
+
+    if (socket.destroyed) return;
     const refusal = this.linkRefusal(request);
 
     if (refusal) return void socket.end(`HTTP/1.1 ${refusal}\r\n\r\n`);

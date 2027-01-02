@@ -1,9 +1,8 @@
 import { WebSocket } from 'ws';
 import type { ConversationProviderEvent, VoiceReplay } from '../../provider';
-import { CallGone } from './gpt-live-requests';
-import { textOfFrame } from './link-events';
+import { CallGone, LinkFailed } from './gpt-live-requests';
 import { keepAlive } from './link-keepalive';
-import { goneWhy, lostWhy } from './service-close';
+import { goneWhy, lostWhy, unjoinedWhy } from './service-close';
 
 // Opens the call's control link again; rejects when the service will not have it.
 type RejoinLink = () => Promise<WebSocket>;
@@ -17,9 +16,11 @@ export type ControlLinkOptions = {
   missedPong?: () => void;
 };
 
-// What the link tells the call it belongs to: each frame, what it does to the call, and notes for the log.
+// What the link tells the call it belongs to: each text frame, that audio came, what it does to the call, and notes for the log.
 export interface LinkHost {
   frame: (frame: string) => void;
+  // An audio frame, dropped unread.
+  audio: () => void;
   event: (event: ConversationProviderEvent) => void;
   note: (note: string, closure?: true) => void;
   ended: () => boolean;
@@ -35,6 +36,13 @@ const closeNote = (code: number, reason: Buffer): string => {
 
 const messageOf = (error: Error | string): string =>
   typeof error === 'string' ? error : error.message;
+
+// Why the first link never joined, for the person; a cause already in plain words, such as being signed out, stands.
+function firstJoinWhy(error: Error | string): string {
+  if (error instanceof CallGone) return goneWhy;
+
+  return error instanceof LinkFailed ? unjoinedWhy : messageOf(error);
+}
 
 /*
  * The call's control link, kept for its whole life. The call is answered while its first link still joins: what is said
@@ -61,13 +69,17 @@ export class ControlLink {
   ) {
     void first.then(
       (link) => this.joined(link),
-      (error: Error | string) =>
-        this.host.event({
-          type: 'closed',
-          reason: 'error',
-          why: messageOf(error),
-        }),
+      (error: Error | string) => this.neverJoined(error),
     );
+  }
+
+  private neverJoined(error: Error | string): void {
+    this.host.note(`first join refused: ${messageOf(error)}`);
+    this.host.event({
+      type: 'closed',
+      reason: 'error',
+      why: firstJoinWhy(error),
+    });
   }
 
   // Words only a live link may carry still wait for the first one: no link was lost, so they are not late.
@@ -100,7 +112,10 @@ export class ControlLink {
   private attach(link: WebSocket): void {
     this.link = link;
     link.on('message', (data, isBinary) => {
-      if (this.holds(link)) this.host.frame(textOfFrame(data, isBinary));
+      if (!this.holds(link)) return;
+
+      if (isBinary) this.host.audio();
+      else if (Buffer.isBuffer(data)) this.host.frame(data.toString('utf8'));
     });
     link.on('close', (code, reason) =>
       this.onClose(link, closeNote(code, reason)),

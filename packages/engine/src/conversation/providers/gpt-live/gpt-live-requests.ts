@@ -131,12 +131,15 @@ export class CallGone extends Error {
   }
 }
 
+// The link could not be joined; the message is for the log, not for the person.
+export class LinkFailed extends Error {}
+
 const notFound = 404;
 
 const tokenRefusalOf = (status: number): Error =>
   rejectedStatuses.has(status)
     ? new TokenRejected()
-    : new Error('GPT-Live refused the control link.');
+    : new LinkFailed('GPT-Live refused the control link.');
 
 const refusalOf = (status: number | undefined): Error =>
   status === notFound ? new CallGone() : tokenRefusalOf(status ?? 0);
@@ -162,6 +165,6 @@ export function joinLink(url: string, token: string): Promise<WebSocket> {
     link.once('unexpected-response', (_request, response) =>
       reject(refusalOf(response.statusCode)),
     );
-    link.once('error', reject);
+    link.once('error', ({ message }) => reject(new LinkFailed(message)));
   });
 }

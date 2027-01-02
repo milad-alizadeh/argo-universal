@@ -11,7 +11,7 @@ type UsageLimit = { status: string | null };
 
 // What the trail remembers across frames.
 interface TrailState {
-  expiresAt: number | undefined;
+  expiresAt: number;
   limitStatus: string | null;
 }
 
@@ -77,32 +77,24 @@ const secondMs = 1000;
 // How long the service lets a call last (#2405 probe, 2026-11-19).
 const longestSeconds = 7200;
 
-// The most a call may have run before its link joined: two attempts of ten seconds, and a margin.
-const joiningSeconds = 30;
-
 export class LinkTrail {
-  private readonly state: TrailState = {
-    expiresAt: undefined,
-    limitStatus: null,
-  };
+  private readonly state: TrailState;
+
+  // Counted from `createdAt` until the service gives the expiry, which a link that joins late never hears.
+  public constructor(createdAt: number) {
+    this.state = {
+      expiresAt: createdAt / secondMs + longestSeconds,
+      limitStatus: null,
+    };
+  }
 
   // The notes one text frame adds; most frames add none.
   public read(frame: string): TrailNote[] {
     return readingOf(frame)?.(this.state) ?? [];
   }
 
-  // The call runs, and its start came before the link could hear the expiry it gave.
-  public startMissed(now: number): void {
-    this.state.expiresAt ??= now / secondMs + longestSeconds - joiningSeconds;
-  }
-
-  // Whether the call has reached the expiry its start gave it.
+  // Whether the call has reached its expiry.
   public expired(now: number): boolean {
-    const { expiresAt } = this.state;
-
-    return (
-      expiresAt !== undefined &&
-      now / secondMs >= expiresAt - onTimeSlackSeconds
-    );
+    return now / secondMs >= this.state.expiresAt - onTimeSlackSeconds;
   }
 }

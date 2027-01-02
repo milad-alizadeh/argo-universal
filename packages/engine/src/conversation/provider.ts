@@ -32,8 +32,14 @@ export type ConversationProviderEvent =
   // What the voice said; `final` is false while it is still speaking.
   | { type: 'voice.transcript'; id: string; text: string; final: boolean }
   | { type: 'voice.turn.completed'; id: string }
-  // The person asked for work; answer it with `reply` under this id. `turnId` is the person's turn it was heard in, when the provider names one: the id their transcript comes under.
-  | { type: 'work.requested'; requestId: string; text: string; turnId?: string }
+  // The person asked for work; answer it with `reply` under this id. `turnId` is the person's turn it was heard in, when the provider names one: the id their transcript comes under. `turnStartMissed` is a turn that began while the provider could not report it, so it may be older than what the voice asked last.
+  | {
+      type: 'work.requested';
+      requestId: string;
+      text: string;
+      turnId?: string;
+      turnStartMissed?: true;
+    }
   // The voice wants a still picture of the person's screen; answer it with `reply` under this id, and with `look` when the Engine takes one.
   | { type: 'frame.requested'; requestId: string }
   // The voice started or stopped speaking.
@@ -60,7 +66,7 @@ export type ConversationProviderEvent =
 // What the voice does with text it is given: say it aloud, or keep it as background it may use later.
 export type VoiceDelivery = 'speak' | 'background';
 
-// Time-sensitive instructions such as permission questions only go over a live link.
+// Time-sensitive instructions such as permission questions only go over a live link, or wait for a call's first one; a lost link drops them.
 export type VoiceReplay = 'rejoin' | 'live';
 
 // What the person chose for every call: what it is told and how it hands work over. The voice is the account's (ADR-0064).

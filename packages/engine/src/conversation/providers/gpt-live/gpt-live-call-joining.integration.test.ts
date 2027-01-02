@@ -3,6 +3,7 @@ import {
   delegationCreated,
   delegationItem,
   personSaid,
+  personTurnId,
   personTurnDone,
   sessionClosedFor,
   sessionStarted,
@@ -18,10 +19,12 @@ import {
   type GptLiveFixture,
 } from '#mocks/gpt-live-setup';
 import type { GptLiveCall } from './gpt-live-call';
+import { goneWhy, unjoinedWhy } from './service-close';
 
 let fixture: GptLiveFixture | undefined;
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fixture?.close();
   fixture = undefined;
 });
@@ -99,7 +102,9 @@ describe('GPT-Live call whose control link has not joined yet', () => {
     await expect.poll(() => events).toEqual([connected]);
     call.end();
   });
+});
 
+describe('GPT-Live call whose start came before its control link', () => {
   it('is connected once the link carries the running call, when its start came before the link', async () => {
     const { endpoint, call, join } = await joining();
     const events = heard(call);
@@ -118,7 +123,23 @@ describe('GPT-Live call whose control link has not joined yet', () => {
     call.end();
   });
 
-  it('hands over work without naming a turn that began before the link, so it answers no Permission request', async () => {
+  it('is not connected by a frame that shows no running call, whatever its shape', async () => {
+    const { endpoint, call, join } = await joining();
+    const events = heard(call);
+
+    join();
+    await endpoint.joined;
+    endpoint.send('not JSON');
+    endpoint.send('{"type":"something.new"}');
+    endpoint.send('{ "session": {}, "type": "session.updated" }');
+    endpoint.send('{"message":"busy","type":"error"}');
+    endpoint.send(sessionClosedFor('client_request'));
+
+    await expect.poll(() => events.at(-1)).toMatchObject({ type: 'closed' });
+    expect(events.filter(({ type }) => type === 'status')).toEqual([]);
+  });
+
+  it('marks work from a turn that began before the link, so it answers no Permission request', async () => {
     const { endpoint, call, join } = await joining();
     const events = heard(call);
 
@@ -133,6 +154,8 @@ describe('GPT-Live call whose control link has not joined yet', () => {
         type: 'work.requested',
         requestId: delegationItem,
         text: personSaid,
+        turnId: personTurnId,
+        turnStartMissed: true,
       });
     call.end();
   });
@@ -157,9 +180,33 @@ describe('GPT-Live call whose control link has not joined yet', () => {
         type: 'closed',
         why: 'GPT-Live ended the call because it reached the longest a GPT-Live call may last.',
       });
-    now.mockRestore();
   });
 
+  it('says so too when the link dropped before it carried anything', async () => {
+    const { endpoint, call, join } = await joining();
+    const events = heard(call);
+    const now = vi.spyOn(Date, 'now');
+
+    join();
+    await endpoint.joined;
+    endpoint.dropLink();
+    await expect.poll(() => endpoint.links.length).toBe(2);
+    await expect.poll(() => events.at(-1)).toEqual(connected);
+    now.mockReturnValue(
+      performance.timeOrigin + performance.now() + twoHoursMs,
+    );
+    endpoint.send(sessionClosedFor('expired'));
+
+    await expect
+      .poll(() => events.at(-1))
+      .toMatchObject({
+        type: 'closed',
+        why: 'GPT-Live ended the call because it reached the longest a GPT-Live call may last.',
+      });
+  });
+});
+
+describe('GPT-Live call whose first control link is refused', () => {
   it('fails the call, saying why, when the service refuses the link', async () => {
     const { endpoint, call, join } = await joining();
     const events = heard(call);
@@ -171,10 +218,29 @@ describe('GPT-Live call whose control link has not joined yet', () => {
       .poll(() => events)
       .toEqual([
         {
-          type: 'closed',
-          reason: 'error',
-          why: 'GPT-Live no longer has the call (404)',
+          type: 'trail',
+          note: 'first join refused: GPT-Live no longer has the call (404)',
         },
+        { type: 'closed', reason: 'error', why: goneWhy },
+      ]);
+  });
+
+  it('keeps the technical reason for the log when the link cannot be joined', async () => {
+    const { endpoint, call, join } = await joining();
+    const events = heard(call);
+
+    await expect.poll(() => endpoint.linkTokens).toHaveLength(1);
+    endpoint.cutJoining();
+    join();
+
+    await expect
+      .poll(() => events)
+      .toEqual([
+        {
+          type: 'trail',
+          note: expect.stringMatching(/^first join refused: ./u),
+        },
+        { type: 'closed', reason: 'error', why: unjoinedWhy },
       ]);
   });
 

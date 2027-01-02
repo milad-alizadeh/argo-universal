@@ -98,6 +98,10 @@ describe('GPT-Live provider starting a call', () => {
       .poll(() => events)
       .toEqual([
         {
+          type: 'trail',
+          note: 'first join refused: GPT-Live rejected the ChatGPT token.',
+        },
+        {
           type: 'closed',
           reason: 'error',
           why: 'GPT-Live rejected the ChatGPT token.',
