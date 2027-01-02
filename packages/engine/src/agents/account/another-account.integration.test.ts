@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { RequestError } from '@agentclientprotocol/sdk/unstable';
-import { turn } from '@repo/db/schema';
+import { session, turn } from '@repo/db/schema';
 import {
   scriptedAccount,
   signedInAs,
@@ -18,6 +18,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
+import { installedAgentsOf, requireInstalled } from '#mocks/installed-agents';
 import { plain } from '#mocks/plain-feed';
 import { sessionProcessesOf } from '#mocks/scripted-agent';
 import { accountDirectoryVariable, vendorRegistryIds } from '../vendor';
@@ -100,6 +101,27 @@ const switchTo = async (host: AcpHost, account: Account): Promise<string> => {
 const transcriptsOf = (directory: string): Promise<string[]> =>
   readdir(join(directory, 'projects'), { recursive: true });
 
+// Ends the Session's process, then prompts it, so the next process loads its transcript.
+const reopen = async (host: AcpHost, sessionId: string): Promise<void> => {
+  const events = await plain(
+    host.caller.feed.subscribe({ sessionId, after: null }),
+  );
+
+  sessionProcessesOf(host.agent.processes).at(-1)?.exited.resolve();
+
+  for await (const event of events) if (event.type === 'closed') break;
+  await host.caller.session.prompt({
+    sessionId,
+    prompt: [{ type: 'text', text: 'Continue' }],
+  });
+  await waitForAcpSessionIdle(host, sessionId);
+};
+
+const reopenedDirectory = (host: AcpHost): string | undefined =>
+  sessionProcessesOf(host.agent.processes).at(-1)?.launch.env[
+    directoryVariable
+  ];
+
 it('reopens a Session on the account it started on after the Agent signs in to another', async () => {
   const host = await startAcpEngine(accountScenario, undefined, agent);
 
@@ -113,18 +135,7 @@ it('reopens a Session on the account it started on after the Agent signs in to a
 
   await switchTo(host, personal);
 
-  const events = await plain(
-    host.caller.feed.subscribe({ ...first, after: null }),
-  );
-
-  started?.exited.resolve();
-
-  for await (const event of events) if (event.type === 'closed') break;
-  await host.caller.session.prompt({
-    sessionId: first.sessionId,
-    prompt: [{ type: 'text', text: 'Stay on this account' }],
-  });
-  await waitForAcpSessionIdle(host, first.sessionId);
+  await reopen(host, first.sessionId);
 
   const reopened = sessionProcessesOf(host.agent.processes).at(-1);
 
@@ -234,27 +245,109 @@ it('reopens a Session on the newer sign-in when the Agent signs in to its accoun
   });
 
   await waitForAcpSessionIdle(host, first.sessionId);
-  const started = sessionProcessesOf(host.agent.processes).at(-1);
   const again = await switchTo(host, personal);
 
-  const events = await plain(
-    host.caller.feed.subscribe({ ...first, after: null }),
-  );
+  await reopen(host, first.sessionId);
 
-  started?.exited.resolve();
+  expect(reopenedDirectory(host)).toBe(again);
+});
 
-  for await (const event of events) if (event.type === 'closed') break;
-  await host.caller.session.prompt({
-    sessionId: first.sessionId,
-    prompt: [{ type: 'text', text: 'Same account' }],
+// A Session that ran on the Agent's own default directory, with the transcript and subagents Claude Code left there.
+const sessionOnDefault = async (
+  host: AcpHost,
+  owner: Account,
+): Promise<{ sessionId: string; transcript: string; files: string[] }> => {
+  await signedInTo(userHome, company);
+
+  const { sessionId } = await host.caller.session.new({
+    ...sessionInput,
+    prompt: [{ type: 'text', text: 'First' }],
   });
-  await waitForAcpSessionIdle(host, first.sessionId);
 
-  expect(
-    sessionProcessesOf(host.agent.processes).at(-1)?.launch.env[
-      directoryVariable
+  await waitForAcpSessionIdle(host, sessionId);
+
+  const transcript =
+    host.database
+      .select({ id: session.vendorSessionId })
+      .from(session)
+      .where(eq(session.id, sessionId))
+      .get()?.id ?? '';
+
+  const project = join(userHome, '.claude', 'projects', 'checkout');
+  await mkdir(join(project, transcript), { recursive: true });
+  await writeFile(
+    join(project, `${transcript}.jsonl`),
+    `${JSON.stringify({ type: 'session-owner', accountUuid: owner.id })}\n`,
+  );
+  await writeFile(join(project, transcript, 'subagent.jsonl'), '{}\n');
+  await writeFile(join(project, 'other.jsonl'), '{}\n');
+
+  return {
+    sessionId,
+    transcript,
+    files: [
+      'checkout',
+      join('checkout', transcript),
+      join('checkout', transcript, 'subagent.jsonl'),
+      join('checkout', `${transcript}.jsonl`),
     ],
-  ).toBe(again);
+  };
+};
+
+it.each([
+  { terminal: 'the same account', account: company },
+  { terminal: 'another account', account: personal },
+])(
+  "brings a default directory's transcript to a newer sign-in to its account, with the terminal on $terminal",
+  async ({ account }) => {
+    const host = await startAcpEngine(accountScenario, undefined, agent);
+    const { sessionId, files } = await sessionOnDefault(host, company);
+    await signedInTo(userHome, account);
+    const again = await switchTo(host, company);
+
+    await reopen(host, sessionId);
+
+    expect({
+      directory: reopenedDirectory(host),
+      transcripts: (await transcriptsOf(again)).toSorted(),
+    }).toEqual({ directory: again, transcripts: files.toSorted() });
+  },
+);
+
+it.each([
+  { signedIn: 'its account', account: company, moves: true },
+  { signedIn: 'another account', account: personal, moves: false },
+])(
+  'finds the default directory of a Session made before Sessions kept their account, after signing in to $signedIn',
+  async ({ account, moves }) => {
+    const host = await startAcpEngine(accountScenario, undefined, agent);
+    const { transcript } = await sessionOnDefault(host, company);
+    const directory = await switchTo(host, account);
+
+    const launch = await installedAgentsOf(host).launch(
+      requireInstalled(host, agent),
+      sessionInput.projectId,
+      { signal: new AbortController().signal, account: { transcript } },
+    );
+
+    expect(launch.accountHome).toBe(moves ? directory : 'default');
+  },
+);
+
+it("opens another account's transcript on the default directory without copying it", async () => {
+  const host = await startAcpEngine(accountScenario, undefined, agent);
+  const { sessionId } = await sessionOnDefault(host, personal);
+  const other = await switchTo(host, company);
+
+  await reopen(host, sessionId);
+  const directory = reopenedDirectory(host);
+  // A new Session links the account's store into its directory.
+  await host.caller.session.new(sessionInput);
+
+  expect({
+    directory,
+    transcripts: await transcriptsOf(other),
+  }).toEqual({ directory: undefined, transcripts: [] });
 });
 
 it('leaves a running Session on its directory when the next process uses another', async () => {

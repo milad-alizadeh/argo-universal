@@ -6,6 +6,7 @@ import {
   readdir,
   realpath,
   symlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -155,6 +156,23 @@ it('reuses the store of an account signed in to again', async () => {
       ? await readdir(join(other, 'projects'))
       : 'own folder',
   }).toEqual({ again: ['p.jsonl'], other: [] });
+});
+
+it("keeps a store's transcript that is newer than the one a directory brings", async () => {
+  const first = await signIn('first', personalAccount);
+  await linkAccountStore(home, agent, first);
+  await mkdir(projectOf(first), { recursive: true });
+  const again = await signIn('again', personalAccount);
+  await mkdir(projectOf(again), { recursive: true });
+  await writeFile(join(projectOf(again), 'p.jsonl'), 'older');
+  await utimes(join(projectOf(again), 'p.jsonl'), 1, 1);
+  await writeFile(join(projectOf(first), 'p.jsonl'), 'newer');
+
+  await linkAccountStore(home, agent, again);
+
+  expect(await readFile(join(projectOf(again), 'p.jsonl'), 'utf8')).toBe(
+    'newer',
+  );
 });
 
 // The stores hold `split.json` beside the account folders, named between the two accounts' ids.

@@ -23,7 +23,8 @@ import {
   copyProject,
   copyTree,
   entryOf,
-  orMissing,
+  foldersIn,
+  projectOfTranscript,
   type Transcripts,
 } from './transcript-copy';
 
@@ -41,8 +42,11 @@ const splitRecord = 'split.json';
 // The name a directory's own transcript folder keeps after the split copied it into the stores.
 const keptName = (folder: string): string => `${folder}.before-split`;
 
-const accountStore = (home: string, agent: string, accountId: string): string =>
-  join(homesRoot(home, agent), storesFolder, accountId);
+export const accountStore = (
+  home: string,
+  agent: string,
+  accountId: string,
+): string => join(homesRoot(home, agent), storesFolder, accountId);
 
 // Points `folder` at `target` in one step: a new link renamed over the old one, or over an empty folder.
 const pointAt = async (folder: string, target: string): Promise<void> => {
@@ -114,12 +118,6 @@ type Split = Transcripts & {
 
 const storeFolder = (split: Split, accountId: string): string =>
   join(accountStore(split.home, split.agent, accountId), split.folder);
-
-// The folders in `folder`, skipping the files beside them, such as the split record in the stores.
-const foldersIn = async (folder: string): Promise<string[]> =>
-  (await orMissing(readdir(folder, { withFileTypes: true }), []))
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
 
 const accountDirectories = async (
   home: string,
@@ -297,13 +295,8 @@ const transcriptAccount = async (
   const stores = join(homesRoot(home, agent), storesFolder);
 
   for (const accountId of await foldersIn(stores))
-    for (const project of await foldersIn(join(stores, accountId, folder)))
-      if (
-        await entryOf(
-          join(stores, accountId, folder, project, `${transcript}.jsonl`),
-        )
-      )
-        return accountId;
+    if (await projectOfTranscript(join(stores, accountId, folder), transcript))
+      return accountId;
 
   return undefined;
 };

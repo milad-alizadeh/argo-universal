@@ -17,10 +17,13 @@ import {
   onCurrentAccount,
 } from '../account/account-home';
 import {
-  accountHomeOfTranscript,
   linkAccountStore,
   splitSharedTranscripts,
 } from '../account/account-stores';
+import {
+  launchAccountHome,
+  type SessionAccount,
+} from '../account/launch-account-home';
 import type { AcpResources } from '../acp';
 import type { AgentLaunch, DeferredAgentLaunch } from '../agent-launch';
 import { definedEnvironment } from '../launch/agent-environment';
@@ -30,9 +33,6 @@ import type { CommandInput, RegistryCommand } from '../launch/types';
 import type { RegistryActor } from '../registry/registry-machine';
 import { accountNameOf, vendorAutoCompactEnvironment } from '../vendor';
 import { readAgentServer } from './agent-servers-sql';
-
-// The account directory a Session is pinned to, or the Agent's own default; else its transcript, to find one.
-export type SessionAccount = { home?: string; transcript?: string };
 
 // A Registry Agent the user installed on this Server: its agent_servers row.
 export type InstalledAgent = { id: string; env: AgentServerEnvironment };
@@ -177,29 +177,6 @@ type LaunchSubject = {
   account?: SessionAccount;
 };
 
-/*
- * The account directory a launch uses: the Session's own, else the one whose store holds its transcript,
- * else the one new Sessions use. A Session never moves to another account by itself (ADR-0080).
- */
-const launchAccountHome = async (
-  input: InstalledAgentsInput,
-  { agent, account }: LaunchSubject,
-): Promise<string> => {
-  const current = currentAccountHome(input.home, agent.id);
-
-  // Signed in to the same account again, the Session uses the newer sign-in: it is still its own account.
-  if (account?.home)
-    return (await onCurrentAccount(input.home, agent.id, account.home))
-      ? current
-      : account.home;
-
-  const found =
-    account?.transcript &&
-    (await accountHomeOfTranscript(input.home, agent.id, account.transcript));
-
-  return found || current;
-};
-
 const accountEnvironment = (
   input: InstalledAgentsInput,
   agent: string,
@@ -245,7 +222,13 @@ const launchInstalledAgent = async (
 
   // The split runs first, so a Session made before it finds its account's store.
   await input.split(agent.id);
-  const accountHome = await launchAccountHome(input, subject);
+
+  const accountHome = await launchAccountHome(
+    input.home,
+    agent.id,
+    subject.account,
+  );
+
   await readyAccountHome(input, agent.id, accountHome);
 
   return {
