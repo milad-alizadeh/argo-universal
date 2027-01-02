@@ -18,7 +18,7 @@ const isMissing = (error: Error): boolean =>
   'code' in error && error.code === 'ENOENT';
 
 // What `read` answers, or `fallback` when the path it reads does not exist.
-export const orMissing = async <Value>(
+const orMissing = async <Value>(
   read: Promise<Value>,
   fallback: Value,
 ): Promise<Value> => {
@@ -36,12 +36,18 @@ type Entry = Awaited<ReturnType<typeof lstat>>;
 export const entryOf = (path: string): Promise<Entry | null> =>
   orMissing<Entry | null>(lstat(path), null);
 
+// The folders in `folder`, skipping the files beside them, such as the split record in the stores.
+export const foldersIn = async (folder: string): Promise<string[]> =>
+  (await orMissing(readdir(folder, { withFileTypes: true }), []))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
 export type Transcripts = {
   folder: string;
   owner: (firstLine: string) => string | undefined;
 };
 
-const firstLine = async (file: string): Promise<string> => {
+export const firstLine = async (file: string): Promise<string> => {
   const lines = createInterface({ input: createReadStream(file, 'utf8') });
 
   try {

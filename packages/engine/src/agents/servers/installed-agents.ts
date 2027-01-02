@@ -21,6 +21,7 @@ import {
   linkAccountStore,
   splitSharedTranscripts,
 } from '../account/account-stores';
+import { accountHomeOfDefaultTranscript } from '../account/default-transcript';
 import type { AcpResources } from '../acp';
 import type { AgentLaunch, DeferredAgentLaunch } from '../agent-launch';
 import { definedEnvironment } from '../launch/agent-environment';
@@ -178,8 +179,8 @@ type LaunchSubject = {
 };
 
 /*
- * The account directory a launch uses: the Session's own, else the one whose store holds its transcript,
- * else the one new Sessions use. A Session never moves to another account by itself (ADR-0080).
+ * The account directory a launch uses: the Session's own, else the one that holds its transcript, else the
+ * one new Sessions use. A Session never moves to another account by itself (ADR-0080).
  */
 const launchAccountHome = async (
   input: InstalledAgentsInput,
@@ -187,18 +188,40 @@ const launchAccountHome = async (
 ): Promise<string> => {
   const current = currentAccountHome(input.home, agent.id);
 
-  // Signed in to the same account again, the Session uses the newer sign-in: it is still its own account.
-  if (account?.home)
-    return (await onCurrentAccount(input.home, agent.id, account.home))
-      ? current
-      : account.home;
+  const found = account?.home
+    ? await pinnedAccountHome(input, agent.id, {
+        ...account,
+        home: account.home,
+      })
+    : await transcriptAccountHome(input, agent.id, account?.transcript);
 
-  const found =
-    account?.transcript &&
-    (await accountHomeOfTranscript(input.home, agent.id, account.transcript));
-
-  return found || current;
+  return found ?? current;
 };
+
+// Signed in to the same account again, the Session uses the newer sign-in: it is still its own account.
+const pinnedAccountHome = async (
+  input: InstalledAgentsInput,
+  agent: string,
+  { home, transcript }: SessionAccount & { home: string },
+): Promise<string | undefined> => {
+  if (!(await onCurrentAccount(input.home, agent, home))) return home;
+
+  // Two directories of one account share its store, but the Agent's own default has no link to it.
+  return home === defaultAccountHome && transcript
+    ? accountHomeOfDefaultTranscript(input.home, agent, transcript)
+    : undefined;
+};
+
+// A Session made before Sessions kept their account is on the one whose store, or default directory, holds its transcript.
+const transcriptAccountHome = async (
+  input: InstalledAgentsInput,
+  agent: string,
+  transcript: string | undefined,
+): Promise<string | undefined> =>
+  transcript
+    ? ((await accountHomeOfTranscript(input.home, agent, transcript)) ??
+      (await accountHomeOfDefaultTranscript(input.home, agent, transcript)))
+    : undefined;
 
 const accountEnvironment = (
   input: InstalledAgentsInput,
