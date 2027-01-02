@@ -22,12 +22,14 @@ export function useMarkdownSelection({
 }: SelectionProps = {}): SelectionProps {
   const mode = useContext(MarkdownSelectable);
   const enabled = selectable ?? Boolean(mode);
+
   if (Platform.OS === 'ios' && enabled && mode === 'text') {
     return {
       selectable: enabled,
       style: style ? [style, rangeSelection] : rangeSelection,
     };
   }
+
   return { selectable: enabled, style };
 }
 
