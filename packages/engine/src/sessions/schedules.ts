@@ -13,6 +13,11 @@ import {
   type NewSchedule,
   type Schedule,
 } from './schedule-store';
+import {
+  badRequest,
+  defaultIntervalLifeMs,
+  intervalTiming,
+} from './schedule-timing';
 import { scheduleUpdates } from './schedule-updates';
 import { sendQueueCommand } from './sent-prompt/queue';
 import { requireWritableSession } from './session-command';
@@ -22,12 +27,6 @@ import type { SessionHandlerSources } from './session-sources';
 export type CreateSchedule = z.output<
   (typeof operations)['session.schedulePrompt']['params']
 >;
-
-const second = 1000;
-
-const oneDay = 86_400_000;
-
-const lastDate = 8_640_000_000_000_000;
 
 interface Delivery {
   prompt: Schedule['prompt'];
@@ -79,22 +78,17 @@ export class Schedules {
     requireWritableSession(this.sources.readSession(input.sessionId));
     const now = Date.now();
     const intervalSeconds = input.intervalSeconds ?? null;
-    const nextAt = input.onceAt ?? now + (intervalSeconds ?? 0) * second;
 
-    const endsAt =
-      intervalSeconds === null ? null : (input.endsAt ?? now + oneDay);
+    const timing =
+      input.intervalSeconds === undefined
+        ? { nextAt: input.onceAt ?? now, endsAt: null }
+        : intervalTiming(
+            now,
+            input.intervalSeconds,
+            input.endsAt ?? now + defaultIntervalLifeMs,
+          );
 
-    if (nextAt <= now || nextAt > lastDate)
-      throw new TRPCError({
-        code: 'BAD_REQUEST',
-        message: 'Choose a future delivery time',
-      });
-
-    if (endsAt !== null && endsAt <= nextAt)
-      throw new TRPCError({
-        code: 'BAD_REQUEST',
-        message: 'Choose an end time after the first occurrence',
-      });
+    if (timing.nextAt <= now) throw badRequest('Choose a future delivery time');
 
     return this.add({
       id: this.sources.createId(),
@@ -103,8 +97,7 @@ export class Schedules {
       cadence:
         intervalSeconds === null ? null : { type: 'interval', intervalSeconds },
       anchorAt: now,
-      nextAt,
-      endsAt,
+      ...timing,
       paused: false,
       task: null,
     });
@@ -119,6 +112,9 @@ export class Schedules {
     return saved;
   }
   public async manage(input: ManageSchedule): Promise<Record<string, never>> {
+    if (input.action === 'edit')
+      requireWritableSession(this.sources.readSession(input.sessionId));
+
     await this.store.change(input);
     this.timers.refresh(input.id);
 

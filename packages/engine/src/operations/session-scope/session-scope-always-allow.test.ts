@@ -23,6 +23,19 @@ const scheduleIn = (sessionId: string): ScopedOperation =>
 
 const scheduleForeign = scheduleIn('foreign');
 
+const manageTarget = { sessionId: 'foreign', id: 'check' };
+
+const pauseForeign = operation('session.manageSchedule', {
+  ...manageTarget,
+  action: 'pause',
+});
+
+const editForeign = operation('session.manageSchedule', {
+  ...manageTarget,
+  action: 'edit',
+  intervalSeconds: 900,
+});
+
 const granted: GrantKey = {
   projectId: 'p1',
   operationId: 'session.schedulePrompt',
@@ -128,6 +141,29 @@ it('still asks for the same Operation into another target Project', async () => 
   expect(
     (await asking({ scope, consent: 'once', call: scheduleIn('far') })).cards,
   ).toHaveLength(1);
+});
+
+it('covers every action of Manage Schedule, edit included, with its one grant', async () => {
+  const scope = newScope();
+
+  const card = expect.objectContaining({
+    title: 'Manage Schedule',
+    alwaysAllow: true,
+  });
+
+  for (const call of [pauseForeign, editForeign])
+    expect(await asking({ scope, consent: 'once', call })).toEqual({
+      cards: [card],
+      outcome: runs,
+    });
+
+  await asking({ scope, consent: 'always', call: pauseForeign });
+
+  for (const call of [pauseForeign, editForeign])
+    expect(await asking({ scope, consent: 'once', call })).toEqual({
+      cards: [],
+      outcome: runs,
+    });
 });
 
 it('does not let a Session whose chain starts in another Project use the grant', async () => {
