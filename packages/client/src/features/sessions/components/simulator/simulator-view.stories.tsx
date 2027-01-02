@@ -9,6 +9,7 @@ import {
   agentDriving,
   notStarted,
   oneApp,
+  onPeach,
   poolLeases,
   installedBuild,
   metroFailed,
@@ -51,6 +52,7 @@ const simulator = {
   onOpenTerminal: fn(),
   onReconnect: fn(),
   onRebuildNative: fn(),
+  onUseBackend: fn(),
   renderScreen: (): ReactElement => <AppScreen />,
 } satisfies SessionSimulator;
 
@@ -103,6 +105,8 @@ export const WideInspectorTablet: Story = {
   args: withStatus(tablet),
   render: WideFrame,
 };
+
+export const OnPeach: Story = { args: withStatus(onPeach) };
 
 export const Tablet: Story = { args: withStatus(tablet) };
 

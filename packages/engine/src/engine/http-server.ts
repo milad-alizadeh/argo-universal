@@ -28,7 +28,7 @@ import type {
   CheckoutRecovery,
   OpenSessionsActorRef,
 } from '../sessions';
-import type { SimulatorPorts, Simulators } from '../simulators';
+import type { SimulatorBackends, SimulatorPorts } from '../simulators';
 import type { WriterActorRef } from '../storage';
 import { announceServer } from './announce-server';
 import { createDoors, type Doors } from './doors';
@@ -101,7 +101,7 @@ export type HttpSetup = {
   runs: Runs;
   // Where the Feed row of a command a person pressed Play on is written, once Sessions can write it.
   commandRows: CommandRowPort;
-  simulators: Simulators;
+  simulators: SimulatorBackends;
   checkoutSweep: ArchivedCheckoutSweep;
 };
 

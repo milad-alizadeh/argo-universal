@@ -1,14 +1,27 @@
-import { expect, it } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it, onTestFinished } from 'vitest';
+import { FakePeach } from '#mocks/fake-peach';
 import { expoTarget } from '#mocks/fake-play';
 import { createFakeSimulators, expoApp, iphone } from '#mocks/fake-simulators';
-import { Simulators } from '../simulators';
+import { SimulatorBackends } from '../simulators';
 import { createSimulatorOperations } from './simulators';
 
 const checkout = { projectId: 'project', checkoutPath: '/checkout' };
 
 it('reports a failed Metro start to the Play caller and records the failure for the pane', async () => {
   const fake = createFakeSimulators([iphone], expoApp(true, [expoTarget]));
-  const simulators = new Simulators(fake.input);
+  const home = await mkdtemp(join(tmpdir(), 'argo-operations-'));
+
+  onTestFinished(() => rm(home, { recursive: true, force: true }));
+
+  const simulators = new SimulatorBackends({
+    home,
+    apple: fake.input,
+    peach: new FakePeach().cli,
+  });
+
   fake.play.metroResult = {
     ready: false,
     name: 'expo',

@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  type SimulatorBackendParams,
   SimulatorInputResult,
   type SimulatorSwipeParams,
   type SimulatorTouchParams,
@@ -9,6 +10,7 @@ import {
 import { expect, it, onTestFinished } from 'vitest';
 import { z } from 'zod';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
+import { FakePeach } from '#mocks/fake-peach';
 import {
   createFakeSimulators,
   type FakeSimulators,
@@ -19,9 +21,12 @@ import { createFakeTerminals } from '#mocks/fake-terminals';
 
 const web = { name: 'web', command: 'pnpm dev', ready: { pattern: 'Local:' } };
 
+const tapOperation = 'simulator.tap';
+
 type Started = {
   caller: Awaited<ReturnType<typeof startAcpEngine>>['caller'];
   fake: FakeSimulators;
+  peach: FakePeach;
   terminals: ReturnType<typeof createFakeTerminals>;
   host: Awaited<ReturnType<typeof startAcpEngine>>;
   sessionId: string;
@@ -29,12 +34,13 @@ type Started = {
 
 async function start(): Promise<Started> {
   const fake = createFakeSimulators([iphone, ipad]);
+  const peach = new FakePeach();
   const terminals = createFakeTerminals();
 
   const host = await startAcpEngine({
     steps: [],
     terminalSpawner: terminals.spawn,
-    simulatorPorts: fake.input,
+    simulatorPorts: { ...fake.input, peach: peach.cli },
   });
 
   const { caller } = host;
@@ -48,7 +54,7 @@ async function start(): Promise<Started> {
     JSON.stringify({ configurations: [web] }),
   );
 
-  return { caller, fake, terminals, host, sessionId };
+  return { caller, fake, peach, terminals, host, sessionId };
 }
 
 // The Server's answer to an Agent's call: a result, or a refusal's message.
@@ -64,8 +70,16 @@ type AgentAnswer = z.infer<typeof AgentAnswer>;
 // The Agent's call: an Operation run with the user token, as the CLI does, which is never the App's.
 async function agentCall(
   host: { url: string; home: string },
-  id: 'simulator.tap' | 'simulator.swipe' | 'simulator.touch',
-  params: SimulatorTapParams | SimulatorSwipeParams | SimulatorTouchParams,
+  id:
+    | 'simulator.tap'
+    | 'simulator.swipe'
+    | 'simulator.touch'
+    | 'simulator.useBackend',
+  params:
+    | SimulatorTapParams
+    | SimulatorSwipeParams
+    | SimulatorTouchParams
+    | SimulatorBackendParams,
 ): Promise<AgentAnswer> {
   const token = (
     await readFile(join(host.home, 'control.token'), 'utf8')
@@ -128,7 +142,7 @@ it('refuses the Agent’s tap after a person touches, until the person hands bac
   await caller.simulator.select({ sessionId, udid: iphone.udid });
 
   await expect(
-    agentRun(host, 'simulator.tap', { sessionId, x: 0.5, y: 0.5 }),
+    agentRun(host, tapOperation, { sessionId, x: 0.5, y: 0.5 }),
   ).resolves.toMatchObject({ accepted: true, control: 'agent' });
 
   // A tap from the App is a person's.
@@ -137,7 +151,7 @@ it('refuses the Agent’s tap after a person touches, until the person hands bac
   ).resolves.toEqual({ accepted: true, control: 'person' });
 
   await expect(
-    agentRun(host, 'simulator.tap', { sessionId, x: 0.9, y: 0.9 }),
+    agentRun(host, tapOperation, { sessionId, x: 0.9, y: 0.9 }),
   ).resolves.toEqual({ accepted: false, control: 'person' });
 
   await caller.simulator.handBack({ sessionId });
@@ -198,4 +212,38 @@ it('is unavailable for a Session whose Checkout has no app', async () => {
   await expect(caller.simulator.status({ sessionId })).resolves.toMatchObject({
     available: false,
   });
+});
+
+it('lets only an App choose the backend', async () => {
+  const { host, caller, sessionId } = await start();
+
+  await expect(
+    agentCall(host, 'simulator.useBackend', { sessionId, backend: 'peach' }),
+  ).resolves.toMatchObject({
+    error: { message: 'Only an App can run simulator.useBackend' },
+  });
+  await expect(caller.simulator.status({ sessionId })).resolves.toMatchObject({
+    backend: 'apple',
+  });
+});
+
+it('sends the Agent’s Operations to Peach once the person chose it, and refuses them while the person drives', async () => {
+  const { host, caller, fake, peach, sessionId } = await start();
+
+  await caller.simulator.useBackend({ sessionId, backend: 'peach' });
+  await caller.simulator.select({ sessionId });
+
+  await expect(
+    agentRun(host, tapOperation, { sessionId, x: 0.5, y: 0.25 }),
+  ).resolves.toEqual({ accepted: true, control: 'agent' });
+  expect(peach.calls).toContain('down 1 0.5,0.25');
+
+  await caller.simulator.takeControl({ sessionId });
+  const driven = peach.calls.length;
+
+  await expect(
+    agentRun(host, tapOperation, { sessionId, x: 0.5, y: 0.5 }),
+  ).resolves.toEqual({ accepted: false, control: 'person' });
+  expect(peach.calls).toHaveLength(driven);
+  expect(fake.calls.filter((call) => call.startsWith('boot'))).toEqual([]);
 });

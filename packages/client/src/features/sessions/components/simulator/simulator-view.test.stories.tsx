@@ -14,6 +14,7 @@ import {
   leaseRefused,
   notStarted,
   oneApp,
+  onPeach,
   metroFailed,
   outsideSimulators,
   personInControl,
@@ -37,6 +38,7 @@ const simulator = {
   onShutdown: fn(),
   onTakeControl: fn(),
   onHandBack: fn(),
+  onUseBackend: fn(),
   onType: fn(),
   onHome: fn(),
   onOpenTerminal: fn(),
@@ -661,4 +663,23 @@ export const ShowsAPlainLoadingStateOnCompactBeforeADeviceOpens: Story = {
       loadedFrame: frameLabel,
       spinner: 'Loading Simulator',
     }),
+};
+
+export const MovesTheCheckoutToTheOtherBackend: Story = {
+  args: { simulator: { ...simulator, status: onPeach } },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Device$/u }));
+
+    const apple = await screen.findByRole('menuitemradio', {
+      name: 'Apple Simulator',
+      checked: false,
+    });
+
+    await settleOverlays(apple);
+    await expect(
+      screen.getByRole('menuitemradio', { name: 'Peach', checked: true }),
+    ).toBeVisible();
+    await userEvent.click(apple);
+    await expect(args.simulator.onUseBackend).toHaveBeenCalledWith('apple');
+  },
 };

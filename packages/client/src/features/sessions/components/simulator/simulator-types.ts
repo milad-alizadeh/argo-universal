@@ -1,5 +1,6 @@
 import type {
   RunStatusResult,
+  SimulatorBackend,
   SimulatorSkin,
   SimulatorStatus,
 } from '@repo/contracts';
@@ -30,6 +31,8 @@ export interface SessionSimulator {
   onShutdown: (udid: string) => void;
   onTakeControl: () => void;
   onHandBack: () => void;
+  // Moves the Checkout to another Simulator Backend. The device open on the old one is given back.
+  onUseBackend?: (backend: SimulatorBackend) => void;
   // Types on the open device's keyboard. A newline is Return and a backspace is Delete.
   onType: (text: string) => void;
   // Presses the open device's Home button, which leaves the app for the Home Screen.

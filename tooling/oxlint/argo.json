@@ -2531,6 +2531,7 @@
         "packages/engine/src/sessions/shells/shell-launch.ts",
         "packages/engine/src/simulators/native-toolchain.ts",
         "packages/engine/src/simulators/idb-companion.ts",
+        "packages/engine/src/simulators/peach/peach-process.ts",
         "packages/engine/src/simulators/simctl-host.ts",
         "packages/engine/src/simulators/skin-host.ts",
         "apps/desktop/scripts/storybook-mac.mts",

@@ -5,6 +5,7 @@ import {
   checkoutKey,
   isInUse,
   isUsingDevice,
+  movedAway,
   refusal,
 } from './simulator-state';
 
@@ -65,12 +66,21 @@ export class SimulatorLeases {
 
     if (!pool) throw refusal('This Server has no Simulator Pool.');
 
+    const departures = this.departuresOf(checkout);
+
     // Booted before it is handed out, so simctl and xcodebuild find it ready.
     const udid = await pool.lease(checkout).catch((error: Error) => {
       throw refusal(error.message);
     });
 
-    await this.input.host.boot(udid);
+    if (this.hasLeft(checkout, departures)) return this.giveBack(checkout);
+
+    await this.input.host.boot(udid).catch((error: Error) => {
+      throw refusal(error.message);
+    });
+
+    // Nothing may run between this look and the viewer's opening, or a change of backend in between goes unseen.
+    if (this.hasLeft(checkout, departures)) return this.giveBack(checkout);
 
     const state = this.viewers.get(checkoutKey(checkout));
 
@@ -78,6 +88,21 @@ export class SimulatorLeases {
       void this.viewer.open(checkout, udid).catch(() => void 0);
 
     return udid;
+  }
+
+  // A Checkout that moved to the other backend while its lease was lent or booted gives it back.
+  private async giveBack(checkout: RunCheckout): Promise<never> {
+    await this.release(checkout);
+
+    throw movedAway();
+  }
+
+  private hasLeft(checkout: RunCheckout, departures: number): boolean {
+    return this.departuresOf(checkout) !== departures;
+  }
+
+  private departuresOf(checkout: RunCheckout): number {
+    return this.viewers.get(checkoutKey(checkout))?.departures ?? 0;
   }
 
   // Whether the Checkout has a device: one its viewer opened, or a pool device it leases.

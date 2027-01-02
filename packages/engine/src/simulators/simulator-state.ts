@@ -23,6 +23,14 @@ export interface PlayRequest {
   candidateId?: string;
 }
 
+export type DeviceRequest = PlayRequest & { play: boolean; rebuild: boolean };
+
+// What a Checkout leaves behind on the backend it moves from: who held input, which goes along, and the end of its lease.
+export interface Departure {
+  control: SimulatorControl;
+  left: Promise<void>;
+}
+
 export const defaultSwipeMs = 300;
 
 export async function* changedStatuses(
@@ -62,6 +70,8 @@ export interface CheckoutSimulator {
   generation: number;
   // How many viewers are taking the device's video now. A link that is up with nobody watching is not use (ADR-0074).
   watching: number;
+  // How often the Checkout left this backend, so an opening or a lease still under way then boots nothing.
+  departures: number;
   // When an Agent or person last sent the device input, in epoch ms.
   drivenAt?: number;
 }
@@ -101,6 +111,9 @@ export const failureOf = (
   reason: error.message,
   runName: blamedRun(error.step, runName),
 });
+
+export const movedAway = (): TRPCError =>
+  refusal('The Checkout changed its Simulator Backend.');
 
 // What opens the app on a device: how, which Run to blame when it fails, and the device it is for.
 export interface Opening {
@@ -168,6 +181,7 @@ export const newCheckoutSimulator = (): CheckoutSimulator => ({
   cancel: new AbortController(),
   generation: 0,
   watching: 0,
+  departures: 0,
 });
 
 // The device to open: the one named, else the last one shown or, after a Server restart, the one this Checkout's build claimed, else the first booted iPhone.

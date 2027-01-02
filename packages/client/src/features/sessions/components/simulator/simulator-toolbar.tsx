@@ -7,6 +7,7 @@ import {
 } from '@repo/kit/primitives/overlays/menu';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
+import { backendHeading, backendRows } from './simulator-backend-rows';
 import {
   deviceIcon,
   deviceRows,
@@ -61,6 +62,33 @@ function deviceActions({
   });
 }
 
+const backendActions = ({
+  status,
+  onUseBackend,
+}: SessionSimulator): MenuAction[] =>
+  backendRows(status).map(({ backend, label, selected }, index) => ({
+    id: `backend-${backend}`,
+    label,
+    selected,
+    ...(index === 0 && { section: { title: backendHeading } }),
+    onPress: () => onUseBackend?.(backend),
+  }));
+
+// The Simulator Backends lead, as a Mac's device list can run past the menu's end; then the devices of the one in use.
+function pickerActions(simulator: SessionSimulator): MenuAction[] {
+  const backends = backendActions(simulator);
+  const devices = deviceActions(simulator);
+
+  if (backends.length === 0) return devices;
+
+  return [
+    ...backends,
+    ...devices.map((device, index) =>
+      index === 0 ? { ...device, section: {} } : device,
+    ),
+  ];
+}
+
 // The chip above the preview names the open device as its checked row does, so the two always agree.
 function DeviceChip({
   simulator,
@@ -80,7 +108,7 @@ function DeviceChip({
           icon={deviceIcon(open?.family)}
         />
       }
-      actions={deviceActions(simulator)}
+      actions={pickerActions(simulator)}
     />
   );
 }

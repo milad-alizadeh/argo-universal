@@ -66,6 +66,10 @@ const poolDevice = (
   use,
 });
 
+const onboardingSession = 'Fix onboarding carousel dots';
+
+const onboardingCheckout = 'rapid-tundra';
+
 const leasedBy = (
   session: string | null,
   checkout: string,
@@ -81,7 +85,7 @@ const leasedBy = (
 const poolDevices = [
   iphone17,
   poolDevice(2, leasedBy('Add Android Maestro flow', 'calm-harbor', false)),
-  poolDevice(1, leasedBy('Fix onboarding carousel dots', 'rapid-tundra', true)),
+  poolDevice(1, leasedBy(onboardingSession, onboardingCheckout, true)),
   poolDevice(3, { kind: 'spare' }),
   poolDevice(4, leasedBy(null, 'quiet-quartz', false)),
 ];
@@ -134,10 +138,7 @@ export const poolLeases: SimulatorStatus = {
 export const outsideSimulators: SimulatorStatus = {
   ...live,
   devices: [
-    poolDevice(
-      1,
-      leasedBy('Fix onboarding carousel dots', 'rapid-tundra', true),
-    ),
+    poolDevice(1, leasedBy(onboardingSession, onboardingCheckout, true)),
     outsideDevice('Silverstone'),
     outsideDevice('Baku · spare'),
     outsideDevice('Zandvoort · spare'),
@@ -189,6 +190,23 @@ export const agentDriving: SimulatorStatus = live;
 export const personInControl: SimulatorStatus = { ...live, control: 'person' };
 
 export const installedBuild: SimulatorStatus = { ...live, build: 'installed' };
+
+// A Checkout on Peach, whose one device is live, where the Server Device has both backends.
+export const onPeach: SimulatorStatus = {
+  ...live,
+  backend: 'peach',
+  backends: ['apple', 'peach'],
+  devices: [
+    {
+      udid: 'peach-1',
+      name: 'Peach iPhone 16',
+      family: 'iphone',
+      booted: true,
+      use: leasedBy(onboardingSession, onboardingCheckout, true),
+    },
+  ],
+  selected: 'peach-1',
+};
 
 export const tablet: SimulatorStatus = {
   ...live,

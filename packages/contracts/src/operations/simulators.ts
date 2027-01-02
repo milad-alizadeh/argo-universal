@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  SimulatorBackendParams,
   SimulatorInputResult,
   SimulatorLease,
   SimulatorPlayParams,
@@ -69,6 +70,18 @@ export const simulatorOperations = {
     policy: personOnly,
     keywords: [...deviceWords, 'power', 'off'],
   },
+  'simulator.useBackend': {
+    id: 'simulator.useBackend',
+    label: 'Choose Simulator backend',
+    icon: 'phone',
+    description:
+      'Run the Checkout’s Simulator on Apple’s Simulator or on Peach. The device open on the other one is given back first.',
+    params: SimulatorBackendParams,
+    result: done,
+    tier: 'act',
+    policy: personOnly,
+    keywords: [...deviceWords, 'peach', 'apple', 'backend', 'switch'],
+  },
   'simulator.takeControl': {
     id: 'simulator.takeControl',
     label: 'Take control of Simulator',
@@ -97,7 +110,7 @@ export const simulatorOperations = {
     label: 'Lease Simulator device',
     icon: 'phone',
     description:
-      'Leased Simulator UDID. Use it for simctl, xcodebuild or recording instead of creating a device. Lease again before each use: archive, the app Run stopping or two idle hours end it.',
+      'Leased Simulator UDID. Use it for simctl, xcodebuild or recording instead of creating a device. Lease again before each use: archive, the app Run stopping or two idle hours end it. A Checkout on Peach gets `peach` too; follow its `howToUse`.',
     params: SimulatorSessionParams,
     result: SimulatorLease,
     tier: 'act',

@@ -8,7 +8,7 @@ import type { PluginsRouterDeps } from '../plugins';
 import type { Runs } from '../runs';
 import type { ScreenSight } from '../screen-sight';
 import type { Sessions } from '../sessions';
-import type { Simulators } from '../simulators';
+import type { SimulatorBackends } from '../simulators';
 import type { SessionTokens } from './session-tokens';
 import type { OperationWaitClock } from './work';
 
@@ -17,7 +17,7 @@ export type OperationsDeps = RegistryDeps &
   Pick<AgentsRouterDeps, 'sessionConnections' | 'installedAgents'> & {
     sessions: Sessions;
     runs: Runs;
-    simulators: Simulators;
+    simulators: SimulatorBackends;
     conversation: ConversationsPort;
     appNavigation: AppNavigation;
     screenSight: ScreenSight;

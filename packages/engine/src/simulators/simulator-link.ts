@@ -92,9 +92,17 @@ export function keepSimulatorLinked(
   );
 }
 
-export function stopWatchingLink(state: CheckoutSimulator): void {
+function stopWatchingLink(state: CheckoutSimulator): void {
   state.linkGeneration += 1;
   state.connection?.close();
   state.connection = undefined;
   state.reconnectAttempts = undefined;
+}
+
+// Ends whatever start or reconnect is under way, and the link unless it is kept.
+export function endLink(state: CheckoutSimulator, keep = false): void {
+  state.generation += 1;
+  state.cancel.abort();
+
+  if (!keep) stopWatchingLink(state);
 }
