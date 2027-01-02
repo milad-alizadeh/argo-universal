@@ -36,7 +36,7 @@ it('shows the values a param takes where its name alone does not say', () => {
     '(step, status: pending|in_progress|completed, sessionId?)',
   );
   expect(lineOf('session.manageSchedule')).toContain(
-    'action: pause|resume|delete|setEnd',
+    'action: pause|resume|delete|setEnd|edit',
   );
   expect(lineOf('session.setConfigOption')).toContain('type: id|boolean');
 });

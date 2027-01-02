@@ -15,6 +15,7 @@ import type {
 } from '@repo/contracts/plugins/argo-calls';
 import { TRPCError } from '@trpc/server';
 import { readAutoCompact } from '../auto-compact';
+import type { CommandRun } from '../feed';
 import { readProjectCheckoutChoice } from '../projects';
 import {
   archiveSessionFromPlugin,
@@ -46,6 +47,7 @@ import { createSessionRouter } from './router';
 import { Schedules } from './schedules';
 import { requireTaken, sendPrompt, withdrawPrompt } from './sent-prompt';
 import { requireWritableSession } from './session-command';
+import { writeSessionCommandRow } from './session-command-row';
 import {
   createSessionDirectory,
   type SessionDirectory,
@@ -108,6 +110,11 @@ export class Sessions {
       this.implementations,
     );
   }
+  // The Feed row of a command a person pressed Play on in an Agent's message.
+  public writeCommandRow = (sessionId: string, run: CommandRun): void => {
+    writeSessionCommandRow(this.sources, sessionId, run);
+  };
+
   public get counts(): SessionList['counts'] {
     return this.list.counts;
   }

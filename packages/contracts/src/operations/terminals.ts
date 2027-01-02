@@ -2,6 +2,8 @@ import {
   ShellTerminal,
   ShellTerminalCloseParams,
   ShellTerminalOpenParams,
+  TerminalRunCommandParams,
+  TerminalRunCommandResult,
 } from '../runs/shell-terminal';
 import {
   TerminalReadParams,
@@ -37,6 +39,18 @@ export const terminalOperations = {
     tier: 'act',
     policy: personOnly,
     keywords: ['shell', 'create'],
+  },
+  'terminal.run': {
+    id: 'terminal.run',
+    label: 'Run command',
+    icon: 'terminal',
+    description:
+      'Run a command a person pressed in the Feed, in the Session’s Terminal.',
+    params: TerminalRunCommandParams,
+    result: TerminalRunCommandResult,
+    tier: 'act',
+    policy: personOnly,
+    keywords: ['shell', 'play', 'command', 'execute'],
   },
   'terminal.read': {
     id: 'terminal.read',

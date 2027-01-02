@@ -88,6 +88,12 @@ it.each([
     ...['pause', 'resume', 'delete'].map((action) =>
       operation('session.manageSchedule', { sessionId, id: 'check', action }),
     ),
+    operation('session.manageSchedule', {
+      sessionId,
+      id: 'check',
+      action: 'edit',
+      intervalSeconds: 900,
+    }),
   ];
 
   for (const schedule of schedules) {

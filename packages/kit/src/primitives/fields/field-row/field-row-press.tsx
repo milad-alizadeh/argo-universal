@@ -5,9 +5,10 @@ function noop(): void {}
 /*
  * A control that is the whole row on the web: it reaches back over the frame's padding to the card's edges, so a click
  * anywhere on the row lands on it while the frame draws the tint. Its content stays centred in the row's height.
+ * It takes the row's own corners, so its focus ring follows the rounded tile or card that clips it.
  */
 export const rowPressTargetClassName =
-  '-mx-4 -my-2 min-h-13 justify-center px-4 py-2';
+  '-mx-4 -my-2 min-h-13 justify-center px-4 py-2 web:rounded-xl';
 
 /*
  * Whether a row sits in a Section's row frame. A ListItem there draws its own lanes and tints, so it reaches back over

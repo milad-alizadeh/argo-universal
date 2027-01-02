@@ -242,19 +242,23 @@ export function CommandEntryRow({
   const duration = useToolCallDuration(call.row, now);
   const open = (): void => sheet.setOpen(true);
   const titled = use(GroupLiveId) === call.row.id;
-  const outcome = toolCallFacts(call.row).permissionOutcome;
+  const facts = toolCallFacts(call.row);
   const label = useLineLabel(call);
 
   // The kit's collapsible animates the output in and out, honours reduced motion, and keeps the Feed's place while it does.
   return (
     <Collapsible open={shown} onOpenChange={setShown}>
-      <ShellHeader shown={shown} setShown={setShown} />
+      <ShellHeader
+        shown={shown}
+        setShown={setShown}
+        ranByPerson={facts.ranByPerson}
+      />
       <View
         className={cn(trayCardClassName, 'gap-1.5 px-3 py-2')}
         testID="command-entry"
       >
-        {outcome && !titled ? (
-          <PermissionOutcome outcome={outcome} role="code" />
+        {facts.permissionOutcome && !titled ? (
+          <PermissionOutcome outcome={facts.permissionOutcome} role="code" />
         ) : null}
         <CommandLine
           shown={shown}
@@ -284,15 +288,23 @@ export function CommandEntryRow({
 function ShellHeader({
   shown,
   setShown,
+  ranByPerson,
 }: {
   shown: boolean;
   setShown: (value: boolean) => void;
+  // The person pressed Play on this command; the card says so, so it never reads as the Agent's.
+  ranByPerson: boolean;
 }): React.JSX.Element {
   const label = shown ? 'Hide output' : 'Show output';
 
   return (
     <View className="h-8 shrink-0 flex-row items-center gap-2 px-2">
       <Text role="code">Shell</Text>
+      {ranByPerson ? (
+        <Text role="code" tone="muted">
+          you ran this
+        </Text>
+      ) : null}
       <View className="ml-auto">
         <Pressable
           role="button"

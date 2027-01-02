@@ -80,6 +80,7 @@ const emptyFollowUps: ScheduleControls = {
   items: [],
   disabled: false,
   create: fn(async () => {}),
+  edit: fn(async () => {}),
   setEnd: fn(async () => {}),
   manage: fn(),
 };

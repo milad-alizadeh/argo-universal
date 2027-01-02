@@ -14,8 +14,8 @@ import {
   readListedProjectPath,
 } from '../projects';
 import { nextProjectScheduleAt } from './project-schedule-timing';
+import { cadenceOf } from './schedule-cadence';
 import {
-  cadenceOf,
   promptOf,
   taskOf,
   type ScheduleRow,

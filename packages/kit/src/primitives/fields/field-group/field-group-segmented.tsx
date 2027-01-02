@@ -1,20 +1,22 @@
 import { useState, type ReactElement } from 'react';
 import { Platform, View } from 'react-native';
+import { Icon, IconSlot } from '#primitives/content/icon';
 import { Text } from '#primitives/content/text';
 import {
   SegmentedControl,
   type SegmentedControlProps,
 } from '#primitives/controls/segmented-control';
 import { FieldPicker } from '#primitives/fields/field-picker';
+import { rowGlyphSize } from '../../../symbols/row-glyph';
 import { segmentedLabelSize } from '../../controls/segmented-control/segmented-control-props';
+import type { FieldGroupKitProps } from '../../kit-props';
 import { SegmentedFrame } from './field-group-segmented-frame';
 
 type Props = Pick<
   SegmentedControlProps,
   'options' | 'value' | 'onValueChange' | 'disabled'
-> & {
-  title: string;
-};
+> &
+  Pick<FieldGroupKitProps<'FieldGroup.Picker'>, 'title' | 'leading'>;
 
 const androidSegmentLimit = 5;
 
@@ -30,11 +32,11 @@ export function FieldGroupSegmented(props: Props): ReactElement {
   );
 }
 
-function MenuPicker({ title, ...props }: Props): ReactElement {
-  return <FieldPicker title={title} {...props} presentation="menu" />;
+function MenuPicker(props: Props): ReactElement {
+  return <FieldPicker {...props} presentation="menu" />;
 }
 
-function MeasuredSegments({ title, ...props }: Props): ReactElement {
+function MeasuredSegments({ title, leading, ...props }: Props): ReactElement {
   const [width, setWidth] = useState(0);
   const [widths, setWidths] = useState<Record<string, number>>({});
   const labels = props.options.map(({ value }) => widths[value]);
@@ -56,17 +58,37 @@ function MeasuredSegments({ title, ...props }: Props): ReactElement {
         />
       }
       menu={
-        fit === 'menu' ? <MenuPicker title={title} {...props} /> : undefined
+        fit === 'menu' ? (
+          <MenuPicker title={title} leading={leading} {...props} />
+        ) : undefined
       }
       control={
         <View className="gap-2 py-1">
-          <Text>{title}</Text>
+          <SegmentedTitle title={title} leading={leading} />
           {fit && fit !== 'menu' && (
             <SegmentedControl {...props} label={title} sizing={fit} />
           )}
         </View>
       }
     />
+  );
+}
+
+/*
+ * The icon and gap a FieldGroup row leads with, drawn in React Native beside the segments. It takes no row lane:
+ * React Native fits an SF Symbol inside its size, so the whole slot matches the SwiftUI rows around it, whose Label
+ * keeps a 16pt gap.
+ */
+function SegmentedTitle(props: Pick<Props, 'title' | 'leading'>): ReactElement {
+  return (
+    <View className="flex-row items-center gap-3 ios:gap-4">
+      {props.leading && (
+        <IconSlot size={rowGlyphSize}>
+          <Icon name={props.leading} />
+        </IconSlot>
+      )}
+      <Text>{props.title}</Text>
+    </View>
   );
 }
 

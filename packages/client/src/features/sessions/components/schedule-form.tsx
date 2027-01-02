@@ -9,82 +9,22 @@ import {
 } from '@repo/kit/primitives/overlays/dialog';
 import { useState, type ReactElement } from 'react';
 import type { ScheduleControls } from '../hooks/use-schedules';
-
-type Schedule = ScheduleControls['items'][number];
-
-type Create = Parameters<ScheduleControls['create']>[0];
-
-type Cadence = 'once' | 'interval';
+import {
+  type Cadence,
+  changesOf,
+  createOf,
+  draftOf,
+  futureTime,
+  localTime,
+  oneDay,
+  type Schedule,
+  type ScheduleDraft,
+} from './schedule-draft';
 
 const cadences = [
   { value: 'once', label: 'Once' },
   { value: 'interval', label: 'Interval' },
 ];
-
-const secondsPerMinute = 60;
-
-const millisecondsPerMinute = 60_000;
-
-const dateTimeLength = 16;
-
-const oneHour = 3_600_000;
-
-const oneDay = 86_400_000;
-
-function localTime(stamp: number): string {
-  const offset = new Date(stamp).getTimezoneOffset() * millisecondsPerMinute;
-
-  return new Date(stamp - offset).toISOString().slice(0, dateTimeLength);
-}
-
-function futureTime(text: string, error: string): number {
-  const timestamp = new Date(text).getTime();
-
-  if (Number.isNaN(timestamp) || timestamp <= Date.now())
-    throw new Error(error);
-
-  return timestamp;
-}
-
-interface FollowUpFields {
-  text: string;
-  cadence: Cadence;
-  once: string;
-  minutes: string;
-  end: string | undefined;
-}
-
-function followUpOf({
-  text,
-  cadence,
-  once,
-  minutes,
-  end,
-}: FollowUpFields): Create {
-  const trimmed = text.trim();
-
-  if (!trimmed) throw new Error('Enter a Prompt');
-
-  const prompt: Create['prompt'] = [{ type: 'text', text: trimmed }];
-
-  if (cadence === 'once') {
-    return {
-      prompt,
-      onceAt: futureTime(once, 'Choose a future delivery time'),
-    };
-  }
-
-  const intervalSeconds = Number(minutes) * secondsPerMinute;
-
-  if (!Number.isSafeInteger(intervalSeconds) || intervalSeconds <= 0) {
-    throw new Error('Enter a positive interval in minutes');
-  }
-
-  const endsAt =
-    end === undefined ? undefined : futureTime(end, 'Choose a future end time');
-
-  return { prompt, intervalSeconds, endsAt };
-}
 
 interface SaveFollowUp {
   error: string | undefined;
@@ -141,26 +81,53 @@ function cadenceOf(value: string): Cadence {
   return value === 'interval' ? 'interval' : 'once';
 }
 
-function CreateFollowUp({ controls, close }: EditorProps): ReactElement {
-  const [text, setText] = useState('');
-  const [cadence, setCadence] = useState<Cadence>('once');
-  const [once, setOnce] = useState(() => localTime(Date.now() + oneHour));
-  const [minutes, setMinutes] = useState('60');
-  const [defaultEnd] = useState(() => localTime(Date.now() + oneDay));
-  const [end, setEnd] = useState<string>();
-  const { error, save } = useSave(close);
+interface DraftFields {
+  draft: ScheduleDraft;
+  set: (patch: Partial<ScheduleDraft>) => void;
+  // The end time shown, which a new Interval takes from the Server until one is chosen.
+  end: string | undefined;
+  apply: () => Promise<void>;
+}
 
-  const apply = (): Promise<void> =>
-    controls.create(followUpOf({ text, cadence, once, minutes, end }));
+// An edit starts from the saved Schedule and sends only what changed.
+function useDraft(controls: ScheduleControls, item?: Schedule): DraftFields {
+  const [saved] = useState(() => draftOf(item));
+  const [draft, setDraft] = useState(saved);
+  const [defaultEnd] = useState(() => localTime(Date.now() + oneDay));
+  // A saved Interval with no end shows none, rather than one it does not have.
+  const endless = item !== undefined && item.intervalSeconds !== null;
+
+  return {
+    draft,
+    set: (patch) => setDraft((current) => ({ ...current, ...patch })),
+    end: draft.end ?? (endless ? undefined : defaultEnd),
+    apply: async () => {
+      if (!item) return controls.create(createOf(draft));
+
+      const changes = changesOf(item, saved, draft);
+
+      if (Object.keys(changes).length > 0)
+        await controls.edit(item.id, changes);
+    },
+  };
+}
+
+function ScheduleEditor({
+  controls,
+  item,
+  close,
+}: EditorProps & { item?: Schedule }): ReactElement {
+  const { draft, set, end, apply } = useDraft(controls, item);
+  const { error, save } = useSave(close);
 
   return (
     <DialogForm
-      title="New Schedule"
+      title={item ? 'Edit Schedule' : 'New Schedule'}
       size="md"
       footer={
         <ScheduleFooter
           error={error}
-          label="Schedule"
+          label={item ? 'Save' : 'Schedule'}
           disabled={controls.disabled}
           onPress={() => save(apply)}
         />
@@ -169,25 +136,25 @@ function CreateFollowUp({ controls, close }: EditorProps): ReactElement {
       <FieldGroup.Section>
         <FieldGroup.TextField
           title="Prompt"
-          value={text}
-          onChangeText={setText}
+          value={draft.text}
+          onChangeText={(text) => set({ text })}
           multiline
         />
         <FieldGroup.Picker
           title="Cadence"
           presentation="menu"
           options={cadences}
-          value={cadence}
-          onValueChange={(value) => setCadence(cadenceOf(value))}
+          value={draft.cadence}
+          onValueChange={(value) => set({ cadence: cadenceOf(value) })}
         />
         <FollowUpTiming
-          cadence={cadence}
-          once={once}
-          minutes={minutes}
-          end={end ?? defaultEnd}
-          onOnceChange={setOnce}
-          onMinutesChange={setMinutes}
-          onEndChange={setEnd}
+          cadence={draft.cadence}
+          once={draft.once}
+          minutes={draft.minutes}
+          end={end}
+          onOnceChange={(once) => set({ once })}
+          onMinutesChange={(minutes) => set({ minutes })}
+          onEndChange={(end) => set({ end })}
         />
       </FieldGroup.Section>
     </DialogForm>
@@ -198,7 +165,7 @@ interface FollowUpTimingProps {
   cadence: Cadence;
   once: string;
   minutes: string;
-  end: string;
+  end: string | undefined;
   onOnceChange: (value: string) => void;
   onMinutesChange: (value: string) => void;
   onEndChange: (value: string) => void;
@@ -273,36 +240,32 @@ function EditEnd({
   );
 }
 
-// Edit end sits among a Schedule's Pause and Delete buttons, so it wears theirs; Add follow-up is a card's text action.
-const editEndLook = { variant: 'secondary' } as const;
-
-const addLook = { variant: 'text', icon: 'add' } as const;
-
 export function FollowUpEditor({
   controls,
-  item,
 }: {
   controls: ScheduleControls;
-  item?: Schedule;
 }): ReactElement {
   const [open, setOpen] = useState(false);
-  const editor = { controls, close: (): void => setOpen(false) };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Button
-        label={item ? 'Edit end' : 'Add Schedule'}
+        label="Add Schedule"
         size="xs"
-        {...(item ? editEndLook : addLook)}
+        variant="text"
+        icon="add"
         disabled={controls.disabled}
         onPress={() => setOpen(true)}
       />
-      {open &&
-        (item ? (
-          <EditEnd {...editor} item={item} />
-        ) : (
-          <CreateFollowUp {...editor} />
-        ))}
+      {open && (
+        <ScheduleEditor controls={controls} close={() => setOpen(false)} />
+      )}
     </Dialog>
   );
 }
+
+// A task Schedule's Prompt and cadence are edited in Scheduled; here only its end time changes.
+export const EditSchedule = (
+  props: EditorProps & { item: Schedule },
+): ReactElement =>
+  props.item.listed ? <EditEnd {...props} /> : <ScheduleEditor {...props} />;

@@ -3,6 +3,10 @@ import type { KitProps } from '../../kit-props';
 
 export type MarkdownFence = {
   language?: string;
+  /** The fence's text, without its markers. */
+  code: string;
+  /** The Agent is still writing this fence, so its text is only as far as it has got. */
+  open: boolean;
   raw: string;
   fallback: ReactElement;
 };
@@ -22,8 +26,8 @@ export type MarkdownProps = KitProps<'Markdown'> & {
   renderFence?: MarkdownFenceRenderer;
   /** Fences of a language this accepts share a row when sent back to back, once the text is wide enough. */
   pairsFence?: MarkdownFencePairing;
-  /** Lets a person select and copy the text on every platform; web already does. */
-  selectable?: boolean;
+  /** Enables Copy, with native range selection on iOS when set to 'text'. */
+  selectable?: boolean | 'text';
   /** Clamp at a whole line or block within this many body lines. */
   numberOfLines?: number;
   onOverflowChange?: (overflowing: boolean) => void;

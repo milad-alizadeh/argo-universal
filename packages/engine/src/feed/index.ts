@@ -75,6 +75,8 @@ export { createAgentMessageReader } from './agent-messages';
 
 export { titleFromPrompt } from './prompt-title';
 
+export { commandFeedRow, type CommandRun } from './command-row';
+
 export type { Feed, FeedStreamEvent } from './feed-change';
 
 export {

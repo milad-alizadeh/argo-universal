@@ -1,7 +1,7 @@
 import type { SessionUnarchiveOutput } from '@repo/contracts';
 import type { Database } from '@repo/db';
 import { sessionSchedule as table } from '@repo/db/schema';
-import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import type { Schedule, ScheduleRow } from './schedule-store';
 
 export type ScheduleCadenceColumns = Pick<
@@ -10,13 +10,18 @@ export type ScheduleCadenceColumns = Pick<
 >;
 
 type ScheduleTiming = ScheduleCadenceColumns &
-  Pick<ScheduleRow, 'lastQueuedAt' | 'lastSkippedAt' | 'endsAt' | 'paused'>;
+  Pick<
+    ScheduleRow,
+    'nextAt' | 'lastQueuedAt' | 'lastSkippedAt' | 'endsAt' | 'paused'
+  >;
 
 export const repeats = (row: ScheduleCadenceColumns): boolean =>
   row.intervalSeconds !== null || row.calendar !== null;
 
+// A delivery or skip from before `nextAt` belongs to an earlier date, which an edit has replaced.
 export const completed = (row: ScheduleTiming): boolean =>
-  !repeats(row) && (row.lastQueuedAt !== null || row.lastSkippedAt !== null);
+  !repeats(row) &&
+  Math.max(row.lastQueuedAt ?? 0, row.lastSkippedAt ?? 0) >= row.nextAt;
 
 export const expired = (row: ScheduleTiming, now: number): boolean =>
   row.endsAt !== null && row.endsAt <= now;
@@ -35,7 +40,10 @@ export const activeSchedule = (): ReturnType<typeof and> =>
     or(
       isNotNull(table.intervalSeconds),
       isNotNull(table.calendar),
-      and(isNull(table.lastQueuedAt), isNull(table.lastSkippedAt)),
+      and(
+        or(isNull(table.lastQueuedAt), lt(table.lastQueuedAt, table.nextAt)),
+        or(isNull(table.lastSkippedAt), lt(table.lastSkippedAt, table.nextAt)),
+      ),
     ),
   );
 

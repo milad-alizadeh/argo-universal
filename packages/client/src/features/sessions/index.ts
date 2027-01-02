@@ -320,6 +320,8 @@ export { useSchedules, type ScheduleControls } from './hooks/use-schedules';
 
 export { FollowUpEditor } from './components/schedule-form';
 
+export { ScheduleDeleteView } from './components/schedule-delete-view';
+
 export {
   SchedulePreview,
   ScheduleList,

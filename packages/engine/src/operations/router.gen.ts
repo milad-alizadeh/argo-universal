@@ -1514,6 +1514,18 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      run: authenticatedAppProcedure
+        .input(operations['terminal.run'].params)
+        .output(operations['terminal.run'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'terminal.run',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       read: publicProcedure
         .input(operations['terminal.read'].params)
         .output(operations['terminal.read'].result)

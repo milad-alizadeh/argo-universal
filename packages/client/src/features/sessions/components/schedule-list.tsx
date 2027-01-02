@@ -1,10 +1,17 @@
-import { Button } from '@repo/kit/primitives/actions/button';
+import {
+  IconButton,
+  type IconButtonProps,
+} from '@repo/kit/primitives/actions/icon-button';
 import { Text } from '@repo/kit/primitives/content/text';
 import { List, ListSection } from '@repo/kit/primitives/lists/list';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
-import { View } from 'react-native';
+import { Dialog } from '@repo/kit/primitives/overlays/dialog';
+import { Tooltip } from '@repo/kit/primitives/overlays/tooltip';
+import { useState } from 'react';
+import { Platform, View } from 'react-native';
 import type { ScheduleControls } from '../hooks/use-schedules';
-import { FollowUpEditor } from './schedule-form';
+import { ScheduleDeleteView } from './schedule-delete-view';
+import { EditSchedule, FollowUpEditor } from './schedule-form';
 
 type Schedules = ScheduleControls;
 
@@ -90,34 +97,98 @@ const last = (item: Schedule): string =>
     ? 'Never queued'
     : 'Last queued at ' + time(item.lastQueuedAt);
 
-const actionButton =
-  (item: Schedule, controls: Schedules) =>
-  (
-    label: string,
-    change: Parameters<Schedules['manage']>[1],
-  ): React.JSX.Element => (
-    <Button
-      label={label}
-      variant="secondary"
-      size="xs"
-      disabled={controls.disabled}
-      onPress={() => controls.manage(item.id, change)}
-    />
+const shortTitleLength = 80;
+
+// A Prompt can run to pages; the delete question names it by its start.
+function shortTitle(item: Schedule): string {
+  const title = scheduleTitle(item).trim();
+
+  return title.length > shortTitleLength
+    ? `${title.slice(0, shortTitleLength).trimEnd()}…`
+    : title;
+}
+
+// A native ghost button is only as large as its glyph, so a phone draws the circle a finger needs.
+const iconLook = Platform.select<Pick<IconButtonProps, 'size' | 'variant'>>({
+  web: { size: 'sm', variant: 'ghost' },
+  default: { size: 'md', variant: 'secondary' },
+});
+
+type OpenDialog = 'edit' | 'delete' | undefined;
+
+function ScheduleIcon({
+  label,
+  ...props
+}: Pick<IconButtonProps, 'icon' | 'disabled' | 'onPress'> & {
+  label: string;
+}): React.JSX.Element {
+  return (
+    <Tooltip label={label}>
+      <IconButton
+        {...props}
+        accessibilityLabel={`${label} Schedule`}
+        {...iconLook}
+        muted
+      />
+    </Tooltip>
   );
+}
 
-function ScheduleActions({ item, controls }: RowProps): React.JSX.Element {
-  const action = item.state === 'paused' ? 'resume' : 'pause';
-  const canToggle = item.state === 'active' || item.state === 'paused';
-
-  const button = actionButton(item, controls);
+function PauseControl({ item, controls }: RowProps): React.JSX.Element | null {
+  if (item.state !== 'active' && item.state !== 'paused') return null;
 
   return (
-    <View className="flex-row flex-wrap justify-end gap-1">
-      {item.intervalSeconds === null ? null : (
-        <FollowUpEditor controls={controls} item={item} />
-      )}
-      {canToggle ? button(item.paused ? 'Resume' : 'Pause', action) : null}
-      {button('Delete', 'delete')}
+    <ScheduleIcon
+      label={item.paused ? 'Resume' : 'Pause'}
+      icon={item.paused ? 'play' : 'pause'}
+      disabled={controls.disabled}
+      onPress={() => controls.manage(item.id, item.paused ? 'resume' : 'pause')}
+    />
+  );
+}
+
+// A task Schedule that repeats on the calendar has nothing to edit here: Scheduled edits it, and it has no end time.
+const editable = (item: Schedule): boolean =>
+  !item.listed || item.intervalSeconds !== null;
+
+function ScheduleActions({ item, controls }: RowProps): React.JSX.Element {
+  const [dialog, setDialog] = useState<OpenDialog>();
+  const close = (): void => setDialog(undefined);
+
+  const remove = (): void => {
+    controls.manage(item.id, 'delete');
+    close();
+  };
+
+  return (
+    <View className="flex-row items-center justify-end gap-1 native:gap-2">
+      {editable(item) ? (
+        <ScheduleIcon
+          label="Edit"
+          icon="edit"
+          disabled={controls.disabled}
+          onPress={() => setDialog('edit')}
+        />
+      ) : null}
+      <PauseControl item={item} controls={controls} />
+      <ScheduleIcon
+        label="Delete"
+        icon="delete"
+        disabled={controls.disabled}
+        onPress={() => setDialog('delete')}
+      />
+      <Dialog open={dialog !== undefined} onOpenChange={close}>
+        {dialog === 'edit' ? (
+          <EditSchedule item={item} controls={controls} close={close} />
+        ) : null}
+        {dialog === 'delete' ? (
+          <ScheduleDeleteView
+            name={shortTitle(item)}
+            saving={controls.disabled}
+            onDelete={remove}
+          />
+        ) : null}
+      </Dialog>
     </View>
   );
 }

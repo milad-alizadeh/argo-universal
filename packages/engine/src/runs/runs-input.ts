@@ -1,4 +1,5 @@
 import type { Database } from '@repo/db';
+import type { CommandRun } from '../feed';
 import type { WriterActorRef } from '../storage';
 import type { TerminalSpawner } from './terminal';
 
@@ -27,4 +28,6 @@ export type RunsInput = {
   portFree?: (port: number) => Promise<boolean>;
   // Told after a person or an Agent stops a Run, alone or in a group; not when a Checkout or the Server closes.
   stopped?: (checkout: RunCheckout, name: string) => void;
+  // Writes the Feed row of a command a person pressed Play on, first while it runs and last when it ends.
+  writeCommandRow?: (sessionId: string, run: CommandRun) => void;
 };

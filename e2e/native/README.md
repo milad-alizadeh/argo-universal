@@ -40,3 +40,9 @@ The flow opens the `counter` Plugin from the drawer and checks that its page is 
 `slash-commands-attach.yaml` runs on iOS or Android. With Metro and the development client running, run `maestro --device <device-id> test e2e/native/slash-commands-attach.yaml`.
 
 It opens **Composer → Composer → Suggestions** through the `argo://storybook` link, empties the draft, taps Attach, then Commands, and expects the field to hold `/` with the inspect and review list open. That proves the native Composer hands its field to the native RichTextarea and that the Attach item reaches it. It passes on the iOS Simulator and an Android Emulator. It is not run in CI.
+
+# iOS Feed text selection
+
+Open **Feed → FeedContent → Supported content** in the App's native Storybook on the leased iOS Simulator. Touch and hold “Before” in “Before reference” and tap Copy. Run `bash e2e/native/feed-text-selection.sh "$OWNED_UDID" word`. Copy previously put `Before referenceAfter reference` on the clipboard. The check expects only `Before`.
+
+Select “Before” again, drag the right handle to just before the final “nce” in “reference”, and tap Copy. Run the same check with `range` as the final argument. The check expects only `Before refere`.

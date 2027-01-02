@@ -1,6 +1,6 @@
 import { Dialog } from '@repo/kit/primitives/overlays/dialog';
 import type { ReactElement } from 'react';
-import { ScheduleDeleteView } from './schedule-delete-view';
+import { ScheduleDeleteView } from '#features/sessions';
 import {
   ScheduleFormScreen,
   type ScheduleContext,
@@ -56,7 +56,7 @@ function ScheduleDialogContent({
     case 'delete':
       return (
         <ScheduleDeleteView
-          schedule={overlay.schedule}
+          name={overlay.schedule.name}
           saving={saving}
           onDelete={() => onDelete(overlay.schedule)}
         />

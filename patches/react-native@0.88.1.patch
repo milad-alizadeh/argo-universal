@@ -36,3 +36,272 @@ index e5c8994b1b876f3e91fada747248c732387b653d..92346794cd6d8632eb54f31382236dbb
      // Add new value to front of list and map
      list_.emplace_front(key, value);
      auto [it, _] = map_.insert_or_assign(key, list_.begin());
+diff --git a/React/Fabric/Mounting/ComponentViews/Text/RCTParagraphComponentView.mm b/React/Fabric/Mounting/ComponentViews/Text/RCTParagraphComponentView.mm
+--- a/React/Fabric/Mounting/ComponentViews/Text/RCTParagraphComponentView.mm
++++ b/React/Fabric/Mounting/ComponentViews/Text/RCTParagraphComponentView.mm
+@@ -34,2 +34,9 @@
+
+++ (void)configureTextContainer:(NSTextContainer *)textContainer
++          paragraphAttributes:(facebook::react::ParagraphAttributes)paragraphAttributes;
++
++- (NSTextStorage *)_textStorageAndLayoutManagerWithAttributesString:(NSAttributedString *)attributedString
++                                                paragraphAttributes:(facebook::react::ParagraphAttributes)paragraphAttributes
++                                                               size:(CGSize)size;
++
+ @end
+@@ -48,2 +55,21 @@
+ #if !TARGET_OS_TV
++// React Native continues to draw the paragraph, including custom text decorations.
++// TextKit lays out the same text for UIKit's selection handles and edit menu.
++@interface RCTParagraphSelectionLayoutManager : NSLayoutManager
++@end
++
++@implementation RCTParagraphSelectionLayoutManager
++
++- (void)drawGlyphsForGlyphRange:(NSRange)glyphsToShow atPoint:(CGPoint)origin
++{
++}
++
++- (void)drawBackgroundForGlyphRange:(NSRange)glyphsToShow atPoint:(CGPoint)origin
++{
++}
++
++@end
++#endif
++
++#if !TARGET_OS_TV
+ @interface RCTParagraphComponentView () <UIEditMenuInteractionDelegate>
+@@ -58,2 +84,14 @@
+
++#if !TARGET_OS_TV
++static bool copiesWholeParagraph(const ParagraphProps &props)
++{
++  return props.isSelectable && !props.selectableTextRange;
++}
++
++static bool selectsTextRange(const ParagraphProps &props)
++{
++  return props.isSelectable && props.selectableTextRange;
++}
++#endif
++
+ @implementation RCTParagraphComponentView {
+@@ -61,3 +99,7 @@
+   RCTParagraphComponentAccessibilityProvider *_accessibilityProvider;
++#if !TARGET_OS_TV
+   UILongPressGestureRecognizer *_longPressGestureRecognizer;
++  UITextView *_selectionView;
++  BOOL _selectionTextNeedsUpdate;
++#endif
+   RCTParagraphTextView *_textView;
+@@ -124,4 +166,5 @@
+
+-  if (newParagraphProps.isSelectable != oldParagraphProps.isSelectable) {
+-    if (newParagraphProps.isSelectable) {
++#if !TARGET_OS_TV
++  if (copiesWholeParagraph(newParagraphProps) != copiesWholeParagraph(oldParagraphProps)) {
++    if (copiesWholeParagraph(newParagraphProps)) {
+       [self enableContextMenu];
+@@ -132,2 +175,11 @@
+
++  if (!selectsTextRange(newParagraphProps)) {
++    [self removeSelectionView];
++  } else if (!selectsTextRange(oldParagraphProps) ||
++             newParagraphProps.paragraphAttributes != oldParagraphProps.paragraphAttributes) {
++    _selectionTextNeedsUpdate = YES;
++    [self setNeedsLayout];
++  }
++#endif
++
+   [super updateProps:props oldProps:oldProps];
+@@ -137,2 +189,5 @@
+ {
++#if !TARGET_OS_TV
++  _selectionTextNeedsUpdate = YES;
++#endif
+   _textView.state = std::static_pointer_cast<const ParagraphShadowNode::ConcreteState>(state);
+@@ -170,2 +225,5 @@
+   _accessibilityProvider = nil;
++#if !TARGET_OS_TV
++  [self removeSelectionView];
++#endif
+ }
+@@ -198,2 +256,10 @@
+   _textView.drawingFrame = CGRectOffset(drawingFrame, -textViewFrame.origin.x, -textViewFrame.origin.y);
++#if !TARGET_OS_TV
++  const auto &paragraphProps = static_cast<const ParagraphProps &>(*_props);
++  if (_selectionView && selectsTextRange(paragraphProps) && _textView.state && !CGRectIsEmpty(drawingFrame)) {
++    [self layoutSelectionView:drawingFrame];
++  } else {
++    [self removeSelectionView];
++  }
++#endif
+ }
+@@ -331,4 +397,5 @@
+
+-#pragma mark - Context Menu
++#pragma mark - Whole-paragraph Copy
+
++
+ #if !TARGET_OS_TV
+@@ -378,3 +445,3 @@
+   const auto &paragraphProps = static_cast<const ParagraphProps &>(*_props);
+-  return paragraphProps.isSelectable;
++  return copiesWholeParagraph(paragraphProps);
+ }
+@@ -385,3 +452,3 @@
+
+-  if (paragraphProps.isSelectable && action == @selector(copy:)) {
++  if (copiesWholeParagraph(paragraphProps) && action == @selector(copy:)) {
+     return YES;
+@@ -411,10 +478,79 @@
+ }
+-#else
+-- (void)enableContextMenu
++#endif
++
++#pragma mark - Text Selection
++
++#if !TARGET_OS_TV
++- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
+ {
++  UIView *hit = [super hitTest:point withEvent:event];
++  const auto &paragraphProps = static_cast<const ParagraphProps &>(*_props);
++  if (hit == self && !_selectionView && event && event.type == UIEventTypeTouches &&
++      selectsTextRange(paragraphProps) && _textView.state && CGRectContainsPoint(_textLayoutFrame, point)) {
++    // Untouched paragraphs in a long Feed need no UIKit text view.
++    [self layoutSelectionView:_textLayoutFrame];
++    return [super hitTest:point withEvent:event];
++  }
++  return hit;
+ }
+
+-- (void)disableContextMenu
++- (void)removeSelectionView
+ {
++  [_selectionView resignFirstResponder];
++  [_selectionView removeFromSuperview];
++  _selectionView = nil;
+ }
++
++- (void)layoutSelectionView:(CGRect)frame
++{
++  if (!_selectionView) {
++    NSTextContainer *container = [[NSTextContainer alloc] initWithSize:frame.size];
++    container.widthTracksTextView = NO;
++    container.heightTracksTextView = NO;
++
++    NSLayoutManager *layout = [RCTParagraphSelectionLayoutManager new];
++    layout.usesFontLeading = NO;
++    [layout addTextContainer:container];
++
++    // The text view retains this storage through its TextKit stack.
++    NSTextStorage *storage = [NSTextStorage new];
++    [storage addLayoutManager:layout];
++    _selectionView = [[UITextView alloc] initWithFrame:frame textContainer:container];
++    _selectionView.backgroundColor = UIColor.clearColor;
++    _selectionView.opaque = NO;
++    _selectionView.editable = NO;
++    _selectionView.selectable = YES;
++    _selectionView.scrollEnabled = NO;
++    _selectionView.textContainerInset = UIEdgeInsetsZero;
++    _selectionView.accessibilityElementsHidden = YES;
++    _selectionView.isAccessibilityElement = NO;
++    [self addSubview:_selectionView];
++    _selectionTextNeedsUpdate = YES;
++  }
++
++  const BOOL sizeChanged = !CGSizeEqualToSize(_selectionView.frame.size, frame.size);
++  _selectionView.frame = frame;
++  NSTextContainer *container = _selectionView.textContainer;
++  container.size = frame.size;
++  [RCTTextLayoutManager configureTextContainer:container paragraphAttributes:_paragraphAttributes];
++
++  if (!_selectionTextNeedsUpdate && !(sizeChanged && _paragraphAttributes.adjustsFontSizeToFit)) {
++    return;
++  }
++  _selectionTextNeedsUpdate = NO;
++
++  auto textLayoutManager = _textView.state->getData().layoutManager.lock();
++  if (!textLayoutManager) {
++    return;
++  }
++  RCTTextLayoutManager *nativeTextLayoutManager =
++      (RCTTextLayoutManager *)unwrapManagedObject(textLayoutManager->getNativeTextLayoutManager());
++  NSTextStorage *text = [nativeTextLayoutManager
++      _textStorageAndLayoutManagerWithAttributesString:self.attributedText
++                                   paragraphAttributes:_paragraphAttributes
++                                                  size:frame.size];
++  if (![_selectionView.textStorage isEqualToAttributedString:text]) {
++    _selectionView.attributedText = text;
++  }
++}
+ #endif
+diff --git a/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm b/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
+--- a/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
++++ b/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
+@@ -417,8 +417,5 @@
+
+-- (NSTextStorage *)_textStorageAndLayoutManagerWithAttributesString:(NSAttributedString *)attributedString
+-                                                paragraphAttributes:(ParagraphAttributes)paragraphAttributes
+-                                                               size:(CGSize)size
+++ (void)configureTextContainer:(NSTextContainer *)textContainer
++          paragraphAttributes:(facebook::react::ParagraphAttributes)paragraphAttributes
+ {
+-  NSTextContainer *textContainer = [[NSTextContainer alloc] initWithSize:size];
+-
+   textContainer.lineFragmentPadding = 0.0; // Note, the default value is 5.
+@@ -428,3 +425,12 @@
+   textContainer.maximumNumberOfLines = paragraphAttributes.maximumNumberOfLines;
++}
++
++- (NSTextStorage *)_textStorageAndLayoutManagerWithAttributesString:(NSAttributedString *)attributedString
++                                                paragraphAttributes:(ParagraphAttributes)paragraphAttributes
++                                                               size:(CGSize)size
++{
++  NSTextContainer *textContainer = [[NSTextContainer alloc] initWithSize:size];
+
++  [RCTTextLayoutManager configureTextContainer:textContainer paragraphAttributes:paragraphAttributes];
++
+   NSLayoutManager *layoutManager = [NSLayoutManager new];
+diff --git a/Libraries/Text/Text.js b/Libraries/Text/Text.js
+--- a/Libraries/Text/Text.js
++++ b/Libraries/Text/Text.js
+@@ -198,2 +198,3 @@
+       _selectable = userSelectToSelectableMap[processedStyle.userSelect];
++      processedProps.selectableTextRange = processedStyle.userSelect === 'text';
+       overrides = overrides || ({} as {...TextStyle});
+diff --git a/Libraries/Text/TextNativeComponent.js b/Libraries/Text/TextNativeComponent.js
+--- a/Libraries/Text/TextNativeComponent.js
++++ b/Libraries/Text/TextNativeComponent.js
+@@ -23,2 +23,3 @@
+   isHighlighted?: ?boolean,
++  selectableTextRange?: ?boolean,
+   selectionColor?: ?ProcessedColorValue,
+@@ -42,2 +43,3 @@
+     selectable: true,
++    selectableTextRange: true,
+     selectionColor: true,
+diff --git a/ReactCommon/react/renderer/components/text/BaseParagraphProps.h b/ReactCommon/react/renderer/components/text/BaseParagraphProps.h
+--- a/ReactCommon/react/renderer/components/text/BaseParagraphProps.h
++++ b/ReactCommon/react/renderer/components/text/BaseParagraphProps.h
+@@ -50,2 +50,3 @@
+   bool isSelectable{};
++  bool selectableTextRange{};
+
+diff --git a/ReactCommon/react/renderer/components/text/BaseParagraphProps.cpp b/ReactCommon/react/renderer/components/text/BaseParagraphProps.cpp
+--- a/ReactCommon/react/renderer/components/text/BaseParagraphProps.cpp
++++ b/ReactCommon/react/renderer/components/text/BaseParagraphProps.cpp
+@@ -35,2 +35,8 @@
+           false)),
++      selectableTextRange(convertRawProp(
++          context,
++          rawProps,
++          "selectableTextRange",
++          sourceProps.selectableTextRange,
++          false)),
+       onTextLayout(convertRawProp(
+@@ -128,2 +134,3 @@
+     RAW_SET_PROP_SWITCH_CASE(isSelectable, "selectable");
++    RAW_SET_PROP_SWITCH_CASE_BASIC(selectableTextRange);
+     RAW_SET_PROP_SWITCH_CASE_BASIC(onTextLayout);

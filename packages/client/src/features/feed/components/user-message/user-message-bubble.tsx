@@ -71,7 +71,7 @@ export function UserMessageBubble({
   return (
     <View className={bubbleFrameClassName}>
       <View className={bubbleClassName}>
-        <Markdown text={text} selectable {...markdown} />
+        <Markdown text={text} selectable="text" {...markdown} />
         {clamped && <ShowMore onPress={expand} />}
       </View>
     </View>

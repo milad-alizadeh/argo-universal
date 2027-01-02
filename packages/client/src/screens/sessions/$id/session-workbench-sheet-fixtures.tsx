@@ -48,6 +48,7 @@ export const followUps: ScheduleControls = {
     followUp('deploy', 'Check the preview deploy', 900_000),
   ],
   create: later,
+  edit: later,
   setEnd: later,
   manage: noop,
 };

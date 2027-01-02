@@ -16,6 +16,7 @@ import {
   currentEffort,
   loadingConfiguration,
   modelName,
+  optionIcon,
   otherSelections,
   selection,
   switches,
@@ -149,7 +150,12 @@ function choicesSection(props: SectionProps, tuning: ReactNode): ReactElement {
       {agentRow(configuration, props.picking)}
       {modelRow(configuration)}
       {otherSelections(configuration).map((option) =>
-        configurationPicker({ configuration, option, title: option.name }),
+        configurationPicker({
+          configuration,
+          option,
+          title: option.name,
+          leading: optionIcon(option),
+        }),
       )}
       {tuning}
       {props.trailing}

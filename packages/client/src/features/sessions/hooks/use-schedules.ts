@@ -18,11 +18,18 @@ type CreateSchedule = Omit<
   'sessionId'
 >;
 
+type ScheduleChanges = Omit<
+  z.input<(typeof operations)['session.manageSchedule']['params']>,
+  'sessionId' | 'id' | 'action'
+>;
+
 export interface ScheduleControls {
   items: ScheduleList;
   canCreate: boolean;
   disabled: boolean;
   create: (input: CreateSchedule) => Promise<void>;
+  // Changes the saved Schedule in place; what is left out stays as it is.
+  edit: (id: string, changes: ScheduleChanges) => Promise<void>;
   setEnd: (id: string, endsAt: number) => Promise<void>;
   manage: (id: string, action: 'pause' | 'resume' | 'delete') => void;
 }
@@ -84,9 +91,10 @@ function useChangeSchedule(
 
   const create = useMutation(session.schedulePrompt.mutationOptions(changed));
 
-  useErrorToast(
-    scheduleError(manage.variables?.action === 'setEnd' ? null : manage.error),
-  );
+  // The form that sent an edit shows its error itself.
+  const inForm = ['edit', 'setEnd'].includes(manage.variables?.action ?? '');
+
+  useErrorToast(scheduleError(inForm ? null : manage.error));
 
   const { mutate, mutateAsync } = manage;
   const { mutateAsync: createAsync } = create;
@@ -95,6 +103,9 @@ function useChangeSchedule(
     disabled: manage.isPending || create.isPending,
     create: async (input) => {
       await createAsync({ ...input, sessionId });
+    },
+    edit: async (id, changes) => {
+      await mutateAsync({ ...changes, sessionId, id, action: 'edit' });
     },
     setEnd: async (id, endsAt) => {
       await mutateAsync({ sessionId, id, action: 'setEnd', endsAt });

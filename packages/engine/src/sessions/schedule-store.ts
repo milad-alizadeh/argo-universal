@@ -1,7 +1,6 @@
 import { SessionPromptInput } from '@repo/contracts';
 import {
   ProjectSchedule,
-  ScheduleCalendar,
   type ProjectScheduleCadence,
 } from '@repo/contracts/operations';
 import type { operations } from '@repo/contracts/operations';
@@ -11,7 +10,8 @@ import { and, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { WriterJob } from '../storage';
 import type { ListedSchedule } from './project-schedule-settings';
-import { nextProjectScheduleAt } from './project-schedule-timing';
+import { calendarOf, followingAt, oneTime } from './schedule-cadence';
+import { changeOf } from './schedule-change';
 import { recordWrite } from './schedule-record';
 import type { NoticeWriter, ScheduleOccurrence } from './schedule-skip';
 import { announceScheduleWrite } from './schedule-skip';
@@ -23,7 +23,6 @@ import {
   stateOf,
   type ScheduleCadenceColumns,
 } from './schedule-state';
-import { nextIntervalAt } from './schedule-timing';
 import type { HandlerSources } from './session-sources';
 
 export type ScheduleRow = typeof table.$inferSelect;
@@ -68,29 +67,6 @@ export type ScheduleEdit = Pick<NewSchedule, 'prompt'> &
 /** A Server that returns within this long of a due occurrence still sends it, late. */
 const lateGraceMs = 3_600_000;
 
-const calendarOf = ({
-  calendar,
-}: Pick<ScheduleRow, 'calendar'>): ScheduleCalendar | null =>
-  calendar === null ? null : ScheduleCalendar.parse(JSON.parse(calendar));
-
-// A one-time Schedule has no cadence.
-export function cadenceOf(
-  row: ScheduleCadenceColumns,
-): ProjectScheduleCadence | null {
-  const calendar = calendarOf(row);
-
-  if (calendar) return calendar;
-
-  return row.intervalSeconds === null
-    ? null
-    : { type: 'interval', intervalSeconds: row.intervalSeconds };
-}
-
-const oneTime: ScheduleCadenceColumns = {
-  intervalSeconds: null,
-  calendar: null,
-};
-
 function cadenceColumns(
   cadence: ProjectScheduleCadence,
 ): ScheduleCadenceColumns {
@@ -106,19 +82,6 @@ export const promptOf = ({
   prompt,
 }: Pick<ScheduleRow, 'prompt'>): Schedule['prompt'] =>
   SessionPromptInput.shape.prompt.parse(JSON.parse(prompt));
-
-// The first occurrence after `now`; a one-time Schedule keeps its own.
-function followingAt(row: ScheduleRow, now: number): number {
-  const cadence = cadenceOf(row);
-  const anchorAt = row.anchorAt ?? row.nextAt;
-
-  if (cadence === null) return row.nextAt;
-
-  if (cadence.type === 'interval')
-    return nextIntervalAt(anchorAt, cadence.intervalSeconds, now);
-
-  return nextProjectScheduleAt(cadence, now, anchorAt);
-}
 
 const decodeSchedule = (row: ScheduleRow): Schedule => ({
   id: row.id,
@@ -185,8 +148,8 @@ export class ScheduleStore {
       skipWrite: recordWrite(row, { nextAt, lastSkippedAt: now }),
     };
   }
-  // Run now keeps a repeating Schedule's next occurrence; a one-time Schedule is done once its Prompt is sent.
-  public sentNow(row: Pick<ScheduleRow, 'id' | 'sessionId'>): WriterJob {
+  // Run now keeps the next occurrence.
+  public sentNow(row: ScheduleRow): WriterJob {
     return recordWrite(row, { lastQueuedAt: Date.now() });
   }
   public row(id: string): ScheduleRow | undefined {
@@ -281,7 +244,7 @@ export class ScheduleStore {
     if (!row)
       throw new TRPCError({ code: 'NOT_FOUND', message: 'Schedule not found' });
 
-    if (completed(row) && action !== 'delete') return;
+    if (completed(row) && action !== 'delete' && action !== 'edit') return;
     const update = changeOf(row, input);
     let resumed = false;
 
@@ -303,7 +266,8 @@ export class ScheduleStore {
                 .set(update)
                 .where(and(target, inArray(table.sessionId, activeOwner)))
                 .run().changes > 0;
-          } else {
+          } else if (Object.keys(update).length > 0) {
+            // An edit that repeats what is saved, such as a retried one, has nothing to write.
             tx.update(table).set(update).where(target).run();
           }
         },
@@ -316,44 +280,4 @@ export class ScheduleStore {
         message: 'Only a Schedule in an active Session can resume',
       });
   }
-}
-
-function changeOf(
-  row: ScheduleRow,
-  { action, endsAt }: ManageSchedule,
-): Partial<ScheduleRow> {
-  const now = Date.now();
-
-  if (action === 'setEnd') return editEnd(row, endsAt, now);
-
-  if (action === 'pause') return { paused: true };
-
-  // A resumed repeat skips what fell due while it was paused.
-  if (!row.paused || !repeats(row) || row.nextAt > now)
-    return { paused: false };
-
-  return { paused: false, nextAt: followingAt(row, now) };
-}
-
-function editEnd(
-  row: ScheduleRow,
-  endsAt: number | undefined,
-  now: number,
-): Partial<ScheduleRow> {
-  if (!repeats(row))
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Only a repeating Schedule has an end time',
-    });
-
-  if (endsAt === undefined || endsAt <= now)
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Choose a future end time',
-    });
-
-  const nextAt =
-    expired(row, now) && row.nextAt <= now ? followingAt(row, now) : row.nextAt;
-
-  return nextAt === row.nextAt ? { endsAt } : { endsAt, nextAt };
 }
